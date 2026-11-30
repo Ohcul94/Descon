@@ -3,6 +3,8 @@ extends Control
 # ShopTab.gd - MÓDULO DE TIENDA INTERESTELAR (v300.70)
 # Corregido: Detección de naves adquiridas, limpieza de UI y previsualización 3D en modal centrado.
 
+const ItemInfoHelper = preload("res://scripts/ui/inventory/ItemInfoHelper.gd")
+
 var inv_main = null
 var shop_tab = "ships"
 var ammo_sub_tab = "laser"
@@ -29,7 +31,7 @@ func update_ui():
 	
 	# --- BARRA DE CATEGORÍAS ---
 	var bar = HBoxContainer.new(); bar.add_theme_constant_override("separation", 15); main_v.add_child(bar)
-	var lbats = {"ships": "NAVES", "weapons": "ARMAS", "shields": "ESCUDOS", "engines": "MOTORES", "ammo": "MUNICIONES"}
+	var lbats = {"ships": "NAVES", "weapons": "ARMAS", "shields": "ESCUDOS", "engines": "MOTORES", "ammo": "MUNICIONES", "spheres": "ESFERAS"}
 	for k in lbats:
 		var b = Button.new(); b.text = lbats[k]; b.flat = true
 		b.modulate = Color.CYAN if shop_tab == k else Color.WHITE
@@ -52,6 +54,7 @@ func update_ui():
 		var items = GameConstants.SHOP_ITEMS.get(shop_tab, [])
 		for it in items:
 			if it.get("hidden", false): continue # v620.0: Ojito de visibilidad
+			if it.get("inShop") == false: continue # Configurable desde AdminDash: no comerciable en tienda
 			_create_shop_card(it, shop_tab, grid)
 
 func _create_shop_card(it, cat, parent):
@@ -153,6 +156,12 @@ func _item_stats(it, cat) -> Array:
 			out.append_array(_mod_lines(it, ["shieldMod", "hpMod", "dmgMod"]))
 		"ammo":
 			out.append_array(_ammo_stats_lines(it))
+		"spheres":
+			var effs = ItemInfoHelper.sphere_item_effect_texts(it)
+			var s_color = it.get("color", "#a855f7")
+			var clr = Color(s_color) if typeof(s_color) == TYPE_STRING and s_color != "" else Color.MEDIUM_PURPLE
+			for eff in effs:
+				out.append([eff, clr])
 	return out
 
 func _ammo_stats_lines(it: Dictionary) -> Array:
@@ -295,6 +304,12 @@ func _mods_bbcode(it, cat) -> String:
 			if it.has("explosionRadius") and int(it.explosionRadius) > 0:
 				out += " [color=orange]Radio: " + _fmt_num(it.explosionRadius) + "[/color]"
 			return "STATS:" + out + "\n\n"
+		"spheres":
+			var effs = ItemInfoHelper.sphere_item_effect_texts(it)
+			for eff in effs:
+				out += " [color=#a855f7]" + eff + "[/color]"
+			if out == "": return ""
+			return "EFECTO:" + out + "\n\n"
 	var names = { "hpMod": "Vida", "shieldMod": "Escudo", "speedMod": "Velocidad", "dmgMod": "Ataque" }
 	var tags = { "hpMod": "green", "shieldMod": "aqua", "speedMod": "yellow", "dmgMod": "red" }
 	var keys = []

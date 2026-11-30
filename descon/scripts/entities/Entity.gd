@@ -1587,7 +1587,7 @@ func update_stats(data):
 	if (data.has("maxShield") or data.has("maxSh")) and not is_in_group("player"):
 		max_shield = _safe_float(data.get("maxShield", data.get("maxSh")), max_shield)
 	
-	if data.has("speed"):
+	if data.has("speed") and not is_in_group("player"):
 		speed = _safe_float(data.speed, speed)
 	
 	if data.has("currentShipId") and not is_in_group("enemies"):

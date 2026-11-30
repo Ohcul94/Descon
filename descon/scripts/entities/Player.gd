@@ -241,7 +241,12 @@ func _on_environment_damaged(data: Dictionary):
 		last_combat_time = Time.get_ticks_msec()
 
 		var isLifeSteal = data.get("isLifeSteal", false)
-		if isLifeSteal:
+		var is_true_damage = data.get("trueDamage", false)
+		if is_true_damage:
+			# v903.0: Daño verdadero (El Juicio del Coloso): ignora escudo y golpea HP.
+			current_hp -= dmg
+			if current_hp < 0: current_hp = 0
+		elif isLifeSteal:
 			# Robo de vida: bypass del escudo, daño directo a HP
 			current_hp -= dmg
 			if current_hp < 0: current_hp = 0
@@ -260,7 +265,12 @@ func _on_environment_damaged(data: Dictionary):
 		var src = str(data.get("source", ""))
 		var is_debuff = src == "debuff" or data.get("isDebuff", false)
 
-		if isLifeSteal:
+		if is_true_damage:
+			# Sentencia del Coloso: daño rojo intenso, sacudida fuerte y flash carmesí.
+			_spawn_damage_text(str(int(dmg)), Color(1.0, 0.18, 0.12))
+			apply_shake(6.0)
+			_trigger_hit_flash(Color(1.0, 0.12, 0.05))
+		elif isLifeSteal:
 			# Robo de vida (life_steal): numero verde con signo negativo
 			_spawn_damage_text("-" + str(int(dmg)), Color(0.2, 1.0, 0.35))
 			apply_shake(1.0)
@@ -402,9 +412,9 @@ func _on_status_effects_sync(data: Dictionary):
 		set_debuff_timer("poly", poly_timer)
 	if data.has("electronSpeedBuff"):
 		var eb = data.electronSpeedBuff
-		electron_speed_buff_timer = float(eb.get("duration", 3000.0)) / 1000.0
+		electron_speed_buff_timer = float(eb.get("duration", 0.0)) / 1000.0
 		electron_speed_buff_pct = float(eb.get("pct", 15.0))
-		electron_speed_buff_stacks = int(eb.get("stacks", 1))
+		electron_speed_buff_stacks = int(eb.get("stacks", 0))
 		set_debuff_timer("electron_speed", electron_speed_buff_timer, electron_speed_buff_stacks)
 		_recalculate_stats()
 
@@ -2168,9 +2178,9 @@ func update_stats(data):
 		speed = float(data.speed)
 	if data.has("electronSpeedBuff"):
 		var eb = data.electronSpeedBuff
-		electron_speed_buff_timer = float(eb.get("duration", 3000.0)) / 1000.0
+		electron_speed_buff_timer = float(eb.get("duration", 0.0)) / 1000.0
 		electron_speed_buff_pct = float(eb.get("pct", 15.0))
-		electron_speed_buff_stacks = int(eb.get("stacks", 1))
+		electron_speed_buff_stacks = int(eb.get("stacks", 0))
 		set_debuff_timer("electron_speed", electron_speed_buff_timer, electron_speed_buff_stacks)
 		_recalculate_stats()
 

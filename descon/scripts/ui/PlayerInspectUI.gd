@@ -1698,11 +1698,11 @@ func _render_enemy_rewards(cfg: Dictionary):
 	for c in enemy_rewards_flow.get_children():
 		c.queue_free()
 
-	var pts = int(cfg.get("rankingPoints", 0))
-	var re_exp = int(cfg.get("rewardExp", 0))
-	var re_hubs = int(cfg.get("rewardHubs", 0))
-	var re_ohcu = int(cfg.get("rewardOhcu", 0))
-	var chest_pct = int(float(cfg.get("chestDropChance", 0.0)) * 100.0)
+	var pts = _safe_int(cfg.get("rankingPoints", 0))
+	var re_exp = _safe_int(cfg.get("rewardExp", 0))
+	var re_hubs = _safe_int(cfg.get("rewardHubs", 0))
+	var re_ohcu = _safe_int(cfg.get("rewardOhcu", 0))
+	var chest_pct = int(_safe_float(cfg.get("chestDropChance", 0.0)) * 100.0)
 
 	var has_rewards = pts > 0 or re_exp > 0 or re_hubs > 0 or re_ohcu > 0 or chest_pct > 0
 	enemy_rewards_panel.visible = has_rewards
@@ -1779,6 +1779,30 @@ func _render_enemy_mechanics(cfg: Dictionary):
 			if typeof(mov_data) == TYPE_DICTIONARY:
 				_create_mechanic_card(mov_data, "movement")
 
+
+func _safe_float(val, default_val: float = 0.0) -> float:
+	if val == null:
+		return default_val
+	if val is float or val is int:
+		return float(val)
+	if val is String:
+		if val.is_valid_float():
+			return float(val)
+		return default_val
+	return default_val
+
+func _safe_int(val, default_val: int = 0) -> int:
+	if val == null:
+		return default_val
+	if val is int or val is float:
+		return int(val)
+	if val is String:
+		if val.is_valid_int():
+			return int(val)
+		elif val.is_valid_float():
+			return int(float(val))
+		return default_val
+	return default_val
 
 func _create_mechanic_card(data: Dictionary, category: String):
 	var m_type = str(data.get("type", "generica")).strip_edges()
@@ -1857,7 +1881,7 @@ func _create_mechanic_card(data: Dictionary, category: String):
 	# Badge de Modo de Activación
 	var act_mode = str(data.get("activationMode", "")).to_lower().strip_edges()
 	var act_hps = data.get("activationHPs", data.get("activationHP"))
-	var act_interval = float(data.get("activationIntervalMs", 0.0))
+	var act_interval = _safe_float(data.get("activationIntervalMs", 0.0))
 
 	if act_mode == "hp":
 		var hps_str = _format_number_or_float(act_hps) if act_hps != null else "50"
@@ -1898,7 +1922,7 @@ func _create_mechanic_card(data: Dictionary, category: String):
 		if act_interval > 0:
 			_create_param_pill(params_flow, "⏳", "Activación: Tras %s en combate" % _format_ms_to_sec(act_interval), Color(0.35, 0.85, 1.0))
 		else:
-			var s_delay = float(data.get("startDelay", 0.0))
+			var s_delay = _safe_float(data.get("startDelay", 0.0))
 			if s_delay > 0:
 				_create_param_pill(params_flow, "⏳", "Activación: Tras %s de iniciar combate" % _format_ms_to_sec(s_delay), Color(0.35, 0.85, 1.0))
 			else:
@@ -1908,27 +1932,27 @@ func _create_mechanic_card(data: Dictionary, category: String):
 
 	# --- Parámetros de Daño ---
 	var dmg = data.get("damage", data.get("bulletDamage", data.get("ray_damage", data.get("trapDamage"))))
-	if dmg != null and float(dmg) > 0:
+	if dmg != null and _safe_float(dmg) > 0:
 		_create_param_pill(params_flow, "💥", "Daño: %s" % _format_number_or_float(dmg), Color(0.98, 0.4, 0.4))
 
 	var dot_dmg = data.get("zoneDamage", data.get("damage_per_tick", data.get("rootDps")))
-	if dot_dmg != null and float(dot_dmg) > 0:
+	if dot_dmg != null and _safe_float(dot_dmg) > 0:
 		_create_param_pill(params_flow, "🔥", "Daño/Tick: %s" % _format_number_or_float(dot_dmg), Color(0.98, 0.6, 0.2))
 
 	var ret_dmg = data.get("returnDamage")
-	if ret_dmg != null and float(ret_dmg) > 0:
+	if ret_dmg != null and _safe_float(ret_dmg) > 0:
 		_create_param_pill(params_flow, "↩️", "Daño Retorno: %s" % _format_number_or_float(ret_dmg), Color(0.95, 0.5, 0.3))
 
 	# --- Cooldown / Cadencia ---
 	var cd = data.get("cooldown")
 	var frate = data.get("fireRate")
-	if cd != null and float(cd) > 0:
-		_create_param_pill(params_flow, "⏱️", "Cadencia: %s" % _format_ms_to_sec(float(cd)), Color(1.0, 0.8, 0.2))
-	elif frate != null and float(frate) > 0:
-		_create_param_pill(params_flow, "⏱️", "Cadencia: %s" % _format_ms_to_sec(float(frate)), Color(1.0, 0.8, 0.2))
+	if cd != null and _safe_float(cd) > 0:
+		_create_param_pill(params_flow, "⏱️", "Cadencia: %s" % _format_ms_to_sec(_safe_float(cd)), Color(1.0, 0.8, 0.2))
+	elif frate != null and _safe_float(frate) > 0:
+		_create_param_pill(params_flow, "⏱️", "Cadencia: %s" % _format_ms_to_sec(_safe_float(frate)), Color(1.0, 0.8, 0.2))
 
 	# --- Tiempo de Casteo ---
-	var cast_ms = float(data.get("castTimeMs", 0.0))
+	var cast_ms = _safe_float(data.get("castTimeMs", 0.0))
 	var cast_interr = bool(data.get("castInterruptible", true))
 	if cast_ms > 0:
 		var interr_txt = "Interrumpible" if cast_interr else "Ininterrumpible"
@@ -1938,88 +1962,88 @@ func _create_mechanic_card(data: Dictionary, category: String):
 
 	# --- Rango / Área / Ángulo ---
 	var frange = data.get("fireRange", data.get("chargeRange"))
-	if frange != null and float(frange) > 0:
+	if frange != null and _safe_float(frange) > 0:
 		_create_param_pill(params_flow, "🎯", "Alcance: %s px" % _format_number_or_float(frange), Color(0.35, 0.85, 1.0))
 
 	var rad = data.get("radius", data.get("areaRadius", data.get("safeRadius", data.get("trapRadius"))))
-	if rad != null and float(rad) > 0:
+	if rad != null and _safe_float(rad) > 0:
 		_create_param_pill(params_flow, "🔘", "Radio: %s px" % _format_number_or_float(rad), Color(0.4, 0.75, 1.0))
 
 	var cone_a = data.get("coneAngle")
-	if cone_a != null and float(cone_a) > 0:
+	if cone_a != null and _safe_float(cone_a) > 0:
 		_create_param_pill(params_flow, "📐", "Cono: %s°" % _format_number_or_float(cone_a), Color(0.9, 0.7, 0.3))
 
 	# --- Control de Masas y Debuffs ---
-	var stun_ms = float(data.get("stunDuration", 0.0))
+	var stun_ms = _safe_float(data.get("stunDuration", 0.0))
 	if stun_ms > 0:
 		_create_param_pill(params_flow, "💫", "Aturdimiento: %s" % _format_ms_to_sec(stun_ms), Color(0.95, 0.85, 0.2))
 
 	var slow_amt = data.get("slowAmount", data.get("slow_amount", data.get("slowPercentage")))
-	var slow_dur = float(data.get("slowDuration", 0.0))
-	if slow_amt != null and float(slow_amt) > 0:
+	var slow_dur = _safe_float(data.get("slowDuration", 0.0))
+	if slow_amt != null and _safe_float(slow_amt) > 0:
 		var dur_txt = " (%s)" % _format_ms_to_sec(slow_dur) if slow_dur > 0 else ""
 		_create_param_pill(params_flow, "❄️", "Slow: %s%%%s" % [_format_number_or_float(slow_amt), dur_txt], Color(0.4, 0.85, 1.0))
 
-	var root_dur = float(data.get("rootDuration", 0.0))
+	var root_dur = _safe_float(data.get("rootDuration", 0.0))
 	if root_dur > 0:
 		_create_param_pill(params_flow, "🌱", "Enraizamiento: %s" % _format_ms_to_sec(root_dur), Color(0.4, 0.9, 0.5))
 
-	var poly_dur = float(data.get("polyDuration", 0.0))
+	var poly_dur = _safe_float(data.get("polyDuration", 0.0))
 	if poly_dur > 0:
 		_create_param_pill(params_flow, "🗺️", "Polimorfia: %s" % _format_ms_to_sec(poly_dur), Color(0.85, 0.5, 1.0))
 
-	var under_ms = float(data.get("undergroundMs", 0.0))
+	var under_ms = _safe_float(data.get("undergroundMs", 0.0))
 	if under_ms > 0:
 		_create_param_pill(params_flow, "🕳️", "Bajo tierra: %s" % _format_ms_to_sec(under_ms), Color(0.7, 0.55, 0.4))
 
 	var push = data.get("pushForce", data.get("pushOnHit"))
-	if push != null and float(push) > 0:
+	if push != null and _safe_float(push) > 0:
 		_create_param_pill(params_flow, "💨", "Empuje: Fuerza %s" % _format_number_or_float(push), Color(0.7, 0.9, 1.0))
 
 	if bool(data.get("isHoming", false)) == true:
 		_create_param_pill(params_flow, "🎯", "Proyectil Teledirigido", Color(0.95, 0.45, 0.75))
 
 	var bursts = data.get("burstShots", data.get("projectileCount", data.get("bulletCount", data.get("meteorCount", data.get("bombCount")))))
-	if bursts != null and float(bursts) > 1:
+	if bursts != null and _safe_float(bursts) > 1:
 		_create_param_pill(params_flow, "💥", "Proyectiles: x%s" % _format_number_or_float(bursts), Color(0.98, 0.65, 0.2))
 
 	# --- Mecánicas Defensivas / Curación ---
 	var heal_amt = data.get("healAmount", data.get("bossHealPercent"))
-	if heal_amt != null and float(heal_amt) > 0:
+	if heal_amt != null and _safe_float(heal_amt) > 0:
 		_create_param_pill(params_flow, "💚", "Curación: %s" % _format_number_or_float(heal_amt), Color(0.3, 0.95, 0.5))
 
 	var red_pct = data.get("reductionPercentage")
-	if red_pct != null and float(red_pct) > 0:
+	if red_pct != null and _safe_float(red_pct) > 0:
 		_create_param_pill(params_flow, "🛡️", "Reducción: %s%%" % _format_number_or_float(red_pct), Color(0.2, 0.85, 1.0))
 
-	var dur_ms = float(data.get("duration", 0.0))
+	var dur_ms = _safe_float(data.get("duration", 0.0))
 	if dur_ms > 0 and category != "movement":
 		_create_param_pill(params_flow, "⏱️", "Duración: %s" % _format_ms_to_sec(dur_ms), Color(0.6, 0.8, 1.0))
 
 	var steal_amt = data.get("stealAmount")
-	if steal_amt != null and float(steal_amt) > 0:
+	if steal_amt != null and _safe_float(steal_amt) > 0:
 		_create_param_pill(params_flow, "💠", "Drenaje/Robo: %s" % _format_number_or_float(steal_amt), Color(0.3, 0.95, 0.8))
 
 	var pillars = data.get("pillarCount")
-	if pillars != null and float(pillars) > 0:
+	if pillars != null and _safe_float(pillars) > 0:
 		_create_param_pill(params_flow, "🏛️", "Pilares: %s" % _format_number_or_float(pillars), Color(0.85, 0.7, 1.0))
 
 	var clones = data.get("cloneCount")
-	if clones != null and float(clones) > 0:
+	if clones != null and _safe_float(clones) > 0:
 		_create_param_pill(params_flow, "👥", "Clones: %s" % _format_number_or_float(clones), Color(0.7, 0.85, 1.0))
 
 	# --- Fases de Movimiento ---
 	if category == "movement":
 		var m_spd = data.get("speed")
-		if m_spd != null and float(m_spd) > 0:
+		if m_spd != null and _safe_float(m_spd) > 0:
 			_create_param_pill(params_flow, "🏃", "Vel. Fase: %s px/s" % _format_number_or_float(m_spd), Color(0.35, 0.95, 0.5))
 
 		var id_dist = data.get("idealDist", data.get("stopDist"))
-		if id_dist != null and float(id_dist) > 0:
+		if id_dist != null and _safe_float(id_dist) > 0:
 			_create_param_pill(params_flow, "📏", "Distancia: %s px" % _format_number_or_float(id_dist), Color(0.6, 0.85, 1.0))
 
 		var o_rad = data.get("orbitRadius")
-		if o_rad != null and float(o_rad) > 0:
+		if o_rad != null and _safe_float(o_rad) > 0:
 			_create_param_pill(params_flow, "🔄", "Radio Órbita: %s px" % _format_number_or_float(o_rad), Color(0.4, 0.9, 0.8))
 
 	mechanics_cards_container.add_child(card)

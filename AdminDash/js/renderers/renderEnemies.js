@@ -713,9 +713,45 @@ const fieldLabelsMap = {
                                             rootDuration: "Duración del Enraizamiento (ms)",
                                             trapDamage: "Daño al Atrapar (pts)",
                                             rootDps: "Daño por Tick Enraizado (pts/s, 0 = sin daño)",
-                                            rootTickInterval: "Intervalo de Tick del Root (ms)"
+                                            rootTickInterval: "Intervalo de Tick del Root (ms)",
+                                             anchorMode: "Centro del Ancla",
+                                             randomAnchorRadius: "Radio de Dispersión del Ancla Aleatoria (px, desde el Tanque)",
+                                             zoneRadius: "Radio del Ancla (px)",
+                                             tankDamageMode: "Modo de Daño al Tanque",
+                                             tankDamageValue: (m.tankDamageMode === 'flat') ? "Daño al Tanque (pts)" : "Daño al Tanque (% de Vida Máxima)",
+                                             vulnerabilityDuration: "Duración de Vulnerabilidad del Boss (ms, 0 = sin vulnerabilidad)",
+                                             vulnerabilityMultiplier: "Daño Extra Recibido por el Boss durante la Vulnerabilidad (%)",
+                                             failDamagePercent: "Castigo por Fallo (% de Vida Máxima del Tanque)",
+                                             requireAlone: "El Tanque Debe Estar Solo",
+                                             requireParty: "Solo Activar con Grupo (2+ integrantes)",
+                                             castInterruptible: "Se Interrumpe con CC"
                                          };
-                                     if (f === 'activationMode') {
+                                     if (f === 'anchorMode') {
+                                          const val = m.anchorMode || 'boss';
+                                          return `<div class="field"><label>Centro del Ancla</label><select style="background:#0f172a; border:none; color:white; border-radius:4px; padding:4px;" onchange="config.enemyModels['${selectedEnemyId}'].mechanics[${idx}].anchorMode = this.value; const _mt = config.enemyModels['${selectedEnemyId}'].mechanics[${idx}]; if (this.value === 'random' && (_mt.randomAnchorRadius === undefined || _mt.randomAnchorRadius === null)) _mt.randomAnchorRadius = 300; renderEnemyDetail();">
+                                              <option value="boss" ${val === 'boss' ? 'selected' : ''}>👾 Bajo el Coloso (posición del boss)</option>
+                                              <option value="tank" ${val === 'tank' ? 'selected' : ''}>🛡️ Bajo el Tanque (posición al iniciar)</option>
+                                              <option value="random" ${val === 'random' ? 'selected' : ''}>🎲 Posición Aleatoria (cerca del Coloso)</option>
+                                          </select></div>`;
+                                      }
+                                      if (f === 'randomAnchorRadius') {
+                                          if (m.anchorMode !== 'random') return '';
+                                          const v = m.randomAnchorRadius !== undefined ? Number(m.randomAnchorRadius) : 300;
+                                          m.randomAnchorRadius = v;
+                                          return `<div class="field"><label>Radio de Dispersión del Ancla Aleatoria (px, desde el Tanque)</label><input type="number" value="${v}" onchange="config.enemyModels['${selectedEnemyId}'].mechanics[${idx}].randomAnchorRadius = parseFloat(this.value) || 300; renderEnemyDetail();"></div>`;
+                                      }
+                                      if (f === 'tankDamageMode') {
+                                          const val = m.tankDamageMode || 'percent';
+                                          return `<div class="field"><label>Modo de Daño al Tanque</label><select style="background:#0f172a; border:none; color:white; border-radius:4px; padding:4px;" onchange="const mt = config.enemyModels['${selectedEnemyId}'].mechanics[${idx}]; mt.tankDamageMode = this.value; mt.tankDamageValue = (this.value === 'flat' ? 600 : 60); renderEnemyDetail();">
+                                              <option value="percent" ${val === 'percent' ? 'selected' : ''}>% de Vida Máxima</option>
+                                              <option value="flat" ${val === 'flat' ? 'selected' : ''}>Puntos Fijos</option>
+                                          </select></div>`;
+                                      }
+                                      if (f === 'requireAlone' || f === 'requireParty' || f === 'castInterruptible') {
+                                          const checked = m[f] !== false;
+                                          return `<div class="field" style="display:flex; align-items:center; gap:10px; border:none; background:rgba(239,68,68,0.08); padding:10px; border-radius:8px;"><input type="checkbox" ${checked ? 'checked' : ''} style="width:22px; height:22px; cursor:pointer; margin:0;" onchange="config.enemyModels['${selectedEnemyId}'].mechanics[${idx}].${f} = this.checked; renderEnemyDetail();"><label style="margin:0; cursor:pointer; font-weight:bold; color:#ef4444;">${fieldLabelsMap[f] || f}</label></div>`;
+                                      }
+                                      if (f === 'activationMode') {
                                          const mode = m.activationMode || 'time';
                                          // Normalizar defaults al seleccionar modo para mantener estética y no romper HP fix
                                          if (m.activationMode === undefined) m.activationMode = 'time';

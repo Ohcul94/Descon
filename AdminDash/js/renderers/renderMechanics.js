@@ -131,7 +131,19 @@ function renderMechanicsLib() {
         "rootDuration": "Duración del Enraizamiento (ms)",
         "trapDamage": "Daño al Atrapar (pts)",
         "rootDps": "Daño por Tick mientras está Enraizado (pts/s, 0 = sin daño)",
-        "rootTickInterval": "Intervalo de Tick del Root (ms)"
+        "rootTickInterval": "Intervalo de Tick del Root (ms)",
+        // v903.0: El Juicio del Coloso
+        "anchorMode": "Centro del Ancla (boss/tanque/random)",
+        "randomAnchorRadius": "Radio de Dispersión del Ancla Aleatoria (px)",
+        "zoneRadius": "Radio del Ancla (px)",
+        "tankDamageMode": "Modo de Daño al Tanque (percent/flat)",
+        "tankDamageValue": "Daño al Tanque (% de Vida Máxima o pts)",
+        "vulnerabilityDuration": "Duración de Vulnerabilidad del Boss (ms)",
+        "vulnerabilityMultiplier": "Daño Extra Recibido por el Boss durante la Vulnerabilidad (%)",
+        "failDamagePercent": "Castigo por Fallo (% de Vida Máxima del Tanque)",
+        "requireAlone": "El Tanque Debe Estar Solo",
+        "requireParty": "Solo Activar con Grupo (2+ integrantes)",
+        "castInterruptible": "Se Interrumpe con CC"
     };
 
     if (currentMechTab === 'attack') {

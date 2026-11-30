@@ -33,7 +33,7 @@ const { applyDebuff } = require('../utils/debuffUtils');
  * Retorna { finalDamage } tras procesar curaciones o mecánicas.
  */
 function applyAmmoImpactMechanicsToEnemy(enemy, ammoConfig, p, io, initialDamage, state) {
-    if (!enemy || !ammoConfig) return { finalDamage: initialDamage };
+    if (!enemy || !ammoConfig || initialDamage <= 0) return { finalDamage: initialDamage };
     const mechanics = Array.isArray(ammoConfig.mechanics) ? [...ammoConfig.mechanics] : [];
     
     // Retrocompatibilidad para municiones con campos planos
@@ -1167,7 +1167,9 @@ socket.on('playerFire', (fireData) => {
                 }
             });
         }
-        const activeAmmo = p.selectedAmmo || 'laser';
+        const activeAmmo = (data.bulletType && state.SERVER_CONFIG.shopItems?.ammo?.[data.bulletType])
+            ? data.bulletType
+            : (p.selectedAmmo || 'laser');
         let ammoTalentBonus = 0;
         if (p._talentBonuses) {
             ammoTalentBonus = Number(p._talentBonuses[`ammo:${activeAmmo}:damage`]) || Number(p._talentBonuses[`ammo:${activeAmmo}:dmg_pct`]) || 0;
@@ -1187,10 +1189,25 @@ socket.on('playerFire', (fireData) => {
             finalDamage = maxAllowed;
         }
 
+        if (finalDamage <= 0) {
+            enemy.lastHit = Date.now();
+            enemy.lastHitter = socket.id;
+            recordPlayerCombat(p, state);
+            socket.emit('enemyDamaged', { id: enemyId, hp: Math.max(0, enemy.hp), shield: enemy.shield, bulletId });
+            return;
+        }
+
         const activeTier = 0;
-        const ammoList = state.SERVER_CONFIG.shopItems?.ammo?.[activeAmmo] || [];
+        const ammoList = state.SERVER_CONFIG.shopItems?.ammo?.[activeAmmo] || state.SERVER_CONFIG.shopItems?.ammo?.[p.selectedAmmo || 'laser'] || [];
         const ammoConfig = ammoList[0] || {};
 
+
+        // v903.0: El Juicio del Coloso - ventana de vulnerabilidad del jefe.
+        // Se aplica DESPUÉS de la validación anti-cheat porque el bonus lo otorga el servidor.
+        if (enemy.vulnerabilityUntil && Date.now() < Number(enemy.vulnerabilityUntil)) {
+            const vulnMult = Math.max(1, Number(enemy.vulnerabilityMult) || 1);
+            if (vulnMult > 1) finalDamage = Math.round(finalDamage * vulnMult);
+        }
 
         if (isReflect) {
             // Daño directo de reflejo (no activa efectos de munición equipada como curación/sifón)
@@ -1810,8 +1827,8 @@ socket.on('playerFire', (fireData) => {
                 }
 
                 // Determinar multiplicador de munición seleccionada por el atacante
-                const attackerAmmoType = attacker.selectedAmmo || 'laser';
-                const mults = state.SERVER_CONFIG.ammoMultipliers[attackerAmmoType] || [1];
+                const attackerAmmoType = data.bulletType || attacker.selectedAmmo || 'laser';
+                const mults = state.SERVER_CONFIG.ammoMultipliers[attackerAmmoType] || state.SERVER_CONFIG.ammoMultipliers[attacker.selectedAmmo || 'laser'] || [1];
                 let maxMultiplier = (mults && mults[0] !== undefined) ? mults[0] : 1;
                 
                 // Modificador de daño desde escudos y motores (dmgMod)
@@ -1854,7 +1871,7 @@ socket.on('playerFire', (fireData) => {
                 }
                 
                 const attackerAmmoTier = 0;
-                const attackerAmmoList = state.SERVER_CONFIG.shopItems?.ammo?.[attackerAmmoType] || [];
+                const attackerAmmoList = state.SERVER_CONFIG.shopItems?.ammo?.[attackerAmmoType] || state.SERVER_CONFIG.shopItems?.ammo?.[attacker.selectedAmmo || 'laser'] || [];
                 const attackerAmmoConfig = attackerAmmoList[0] || {};
 
                 if (isReflect) {

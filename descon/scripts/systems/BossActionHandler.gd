@@ -23,6 +23,7 @@ const METEOR_SMOKE_TEX = preload("res://VFX/textures/T_VFX_smoke_1.PNG")
 const FOLLOW_ORB_3D_SCRIPT = preload("res://scripts/entities/projectiles/FollowOrb3D.gd")
 const WHIP_SUMMON_VISUAL_SCRIPT = preload("res://scripts/systems/WhipSummonVisual.gd")
 const ENRAIZADA_VISUAL_SCRIPT = preload("res://scripts/systems/EnraizadaVisual.gd")
+const TANK_JUDGMENT_VISUAL_SCRIPT = preload("res://scripts/systems/TankJudgmentVisual.gd")
 
 # --- Flyweight Static Cache para Meteoritos (Zero Allocation / Zero Shader Hitch) ---
 static var _m_rock_mat: StandardMaterial3D = null
@@ -896,6 +897,7 @@ func _spawn_ascension_warn_3d(vp, tx: float, ty: float, radius: float, warn_s: f
 	root.name = "AscWarn3D_" + str(tx) + "_" + str(ty)
 	var r3d = radius * s_factor
 	root.position = Vector3(tx * s_factor, 0.02, ty * s_factor * correction_z)
+	root.scale = Vector3(1.0, 1.0, correction_z)
 	vp.add_child(root)
 
 	var ring = MeshInstance3D.new()
@@ -911,7 +913,7 @@ func _spawn_ascension_warn_3d(vp, tx: float, ty: float, radius: float, warn_s: f
 	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ring.material_override = ring_mat
-	ring.rotation.x = PI / 2
+	ring.position.y = 0.02
 	root.add_child(ring)
 
 	var fill = MeshInstance3D.new()
@@ -940,11 +942,11 @@ func _spawn_ascension_warn_3d(vp, tx: float, ty: float, radius: float, warn_s: f
 		fill.mesh = _disc
 		ring_mat.no_depth_test = true
 		ring_mat.render_priority = 2
-		ring.position.y = 0.05
+		ring.position.y = 0.06
 
 	var pulse = root.create_tween().set_loops()
-	pulse.tween_property(ring, "scale", Vector3(1.12, 1.12, 1.12), warn_s * 0.45).set_trans(Tween.TRANS_SINE)
-	pulse.tween_property(ring, "scale", Vector3.ONE, warn_s * 0.45).set_trans(Tween.TRANS_SINE)
+	pulse.tween_property(ring, "scale", Vector3(1.12, 1.12, 1.0), warn_s * 0.45).set_trans(Tween.TRANS_SINE)
+	pulse.tween_property(ring, "scale", Vector3(1.0, 1.0, 1.0), warn_s * 0.45).set_trans(Tween.TRANS_SINE)
 	var tw = root.create_tween()
 	tw.tween_interval(warn_s + 0.1)
 	tw.tween_callback(root.queue_free)
@@ -990,11 +992,11 @@ func _spawn_ascension_impact_3d(vp, tx: float, ty: float, radius: float, s_facto
 	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ring.material_override = ring_mat
-	ring.rotation.x = PI / 2
 	ring.position = pos_3d
+	ring.scale = Vector3(1.0, 1.0, correction_z)
 	vp.add_child(ring)
 	var ring_tw = ring.create_tween()
-	ring_tw.tween_property(ring, "scale", Vector3(2.2, 2.2, 2.2), 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	ring_tw.tween_property(ring, "scale", Vector3(2.2, 2.2, 2.2 * correction_z), 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	ring_tw.parallel().tween_property(ring_mat, "albedo_color:a", 0.0, 0.5)
 	ring_tw.tween_callback(ring.queue_free)
 
@@ -1450,6 +1452,75 @@ func handle_enraizada_action(data: Dictionary) -> void:
 			return
 		if vfx.has_method("trigger_burst"):
 			vfx.trigger_burst(data)
+		return
+
+# ==============================================================================
+# 9. EL JUICIO DEL COLOSO (Ancla de energía que convoca al tanque)
+# ==============================================================================
+func handle_tank_judgment_action(data: Dictionary) -> void:
+	if not is_instance_valid(em): return
+	var action = str(data.get("action", ""))
+	var enemy_id = str(data.get("id", ""))
+	var key = "tank_judgment_" + enemy_id
+
+	if action == "tank_judgment_start":
+		# Recasteo: destruir ancla previa antes de crear la nueva.
+		if em.active_areas.has(key) and is_instance_valid(em.active_areas[key]):
+			em.active_areas[key].queue_free()
+			em.active_areas.erase(key)
+		var map_node = get_tree().get_first_node_in_group("map")
+		if not is_instance_valid(map_node): return
+		var vfx = TANK_JUDGMENT_VISUAL_SCRIPT.new()
+		vfx.name = "TankJudgment_" + enemy_id
+		vfx.z_index = 14
+		vfx.set_as_top_level(true)
+		if is_instance_valid(em.world) and is_instance_valid(em.world.entities_node):
+			em.world.entities_node.add_child(vfx)
+		else:
+			em.add_child(vfx)
+		if vfx.has_method("setup"):
+			vfx.setup(data, map_node)
+		em.active_areas[key] = vfx
+		if vfx.has_signal("tree_exiting"):
+			vfx.tree_exiting.connect(func():
+				if em.active_areas.get(key) == vfx:
+					em.active_areas.erase(key)
+			)
+		return
+
+	if action == "tank_judgment_success" or action == "tank_judgment_fail":
+		var vfx: Node = null
+		if em.active_areas.has(key) and is_instance_valid(em.active_areas[key]):
+			vfx = em.active_areas[key]
+		# Resiliencia: resultado sin start (ej. entró tarde a la zona) -> solo crear
+		# el VFX si es un fallo con impacto; en éxito no hay ancla previa que mostrar.
+		if vfx == null:
+			if action == "tank_judgment_fail":
+				var map_node = get_tree().get_first_node_in_group("map")
+				if not is_instance_valid(map_node): return
+				var vfx2 = TANK_JUDGMENT_VISUAL_SCRIPT.new()
+				vfx2.name = "TankJudgment_" + enemy_id
+				vfx2.z_index = 14
+				vfx2.set_as_top_level(true)
+				if is_instance_valid(em.world) and is_instance_valid(em.world.entities_node):
+					em.world.entities_node.add_child(vfx2)
+				else:
+					em.add_child(vfx2)
+				if vfx2.has_method("setup"):
+					vfx2.setup(data, map_node)
+				em.active_areas[key] = vfx2
+				if vfx2.has_method("trigger_result"):
+					vfx2.trigger_result(data)
+			return
+		if vfx.has_method("trigger_result"):
+			vfx.trigger_result(data)
+		return
+
+	if action == "tank_judgment_cancel":
+		if em.active_areas.has(key) and is_instance_valid(em.active_areas[key]):
+			var vfx3 = em.active_areas[key]
+			if vfx3.has_method("cancel"):
+				vfx3.cancel()
 		return
 
 func _spawn_persistent_meteor_zone(data: Dictionary) -> void:

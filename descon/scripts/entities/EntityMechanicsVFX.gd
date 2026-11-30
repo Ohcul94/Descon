@@ -587,8 +587,8 @@ func handle_enemy_action(data: Dictionary) -> void:
 					var angle_val = start_pos.angle_to_point(target_pos)
 					
 					var proj_data = {
-						"bulletType": "electron",
-						"type": "electron",
+						"bulletType": "bomb",
+						"type": "bomb",
 						"x": s_x,
 						"y": s_y,
 						"range": dist,
@@ -599,7 +599,8 @@ func handle_enemy_action(data: Dictionary) -> void:
 						"lifetimeMs": float(data.get("travelTimeMs", 1000.0)),
 						"radius": float(data.get("radius", 150.0)),
 						"explosionRadius": float(data.get("radius", 150.0)),
-						"damage": float(data.get("damage", 10.0))
+						"damage": float(data.get("damage", 10.0)),
+						"owner_type": "enemy"
 					}
 					cs._spawn_projectile(proj_data, "enemy")
 		"bomb_explode":

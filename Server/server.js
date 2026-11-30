@@ -43,6 +43,7 @@ const syncPlayerItems = (userOrPlayer, serverConfig) => {
         ...(serverConfig.shopItems?.engines || []),
         ...(serverConfig.shopItems?.extra || []),
         ...(serverConfig.shopItems?.extras || []),
+        ...(serverConfig.shopItems?.spheres || []),
         ...(serverConfig.shopItems?.resources || [])
     ];
 

@@ -9,7 +9,7 @@ const { checkAndProcessDeathDrop } = require('./deathDropHelper');
 const combatTracker = require('./combatTracker');
 const altarDefenseManager = require('./altarDefenseManager');
 const { updatePartyCombatLoop, recordPlayerCombat } = require('../utils/partyUtils');
-const { applyHealTalentBonus } = require('./statCalculator');
+const { calculateFinalStats, applyHealTalentBonus } = require('./statCalculator');
 
 const { normalizeZone } = require('../utils/zoneUtils');
 const { getCleanPlayerData } = require('../utils/entitySanitizer');
@@ -809,6 +809,26 @@ function startGameLoop(io, state, aiManager) {
                 });
                 io.to(p.socketId).emit('gameNotification', { msg: "🟦 Has recuperado tu forma.", type: "info" });
                 changed = true;
+            }
+
+            // Expiración autoritativa del Buff de Velocidad de Munición Electrón
+            if (p.electronSpeedBuffActive) {
+                if (!p.electronSpeedBuffEndTime || now >= p.electronSpeedBuffEndTime) {
+                    p.electronSpeedBuffActive = false;
+                    p.electronSpeedBuffStacks = 0;
+                    p.electronSpeedBuffEndTime = 0;
+                    calculateFinalStats(p, state.SERVER_CONFIG);
+                    io.to(`zone_${p.zone}`).emit('playerStatSync', {
+                        id: p.socketId,
+                        speed: p.speed,
+                        electronSpeedBuff: {
+                            duration: 0,
+                            pct: 0,
+                            stacks: 0
+                        }
+                    });
+                    changed = true;
+                }
             }
 
             // v2.5: Delta Compression — Solo emitir statusEffectsSync si algún estado cambió

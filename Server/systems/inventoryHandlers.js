@@ -377,6 +377,10 @@ function registerInventoryHandlers(socket, io, state) {
                 return socket.emit('authError', 'ITEM NO ENCONTRADO');
             }
 
+            if (itemConfig.inShop === false && !isAdmin) {
+                return socket.emit('authError', 'ITEM NO DISPONIBLE EN TIENDA');
+            }
+
             if (isShip) {
                 const targetShipId = parseInt(itemId);
                 if (user.gameData.ownedShips.includes(targetShipId)) {
@@ -447,6 +451,7 @@ function registerInventoryHandlers(socket, io, state) {
                 let type = (itemConfig.type || "utility").toLowerCase();
                 const id = itemConfig.id.toLowerCase();
                 if (id.startsWith('las') || id.startsWith('w')) type = "weapon";
+                else if (id.startsWith('esfera_') || id.startsWith('sphere_') || category === 'spheres') type = "consumible";
                 else if (id.startsWith('sh') || id.startsWith('s')) type = "shield";
                 else if (id.startsWith('en') || id.startsWith('e')) type = "engine";
 
@@ -466,7 +471,9 @@ function registerInventoryHandlers(socket, io, state) {
                     instanceId: Date.now() + Math.random().toString(36).substr(2, 5),
                     rarity: itemConfig.rarity || 0,
                     color: itemConfig.color || "#ffffff",
-                    icon: itemConfig.icon || ""
+                    icon: itemConfig.icon || "",
+                    sphereColor: itemConfig.sphereColor || "",
+                    soulbound: itemConfig.soulbound === true
                 };
 
                 const remaining = addItemToInventory(user, newItem, state.SERVER_CONFIG, 1);

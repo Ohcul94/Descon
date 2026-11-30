@@ -583,7 +583,7 @@ func _process(_delta):
 				var curr_d = global_position.distance_to(_start_pos)
 				var prog = clamp(curr_d / max(max_range * 0.8, 1.0), 0.0, 1.0)
 				world_root_3d.position.y = lerp(base_h, 0.1, prog)
-		elif type != "electron":
+		elif type != "electron" and type != "bomb":
 			world_root_3d.position.y = _aim_height()
 
 		var dir_2d = Vector2.RIGHT.rotated(rotation)
@@ -627,7 +627,7 @@ func _process(_delta):
 				var forward = -world_root_3d.global_transform.basis.z.normalized()
 				_laser_hit_3d.global_position = world_root_3d.global_position + forward * beam_len_3d
 				_laser_hit_3d.global_position.y = world_root_3d.position.y + 0.1
-		elif type != "electron":
+		elif type != "electron" and type != "bomb":
 			world_root_3d.rotation.y = target_yaw_3d
 
 		if type == "hook" and is_instance_valid(_hook_chain_3d) and is_instance_valid(_owner_node):
@@ -1198,7 +1198,7 @@ func _setup_visual_sprite():
 			sprite = null
 			return
 
-	if type == "electron":
+	if type == "electron" or type == "bomb":
 		var map_node = get_tree().get_first_node_in_group("map")
 		if is_instance_valid(map_node) and map_node.get("sub_viewport") != null:
 			var target_vp = map_node.sub_viewport
@@ -1473,7 +1473,7 @@ func _setup_visual_sprite():
 			path = "res://assets/Municiones/Siphon/Siphon1/Siphon1.png"
 			modulate = Color(0.3, 1.0, 0.4)
 		"emp": path = "res://assets/Municiones/Iconos/emp/Emp.png"
-		"electron": path = "res://assets/Municiones/Iconos/electron/Electron.png"
+		"electron", "bomb": path = "res://assets/Municiones/Iconos/electron/Electron.png"
 		"melee": path = "res://assets/Municiones/Iconos/melee/Melee.png"
 		"heal": path = "res://assets/Municiones/Iconos/heal/Heal.png"
 		"mega_laser":
@@ -1703,7 +1703,7 @@ func _draw():
 			draw_circle(Vector2.ZERO, base_r, Color(0.6, 0.05, 0.65, 0.4))
 			draw_circle(Vector2.ZERO, 9.0, Color(0.12, 0.0, 0.18, 0.9))
 			draw_circle(Vector2.ZERO, 4.0, Color(0.9, 0.1, 0.1, 0.8))
-		"electron":
+		"electron", "bomb":
 			if is_instance_valid(world_root_3d):
 				return
 			var total_flight_time = max_range / max(1.0, speed)
@@ -1987,7 +1987,7 @@ func _physics_process(delta):
 					break
 		
 	# Detonar si el proyectil impacta contra una elevación del terreno (montaña)
-	if type != "electron" and not _has_hit:
+	if type != "electron" and type != "bomb" and not _has_hit:
 		var terrain_map = get_tree().get_first_node_in_group("map")
 		if is_instance_valid(terrain_map) and terrain_map.has_method("get_terrain_height_at_pos"):
 			var h_proj = terrain_map.get_terrain_height_at_pos(global_position)
@@ -2003,7 +2003,7 @@ func _physics_process(delta):
 				_has_hit = true
 				_explode()
 	
-	if type == "electron":
+	if type == "electron" or type == "bomb":
 		queue_redraw()
 		if is_instance_valid(world_root_3d):
 			var map_n = get_tree().get_first_node_in_group("map")
@@ -2054,7 +2054,7 @@ func _physics_process(delta):
 			if type == "mine":
 				global_position = _start_pos + (_start_pos.direction_to(global_position) * max_range)
 				velocity = Vector2.ZERO
-			elif type == "electron":
+			elif type == "electron" or type == "bomb":
 				global_position = _start_pos + (_start_pos.direction_to(global_position) * max_range)
 				_explode()
 			else:
@@ -2078,7 +2078,7 @@ func _get_visual_position_of(entity: Node) -> Vector2:
 
 func _on_body_entered(body):
 	if _has_hit: return
-	if type == "electron": return
+	if type == "electron" or type == "bomb": return
 	
 	if body.has_method("take_damage"):
 		if body.get("is_dead") == true or body.get("is_in_strange_dimension") == true or body.get("in_strange_dimension") == true: return
@@ -2142,20 +2142,18 @@ func _on_body_entered(body):
 				body.take_damage(dmg_to_deal, global_position, owner_id)
 		
 		if NetworkManager:
-			if is_enemy_on_enemy:
-				NetworkManager.send_event("enemyHit", {"enemyId": body.entity_id, "damage": 0})
-			elif owner_type == "player" and body.is_in_group("enemies"):
+			if owner_type == "player" and body.is_in_group("enemies"):
 				if type == "fear":
 					NetworkManager.send_event("fearSphereHit", {"enemyId": body.entity_id, "damage": damage, "duration": float(get_meta("duration")) if has_meta("duration") else 3000.0})
 				elif type == "hook":
 					NetworkManager.send_event("enemyHit", {"enemyId": body.entity_id, "damage": damage, "bulletType": "hook"})
 				else:
-					NetworkManager.send_event("enemyHit", {"enemyId": body.entity_id, "damage": damage})
+					NetworkManager.send_event("enemyHit", {"enemyId": body.entity_id, "damage": damage, "bulletType": type})
 			elif owner_type == "player" and is_pvp_target:
 				if type == "fear":
 					NetworkManager.send_event("fearSphereHit", {"victimId": body.entity_id, "damage": damage, "duration": float(get_meta("duration")) if has_meta("duration") else 3000.0})
 				else:
-					NetworkManager.send_event("playerHitByPlayer", {"victimId": body.entity_id, "damage": damage})
+					NetworkManager.send_event("playerHitByPlayer", {"victimId": body.entity_id, "damage": damage, "bulletType": type})
 			elif owner_type == "enemy" and body.is_in_group("player"):
 				NetworkManager.send_event("playerHitByEnemy", {
 					"damage": damage,
@@ -2203,7 +2201,7 @@ func _explode():
 	if _is_exploding: return
 	_is_exploding = true
 	
-	if type == "electron":
+	if type == "electron" or type == "bomb":
 		_has_hit = true
 		var radius = _bomb_radius if _bomb_radius > 1.0 else (float(get_meta("explosionRadius", 120.0)) if has_meta("explosionRadius") else 120.0)
 		
@@ -2269,15 +2267,13 @@ func _explode():
 		for t in targets_hit:
 			var ent = t["ent"]
 			var eoe = t["eoe"]
-			if not eoe:
+			if not eoe and owner_type == "player":
 				ent.take_damage(damage, global_position, owner_id)
-			if NetworkManager:
-				if eoe:
-					NetworkManager.send_event("enemyHit", {"enemyId": ent.entity_id, "damage": 0})
-				elif owner_type == "player" and ent.is_in_group("enemies"):
-					NetworkManager.send_event("enemyHit", {"enemyId": ent.entity_id, "damage": damage})
-				elif owner_type == "player" and (ent.is_in_group("remote_players") or ent.is_in_group("player")):
-					NetworkManager.send_event("playerHitByPlayer", {"victimId": ent.entity_id, "damage": damage})
+			if NetworkManager and owner_type == "player":
+				if ent.is_in_group("enemies"):
+					NetworkManager.send_event("enemyHit", {"enemyId": ent.entity_id, "damage": damage, "bulletType": type})
+				elif ent.is_in_group("remote_players") or ent.is_in_group("player"):
+					NetworkManager.send_event("playerHitByPlayer", {"victimId": ent.entity_id, "damage": damage, "bulletType": type})
 
 		# Clean up ground marker
 		if is_instance_valid(_bomb_ground_marker):

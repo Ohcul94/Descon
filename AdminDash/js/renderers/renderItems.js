@@ -711,10 +711,11 @@ function renderSpheres() {
                 ${renderSphereStatsBox(i)}
             </div>
 
-            <div class="price-group" style="display:flex; gap:15px; margin-top:1rem; border-top:1px solid #333; padding-top:1rem;">
+            <div class="price-group" style="display:flex; gap:15px; margin-top:1rem; border-top:1px solid #333; padding-top:1rem; align-items:flex-end;">
                 <div class="field" style="flex:1;"><label>Precio Hubs (qty)</label><input type="number" value="${s.prices ? s.prices.hubs : 0}" onchange="if(!config.shopItems.spheres[${i}].prices) config.shopItems.spheres[${i}].prices = {hubs:0,ohcu:0}; config.shopItems.spheres[${i}].prices.hubs = parseInt(this.value)"></div>
                 <div class="field" style="flex:1;"><label>Precio Ohcu (qty)</label><input type="number" value="${s.prices ? s.prices.ohcu : 0}" onchange="if(!config.shopItems.spheres[${i}].prices) config.shopItems.spheres[${i}].prices = {hubs:0,ohcu:0}; config.shopItems.spheres[${i}].prices.ohcu = parseInt(this.value)"></div>
-                <div class="field" style="flex:1;"><label>No Comerciable</label><input type="checkbox" ${s.soulbound ? 'checked' : ''} onchange="config.shopItems.spheres[${i}].soulbound = this.checked"></div>
+                <div class="field" style="flex:1;"><label title="Vender en la Tienda NPC">Comerciable en Tienda</label><input type="checkbox" ${s.inShop !== false ? 'checked' : ''} onchange="config.shopItems.spheres[${i}].inShop = this.checked"></div>
+                <div class="field" style="flex:1;"><label title="Permitir intercambio y venta entre jugadores (Soulbound)">Comerciable en Trade</label><input type="checkbox" ${!s.soulbound ? 'checked' : ''} onchange="config.shopItems.spheres[${i}].soulbound = !this.checked"></div>
             </div>
 
             ${requirementsSectionHtml('req_sphere_' + i, `config.shopItems.spheres[${i}]`)}

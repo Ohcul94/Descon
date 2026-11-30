@@ -119,8 +119,8 @@ var _classic_cam_smoothed_y: float = -999.0
 
 # Free Camera (orbit/free mode) — toggle con tecla O
 var free_cam_active: bool = false
-var free_cam_h: float = 180.0  # ángulo horizontal en grados (180 = detrás de la nave)
-var free_cam_v: float = 40.0   # ángulo vertical (10-85°, 0 = horizontal, 90 = top-down)
+var free_cam_h: float = 0.0    # ángulo horizontal en grados (0 = vista por defecto idéntica a cámara fija)
+var free_cam_v: float = 25.0   # ángulo vertical (25° = inclinación de la cámara fija original)
 var free_cam_zoom: float = 17.5
 var free_cam_center: Vector3 = Vector3.ZERO
 var free_orbit_mode: bool = true  # true=orbita jugador, false=libre (WASD)

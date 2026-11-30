@@ -1045,16 +1045,16 @@ function updateMechanicType(enemyId, idx, newType) {
             else if (f === 'damage') mech[f] = newType === 'spin_ring' ? 100 : (newType === 'circle_cast' ? 500 : 15);
             else if (f === 'intervalMs') mech[f] = 1000;
             else if (f === 'duration') mech[f] = 5000;
-            else if (f === 'cooldown') mech[f] = newType === 'summoning' ? 30000 : (newType === 'spin_ring' ? 4000 : (newType === 'circle_cast' ? 5000 : 10000));
+            else if (f === 'cooldown') mech[f] = newType === 'tank_judgment' ? 30000 : (newType === 'summoning' ? 30000 : (newType === 'spin_ring' ? 4000 : (newType === 'circle_cast' ? 5000 : 10000)));
             else if (f === 'bulletDamage') mech[f] = newType === 'ascension' ? 150 : 10;
             else if (f === 'bulletSpeed') mech[f] = 800;
-            else if (f === 'fireRange') mech[f] = newType === 'circle_cast' ? 300 : 600;
+            else if (f === 'fireRange') mech[f] = newType === 'tank_judgment' ? 900 : (newType === 'circle_cast' ? 300 : 600);
             else if (f === 'fireRate') mech[f] = 1000;
             else if (f === 'burstShots') mech[f] = 1;
             else if (f === 'aimDelayMs') mech[f] = 1000;
             else if (f === 'coneFollow') mech[f] = false;
             else if (f === 'lockTimeMs') mech[f] = newType === 'circle_cast' ? 800 : 0;
-            else if (f === 'castTimeMs') mech[f] = newType === 'fireball' ? 1200 : 0;
+            else if (f === 'castTimeMs') mech[f] = newType === 'tank_judgment' ? 5000 : (newType === 'fireball' ? 1200 : 0);
             else if (f === 'castInterruptible') mech[f] = true;
             else if (f === 'areaRadius') mech[f] = 350;
             else if (f === 'areaMode') mech[f] = 'enemy';
@@ -1076,7 +1076,7 @@ function updateMechanicType(enemyId, idx, newType) {
             else if (f === 'slowPercentage') mech[f] = 40;
             else if (f === 'slowDuration') mech[f] = 2000;
             else if (f === 'activationMode') mech[f] = 'time';
-            else if (f === 'activationHPs') mech[f] = [50];
+            else if (f === 'activationHPs') mech[f] = newType === 'tank_judgment' ? [90, 60, 30] : [50];
             else if (f === 'activationIntervalMs') mech[f] = 0;
             else if (f === 'summonCount') mech[f] = 3;
             else if (f === 'spawnRadius') mech[f] = 150;
@@ -1135,6 +1135,17 @@ function updateMechanicType(enemyId, idx, newType) {
              else if (f === 'trapDamage') mech[f] = 40;
              else if (f === 'rootDps') mech[f] = 0;
              else if (f === 'rootTickInterval') mech[f] = 1000;
+             // v903.0: El Juicio del Coloso
+             else if (f === 'anchorMode') mech[f] = 'boss';
+             else if (f === 'randomAnchorRadius') mech[f] = 300;
+             else if (f === 'zoneRadius') mech[f] = 240;
+             else if (f === 'tankDamageMode') mech[f] = 'percent';
+             else if (f === 'tankDamageValue') mech[f] = 60;
+             else if (f === 'vulnerabilityDuration') mech[f] = 8000;
+             else if (f === 'vulnerabilityMultiplier') mech[f] = 15;
+             else if (f === 'failDamagePercent') mech[f] = 100;
+             else if (f === 'requireAlone') mech[f] = true;
+             else if (f === 'requireParty') mech[f] = true;
              else mech[f] = 0;
         }
     });

@@ -5,12 +5,12 @@
 [ext_resource type="Texture2D" uid="uid://mxkpn5b3g87q" path="res://assets/Mapas/Mapa2/Terreno/rock023_nrm_rgh.png" id="3_6obae"]
 [ext_resource type="Texture2D" uid="uid://c31jn5f0q7vcs" path="res://assets/Mapas/Mapa4/Terreno/Placa Metalica Poly/Normal + Albedo/packed_albedo_height.png" id="4_pw4vt"]
 [ext_resource type="Texture2D" uid="uid://du61rj6l4sksb" path="res://assets/Mapas/Mapa4/Terreno/Placa Metalica Poly/Normal + Albedo/packed_normal_roughness.png" id="5_8biib"]
-[ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Water_Laguna.tscn" id="6_laguna"]
-[ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Waterfall.tscn" id="7_fall"]
+[ext_resource type="PackedScene" uid="uid://cc6xiwg0o2ih8" path="res://assets/Asteroides/3D/Asteroides.glb" id="6_ujplg"]
+[ext_resource type="PackedScene" uid="uid://diy8ycm00f4tx" path="res://assets/Puertas/3D/Puerta2/Puerta2.glb" id="7_iqwfi"]
 
 [sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_1"]
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pw4vt"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4w0s5"]
 albedo_color = Color(0.05, 0.08, 0.15, 1)
 metallic = 0.3
 roughness = 0.8
@@ -46,6 +46,7 @@ volumetric_fog_detail_spread = 2.1435478
 adjustment_enabled = true
 adjustment_brightness = 1.1
 adjustment_contrast = 1.25
+
 [sub_resource type="Gradient" id="Gradient_8biib"]
 offsets = PackedFloat32Array(0.2, 1)
 colors = PackedColorArray(1, 1, 1, 1, 0, 0, 0, 1)
@@ -121,10 +122,20 @@ normal_texture = ExtResource("5_8biib")
 mesh_list = Array[Terrain3DMeshAsset]([SubResource("Terrain3DMeshAsset_2nmu8")])
 texture_list = Array[Terrain3DTextureAsset]([SubResource("Terrain3DTextureAsset_m3e8s"), SubResource("Terrain3DTextureAsset_iqwfi")])
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2nmu8"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_m3e8s"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
 [node name="MapEditor3D" type="Node3D" unique_id=1441702302]
 script = ExtResource("1_editor_script")
 zone_id = "4"
-json_to_import = "[]"
+json_to_import = "[{\"assetPath\":\"res://assets/Pilares/3D/Pilar1/Pilar1.glb\",\"label\":\"Pilar Entrada Norte\",\"rotY\":0.0,\"scale\":4.0,\"type\":\"wall\",\"x\":2100.0,\"y\":1750.0,\"yOffset\":0.0},{\"assetPath\":\"res://assets/Pilares/3D/Pilar1/Pilar1.glb\",\"label\":\"Pilar Entrada Sur\",\"rotY\":0.0,\"scale\":4.0,\"type\":\"wall\",\"x\":2100.0,\"y\":2250.0,\"yOffset\":0.0},{\"assetPath\":\"res://assets/Pilares/3D/Pilar1/Pilar1.glb\",\"label\":\"Pilar Entrada Este Norte\",\"rotY\":0.0,\"scale\":4.0,\"type\":\"wall\",\"x\":2850.0,\"y\":1750.0,\"yOffset\":0.0},{\"assetPath\":\"res://assets/Pilares/3D/Pilar1/Pilar1.glb\",\"label\":\"Pilar Entrada Este Sur\",\"rotY\":0.0,\"scale\":4.0,\"type\":\"wall\",\"x\":2850.0,\"y\":2250.0,\"yOffset\":0.0},{\"assetPath\":\"res://assets/Asteroides/3D/Asteroides.glb\",\"colHeight\":350.0,\"colType\":\"circle\",\"colWidth\":350.0,\"colliders\":[{\"height\":350.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"circle\",\"width\":350.0}],\"label\":\"Asteroide Central 1\",\"rotY\":35.0,\"scale\":6.0,\"type\":\"wall\",\"x\":3200.0,\"y\":3800.0,\"yOffset\":0.0},{\"assetPath\":\"res://assets/Asteroides/3D/Asteroides.glb\",\"colHeight\":400.0,\"colType\":\"circle\",\"colWidth\":400.0,\"colliders\":[{\"height\":400.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"circle\",\"width\":400.0}],\"label\":\"Asteroide Central 2\",\"rotY\":-45.0,\"scale\":7.0,\"type\":\"wall\",\"x\":4200.0,\"y\":4800.0,\"yOffset\":0.0},{\"assetPath\":\"res://assets/Pilares/3D/Pilar2/Pilar2.glb\",\"label\":\"Monolito Falla Sur\",\"rotY\":90.0,\"scale\":5.0,\"type\":\"wall\",\"x\":1800.0,\"y\":4200.0,\"yOffset\":0.0},{\"assetPath\":\"res://assets/Pilares/3D/Pilar2/Pilar2.glb\",\"label\":\"Pilar Santuario NO\",\"rotY\":45.0,\"scale\":6.0,\"type\":\"wall\",\"x\":6300.0,\"y\":5300.0,\"yOffset\":0.0},{\"assetPath\":\"res://assets/Pilares/3D/Pilar2/Pilar2.glb\",\"label\":\"Pilar Santuario NE\",\"rotY\":-45.0,\"scale\":6.0,\"type\":\"wall\",\"x\":7300.0,\"y\":5300.0,\"yOffset\":0.0},{\"assetPath\":\"res://assets/Pilares/3D/Pilar2/Pilar2.glb\",\"label\":\"Pilar Santuario SO\",\"rotY\":135.0,\"scale\":6.0,\"type\":\"wall\",\"x\":6300.0,\"y\":6300.0,\"yOffset\":0.0},{\"assetPath\":\"res://assets/Pilares/3D/Pilar2/Pilar2.glb\",\"label\":\"Pilar Santuario SE\",\"rotY\":-135.0,\"scale\":6.0,\"type\":\"wall\",\"x\":7300.0,\"y\":6300.0,\"yOffset\":0.0},{\"assetPath\":\"res://assets/Puertas/3D/Puerta2/Puerta2.glb\",\"label\":\"Puerta\",\"rotY\":-91.0,\"scale\":5.0,\"targetX\":2145.0,\"targetY\":4850.0,\"targetZoneId\":\"3\",\"type\":\"door\",\"x\":2200.0,\"y\":2000.0,\"yOffset\":2.5}]"
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=2039959378]
 transform = Transform3D(1, 0, 0, 0, 0.70710695, 0.70710695, 0, -0.70710695, 0.70710695, 0, 40, 40)
@@ -152,7 +163,7 @@ shape = SubResource("WorldBoundaryShape3D_1")
 [node name="GridVisual" type="MeshInstance3D" parent="GroundPlane" unique_id=110759696]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, 0)
 visible = false
-material_override = SubResource("StandardMaterial3D_pw4vt")
+material_override = SubResource("StandardMaterial3D_4w0s5")
 mesh = SubResource("PlaneMesh_1")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=410875753]
@@ -166,42 +177,50 @@ free_editor_textures = false
 top_level = true
 metadata/_edit_lock_ = true
 
-[node name="Laguna_Grande" parent="." instance=ExtResource("6_laguna")]
-transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, -60, 0.8, -40)
-metadata/obj_type = "decor"
-metadata/asset_path = "res://VFX/scenes/VFX_Water_Laguna.tscn"
-metadata/label = "Laguna_Grande"
-metadata/scale_2d = 3.0
-metadata/rot_y_deg = 0.0
+[node name="Asteroide_Central_1" type="Node3D" parent="." unique_id=1105072252 instance=ExtResource("6_ujplg")]
+transform = Transform3D(4.914912, 0, 3.4414587, 0, 6, 0, -3.4414587, 0, 4.914912, 64, 0, 107.48023)
+metadata/obj_type = "wall"
+metadata/asset_path = "res://assets/Asteroides/3D/Asteroides.glb"
+metadata/label = "Asteroide Central 1"
+metadata/scale_2d = 6.0
+metadata/rot_y_deg = 35.0
 metadata/editor_only = true
-metadata/colType = "none"
+metadata/colType = "circle"
+metadata/colWidth = 350.0
+metadata/colHeight = 350.0
 
-[node name="Laguna_Mediana" parent="." instance=ExtResource("6_laguna")]
-transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 80, 0.8, 60)
-metadata/obj_type = "decor"
-metadata/asset_path = "res://VFX/scenes/VFX_Water_Laguna.tscn"
-metadata/label = "Laguna_Mediana"
-metadata/scale_2d = 2.0
-metadata/rot_y_deg = 0.0
-metadata/editor_only = true
-metadata/colType = "none"
+[node name="ColliderCircle1" type="CSGCylinder3D" parent="Asteroide_Central_1" unique_id=1574619056]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.016666668, 0)
+radius = 3.5
+height = 0.033333335
+material = SubResource("StandardMaterial3D_2nmu8")
 
-[node name="Laguna_Chica" parent="." instance=ExtResource("6_laguna")]
-transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -10, 0.9, 95)
-metadata/obj_type = "decor"
-metadata/asset_path = "res://VFX/scenes/VFX_Water_Laguna.tscn"
-metadata/label = "Laguna_Chica"
-metadata/scale_2d = 1.5
-metadata/rot_y_deg = 0.0
+[node name="Asteroide_Central_2" type="Node3D" parent="." unique_id=1442404670 instance=ExtResource("6_ujplg")]
+transform = Transform3D(4.9497476, 0, -4.9497476, 0, 7, 0, 4.9497476, 0, 4.9497476, 84, 0, 135.7645)
+metadata/obj_type = "wall"
+metadata/asset_path = "res://assets/Asteroides/3D/Asteroides.glb"
+metadata/label = "Asteroide Central 2"
+metadata/scale_2d = 7.0
+metadata/rot_y_deg = -45.0
 metadata/editor_only = true
-metadata/colType = "none"
+metadata/colType = "circle"
+metadata/colWidth = 400.0
+metadata/colHeight = 400.0
 
-[node name="Cascada_Prueba" parent="." instance=ExtResource("7_fall")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -45, 0.8, -40)
-metadata/obj_type = "decor"
-metadata/asset_path = "res://VFX/scenes/VFX_Waterfall.tscn"
-metadata/label = "Cascada_Prueba"
-metadata/scale_2d = 1.0
-metadata/rot_y_deg = -90.0
+[node name="ColliderCircle1" type="CSGCylinder3D" parent="Asteroide_Central_2" unique_id=1546368962]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.014285714, 0)
+radius = 4.0
+height = 0.028571429
+material = SubResource("StandardMaterial3D_m3e8s")
+
+[node name="Puerta" type="Node3D" parent="." unique_id=1868473785 instance=ExtResource("7_iqwfi")]
+transform = Transform3D(-0.08726176, 0, -4.9992385, 0, 5, 0, 4.9992385, 0, -0.08726176, 44, 2.5, 56.568542)
+metadata/obj_type = "door"
+metadata/asset_path = "res://assets/Puertas/3D/Puerta2/Puerta2.glb"
+metadata/label = "Puerta"
+metadata/scale_2d = 5.0
+metadata/rot_y_deg = -91.0
 metadata/editor_only = true
-metadata/colType = "none"
+metadata/targetZoneId = "3"
+metadata/targetX = 2145.0
+metadata/targetY = 4850.0
