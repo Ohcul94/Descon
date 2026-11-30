@@ -1149,7 +1149,7 @@ function updateMechanicType(enemyId, idx, newType) {
               // v904.0: El Juicio del Oráculo
               else if (f === 'totemCount') mech[f] = 4;
               else if (f === 'totemRadius') mech[f] = 200;
-              else if (f === 'totemMaxHp') mech[f] = 500;
+              else if (f === 'healSourceMode') mech[f] = 'either';
               else if (f === 'healRequiredMode') mech[f] = 'percent';
               else if (f === 'healRequiredValue') mech[f] = 50;
               else if (f === 'totemHealRadius') mech[f] = 120;
@@ -2384,6 +2384,8 @@ function patchMechanicsLib() {
                     m.slowDuration = 2000;
                 }
                 if (m.type === 'healer_totems') {
+                    if (m.healSourceMode === undefined || m.healSourceMode === null) m.healSourceMode = 'either';
+                    delete m.totemMaxHp;
                     if (m.failMode === 'silence') m.failMode = 'stun';
                     if (m.failTargetCount === undefined || m.failTargetCount === null) m.failTargetCount = 5;
                     if (m.failDamageMode === undefined || m.failDamageMode === null) m.failDamageMode = 'percent';

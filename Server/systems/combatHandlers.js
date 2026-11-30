@@ -96,7 +96,7 @@ function applyAmmoImpactMechanicsToEnemy(enemy, ammoConfig, p, io, initialDamage
 
         // v904.0: Registrar curación para mecánicas de totems (healer trial)
         if (!state.pendingHeals) state.pendingHeals = [];
-        state.pendingHeals.push({ socketId: p.socketId, amount: actualHeal, x: p.x, y: p.y, zone: p.zone, time: Date.now() });
+        state.pendingHeals.push({ socketId: p.socketId, amount: actualHeal, x: p.x, y: p.y, zone: p.zone, time: now, source: 'ammo' });
     }
 
     // Siphon (Robo de vida al hacer daño)
@@ -118,7 +118,7 @@ function applyAmmoImpactMechanicsToEnemy(enemy, ammoConfig, p, io, initialDamage
         });
         combatTracker.trackHealingDone(p.socketId, p.socketId, actualHeal, 'ammo_siphon', state);
         if (!state.pendingHeals) state.pendingHeals = [];
-        state.pendingHeals.push({ socketId: p.socketId, amount: actualHeal, x: p.x, y: p.y, zone: p.zone, time: Date.now() });
+        state.pendingHeals.push({ socketId: p.socketId, amount: actualHeal, x: p.x, y: p.y, zone: p.zone, time: now, source: 'ammo' });
     }
 
     // Speed Buff (Aumento de velocidad de movimiento acumulable)

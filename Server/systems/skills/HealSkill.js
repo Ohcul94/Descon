@@ -50,7 +50,7 @@ class HealSkill extends BaseSkill {
         if (actual_val > 0 && target.socketId) {
             combatTracker.trackHealingDone(p.socketId || socket.id, target.socketId, actual_val, 'skill_heal', state);
             if (!state.pendingHeals) state.pendingHeals = [];
-            state.pendingHeals.push({ socketId: p.socketId || socket.id, amount: actual_val, x: p.x, y: p.y, zone: target.zone, time: Date.now() });
+            state.pendingHeals.push({ socketId: p.socketId || socket.id, amount: actual_val, x: p.x, y: p.y, zone: target.zone, time: Date.now(), source: 'skill' });
         }
 
         if (target.socketId) {

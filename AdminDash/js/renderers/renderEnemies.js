@@ -727,9 +727,9 @@ const fieldLabelsMap = {
                                              // v904.0: El Juicio del Oráculo
                                              totemCount: "Cantidad de Totems (uds)",
                                              totemRadius: "Radio de Disposición de Totems (px)",
-                                             totemMaxHp: "Vida Máxima de cada Totem (pts)",
-                                             healRequiredMode: "Modo de Curación Requerida",
-                                             healRequiredValue: "Curación Requerida (pts o %)",
+                                             healSourceMode: "Métodos de Curación Aceptados",
+                                             healRequiredMode: "Modo del Contador del Totem",
+                                             healRequiredValue: "Curación Requerida (pts o % de Vida Máxima del Healer)",
                                              totemHealRadius: "Radio de Curación sobre un Totem (px)",
                                              timeLimitMs: "Tiempo Límite para Estabilizar (ms)",
                                              failMode: "Castigo por Fallo",
@@ -771,6 +771,16 @@ const fieldLabelsMap = {
                                       if (f === 'requireAlone' || f === 'requireParty' || f === 'castInterruptible') {
                                           const checked = m[f] !== false;
                                           return `<div class="field" style="display:flex; align-items:center; gap:10px; border:none; background:rgba(239,68,68,0.08); padding:10px; border-radius:8px;"><input type="checkbox" ${checked ? 'checked' : ''} style="width:22px; height:22px; cursor:pointer; margin:0;" onchange="config.enemyModels['${selectedEnemyId}'].mechanics[${idx}].${f} = this.checked; renderEnemyDetail();"><label style="margin:0; cursor:pointer; font-weight:bold; color:#ef4444;">${fieldLabelsMap[f] || f}</label></div>`;
+                                      }
+                                      if (f === 'healSourceMode') {
+                                          if (!m.healSourceMode) m.healSourceMode = 'either';
+                                          const val = m.healSourceMode;
+                                          return `<div class="field" style="grid-column: 1 / -1; background: rgba(139,92,246,0.06); padding:10px; border-radius:8px; border:1px solid rgba(139,92,246,0.25);"><label style="color:#c4b5fd; font-weight:bold; font-size:0.75rem;">MÉTODOS DE CURACIÓN ACEPTADOS</label><select style="background:#0f172a; border:none; color:white; font-weight:bold; cursor:pointer; width:100%; border-radius:4px; padding:6px;" onchange="config.enemyModels['${selectedEnemyId}'].mechanics[${idx}].healSourceMode = this.value; renderEnemyDetail();">
+                                              <option value="skills" ${val === 'skills' ? 'selected' : ''}>🧙 Solo Skills de Curación</option>
+                                              <option value="ammo" ${val === 'ammo' ? 'selected' : ''}>💉 Solo Munición de Curación</option>
+                                              <option value="either" ${val === 'either' ? 'selected' : ''}>🔀 Uno de los dos (skill o munición)</option>
+                                              <option value="both" ${val === 'both' ? 'selected' : ''}>✅ Ambos (skill y munición, los dos necesarios)</option>
+                                          </select><div style="font-size:0.65rem; color:#94a3b8; margin-top:6px;">Con «Ambos» el totem verdadero solo se completa si recibió curación por skill y por munición.</div></div>`;
                                       }
                                       if (f === 'failMode') {
                                           const val = m.failMode || 'damage';

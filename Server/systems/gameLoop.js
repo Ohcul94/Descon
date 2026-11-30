@@ -1150,6 +1150,16 @@ function startGameLoop(io, state, aiManager) {
                                     const actualHeal = p.hp - oldH;
                                     if (actualHeal > 0 && area.ownerId) {
                                         combatTracker.trackHealingDone(area.ownerId, p.socketId, actualHeal, 'beacon', state);
+                                        if (!state.pendingHeals) state.pendingHeals = [];
+                                        state.pendingHeals.push({
+                                            socketId: area.ownerId,
+                                            amount: actualHeal,
+                                            x: owner ? owner.x : area.x,
+                                            y: owner ? owner.y : area.y,
+                                            zone: area.zone,
+                                            time: now,
+                                            source: 'skill'
+                                        });
                                     }
                                     
                                     io.to(`zone_${p.zone}`).emit('playerStatSync', {
@@ -1280,6 +1290,16 @@ function startGameLoop(io, state, aiManager) {
                     const actualHeal = target.hp - oldH;
                     if (actualHeal > 0 && area.ownerId && !isEnemyNPC) {
                         combatTracker.trackHealingDone(area.ownerId, area.targetId, actualHeal, 'vital_link', state);
+                        if (!state.pendingHeals) state.pendingHeals = [];
+                        state.pendingHeals.push({
+                            socketId: area.ownerId,
+                            amount: actualHeal,
+                            x: owner.x,
+                            y: owner.y,
+                            zone: area.zone,
+                            time: now,
+                            source: 'skill'
+                        });
                     }
 
                     if (!isEnemyNPC) {
@@ -1370,6 +1390,17 @@ function startGameLoop(io, state, aiManager) {
                                 const actualHeal = p.hp - oldH;
                                 if (actualHeal > 0 && area.ownerId) {
                                     combatTracker.trackHealingDone(area.ownerId, p.socketId, actualHeal, 'heal_zone', state);
+                                    if (!state.pendingHeals) state.pendingHeals = [];
+                                    const healOwner = players[area.ownerId];
+                                    state.pendingHeals.push({
+                                        socketId: area.ownerId,
+                                        amount: actualHeal,
+                                        x: healOwner ? healOwner.x : area.x,
+                                        y: healOwner ? healOwner.y : area.y,
+                                        zone: area.zone,
+                                        time: now,
+                                        source: 'skill'
+                                    });
                                 }
 
                                 io.to(`zone_${p.zone}`).emit('playerStatSync', {

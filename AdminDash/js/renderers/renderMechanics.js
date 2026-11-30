@@ -147,9 +147,9 @@ function renderMechanicsLib() {
         // v904.0: El Juicio del Oráculo
         "totemCount": "Cantidad de Totems (uds)",
         "totemRadius": "Radio de Disposición de Totems (px)",
-        "totemMaxHp": "Vida Máxima de cada Totem (pts)",
-        "healRequiredMode": "Modo de Curación Requerida (percent/flat)",
-        "healRequiredValue": "Curación Requerida (pts o %)",
+        "healSourceMode": "Métodos de Curación Aceptados (skills/ammo/either/both)",
+        "healRequiredMode": "Modo del Contador del Totem (percent/flat)",
+        "healRequiredValue": "Curación Requerida (pts o % de Vida Máxima del Healer)",
         "totemHealRadius": "Radio de Curación sobre un Totem (px)",
         "timeLimitMs": "Tiempo Límite para Estabilizar (ms)",
         "failMode": "Castigo por Fallo (damage/stun/poison/kill)",

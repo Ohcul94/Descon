@@ -2,6 +2,7 @@ extends Node2D
 # HealerTotemsVisual.gd (v904.0 - El Juicio del Oráculo)
 # VFX procedural: N totems (pilares de energía) alrededor del jefe.
 # Uno es el "Verdadero" (sutilmente distinto: pulso más rápido y tono más claro).
+# Todos muestran un contador de curación; curar uno falso solo llena su contador.
 # En éxito: los totems se disuelven en partículas doradas.
 # En fallo: los totems explotan y se dispersan fragmentos carmesí.
 
@@ -10,6 +11,8 @@ var enemy_id := ""
 var totems: Array = []
 var true_index := 0
 var time_limit_ms := 10000.0
+var heal_required_mode := "percent"
+var heal_source_mode := "either"
 
 var _is_3d := false
 var _sf := 0.02
@@ -27,12 +30,15 @@ var _label3d: Label3D = null
 const VIOLET := Color(0.62, 0.30, 1.0)
 const VIOLET_LIGHT := Color(0.85, 0.70, 1.0)
 const GOLD := Color(1.0, 0.78, 0.22)
+const GOLD_LIGHT := Color(1.0, 0.95, 0.70)
 const CRIMSON := Color(1.0, 0.13, 0.10)
 
 func setup(p_data: Dictionary, p_map: Node) -> void:
 	map_node = p_map
 	enemy_id = str(p_data.get("id", ""))
 	time_limit_ms = float(p_data.get("timeLimitMs", 10000.0))
+	heal_required_mode = str(p_data.get("healRequiredMode", "percent"))
+	heal_source_mode = str(p_data.get("healSourceMode", "either"))
 	var tlist: Array = p_data.get("totems", [])
 	totems.clear()
 	for t in tlist:
@@ -40,7 +46,9 @@ func setup(p_data: Dictionary, p_map: Node) -> void:
 			"index": int(t.get("index", 0)),
 			"x": float(t.get("x", 0.0)),
 			"y": float(t.get("y", 0.0)),
-			"maxHp": float(t.get("maxHp", 500.0))
+			"healed": maxf(0.0, float(t.get("healed", 0.0))),
+			"required": maxf(0.0, float(t.get("required", 0.0))),
+			"sources": t.get("sources", {"skill": 0, "ammo": 0})
 		})
 	true_index = int(p_data.get("trueTotemIndex", 0))
 
@@ -56,6 +64,65 @@ func setup(p_data: Dictionary, p_map: Node) -> void:
 	var tw := create_tween()
 	tw.tween_interval(time_limit_ms / 1000.0 + 4.0)
 	tw.tween_callback(_force_free)
+
+func _sources_of(t: Dictionary) -> Dictionary:
+	var s: Variant = t.get("sources", {})
+	if s is Dictionary:
+		return s
+	return {}
+
+func _totem_data(p_index: int) -> Dictionary:
+	for t in totems:
+		if int(t.get("index", -1)) == p_index:
+			return t
+	return {}
+
+func _counter_text(t: Dictionary) -> String:
+	var healed := maxf(0.0, float(t.get("healed", 0.0)))
+	var required := maxf(0.0, float(t.get("required", 0.0)))
+	var text := ""
+	if heal_required_mode == "flat":
+		text = str(int(round(healed))) + "/" + str(int(round(required)))
+	elif required > 0.0:
+		text = str(int(round(clampf(healed / required, 0.0, 1.0) * 100.0))) + "%"
+	else:
+		text = "0%"
+	if heal_source_mode == "both":
+		var s := _sources_of(t)
+		var ok_skill := float(s.get("skill", 0)) > 0.0
+		var ok_ammo := float(s.get("ammo", 0)) > 0.0
+		text += "\nS:" + ("✓" if ok_skill else "·") + "  M:" + ("✓" if ok_ammo else "·")
+	return text
+
+func update_progress(p_data: Dictionary) -> void:
+	if _phase != "active": return
+	var incoming: Array = p_data.get("totems", [])
+	for inc in incoming:
+		if not inc is Dictionary: continue
+		var idx := int(inc.get("index", -1))
+		for t in totems:
+			if int(t.get("index", -1)) != idx: continue
+			t["healed"] = maxf(0.0, float(inc.get("healed", float(t.get("healed", 0.0)))))
+			t["required"] = maxf(0.0, float(inc.get("required", float(t.get("required", 0.0)))))
+			if inc.has("sources"):
+				t["sources"] = inc.get("sources", {})
+			break
+	_refresh_counters()
+
+func _refresh_counters() -> void:
+	for entry in _totem_nodes:
+		if not entry is Dictionary: continue
+		var data := _totem_data(int(entry.get("index", -1)))
+		var counter: Label3D = entry.get("counter")
+		if is_instance_valid(counter):
+			counter.text = _counter_text(data)
+		var progress: MeshInstance3D = entry.get("progress")
+		if is_instance_valid(progress):
+			var required := float(data.get("required", 0.0))
+			var ratio := 0.01
+			if required > 0.0:
+				ratio = clampf(float(data.get("healed", 0.0)) / required, 0.01, 1.0)
+			progress.scale = Vector3(ratio, 1.0, ratio)
 
 func _check_3d() -> void:
 	var map: Node = map_node if is_instance_valid(map_node) else get_tree().get_first_node_in_group("map")
@@ -99,9 +166,10 @@ func _build_3d() -> void:
 	vp.add_child(_fx_root)
 
 	for t in totems:
-		var t2d := Vector2(float(t.x), float(t.y))
+		var tdata: Dictionary = t
+		var t2d := Vector2(float(tdata.get("x", 0.0)), float(tdata.get("y", 0.0)))
 		var h := _terrain_h(t2d)
-		var is_true := (int(t.index) == true_index)
+		var is_true := (int(tdata.get("index", -1)) == true_index)
 
 		var root := Node3D.new()
 		root.position = _p2d_to_3d(t2d, h)
@@ -141,7 +209,36 @@ func _build_3d() -> void:
 		orb.position = Vector3(0, 3.2, 0)
 		root.add_child(orb)
 
-		_totem_nodes.append({"root": root, "pillar": pillar, "ring": ring, "orb": orb, "is_true": is_true, "phase": 0.0})
+		# Aro de progreso del contador de curación.
+		var progress := MeshInstance3D.new()
+		var pm := TorusMesh.new()
+		pm.inner_radius = 0.80
+		pm.outer_radius = 0.94
+		pm.rings = 32
+		pm.ring_segments = 6
+		progress.mesh = pm
+		progress.material_override = _make_mat(GOLD_LIGHT, 0.95, 6.0)
+		progress.position = Vector3(0, 0.11, 0)
+		progress.scale = Vector3(0.01, 1.0, 0.01)
+		root.add_child(progress)
+
+		# Contador visible sobre cada totem (el falso también se llena).
+		var counter := Label3D.new()
+		counter.text = _counter_text(tdata)
+		counter.font_size = 28
+		counter.outline_size = 9
+		counter.modulate = GOLD_LIGHT
+		counter.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		counter.no_depth_test = true
+		counter.position = Vector3(0, 3.95, 0)
+		root.add_child(counter)
+
+		_totem_nodes.append({
+			"index": int(tdata.get("index", -1)),
+			"root": root, "pillar": pillar, "ring": ring, "orb": orb,
+			"progress": progress, "counter": counter,
+			"is_true": is_true, "phase": 0.0
+		})
 
 	# Etiqueta
 	_label3d = Label3D.new()
@@ -163,6 +260,9 @@ func _build_3d() -> void:
 func trigger_result(p_data: Dictionary) -> void:
 	if _phase != "active":
 		return
+	# El servidor envía los contadores finales en el resultado.
+	if p_data.has("totems"):
+		update_progress(p_data)
 	_phase = "result"
 	_elapsed = 0.0
 	_result_success = bool(p_data.get("success", false))
@@ -173,8 +273,14 @@ func trigger_result(p_data: Dictionary) -> void:
 		_label3d.modulate = color
 
 	for entry in _totem_nodes:
-		var root: Node3D = entry.root
-		var is_true: bool = entry.is_true
+		var root: Node3D = entry.get("root")
+		var is_true: bool = bool(entry.get("is_true", false))
+		var counter: Label3D = entry.get("counter")
+		if is_instance_valid(counter):
+			if not _result_success:
+				counter.text = "✝"
+			elif is_true:
+				counter.text = "✓"
 		if _result_success and is_true:
 			# Disolver el verdadero en partículas doradas.
 			_spawn_dissolve(root, GOLD)
@@ -273,13 +379,18 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if _is_3d: return
-	# Fallback 2D: círculos para cada totem.
+	# Fallback 2D: círculos y aro de contador para cada totem.
 	for t in totems:
-		var pos := Vector2(float(t.x), float(t.y)) - global_position
-		var is_true := int(t.index) == true_index
+		var tdata: Dictionary = t
+		var pos := Vector2(float(tdata.get("x", 0.0)), float(tdata.get("y", 0.0))) - global_position
+		var is_true := int(tdata.get("index", -1)) == true_index
 		var col := VIOLET_LIGHT if is_true else VIOLET
 		draw_circle(pos, 18.0, Color(col.r, col.g, col.b, 0.25))
 		draw_arc(pos, 22.0, 0.0, TAU, 32, col, 3.0, true)
+		var required := float(tdata.get("required", 0.0))
+		if required > 0.0:
+			var ratio := clampf(float(tdata.get("healed", 0.0)) / required, 0.0, 1.0)
+			draw_arc(pos, 27.0, -PI * 0.5, -PI * 0.5 + TAU * ratio, 32, GOLD_LIGHT, 4.0, true)
 
 func _force_free() -> void:
 	if _freed: return

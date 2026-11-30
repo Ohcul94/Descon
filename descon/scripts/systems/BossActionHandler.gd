@@ -1537,6 +1537,13 @@ func handle_healer_totems_action(data: Dictionary) -> void:
 			em.active_areas.erase(key)
 		return
 
+	if action == "healer_totems_progress":
+		if em.active_areas.has(key) and is_instance_valid(em.active_areas[key]):
+			var vfx_p = em.active_areas[key]
+			if vfx_p.has_method("update_progress"):
+				vfx_p.update_progress(data)
+		return
+
 	if action == "healer_totems_start":
 		if em.active_areas.has(key) and is_instance_valid(em.active_areas[key]):
 			em.active_areas[key].queue_free()

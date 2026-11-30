@@ -6,13 +6,17 @@
 // umbral configurado antes de que se agote el tiempo.
 //
 // Resultado:
-//   - Éxito: el totem verdadero se estabiliza y la party recibe una recompensa
-//            (curación, escudo o buff de reducción de daño).
-//   - Fallo: los totems explotan y la party sufre un castigo drástico
-//            (daño, silencio, aturdimiento o muerte de un jugador).
+//   - Éxito: el totem verdadero alcanza su contador de curación y la party recibe
+//            una recompensa (curación, escudo o buff de reducción de daño).
+//   - Fallo: se agota el tiempo sin estabilizar el totem verdadero y la party
+//            sufre el castigo configurado (daño, stun, veneno o ejecución).
+//
+// Todos los totems tienen un contador visible. Curar un totem falso NO falla:
+// solo llena su contador. El éxito llega cuando el totem verdadero se llena.
 //
 // La curación se detecta cuando un jugador usa munición/skill de curación estando
-// dentro del radio de un totem activo (pendingHeals del state).
+// dentro del radio de un totem activo (pendingHeals del state). El campo
+// healSourceMode decide si se aceptan skills, munición, cualquiera o ambas.
 
 const { applyDebuff } = require('../../utils/debuffUtils');
 
@@ -42,6 +46,24 @@ function _emitCancel(ai, io, mId, reason, now, cooldown) {
     const zoneStr = `zone_${ai.enemy.zone}`;
     io.to(zoneStr).emit('enemyCastCancel', { id: ai.enemy.id, mId: mId, type: 'healer_totems' });
     io.to(zoneStr).emit('serverEnemyAction', { id: ai.enemy.id, action: 'healer_totems_cancel', mId: mId, reason: reason || 'cancelled' });
+}
+
+function _emitProgress(ai, io, mId, state) {
+    const zoneStr = `zone_${ai.enemy.zone}`;
+    io.to(zoneStr).emit('serverEnemyAction', {
+        id: ai.enemy.id,
+        action: 'healer_totems_progress',
+        mId: mId,
+        silent: true,
+        totems: state.totems.map(t => ({
+            index: t.index,
+            healed: Math.ceil(t.healed),
+            required: Math.ceil(t.required || 0),
+            sources: { skill: Math.ceil(t.sources.skill), ammo: Math.ceil(t.sources.ammo) }
+        })),
+        x: ai.enemy.x,
+        y: ai.enemy.y
+    });
 }
 
 function _applyPartyHeal(ai, io, players, amount) {
@@ -118,7 +140,7 @@ function _applyFail(ai, mech, mId, state, now, io, players) {
     if (failMode === 'kill') {
         for (const victim of affected) {
             victim.hp = 0;
-            victim.isDead = true;
+            // _killPlayer marca isDead y procesa el drop autoritativo. No marcarlo antes.
             ai._killPlayer(victim, io);
             failedTargets.push({ id: victim.socketId, name: victim.user || victim.username, x: victim.x, y: victim.y, damage: 9999, dead: true, killed: true });
         }
@@ -149,7 +171,8 @@ function _applyFail(ai, mech, mId, state, now, io, players) {
             const d = dmg(p);
             p.hp = Math.max(0, (Number(p.hp) || 0) - d);
             const dead = p.hp <= 0;
-            if (dead) { p.isDead = true; ai._killPlayer(p, io); }
+            // _killPlayer marca isDead y procesa el drop autoritativo. No marcarlo antes.
+            if (dead) ai._killPlayer(p, io);
             io.to(p.socketId).emit('environmentDamage', { damage: d, source: 'healer_totems', trueDamage: true, fatal: dead });
             io.to(zoneStr).emit('playerStatSync', {
                 id: p.socketId, hp: Math.ceil(p.hp), shield: Math.ceil(p.shield || 0),
@@ -248,12 +271,22 @@ function _handleHealerTotemsLogic(mech, mId, target, dist, angle, now, io, playe
     const castMs = Math.max(0, Number(mech.castTimeMs) || 0);
     const timeLimitMs = Math.max(1000, Number(mech.timeLimitMs) || 10000);
     const totemCount = Math.max(2, Math.min(8, parseInt(mech.totemCount, 10) || 4));
-    const totemMaxHp = Math.max(1, Number(mech.totemMaxHp) || 500);
     const healMode = mech.healRequiredMode === 'flat' ? 'flat' : 'percent';
-    const healRequired = Math.round(healMode === 'flat'
-        ? (Number(mech.healRequiredValue) || 200)
-        : (totemMaxHp * (Number(mech.healRequiredValue) || 50) / 100));
+    const healRequiredValue = Math.max(1, Number(mech.healRequiredValue) || 200);
+    const flatRequired = healMode === 'flat'
+        ? healRequiredValue
+        : 0; // En percent se calcula con la Vida Máxima del healer que cura primero.
+    const healPct = healMode === 'percent' ? healRequiredValue : 0;
+    const rawSourceMode = mech.healSourceMode || 'either';
+    const healSourceMode = ['skills', 'ammo', 'either', 'both'].includes(rawSourceMode) ? rawSourceMode : 'either';
     const requireParty = mech.requireParty !== false;
+
+    const _requiredForHealer = (socketId) => {
+        if (healMode === 'flat') return flatRequired;
+        const healer = players && players[socketId];
+        const maxHp = Number(healer && healer.maxHp) || 500;
+        return Math.max(1, Math.round(maxHp * healPct / 100));
+    };
 
     // --------------------------- CASTEO EN CURSO ---------------------------
     if (state.casting) {
@@ -282,8 +315,9 @@ function _handleHealerTotemsLogic(mech, mId, target, dist, angle, now, io, playe
                 y: (this.enemy.y || 0) + Math.sin(a) * radius,
                 isTrue: i === trueIndex,
                 healed: 0,
-                required: healRequired,
-                maxHp: totemMaxHp
+                required: flatRequired,
+                sources: { skill: 0, ammo: 0 },
+                bothHinted: false
             });
         }
         state.totems = totems;
@@ -298,7 +332,17 @@ function _handleHealerTotemsLogic(mech, mId, target, dist, angle, now, io, playe
             action: 'healer_totems_start',
             mId: mId,
             type: 'healer_totems',
-            totems: totems.map(t => ({ index: t.index, x: t.x, y: t.y, maxHp: t.maxHp })),
+            totems: totems.map(t => ({
+                index: t.index,
+                x: t.x,
+                y: t.y,
+                healed: 0,
+                required: t.required,
+                sources: t.sources
+            })),
+            healRequiredMode: healMode,
+            healRequiredValue: healRequiredValue,
+            healSourceMode: healSourceMode,
             timeLimitMs: timeLimitMs,
             trueTotemIndex: trueIndex,
             x: this.enemy.x,
@@ -333,6 +377,14 @@ function _handleHealerTotemsLogic(mech, mId, target, dist, angle, now, io, playe
                 const age = now - h.time;
                 if (age > 2000) { consumed.push(i); continue; }
 
+                // Filtrar por método de curación configurado. Solo cuenta curación
+                // identificada como skill o munición; ignora orígenes desconocidos.
+                const rawSrc = h.source;
+                const src = rawSrc === 'ammo' ? 'ammo' : (rawSrc === 'skill' ? 'skill' : '');
+                if (src !== 'skill' && src !== 'ammo') { consumed.push(i); continue; }
+                if (healSourceMode === 'skills' && src !== 'skill') { consumed.push(i); continue; }
+                if (healSourceMode === 'ammo' && src !== 'ammo') { consumed.push(i); continue; }
+
                 // Encontrar el totem más cercano al jugador que curó.
                 let nearest = null;
                 let nearestDist = Infinity;
@@ -342,22 +394,34 @@ function _handleHealerTotemsLogic(mech, mId, target, dist, angle, now, io, playe
                 }
                 const totemRadius = Math.max(40, Number(mech.totemHealRadius) || 120);
                 if (nearest && nearestDist <= totemRadius) {
-                    nearest.healed += (Number(h.amount) || 0);
+                    const amount = Math.max(0, Number(h.amount) || 0);
+                    if (amount <= 0) { consumed.push(i); continue; }
+
+                    // El contador se calcula con la Vida Máxima del healer en modo porcentual.
+                    if (!nearest.required) nearest.required = _requiredForHealer(h.socketId);
+                    nearest.healed += amount;
+                    if (src === 'ammo') nearest.sources.ammo += amount;
+                    else if (src === 'skill') nearest.sources.skill += amount;
+                    else { nearest.sources.ammo += amount; nearest.sources.skill += amount; }
                     if (!state.firstHealerId) state.firstHealerId = h.socketId;
 
-                    // Si se curó un totem falso → fallo inmediato.
-                    if (!nearest.isTrue) {
-                        state.failReason = 'wrong_totem';
-                        _applyFail(this, mech, mId, state, now, io, players);
-                        consumed.push(i);
-                        break;
-                    }
+                    // Curar un totem falso solo llena SU contador: no hay castigo.
+                    _emitProgress(this, io, mId, state);
 
-                    // Si el verdadero alcanzó el umbral → éxito.
-                    if (nearest.healed >= nearest.required) {
-                        _applySuccess(this, mech, mId, state, now, io, players);
-                        consumed.push(i);
-                        break;
+                    if (nearest.isTrue) {
+                        const bothOk = healSourceMode !== 'both' || (nearest.sources.skill > 0 && nearest.sources.ammo > 0);
+                        if (nearest.required > 0 && nearest.healed >= nearest.required && bothOk) {
+                            _applySuccess(this, mech, mId, state, now, io, players);
+                            consumed.push(i);
+                            break;
+                        }
+                        if (healSourceMode === 'both' && !bothOk && nearest.healed >= nearest.required && !nearest.bothHinted) {
+                            nearest.bothHinted = true;
+                            io.to(zoneStr).emit('gameNotification', {
+                                msg: '⚠️ El totem verdadero necesita curación con SKILL y MUNICIÓN.',
+                                type: 'warning'
+                            });
+                        }
                     }
                 }
                 consumed.push(i);
