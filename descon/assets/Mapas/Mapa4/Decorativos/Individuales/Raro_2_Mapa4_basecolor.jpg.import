@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dd3im6fhnuh86"
-path="res://.godot/imported/Raro_2_Mapa4_basecolor.jpg-30be1a0c2e6f300eb6b0123cb7a2cbea.ctex"
+path.s3tc="res://.godot/imported/Raro_2_Mapa4_basecolor.jpg-30be1a0c2e6f300eb6b0123cb7a2cbea.s3tc.ctex"
+path.etc2="res://.godot/imported/Raro_2_Mapa4_basecolor.jpg-30be1a0c2e6f300eb6b0123cb7a2cbea.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "373cfef1fc03cd2d1279f08cac56b5bc"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/Mapas/Mapa4/Decorativos/Individuales/Raro_2_Mapa4_basecolor.jpg"
-dest_files=["res://.godot/imported/Raro_2_Mapa4_basecolor.jpg-30be1a0c2e6f300eb6b0123cb7a2cbea.ctex"]
+dest_files=["res://.godot/imported/Raro_2_Mapa4_basecolor.jpg-30be1a0c2e6f300eb6b0123cb7a2cbea.s3tc.ctex", "res://.godot/imported/Raro_2_Mapa4_basecolor.jpg-30be1a0c2e6f300eb6b0123cb7a2cbea.etc2.ctex"]
 
 [params]
 

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b443veqh42yag"
-path="res://.godot/imported/Cables_Mapa4_normal.jpg-1fddc3c10e9f7edbe520b10c2742a6eb.ctex"
+path.s3tc="res://.godot/imported/Cables_Mapa4_normal.jpg-1fddc3c10e9f7edbe520b10c2742a6eb.s3tc.ctex"
+path.etc2="res://.godot/imported/Cables_Mapa4_normal.jpg-1fddc3c10e9f7edbe520b10c2742a6eb.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "86235a9430bf55648dc0af1a9a067e97"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/Mapas/Mapa4/Decorativos/Individuales/Cables_Mapa4_normal.jpg"
-dest_files=["res://.godot/imported/Cables_Mapa4_normal.jpg-1fddc3c10e9f7edbe520b10c2742a6eb.ctex"]
+dest_files=["res://.godot/imported/Cables_Mapa4_normal.jpg-1fddc3c10e9f7edbe520b10c2742a6eb.s3tc.ctex", "res://.godot/imported/Cables_Mapa4_normal.jpg-1fddc3c10e9f7edbe520b10c2742a6eb.etc2.ctex"]
 
 [params]
 

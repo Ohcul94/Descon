@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://diviers2vv261"
-path="res://.godot/imported/Pared_Larga_Mapa4_normal.jpg-3f5ee9750f12da30e9891c64355a9f9a.ctex"
+path.s3tc="res://.godot/imported/Pared_Larga_Mapa4_normal.jpg-3f5ee9750f12da30e9891c64355a9f9a.s3tc.ctex"
+path.etc2="res://.godot/imported/Pared_Larga_Mapa4_normal.jpg-3f5ee9750f12da30e9891c64355a9f9a.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "86235a9430bf55648dc0af1a9a067e97"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Larga_Mapa4_normal.jpg"
-dest_files=["res://.godot/imported/Pared_Larga_Mapa4_normal.jpg-3f5ee9750f12da30e9891c64355a9f9a.ctex"]
+dest_files=["res://.godot/imported/Pared_Larga_Mapa4_normal.jpg-3f5ee9750f12da30e9891c64355a9f9a.s3tc.ctex", "res://.godot/imported/Pared_Larga_Mapa4_normal.jpg-3f5ee9750f12da30e9891c64355a9f9a.etc2.ctex"]
 
 [params]
 

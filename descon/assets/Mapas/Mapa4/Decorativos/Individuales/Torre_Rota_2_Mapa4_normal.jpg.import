@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://r7pe1t57yrhu"
-path="res://.godot/imported/Torre_Rota_2_Mapa4_normal.jpg-49ceb5d3cc957ce99626d2c367726bfe.ctex"
+path.s3tc="res://.godot/imported/Torre_Rota_2_Mapa4_normal.jpg-49ceb5d3cc957ce99626d2c367726bfe.s3tc.ctex"
+path.etc2="res://.godot/imported/Torre_Rota_2_Mapa4_normal.jpg-49ceb5d3cc957ce99626d2c367726bfe.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "86235a9430bf55648dc0af1a9a067e97"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/Mapas/Mapa4/Decorativos/Individuales/Torre_Rota_2_Mapa4_normal.jpg"
-dest_files=["res://.godot/imported/Torre_Rota_2_Mapa4_normal.jpg-49ceb5d3cc957ce99626d2c367726bfe.ctex"]
+dest_files=["res://.godot/imported/Torre_Rota_2_Mapa4_normal.jpg-49ceb5d3cc957ce99626d2c367726bfe.s3tc.ctex", "res://.godot/imported/Torre_Rota_2_Mapa4_normal.jpg-49ceb5d3cc957ce99626d2c367726bfe.etc2.ctex"]
 
 [params]
 

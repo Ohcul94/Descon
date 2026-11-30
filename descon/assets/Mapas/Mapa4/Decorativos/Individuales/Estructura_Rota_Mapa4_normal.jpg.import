@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cpelkqtdse4hu"
-path="res://.godot/imported/Estructura_Rota_Mapa4_normal.jpg-50376c1c53c3c52c37245e6354b3f8fb.ctex"
+path.s3tc="res://.godot/imported/Estructura_Rota_Mapa4_normal.jpg-50376c1c53c3c52c37245e6354b3f8fb.s3tc.ctex"
+path.etc2="res://.godot/imported/Estructura_Rota_Mapa4_normal.jpg-50376c1c53c3c52c37245e6354b3f8fb.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "86235a9430bf55648dc0af1a9a067e97"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/Mapas/Mapa4/Decorativos/Individuales/Estructura_Rota_Mapa4_normal.jpg"
-dest_files=["res://.godot/imported/Estructura_Rota_Mapa4_normal.jpg-50376c1c53c3c52c37245e6354b3f8fb.ctex"]
+dest_files=["res://.godot/imported/Estructura_Rota_Mapa4_normal.jpg-50376c1c53c3c52c37245e6354b3f8fb.s3tc.ctex", "res://.godot/imported/Estructura_Rota_Mapa4_normal.jpg-50376c1c53c3c52c37245e6354b3f8fb.etc2.ctex"]
 
 [params]
 

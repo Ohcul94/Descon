@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://kwt28rwn7jiu"
-path="res://.godot/imported/Domo_Roto_Mapa4_normal.jpg-237b4d4d857f58eea151dc71b6055e72.ctex"
+path.s3tc="res://.godot/imported/Domo_Roto_Mapa4_normal.jpg-237b4d4d857f58eea151dc71b6055e72.s3tc.ctex"
+path.etc2="res://.godot/imported/Domo_Roto_Mapa4_normal.jpg-237b4d4d857f58eea151dc71b6055e72.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "86235a9430bf55648dc0af1a9a067e97"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/Mapas/Mapa4/Decorativos/Individuales/Domo_Roto_Mapa4_normal.jpg"
-dest_files=["res://.godot/imported/Domo_Roto_Mapa4_normal.jpg-237b4d4d857f58eea151dc71b6055e72.ctex"]
+dest_files=["res://.godot/imported/Domo_Roto_Mapa4_normal.jpg-237b4d4d857f58eea151dc71b6055e72.s3tc.ctex", "res://.godot/imported/Domo_Roto_Mapa4_normal.jpg-237b4d4d857f58eea151dc71b6055e72.etc2.ctex"]
 
 [params]
 

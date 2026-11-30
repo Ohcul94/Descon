@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bp0v6sxq2edan"
-path="res://.godot/imported/Monticulos_Mapa4_normal.jpg-1714296c897f0defd42ab1de3df38115.ctex"
+path.s3tc="res://.godot/imported/Monticulos_Mapa4_normal.jpg-1714296c897f0defd42ab1de3df38115.s3tc.ctex"
+path.etc2="res://.godot/imported/Monticulos_Mapa4_normal.jpg-1714296c897f0defd42ab1de3df38115.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "86235a9430bf55648dc0af1a9a067e97"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/Mapas/Mapa4/Decorativos/Individuales/Monticulos_Mapa4_normal.jpg"
-dest_files=["res://.godot/imported/Monticulos_Mapa4_normal.jpg-1714296c897f0defd42ab1de3df38115.ctex"]
+dest_files=["res://.godot/imported/Monticulos_Mapa4_normal.jpg-1714296c897f0defd42ab1de3df38115.s3tc.ctex", "res://.godot/imported/Monticulos_Mapa4_normal.jpg-1714296c897f0defd42ab1de3df38115.etc2.ctex"]
 
 [params]
 

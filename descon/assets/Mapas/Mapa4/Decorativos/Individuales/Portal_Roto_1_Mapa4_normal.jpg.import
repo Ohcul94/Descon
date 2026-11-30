@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bykkwuj3yk17h"
-path="res://.godot/imported/Portal_Roto_1_Mapa4_normal.jpg-75cfd1f1e9f901961037d7338fc7f9f7.ctex"
+path.s3tc="res://.godot/imported/Portal_Roto_1_Mapa4_normal.jpg-75cfd1f1e9f901961037d7338fc7f9f7.s3tc.ctex"
+path.etc2="res://.godot/imported/Portal_Roto_1_Mapa4_normal.jpg-75cfd1f1e9f901961037d7338fc7f9f7.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "86235a9430bf55648dc0af1a9a067e97"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/Mapas/Mapa4/Decorativos/Individuales/Portal_Roto_1_Mapa4_normal.jpg"
-dest_files=["res://.godot/imported/Portal_Roto_1_Mapa4_normal.jpg-75cfd1f1e9f901961037d7338fc7f9f7.ctex"]
+dest_files=["res://.godot/imported/Portal_Roto_1_Mapa4_normal.jpg-75cfd1f1e9f901961037d7338fc7f9f7.s3tc.ctex", "res://.godot/imported/Portal_Roto_1_Mapa4_normal.jpg-75cfd1f1e9f901961037d7338fc7f9f7.etc2.ctex"]
 
 [params]
 

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2j0hcw8wtf4o"
-path="res://.godot/imported/Robot_Mapa4_rm.jpg-62ea94af46b5a1a14437ee5cfaf030bc.ctex"
+path.s3tc="res://.godot/imported/Robot_Mapa4_rm.jpg-62ea94af46b5a1a14437ee5cfaf030bc.s3tc.ctex"
+path.etc2="res://.godot/imported/Robot_Mapa4_rm.jpg-62ea94af46b5a1a14437ee5cfaf030bc.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "622f8129d79e3d9c7840ca2cd5bf4e15"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/Mapas/Mapa4/Decorativos/Individuales/Robot_Mapa4_rm.jpg"
-dest_files=["res://.godot/imported/Robot_Mapa4_rm.jpg-62ea94af46b5a1a14437ee5cfaf030bc.ctex"]
+dest_files=["res://.godot/imported/Robot_Mapa4_rm.jpg-62ea94af46b5a1a14437ee5cfaf030bc.s3tc.ctex", "res://.godot/imported/Robot_Mapa4_rm.jpg-62ea94af46b5a1a14437ee5cfaf030bc.etc2.ctex"]
 
 [params]
 

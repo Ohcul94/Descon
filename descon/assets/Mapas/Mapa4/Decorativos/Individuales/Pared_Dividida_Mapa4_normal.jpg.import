@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://i3wikbulu076"
-path="res://.godot/imported/Pared_Dividida_Mapa4_normal.jpg-b315bbabc011b5d26a5b1e781350e7c5.ctex"
+path.s3tc="res://.godot/imported/Pared_Dividida_Mapa4_normal.jpg-b315bbabc011b5d26a5b1e781350e7c5.s3tc.ctex"
+path.etc2="res://.godot/imported/Pared_Dividida_Mapa4_normal.jpg-b315bbabc011b5d26a5b1e781350e7c5.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "86235a9430bf55648dc0af1a9a067e97"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Dividida_Mapa4_normal.jpg"
-dest_files=["res://.godot/imported/Pared_Dividida_Mapa4_normal.jpg-b315bbabc011b5d26a5b1e781350e7c5.ctex"]
+dest_files=["res://.godot/imported/Pared_Dividida_Mapa4_normal.jpg-b315bbabc011b5d26a5b1e781350e7c5.s3tc.ctex", "res://.godot/imported/Pared_Dividida_Mapa4_normal.jpg-b315bbabc011b5d26a5b1e781350e7c5.etc2.ctex"]
 
 [params]
 
