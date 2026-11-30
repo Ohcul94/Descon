@@ -1146,6 +1146,27 @@ function updateMechanicType(enemyId, idx, newType) {
              else if (f === 'failDamagePercent') mech[f] = 100;
              else if (f === 'requireAlone') mech[f] = true;
              else if (f === 'requireParty') mech[f] = true;
+              // v904.0: El Juicio del Oráculo
+              else if (f === 'totemCount') mech[f] = 4;
+              else if (f === 'totemRadius') mech[f] = 200;
+              else if (f === 'totemMaxHp') mech[f] = 500;
+              else if (f === 'healRequiredMode') mech[f] = 'percent';
+              else if (f === 'healRequiredValue') mech[f] = 50;
+              else if (f === 'totemHealRadius') mech[f] = 120;
+              else if (f === 'timeLimitMs') mech[f] = 10000;
+              else if (f === 'failMode') mech[f] = 'damage';
+              else if (f === 'failTargetCount') mech[f] = 5;
+              else if (f === 'failDamageMode') mech[f] = 'percent';
+              else if (f === 'failDamagePercent') mech[f] = 50;
+              else if (f === 'failDamageFlat') mech[f] = 500;
+              else if (f === 'stunDurationMs') mech[f] = 3000;
+              else if (f === 'poisonDps') mech[f] = 20;
+              else if (f === 'poisonTickIntervalMs') mech[f] = 1000;
+              else if (f === 'poisonDurationMs') mech[f] = 6000;
+              else if (f === 'killCount') mech[f] = 1;
+              else if (f === 'successMode') mech[f] = 'heal';
+              else if (f === 'successValue') mech[f] = 30;
+              else if (f === 'buffDurationMs') mech[f] = 8000;
              else mech[f] = 0;
         }
     });
@@ -2361,6 +2382,19 @@ function patchMechanicsLib() {
                 }
                 if (m.type === 'ice_storm' && (m.slowDuration === undefined || m.slowDuration === null)) {
                     m.slowDuration = 2000;
+                }
+                if (m.type === 'healer_totems') {
+                    if (m.failMode === 'silence') m.failMode = 'stun';
+                    if (m.failTargetCount === undefined || m.failTargetCount === null) m.failTargetCount = 5;
+                    if (m.failDamageMode === undefined || m.failDamageMode === null) m.failDamageMode = 'percent';
+                    if (m.failDamagePercent === undefined || m.failDamagePercent === null) m.failDamagePercent = 50;
+                    if (m.failDamageFlat === undefined || m.failDamageFlat === null) m.failDamageFlat = 500;
+                    if (m.stunDurationMs === undefined || m.stunDurationMs === null) m.stunDurationMs = m.silenceDurationMs || 3000;
+                    if (m.poisonDps === undefined || m.poisonDps === null) m.poisonDps = 20;
+                    if (m.poisonTickIntervalMs === undefined || m.poisonTickIntervalMs === null) m.poisonTickIntervalMs = 1000;
+                    if (m.poisonDurationMs === undefined || m.poisonDurationMs === null) m.poisonDurationMs = 6000;
+                    if (m.killCount === undefined || m.killCount === null) m.killCount = 1;
+                    delete m.silenceDurationMs;
                 }
             }
         }

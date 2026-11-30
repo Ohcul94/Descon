@@ -143,7 +143,28 @@ function renderMechanicsLib() {
         "failDamagePercent": "Castigo por Fallo (% de Vida Máxima del Tanque)",
         "requireAlone": "El Tanque Debe Estar Solo",
         "requireParty": "Solo Activar con Grupo (2+ integrantes)",
-        "castInterruptible": "Se Interrumpe con CC"
+        "castInterruptible": "Se Interrumpe con CC",
+        // v904.0: El Juicio del Oráculo
+        "totemCount": "Cantidad de Totems (uds)",
+        "totemRadius": "Radio de Disposición de Totems (px)",
+        "totemMaxHp": "Vida Máxima de cada Totem (pts)",
+        "healRequiredMode": "Modo de Curación Requerida (percent/flat)",
+        "healRequiredValue": "Curación Requerida (pts o %)",
+        "totemHealRadius": "Radio de Curación sobre un Totem (px)",
+        "timeLimitMs": "Tiempo Límite para Estabilizar (ms)",
+        "failMode": "Castigo por Fallo (damage/stun/poison/kill)",
+        "failTargetCount": "Cantidad de Jugadores Afectados (1-5)",
+        "failDamageMode": "Modo de Daño por Fallo (percent/flat)",
+        "failDamagePercent": "Daño por Fallo (% de Vida Máxima)",
+        "failDamageFlat": "Daño por Fallo (pts fijos)",
+        "stunDurationMs": "Duración de la Parálisis (ms)",
+        "poisonDps": "Daño por Tick de Veneno (pts)",
+        "poisonTickIntervalMs": "Intervalo del Veneno (ms)",
+        "poisonDurationMs": "Duración del Veneno (ms)",
+        "killCount": "Cantidad de Jugadores Ejecutados (1-5)",
+        "successMode": "Recompensa por Éxito (heal/shield/buff)",
+        "successValue": "Valor de la Recompensa (pts o %)",
+        "buffDurationMs": "Duración del Buff (ms)"
     };
 
     if (currentMechTab === 'attack') {

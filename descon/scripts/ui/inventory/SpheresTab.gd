@@ -30,9 +30,29 @@ func _get_color_from_skill_type(skill_type: String) -> Color:
 # ============================================================
 
 # Clave de color de la esfera instalada en un slot ("roja"/"azul"/"verde"/"amarilla"/"")
+# v760.5: La esfera física instalada es la autoridad máxima del color del slot
 func _sphere_color_key(slot_data) -> String:
 	if typeof(slot_data) != TYPE_DICTIONARY: return ""
-	# v760.3: Si hay habilidad equipada, la esfera SE ADAPTA al color de la habilidad
+	
+	# 1. Esfera física instalada en el slot (prioridad absoluta)
+	var sp = slot_data.get("sphere")
+	if sp != null and typeof(sp) == TYPE_DICTIONARY:
+		var c: String = str(sp.get("type", sp.get("sphereColor", ""))).to_lower()
+		match c:
+			"roja", "red": return "roja"
+			"azul", "blue": return "azul"
+			"verde", "green": return "verde"
+			"amarilla", "amarillo", "yellow": return "amarilla"
+
+	# 2. Tipo explícito de ranura
+	var explicit: String = str(slot_data.get("type", "")).to_lower()
+	match explicit:
+		"roja", "red": return "roja"
+		"azul", "blue": return "azul"
+		"verde", "green": return "verde"
+		"amarilla", "amarillo", "yellow": return "amarilla"
+
+	# 3. Fallback retrocompatible por habilidad equipada si no hay esfera instalada
 	var eq = slot_data.get("equipped")
 	if eq != null:
 		var st = ""
@@ -41,14 +61,6 @@ func _sphere_color_key(slot_data) -> String:
 		if st != "":
 			return _sphere_color_for_type(st)
 			
-	var sp = slot_data.get("sphere")
-	if sp == null or typeof(sp) != TYPE_DICTIONARY: return ""
-	var c: String = str(sp.get("type", sp.get("sphereColor", ""))).to_lower()
-	match c:
-		"roja", "red": return "roja"
-		"azul", "blue": return "azul"
-		"verde", "green": return "verde"
-		"amarilla", "amarillo", "yellow": return "amarilla"
 	return ""
 
 func _sphere_color_name(key: String) -> String:
@@ -182,7 +194,13 @@ func _sync_sphere_swap(target_slot: int, req_color: String):
 			sm.spheres_data[j]["color"] = temp_color
 
 			var j_new_c = _sphere_color_key(sm.spheres_data[j])
-			if temp_eq != null and _sphere_color_for_type(str(temp_eq.get("type", ""))) == j_new_c:
+			var temp_eq_type = ""
+			if temp_eq != null:
+				if typeof(temp_eq) == TYPE_DICTIONARY:
+					temp_eq_type = str(temp_eq.get("type", ""))
+				elif "type" in temp_eq:
+					temp_eq_type = str(temp_eq.type)
+			if temp_eq != null and _sphere_color_for_type(temp_eq_type) == j_new_c:
 				sm.spheres_data[j]["equipped"] = temp_eq
 			else:
 				sm.spheres_data[j]["equipped"] = null
@@ -1252,32 +1270,16 @@ func _create_skill_card(skill, color, icon_text, tex_icon: Texture2D, parent, is
 			
 			_sync_sphere_swap(slot_id, req_sphere_color)
 			NetworkManager.send_event("equipSphere", {"sphereId": slot_id, "skill": {"skill_name": skill.skill_name, "power_value": skill.power_value, "type": skill.type}})
-			if is_instance_valid(sm): 
-				sm.equip_item(slot_id, skill)
 			inv_main.selected_sphere_slot = -1
 			inv_main.pending_skill_to_equip = null
-			
-			if NetworkManager:
-				NetworkManager.game_notification.emit({
-					"msg": "HABILIDAD EQUIPADA EN SLOT " + str(slot_id + 1),
-					"type": "success"
-				})
 			_switch_subtab(sub_tabs, SUB_TAB_ORBITAL)
 		else:
 			# Opción B: No seleccionó slot de antemano -> Selector libre de slots (Slot 1, 2, 3 o 4)
 			_show_slot_picker("EQUIPAR HABILIDAD", skill, false, func(chosen_slot):
 				_sync_sphere_swap(chosen_slot, req_sphere_color)
 				NetworkManager.send_event("equipSphere", {"sphereId": chosen_slot, "skill": {"skill_name": skill.skill_name, "power_value": skill.power_value, "type": skill.type}})
-				if is_instance_valid(sm): 
-					sm.equip_item(chosen_slot, skill)
 				inv_main.selected_sphere_slot = -1
 				inv_main.pending_skill_to_equip = null
-				
-				if NetworkManager:
-					NetworkManager.game_notification.emit({
-						"msg": "HABILIDAD EQUIPADA EN SLOT " + str(chosen_slot + 1),
-						"type": "success"
-					})
 				_switch_subtab(sub_tabs, SUB_TAB_ORBITAL)
 			)
 	)

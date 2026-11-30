@@ -74,9 +74,25 @@ func use_skill(id: int):
 			return true
 	return false
 
-# v760.3: Nombre de color capitalizado de la esfera instalada (se adapta a la skill si hay una equipada)
+# v760.5: Nombre de color capitalizado de la esfera instalada (la esfera física es la autoridad)
 func installed_color_name(slot_data) -> String:
 	if typeof(slot_data) != TYPE_DICTIONARY: return ""
+	var sp = slot_data.get("sphere")
+	if sp != null and typeof(sp) == TYPE_DICTIONARY:
+		var c: String = str(sp.get("type", sp.get("sphereColor", ""))).to_lower()
+		match c:
+			"roja", "red": return "Roja"
+			"azul", "blue": return "Azul"
+			"verde", "green": return "Verde"
+			"amarilla", "amarillo", "yellow": return "Amarilla"
+	
+	var explicit = str(slot_data.get("type", "")).to_lower()
+	match explicit:
+		"roja", "red": return "Roja"
+		"azul", "blue": return "Azul"
+		"verde", "green": return "Verde"
+		"amarilla", "amarillo", "yellow": return "Amarilla"
+
 	var skill = slot_data.get("equipped")
 	if skill:
 		var st = ""
@@ -87,24 +103,16 @@ func installed_color_name(slot_data) -> String:
 		if "defensa" in st: return "Azul"
 		if "curacion" in st: return "Verde"
 		return "Amarilla"
-	
-	var sp = slot_data.get("sphere")
-	if sp == null or typeof(sp) != TYPE_DICTIONARY: return ""
-	var c: String = str(sp.get("type", sp.get("sphereColor", ""))).to_lower()
-	match c:
-		"roja", "red": return "Roja"
-		"azul", "blue": return "Azul"
-		"verde", "green": return "Verde"
-		"amarilla", "amarillo", "yellow": return "Amarilla"
 	return ""
 
-# v760.3: ¿El slot tiene una esfera instalada o adaptada por habilidad?
+# v760.5: ¿El slot tiene una esfera instalada?
 func has_installed_sphere(slot_id: int) -> bool:
 	if slot_id < 0 or slot_id >= spheres_data.size(): return false
 	var slot_data = spheres_data[slot_id]
-	if slot_data.get("equipped") != null: return true
 	var sp = slot_data.get("sphere")
-	return sp != null and typeof(sp) == TYPE_DICTIONARY and not sp.is_empty()
+	if sp != null and typeof(sp) == TYPE_DICTIONARY and not sp.is_empty():
+		return true
+	return slot_data.get("equipped") != null
 
 # v760.0: Actualización local optimista al instalar (el servidor es autoritativo)
 func install_sphere(sphere_id: int, sphere_item):
@@ -299,34 +307,6 @@ func equip_item(sphere_id, item_data):
 			
 			if not is_matching:
 				spheres_data[sphere_id]["equipped"] = _build_skill_from_data(real_equipped)
-				# v760.3: Adaptar la esfera local al color de la habilidad
-				var s_type = ""
-				if typeof(real_equipped) == TYPE_DICTIONARY: s_type = str(real_equipped.get("type", "Ataque")).to_lower()
-				elif "type" in real_equipped: s_type = str(real_equipped.type).to_lower()
-				s_type = s_type.replace("ó", "o").replace("é", "e").replace("í", "i").replace("á", "a").replace("ú", "u").replace("ü", "u")
-				var c_name = "Amarilla"
-				var c_hex = Color("#e5fb3c")
-				var c_key = "amarilla"
-				if "ataque" in s_type:
-					c_name = "Roja"; c_hex = Color("#7d3531"); c_key = "roja"
-				elif "defensa" in s_type:
-					c_name = "Azul"; c_hex = Color("#389c99"); c_key = "azul"
-				elif "curacion" in s_type:
-					c_name = "Verde"; c_hex = Color("#4f902c"); c_key = "verde"
-				
-				spheres_data[sphere_id]["type"] = c_key
-				spheres_data[sphere_id]["color"] = c_hex
-				var prev_inst = ""
-				if spheres_data[sphere_id].get("sphere") is Dictionary:
-					prev_inst = str(spheres_data[sphere_id]["sphere"].get("instanceId", ""))
-				spheres_data[sphere_id]["sphere"] = {
-					"id": "esfera_" + c_key,
-					"name": "Esfera " + c_name,
-					"type": c_key,
-					"color": c_hex.to_html(false),
-					"icon": "res://assets/Esferas/Esfera" + c_name + "1.png",
-					"instanceId": prev_inst
-				}
 				needs_update = true
 
 		if needs_update:

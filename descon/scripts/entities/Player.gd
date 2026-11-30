@@ -192,10 +192,47 @@ func _ready():
 	
 	# v690.2: Si cambia una esfera, validar que las municiones equipadas sigan cumpliendo requisitos
 	var sm_node = get_node_or_null("SpheresManager")
-	if sm_node and not sm_node.spheres_updated.is_connected(_validate_ammo_slot_requirements):
-		sm_node.spheres_updated.connect(_validate_ammo_slot_requirements)
+	if sm_node:
+		if not sm_node.spheres_updated.is_connected(_validate_ammo_slot_requirements):
+			sm_node.spheres_updated.connect(_validate_ammo_slot_requirements)
+		if not sm_node.spheres_updated.is_connected(_validate_skill_slot_requirements):
+			sm_node.spheres_updated.connect(_validate_skill_slot_requirements)
 	
 	_setup_skill_controller()
+
+# v760.5: Quitar automáticamente habilidades equipadas que dejaron de cumplir requisitos
+# (ej: se cambió/retiró una esfera de un color y la habilidad exigía N esferas de ese color).
+func _validate_skill_slot_requirements():
+	if not NetworkManager or not NetworkManager.has_method("check_equip_requirements"):
+		return
+	var sm_node = get_node_or_null("SpheresManager")
+	if not sm_node or not "spheres_data" in sm_node:
+		return
+	for i in range(min(sm_node.spheres_data.size(), 4)):
+		var slot_data = sm_node.spheres_data[i]
+		var eq = slot_data.get("equipped")
+		if eq == null: continue
+		var sk_name = ""
+		if typeof(eq) == TYPE_DICTIONARY:
+			sk_name = str(eq.get("skill_name", eq.get("name", "")))
+		elif "skill_name" in eq:
+			sk_name = str(eq.skill_name)
+		elif "name" in eq:
+			sk_name = str(eq.name)
+		if sk_name == "": continue
+
+		var req_check = NetworkManager.check_equip_requirements("", sk_name)
+		if not req_check.get("ok", true):
+			print("[PLAYER] Habilidad desequipada del slot ", i + 1, " (", sk_name, "): ", req_check.get("msg", ""))
+			NetworkManager.send_event("unequipSphere", {"sphereId": i})
+			slot_data["equipped"] = null
+			NetworkManager.game_notification.emit({
+				"msg": "⚠️ HABILIDAD DESEQUIPADA DEL SLOT " + str(i + 1) + ": " + sk_name + " (" + str(req_check.get("msg", "requisitos no cumplidos")) + ")",
+				"type": "warning"
+			})
+			var hud = get_tree().get_first_node_in_group("hud")
+			if is_instance_valid(hud) and hud.has_method("update_skill_slots"):
+				hud.update_skill_slots()
 
 # v690.2: Quitar automáticamente municiones equipadas que dejaron de cumplir requisitos
 # (ej: se cambió la esfera de un color y la munición exigía esferas de ese color).
@@ -1410,6 +1447,8 @@ func _on_inventory_received(p_data):
 				for i in range(min(sph_data.size(), 4)):
 					# v760.0: Sincronizar slot completo (esfera instalada + skill equipada)
 					sm.equip_item(i, sph_data[i])
+				_validate_skill_slot_requirements()
+				_validate_ammo_slot_requirements()
 
 	
 	_recalculate_stats()

@@ -20,6 +20,7 @@ const sobrecargaMechanics = require('./mechanics/SobrecargaMechanics');
 const enraizadaMechanics = require('./mechanics/EnraizadaMechanics');
 // v903.0: El Juicio del Coloso (tanque con mayor Vida Máxima sostiene el ancla)
 const tankJudgmentMechanics = require('./mechanics/TankJudgmentMechanics');
+const healerTotemsMechanics = require('./mechanics/HealerTotemsMechanics');
 // Debuffs declarativos centralizados (bleed/poison/stun/slow/root/silence)
 const { applyDebuffsList } = require('../utils/debuffUtils');
 const { ThreatTable } = require('../systems/ThreatTable');
@@ -1482,7 +1483,7 @@ module.exports = class BaseAI {
 
     _isGenericCastType(type) {
         // Tipos con máquinas de estado de carga/casteo internas propias
-        const internal = ["cone_cast","circle_cast","survival_dome","ice_storm","wind_wall","burrow","execution","ascension","melee_slash","choque_devastador","fireball","whip_summon","strange_dimension","mega_laser","sobrecarga","enraizada","tank_judgment"];
+        const internal = ["cone_cast","circle_cast","survival_dome","ice_storm","wind_wall","burrow","execution","ascension","melee_slash","choque_devastador","fireball","whip_summon","strange_dimension","mega_laser","sobrecarga","enraizada","tank_judgment","healer_totems"];
         return !internal.includes(type);
     }
     _handleGenericCast(mech, mId, now, io) {
@@ -1618,6 +1619,11 @@ module.exports = class BaseAI {
         // v903.0: El Juicio del Coloso - el tanque con mayor Vida Máxima debe sostener el ancla
         if (mech.type === "tank_judgment") {
             return tankJudgmentMechanics._handleTankJudgmentLogic.call(this, mech, mId, target, dist, angle, now, io, players);
+        }
+
+        // v904.0: El Juicio del Oráculo - prueba para healers con totems
+        if (mech.type === "healer_totems") {
+            return healerTotemsMechanics._handleHealerTotemsLogic.call(this, mech, mId, target, dist, angle, now, io, players);
         }
 
         if (dist > fireRange && !state.isCharging && !state.isActive && mech.type !== "polymorph") return false;

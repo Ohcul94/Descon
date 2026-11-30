@@ -926,6 +926,7 @@ func _get_mechanic_display_name(mech_type: String, raw_data: Dictionary = {}) ->
 		"whip_summon": "Invocación de Látigo",
 		"enraizada": "Enraizada",
 		"tank_judgment": "El Juicio del Coloso",
+		"healer_totems": "El Juicio del Oráculo",
 		"whip": "Invocación de Látigo",
 		"mega_laser": "Mega Láser",
 		"strange_dimension": "Dimensión Extraña",
@@ -994,6 +995,8 @@ func _get_enemy_cast_color(mech_type: String, mId: String) -> Color:
 	# v903.0: El Juicio del Coloso -> Oro solemne
 	if "tank_judgment" in t or "tank_judgment" in mid or "juicio" in t:
 		return Color(1.0, 0.78, 0.22)
+	if "healer_totems" in t or "healer_totems" in mid or "oraculo" in t or "oráculo" in t:
+		return Color(0.6, 0.3, 1.0)
 	# Mecánicas Defensivas / Místicas -> Azul Neón / Cian Elegante (AAA)
 	if mid.begins_with("def_") or "defense" in t or "defensive" in t or "shield" in t or "wind_wall" in t or "barrier" in t or "escudo" in t or "defensa" in t or "burrow" in t or "shield_steal" in t or "strange_dimension" in t or "dimension" in t or "wall_dome" in t or "reflect" in t or "invulnerab" in t or "defensive" in mid or "shield" in mid or "barrier" in mid:
 		return Color(0.12, 0.65, 1.0)
@@ -1447,6 +1450,8 @@ func _on_enemy_action(data: Dictionary):
 		# v903.0: las acciones del Juicio comparten la clave de librería con guion bajo.
 		if str(action).begins_with("tank_judgment"):
 			candidate = "tank_judgment"
+		if str(action).begins_with("healer_totems"):
+			candidate = "healer_totems"
 		if candidate.is_empty():
 			candidate = str(action)
 		if GameConstants.MECHANICS_LIB.has(candidate) or GameConstants.DEFENSE_LIB.has(candidate) or GameConstants.MOVEMENT_LIB.has(candidate):
@@ -1506,6 +1511,11 @@ func _on_enemy_action(data: Dictionary):
 	# v903.0: El Juicio del Coloso - ancla, haces y sentencia
 	if action.begins_with("tank_judgment_"):
 		boss_action_handler.handle_tank_judgment_action(data)
+		return
+
+	# v904.0: El Juicio del Oráculo - totems para healers
+	if action.begins_with("healer_totems_"):
+		boss_action_handler.handle_healer_totems_action(data)
 		return
 
 	# v900.0: Dimensión Extraña - «otra dimensión» del mismo mapa pero vacío

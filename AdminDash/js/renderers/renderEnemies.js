@@ -724,6 +724,27 @@ const fieldLabelsMap = {
                                              failDamagePercent: "Castigo por Fallo (% de Vida Máxima del Tanque)",
                                              requireAlone: "El Tanque Debe Estar Solo",
                                              requireParty: "Solo Activar con Grupo (2+ integrantes)",
+                                             // v904.0: El Juicio del Oráculo
+                                             totemCount: "Cantidad de Totems (uds)",
+                                             totemRadius: "Radio de Disposición de Totems (px)",
+                                             totemMaxHp: "Vida Máxima de cada Totem (pts)",
+                                             healRequiredMode: "Modo de Curación Requerida",
+                                             healRequiredValue: "Curación Requerida (pts o %)",
+                                             totemHealRadius: "Radio de Curación sobre un Totem (px)",
+                                             timeLimitMs: "Tiempo Límite para Estabilizar (ms)",
+                                             failMode: "Castigo por Fallo",
+                                             failTargetCount: "Cantidad de Jugadores Afectados (1-5)",
+                                             failDamageMode: "Modo de Daño por Fallo",
+                                             failDamagePercent: "Daño por Fallo (% de Vida Máxima)",
+                                             failDamageFlat: "Daño por Fallo (pts fijos)",
+                                             stunDurationMs: "Duración de la Parálisis (ms)",
+                                             poisonDps: "Daño por Tick de Veneno (pts)",
+                                             poisonTickIntervalMs: "Intervalo del Veneno (ms)",
+                                             poisonDurationMs: "Duración del Veneno (ms)",
+                                             killCount: "Cantidad de Jugadores Ejecutados (1-5)",
+                                             successMode: "Recompensa por Éxito",
+                                             successValue: "Valor de la Recompensa (pts o %)",
+                                             buffDurationMs: "Duración del Buff (ms)",
                                              castInterruptible: "Se Interrumpe con CC"
                                          };
                                      if (f === 'anchorMode') {
@@ -750,6 +771,52 @@ const fieldLabelsMap = {
                                       if (f === 'requireAlone' || f === 'requireParty' || f === 'castInterruptible') {
                                           const checked = m[f] !== false;
                                           return `<div class="field" style="display:flex; align-items:center; gap:10px; border:none; background:rgba(239,68,68,0.08); padding:10px; border-radius:8px;"><input type="checkbox" ${checked ? 'checked' : ''} style="width:22px; height:22px; cursor:pointer; margin:0;" onchange="config.enemyModels['${selectedEnemyId}'].mechanics[${idx}].${f} = this.checked; renderEnemyDetail();"><label style="margin:0; cursor:pointer; font-weight:bold; color:#ef4444;">${fieldLabelsMap[f] || f}</label></div>`;
+                                      }
+                                      if (f === 'failMode') {
+                                          const val = m.failMode || 'damage';
+                                          const setFailDefaults = `const _mt = config.enemyModels['${selectedEnemyId}'].mechanics[${idx}]; if (_mt.failTargetCount === undefined || _mt.failTargetCount === null) _mt.failTargetCount = 5; if (_mt.failDamageMode === undefined || _mt.failDamageMode === null) _mt.failDamageMode = 'percent'; if (_mt.failDamagePercent === undefined || _mt.failDamagePercent === null) _mt.failDamagePercent = 50; if (_mt.failDamageFlat === undefined || _mt.failDamageFlat === null) _mt.failDamageFlat = 500; if (_mt.stunDurationMs === undefined || _mt.stunDurationMs === null) _mt.stunDurationMs = 3000; if (_mt.poisonDps === undefined || _mt.poisonDps === null) _mt.poisonDps = 20; if (_mt.poisonTickIntervalMs === undefined || _mt.poisonTickIntervalMs === null) _mt.poisonTickIntervalMs = 1000; if (_mt.poisonDurationMs === undefined || _mt.poisonDurationMs === null) _mt.poisonDurationMs = 6000; if (_mt.killCount === undefined || _mt.killCount === null) _mt.killCount = 1;`;
+                                          return `<div class="field" style="grid-column: 1 / -1; background: rgba(239,68,68,0.06); padding:10px; border-radius:8px; border:1px solid rgba(239,68,68,0.2);"><label style="color:#ef4444; font-weight:bold; font-size:0.75rem;">CASTIGO SI FALLA EL HEALER</label><select style="background:#0f172a; border:none; color:white; font-weight:bold; cursor:pointer; width:100%; border-radius:4px; padding:6px;" onchange="${setFailDefaults} config.enemyModels['${selectedEnemyId}'].mechanics[${idx}].failMode = this.value; renderEnemyDetail();">
+                                              <option value="damage" ${val === 'damage' ? 'selected' : ''}>💥 Daño a la party</option>
+                                              <option value="stun" ${val === 'stun' ? 'selected' : ''}>⚡ Aturdir (stun)</option>
+                                              <option value="poison" ${val === 'poison' ? 'selected' : ''}>🧪 Envenenar</option>
+                                              <option value="kill" ${val === 'kill' ? 'selected' : ''}>💀 Ejecutar jugadores</option>
+                                          </select></div>`;
+                                      }
+                                      if (f === 'failTargetCount') {
+                                          if (m.failMode !== 'damage' && m.failMode !== 'stun' && m.failMode !== 'poison') return '';
+                                          const count = Math.max(1, Math.min(5, parseInt(m.failTargetCount) || 5));
+                                          m.failTargetCount = count;
+                                          return `<div class="field"><label>Jugadores Afectados por el Fallo (1-5)</label><input type="number" min="1" max="5" value="${count}" onchange="const v = Math.max(1, Math.min(5, parseInt(this.value) || 1)); config.enemyModels['${selectedEnemyId}'].mechanics[${idx}].failTargetCount = v; this.value = v; renderEnemyDetail();"></div>`;
+                                      }
+                                      if (f === 'killCount') {
+                                          if (m.failMode !== 'kill') return '';
+                                          const count = Math.max(1, Math.min(5, parseInt(m.killCount) || 1));
+                                          m.killCount = count;
+                                          return `<div class="field"><label>Jugadores Ejecutados (1-5)</label><input type="number" min="1" max="5" value="${count}" onchange="const v = Math.max(1, Math.min(5, parseInt(this.value) || 1)); config.enemyModels['${selectedEnemyId}'].mechanics[${idx}].killCount = v; this.value = v; renderEnemyDetail();"></div>`;
+                                      }
+                                      if (f === 'failDamageMode') {
+                                          if (m.failMode !== 'damage') return '';
+                                          const val = m.failDamageMode || 'percent';
+                                          return `<div class="field"><label>Modo de Daño por Fallo</label><select style="background:#0f172a; border:none; color:white; border-radius:4px; padding:4px;" onchange="config.enemyModels['${selectedEnemyId}'].mechanics[${idx}].failDamageMode = this.value; renderEnemyDetail();"><option value="percent" ${val === 'percent' ? 'selected' : ''}>% de Vida Máxima</option><option value="flat" ${val === 'flat' ? 'selected' : ''}>Puntos Fijos</option></select></div>`;
+                                      }
+                                      if (f === 'failDamagePercent') {
+                                          if (m.failMode !== 'damage' || m.failDamageMode === 'flat') return '';
+                                          return `<div class="field"><label>Daño por Fallo (% de Vida Máxima)</label><input type="number" value="${m.failDamagePercent !== undefined ? Number(m.failDamagePercent) : 50}" onchange="config.enemyModels['${selectedEnemyId}'].mechanics[${idx}].failDamagePercent = parseFloat(this.value) || 0; renderEnemyDetail();"></div>`;
+                                      }
+                                      if (f === 'failDamageFlat') {
+                                          if (m.failMode !== 'damage' || m.failDamageMode !== 'flat') return '';
+                                          return `<div class="field"><label>Daño por Fallo (pts fijos)</label><input type="number" value="${m.failDamageFlat !== undefined ? Number(m.failDamageFlat) : 500}" onchange="config.enemyModels['${selectedEnemyId}'].mechanics[${idx}].failDamageFlat = parseFloat(this.value) || 0; renderEnemyDetail();"></div>`;
+                                      }
+                                      if (f === 'stunDurationMs') {
+                                          if (m.failMode !== 'stun') return '';
+                                          return `<div class="field"><label>Duración de la Parálisis (ms)</label><input type="number" value="${m.stunDurationMs !== undefined ? Number(m.stunDurationMs) : 3000}" onchange="config.enemyModels['${selectedEnemyId}'].mechanics[${idx}].stunDurationMs = parseInt(this.value) || 0; renderEnemyDetail();"></div>`;
+                                      }
+                                      if (f === 'poisonDps' || f === 'poisonTickIntervalMs' || f === 'poisonDurationMs') {
+                                          if (m.failMode !== 'poison') return '';
+                                          const labels = { poisonDps: 'Daño por Tick de Veneno (pts)', poisonTickIntervalMs: 'Intervalo del Veneno (ms)', poisonDurationMs: 'Duración del Veneno (ms)' };
+                                          const defs = { poisonDps: 20, poisonTickIntervalMs: 1000, poisonDurationMs: 6000 };
+                                          const val = m[f] !== undefined ? Number(m[f]) : defs[f];
+                                          return `<div class="field"><label>${labels[f]}</label><input type="number" value="${val}" onchange="config.enemyModels['${selectedEnemyId}'].mechanics[${idx}].${f} = parseFloat(this.value) || 0; renderEnemyDetail();"></div>`;
                                       }
                                       if (f === 'activationMode') {
                                          const mode = m.activationMode || 'time';

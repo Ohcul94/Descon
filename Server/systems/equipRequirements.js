@@ -162,11 +162,7 @@ function sphereColorFromSkillType(skillType) {
 
 function getSphereColor(sphere) {
     if (!sphere || typeof sphere !== 'object') return '';
-    // 0) v760.3: Si hay una habilidad equipada, la esfera se adapta al tipo de la habilidad
-    if (sphere.equipped && typeof sphere.equipped === 'object' && sphere.equipped.type) {
-        return sphereColorFromSkillType(sphere.equipped.type);
-    }
-    // 1) Esfera física instalada en el slot (cuando el slot no tiene habilidad)
+    // 1) Esfera física instalada en el slot (AUTORIDAD MÁXIMA: el ítem crafteado/instalado)
     if (sphere.sphere && typeof sphere.sphere === 'object') {
         const installed = normalizeSphereColor(sphere.sphere.type || sphere.sphere.sphereColor || '');
         if (installed) return installed;
@@ -174,6 +170,10 @@ function getSphereColor(sphere) {
     // 2) Tipo explícito de la ranura
     const explicit = normalizeSphereColor(sphere.type);
     if (explicit) return explicit;
+    // 3) Fallback retrocompatible por habilidad equipada (solo para ranuras antiguas sin esfera física)
+    if (sphere.equipped && typeof sphere.equipped === 'object' && sphere.equipped.type) {
+        return sphereColorFromSkillType(sphere.equipped.type);
+    }
     return '';
 }
 
@@ -222,4 +222,54 @@ function buildSphereRequirementMsg(needed) {
     return parts.slice(0, -1).join(', ') + ' Y ' + parts[parts.length - 1];
 }
 
-module.exports = { getMasterItemConfig, getAmmoMasterConfig, getSkillMasterConfig, checkRequirements, getSphereColor, countPlayerSphereColors, normalizeSphereColor, sphereColorFromSkillType };
+// v760.5: Valida que todas las habilidades equipadas cumplan los requisitos actuales
+// Si una habilidad deja de cumplir requisitos (por retiro o cambio de esferas, etc.), se desequipa automáticamente.
+function validatePlayerSkillRequirements(p, user, serverConfig, socket) {
+    if (!user || !user.gameData || !Array.isArray(user.gameData.spheres)) return false;
+    let modified = false;
+
+    for (let i = 0; i < user.gameData.spheres.length; i++) {
+        const slot = user.gameData.spheres[i];
+        if (!slot || !slot.equipped) continue;
+
+        const skillName = slot.equipped.skill_name || slot.equipped.name || '';
+        if (!skillName) continue;
+
+        const skillMaster = getSkillMasterConfig(skillName, serverConfig);
+        if (skillMaster && skillMaster.config && Array.isArray(skillMaster.config.requirements) && skillMaster.config.requirements.length > 0) {
+            const reqCheck = checkRequirements(p, skillMaster.config.requirements, serverConfig);
+            if (!reqCheck.ok) {
+                console.log(`[SKILL-AUTO-UNEQUIP] Desequipando ${skillName} del Slot ${i + 1} para ${user.username || (p && p.user)}: ${reqCheck.msg}`);
+                slot.equipped = null;
+                modified = true;
+
+                if (socket) {
+                    socket.emit('gameNotification', {
+                        msg: `⚠️ HABILIDAD DESEQUIPADA (${skillName}): ${reqCheck.msg}`,
+                        type: 'warning'
+                    });
+                }
+            }
+        }
+    }
+
+    if (modified) {
+        user.markModified('gameData.spheres');
+        if (p) {
+            p.spheres = JSON.parse(JSON.stringify(user.gameData.spheres));
+        }
+    }
+    return modified;
+}
+
+module.exports = { 
+    getMasterItemConfig, 
+    getAmmoMasterConfig, 
+    getSkillMasterConfig, 
+    checkRequirements, 
+    getSphereColor, 
+    countPlayerSphereColors, 
+    normalizeSphereColor, 
+    sphereColorFromSkillType,
+    validatePlayerSkillRequirements
+};

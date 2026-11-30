@@ -24,6 +24,7 @@ const FOLLOW_ORB_3D_SCRIPT = preload("res://scripts/entities/projectiles/FollowO
 const WHIP_SUMMON_VISUAL_SCRIPT = preload("res://scripts/systems/WhipSummonVisual.gd")
 const ENRAIZADA_VISUAL_SCRIPT = preload("res://scripts/systems/EnraizadaVisual.gd")
 const TANK_JUDGMENT_VISUAL_SCRIPT = preload("res://scripts/systems/TankJudgmentVisual.gd")
+const HEALER_TOTEMS_VISUAL_SCRIPT = preload("res://scripts/systems/HealerTotemsVisual.gd")
 
 # --- Flyweight Static Cache para Meteoritos (Zero Allocation / Zero Shader Hitch) ---
 static var _m_rock_mat: StandardMaterial3D = null
@@ -1517,6 +1518,73 @@ func handle_tank_judgment_action(data: Dictionary) -> void:
 		return
 
 	if action == "tank_judgment_cancel":
+		if em.active_areas.has(key) and is_instance_valid(em.active_areas[key]):
+			var vfx3 = em.active_areas[key]
+			if vfx3.has_method("cancel"):
+				vfx3.cancel()
+		return
+
+func handle_healer_totems_action(data: Dictionary) -> void:
+	if not is_instance_valid(em): return
+	var action = str(data.get("action", ""))
+	var enemy_id = str(data.get("id", ""))
+	var key = "healer_totems_" + enemy_id
+
+	if action == "healer_totems_cast":
+		# Recasteo
+		if em.active_areas.has(key) and is_instance_valid(em.active_areas[key]):
+			em.active_areas[key].queue_free()
+			em.active_areas.erase(key)
+		return
+
+	if action == "healer_totems_start":
+		if em.active_areas.has(key) and is_instance_valid(em.active_areas[key]):
+			em.active_areas[key].queue_free()
+			em.active_areas.erase(key)
+		var map_node = get_tree().get_first_node_in_group("map")
+		if not is_instance_valid(map_node): return
+		var vfx = HEALER_TOTEMS_VISUAL_SCRIPT.new()
+		vfx.name = "HealerTotems_" + enemy_id
+		vfx.z_index = 14
+		vfx.set_as_top_level(true)
+		if is_instance_valid(em.world) and is_instance_valid(em.world.entities_node):
+			em.world.entities_node.add_child(vfx)
+		else:
+			em.add_child(vfx)
+		if vfx.has_method("setup"):
+			vfx.setup(data, map_node)
+		em.active_areas[key] = vfx
+		if vfx.has_signal("tree_exiting"):
+			vfx.tree_exiting.connect(func():
+				if em.active_areas.get(key) == vfx:
+					em.active_areas.erase(key)
+			)
+		return
+
+	if action == "healer_totems_success" or action == "healer_totems_fail":
+		var vfx: Node = null
+		if em.active_areas.has(key) and is_instance_valid(em.active_areas[key]):
+			vfx = em.active_areas[key]
+		if vfx == null:
+			var map_node = get_tree().get_first_node_in_group("map")
+			if not is_instance_valid(map_node): return
+			var vfx2 = HEALER_TOTEMS_VISUAL_SCRIPT.new()
+			vfx2.name = "HealerTotems_" + enemy_id
+			vfx2.z_index = 14
+			vfx2.set_as_top_level(true)
+			if is_instance_valid(em.world) and is_instance_valid(em.world.entities_node):
+				em.world.entities_node.add_child(vfx2)
+			else:
+				em.add_child(vfx2)
+			if vfx2.has_method("setup"):
+				vfx2.setup(data, map_node)
+			em.active_areas[key] = vfx2
+			vfx = vfx2
+		if vfx and vfx.has_method("trigger_result"):
+			vfx.trigger_result(data)
+		return
+
+	if action == "healer_totems_cancel":
 		if em.active_areas.has(key) and is_instance_valid(em.active_areas[key]):
 			var vfx3 = em.active_areas[key]
 			if vfx3.has_method("cancel"):

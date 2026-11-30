@@ -23,7 +23,9 @@ const FearSphereSkill = require('./skills/FearSphereSkill');
 const HookshotSkill = require('./skills/HookshotSkill');
 const SkillStrangeDimension = require('./skills/SkillStrangeDimension');
 const combatTracker = require('./combatTracker');
-const { checkRequirements } = require('./equipRequirements'); // v400.0: Requisitos de equipamiento (munición)
+const { checkRequirements, getSkillMasterConfig } = require('./equipRequirements'); // v400.0: Requisitos de equipamiento (munición y skills)
+const { getPlayerRAMAdapter } = require('../utils/ramAdapter');
+const { sendInventoryData } = require('./inventoryHandlers');
 const visibilityGuard = require('./visibilityGuard'); // v620.0: Ojito de visibilidad de ítems
 const { areInSamePartyBySocket, isFriendlyFireEnabled, recordPlayerCombat } = require('../utils/partyUtils'); // v650.0: Bloqueo fuego amigo en party
 const { applyDebuff } = require('../utils/debuffUtils');
@@ -91,6 +93,10 @@ function applyAmmoImpactMechanicsToEnemy(enemy, ammoConfig, p, io, initialDamage
         });
         combatTracker.trackHealingDone(p.socketId, p.socketId, actualHeal, 'ammo_heal', state);
         currentDamage = 0; // No le hace daño al enemigo
+
+        // v904.0: Registrar curación para mecánicas de totems (healer trial)
+        if (!state.pendingHeals) state.pendingHeals = [];
+        state.pendingHeals.push({ socketId: p.socketId, amount: actualHeal, x: p.x, y: p.y, zone: p.zone, time: Date.now() });
     }
 
     // Siphon (Robo de vida al hacer daño)
@@ -111,6 +117,8 @@ function applyAmmoImpactMechanicsToEnemy(enemy, ammoConfig, p, io, initialDamage
             healPopup: actualHeal
         });
         combatTracker.trackHealingDone(p.socketId, p.socketId, actualHeal, 'ammo_siphon', state);
+        if (!state.pendingHeals) state.pendingHeals = [];
+        state.pendingHeals.push({ socketId: p.socketId, amount: actualHeal, x: p.x, y: p.y, zone: p.zone, time: Date.now() });
     }
 
     // Speed Buff (Aumento de velocidad de movimiento acumulable)
@@ -856,6 +864,36 @@ socket.on('playerFire', (fireData) => {
         if (!hasSkillEquipped && !p.isAdmin) {
             Logger.warn('SECURITY', `Uso no autorizado de habilidad: [${p.user}] intentó usar "${data.skillName}" sin tenerla equipada.`);
             return;
+        }
+
+        // v760.5: Fail-safe en combate: Verificar que el jugador cumpla los requisitos de la habilidad (ej. esferas requeridas)
+        const skillMaster = getSkillMasterConfig(data.skillName, state.SERVER_CONFIG);
+        if (skillMaster && skillMaster.config && Array.isArray(skillMaster.config.requirements) && skillMaster.config.requirements.length > 0) {
+            const reqCheck = checkRequirements(p, skillMaster.config.requirements, state.SERVER_CONFIG);
+            if (!reqCheck.ok) {
+                Logger.warn('SECURITY', `Intento de uso de habilidad bloqueada por requisitos: [${p.user}] intentó usar "${data.skillName}": ${reqCheck.msg}`);
+                // Desequipar automáticamente de la ranura para subsanar cualquier desincronía
+                const user = (socket.dbUser) ? socket.dbUser : getPlayerRAMAdapter(p);
+                if (user && user.gameData && Array.isArray(user.gameData.spheres)) {
+                    for (let s of user.gameData.spheres) {
+                        if (s && s.equipped && (
+                            (s.equipped.skill_name && s.equipped.skill_name.toUpperCase() === data.skillName.toUpperCase()) ||
+                            (s.equipped.name && s.equipped.name.toUpperCase() === data.skillName.toUpperCase())
+                        )) {
+                            s.equipped = null;
+                        }
+                    }
+                    user.markModified('gameData.spheres');
+                    if (typeof user.save === 'function') await user.save();
+                    p.spheres = JSON.parse(JSON.stringify(user.gameData.spheres));
+                    sendInventoryData(socket, user);
+                }
+                socket.emit('gameNotification', { 
+                    msg: `HABILIDAD BLOQUEADA: ${reqCheck.msg}. Ha sido desequipada.`, 
+                    type: 'error' 
+                });
+                return;
+            }
         }
 
         const now = Date.now();

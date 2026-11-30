@@ -1,7 +1,7 @@
 const User = require('../models/User');
 const { getPlayerRAMAdapter } = require('../utils/ramAdapter'); // v6.02
 const { calculateFinalStats } = require('./statCalculator'); // v266.135: Recalcular al equipar
-const { getMasterItemConfig: getMasterItemConfigFull, getSkillMasterConfig, checkRequirements, normalizeSphereColor, sphereColorFromSkillType } = require('./equipRequirements'); // v400.0: Requisitos de equipamiento
+const { getMasterItemConfig: getMasterItemConfigFull, getSkillMasterConfig, checkRequirements, normalizeSphereColor, sphereColorFromSkillType, validatePlayerSkillRequirements } = require('./equipRequirements'); // v400.0: Requisitos de equipamiento
 const visibilityGuard = require('./visibilityGuard'); // v620.0: Ojito de visibilidad de ítems
 const security = require('../utils/security'); // v6.03 - Centralización de Admin
 
@@ -1098,6 +1098,12 @@ function registerInventoryHandlers(socket, io, state) {
             socket.dbUser = user;
             p.spheres = JSON.parse(JSON.stringify(user.gameData.spheres)); // Sincronizar RAM (Safe Copy)
 
+            // v760.5: Auto-desequipar habilidades que no cumplan requisitos
+            if (validatePlayerSkillRequirements(p, user, state.SERVER_CONFIG, socket)) {
+                await user.save();
+                p.spheres = JSON.parse(JSON.stringify(user.gameData.spheres));
+            }
+
             sendInventoryData(socket, user);
             console.log(`[SPHERE] ${user.username} equipó ${skill.skill_name} en slot ${sphereId}`);
         } catch (e) { console.error("[SPHERE-ERROR]", e); }
@@ -1230,6 +1236,12 @@ function registerInventoryHandlers(socket, io, state) {
             p.spheres = JSON.parse(JSON.stringify(user.gameData.spheres));
             p.inventory = JSON.parse(JSON.stringify(user.gameData.inventory));
 
+            // v760.5: Auto-desequipar habilidades que no cumplan requisitos
+            if (validatePlayerSkillRequirements(p, user, state.SERVER_CONFIG, socket)) {
+                await user.save();
+                p.spheres = JSON.parse(JSON.stringify(user.gameData.spheres));
+            }
+
             sendInventoryData(socket, user);
             socket.emit('gameNotification', { msg: `ESFERA INSTALADA: ${slot.sphere.name} en ${slot.name}.`, type: 'success' });
         } catch (e) { console.error("[SPHERE-INSTALL-ERROR]", e); }
@@ -1298,6 +1310,12 @@ function registerInventoryHandlers(socket, io, state) {
             socket.dbUser = user;
             p.spheres = JSON.parse(JSON.stringify(user.gameData.spheres));
             p.inventory = JSON.parse(JSON.stringify(user.gameData.inventory));
+
+            // v760.5: Auto-desequipar habilidades que no cumplan requisitos tras retirar una esfera
+            if (validatePlayerSkillRequirements(p, user, state.SERVER_CONFIG, socket)) {
+                await user.save();
+                p.spheres = JSON.parse(JSON.stringify(user.gameData.spheres));
+            }
 
             sendInventoryData(socket, user);
             socket.emit('gameNotification', { msg: `ESFERA RETIRADA: ${newItem.name} devuelta a tu inventario.`, type: 'success' });
