@@ -11,12 +11,14 @@
 //   - Fallo: se agota el tiempo sin estabilizar el totem verdadero y la party
 //            sufre el castigo configurado (daño, stun, veneno o ejecución).
 //
-// Todos los totems tienen un contador visible. Curar un totem falso NO falla:
-// solo llena su contador. El éxito llega cuando el totem verdadero se llena.
+// Todos los totems tienen una barra de vida como la de los players, pero SOLO el
+// verdadero es targeteable y curable. Su radio de curación se configura en
+// AdminDash y se dibuja en escena. El éxito llega cuando ese totem alcanza el
+// umbral configurado.
 //
-// La curación se detecta cuando un jugador usa munición/skill de curación estando
-// dentro del radio de un totem activo (pendingHeals del state). El campo
-// healSourceMode decide si se aceptan skills, munición, cualquiera o ambas.
+// La curación puede llegar por skill con target directo, por area de curación
+// colocada dentro del radio visible o por munición usada cerca del totem.
+// El campo healSourceMode decide si se aceptan skills, munición, cualquiera o ambas.
 
 const { applyDebuff } = require('../../utils/debuffUtils');
 
@@ -32,6 +34,102 @@ function _releaseCastFreeze(ai, state) {
     }
 }
 
+// El totem verdadero se registra como pseudo-entidad para que pueda ser
+// targeteado por skills de curación. Se elimina en cuanto la prueba termina.
+function _removeTotemTarget(ai, io, state) {
+    if (!state || !state.totemTargetId) return;
+    const id = state.totemTargetId;
+    const zoneStr = `zone_${ai.enemy.zone}`;
+
+    const globalState = ai.state || {};
+    if (globalState.healerTotemTargets && globalState.healerTotemTargets[id]) delete globalState.healerTotemTargets[id];
+    if (globalState.enemies && globalState.enemies[id]) delete globalState.enemies[id];
+    if (globalState.pendingHeals) {
+        globalState.pendingHeals = globalState.pendingHeals.filter(h => !h || h.totemTargetId !== id);
+    }
+
+    io.to(zoneStr).emit('serverEnemyAction', {
+        id: ai.enemy.id,
+        action: 'healer_totems_remove_target',
+        mId: state.mId,
+        targetId: id,
+        silent: true
+    });
+    io.to(zoneStr).emit('removeEntity', { id: id });
+    state.totemTargetId = null;
+}
+
+// Aplica curación al totem verdadero desde cualquier origen: skill con target,
+// munición por proximidad o area de curación dentro del radio visible.
+function _applyHealToTotem(ai, mech, mId, state, totem, amount, source, healerId, hx, hy, io, players) {
+    if (!state || state.resolved || !totem || !totem.isTrue) return 0;
+    const src = source === 'ammo' ? 'ammo' : (source === 'skill' ? 'skill' : '');
+    if (!src) return 0;
+    const rawMode = mech.healSourceMode || 'either';
+    const mode = ['skills', 'ammo', 'either', 'both'].includes(rawMode) ? rawMode : 'either';
+    if (mode === 'skills' && src !== 'skill') return 0;
+    if (mode === 'ammo' && src !== 'ammo') return 0;
+
+    const amt = Math.max(0, Number(amount) || 0);
+    if (amt <= 0) return 0;
+
+    const oldHp = Number(totem.hp) || 0;
+    const maxHp = Number(totem.maxHp) || 1;
+    totem.hp = Math.min(maxHp, oldHp + amt);
+    const actual = totem.hp - oldHp;
+
+    // Mantener sincronizada la pseudo-entidad curable.
+    if (totem.targetId) {
+        const globalState = ai.state || {};
+        if (globalState.healerTotemTargets && globalState.healerTotemTargets[totem.targetId]) {
+            globalState.healerTotemTargets[totem.targetId].hp = totem.hp;
+            globalState.healerTotemTargets[totem.targetId].maxHp = totem.maxHp;
+        }
+        if (globalState.enemies && globalState.enemies[totem.targetId]) {
+            globalState.enemies[totem.targetId].hp = totem.hp;
+            globalState.enemies[totem.targetId].maxHp = totem.maxHp;
+        }
+    }
+
+    // Las fuentes cuentan la curación aplicada aunque la barra ya esté llena,
+    // para que «Ambos» siga siendo cumplible.
+    if (src === 'ammo') totem.sources.ammo += amt;
+    else totem.sources.skill += amt;
+    if (!state.firstHealerId && healerId) state.firstHealerId = healerId;
+
+    if (actual > 0) {
+        io.to(`zone_${ai.enemy.zone}`).emit('serverEnemyAction', {
+            id: ai.enemy.id,
+            action: 'healer_totems_heal',
+            mId: mId,
+            silent: true,
+            index: totem.index,
+            amount: Math.ceil(actual),
+            hp: Math.ceil(totem.hp),
+            maxHp: Math.ceil(maxHp),
+            x: totem.x,
+            y: totem.y,
+            healerId: healerId || null,
+            hx: hx,
+            hy: hy
+        });
+    }
+
+    _emitProgress(ai, io, mId, state);
+
+    const bothOk = mode !== 'both' || (totem.sources.skill > 0 && totem.sources.ammo > 0);
+    if (totem.required > 0 && totem.hp >= totem.required && bothOk) {
+        _applySuccess(ai, mech, mId, state, Date.now(), io, players);
+    } else if (mode === 'both' && !bothOk && totem.hp >= totem.required && !totem.bothHinted) {
+        totem.bothHinted = true;
+        io.to(`zone_${ai.enemy.zone}`).emit('gameNotification', {
+            msg: '⚠️ El totem verdadero necesita curación con SKILL y MUNICIÓN.',
+            type: 'warning'
+        });
+    }
+    return actual;
+}
+
 function _emitCancel(ai, io, mId, reason, now, cooldown) {
     const state = ai.enemy.mechState[mId];
     if (state) {
@@ -42,6 +140,7 @@ function _emitCancel(ai, io, mId, reason, now, cooldown) {
         const retry = Math.min(8000, Math.max(1000, Number(cooldown) || 8000));
         state.nextShotTime = now + retry;
         state.nextReadyTime = now + retry;
+        _removeTotemTarget(ai, io, state);
     }
     const zoneStr = `zone_${ai.enemy.zone}`;
     io.to(zoneStr).emit('enemyCastCancel', { id: ai.enemy.id, mId: mId, type: 'healer_totems' });
@@ -57,7 +156,9 @@ function _emitProgress(ai, io, mId, state) {
         silent: true,
         totems: state.totems.map(t => ({
             index: t.index,
-            healed: Math.ceil(t.healed),
+            hp: Math.ceil(t.hp || 0),
+            maxHp: Math.ceil(t.maxHp || 0),
+            healed: Math.ceil(t.hp || 0), // compatibilidad con VFX anterior
             required: Math.ceil(t.required || 0),
             sources: { skill: Math.ceil(t.sources.skill), ammo: Math.ceil(t.sources.ammo) }
         })),
@@ -198,6 +299,7 @@ function _applyFail(ai, mech, mId, state, now, io, players) {
         failedTargets: failedTargets
     });
 
+    _removeTotemTarget(ai, io, state);
     state.totems = [];
 }
 
@@ -242,6 +344,7 @@ function _applySuccess(ai, mech, mId, state, now, io, players) {
         trueTotemIndex: state.trueIndex
     });
 
+    _removeTotemTarget(ai, io, state);
     state.totems = [];
 }
 
@@ -251,6 +354,7 @@ function _handleHealerTotemsLogic(mech, mId, target, dist, angle, now, io, playe
     let state = this.enemy.mechState[mId];
     if (!state) {
         state = {
+            mId: mId,
             nextShotTime: 0,
             nextReadyTime: undefined,
             casting: false,
@@ -271,22 +375,19 @@ function _handleHealerTotemsLogic(mech, mId, target, dist, angle, now, io, playe
     const castMs = Math.max(0, Number(mech.castTimeMs) || 0);
     const timeLimitMs = Math.max(1000, Number(mech.timeLimitMs) || 10000);
     const totemCount = Math.max(2, Math.min(8, parseInt(mech.totemCount, 10) || 4));
+    // Vida máxima de la barra de cada totem, configurada en AdminDash.
+    const totemMaxHp = Math.max(1, Number(mech.totemMaxHp) || 500);
+    // Radio visible de curación del totem verdadero, en píxeles del mapa.
+    const totemHealRadius = Math.max(40, Number(mech.totemHealRadius) || 120);
     const healMode = mech.healRequiredMode === 'flat' ? 'flat' : 'percent';
     const healRequiredValue = Math.max(1, Number(mech.healRequiredValue) || 200);
-    const flatRequired = healMode === 'flat'
-        ? healRequiredValue
-        : 0; // En percent se calcula con la Vida Máxima del healer que cura primero.
-    const healPct = healMode === 'percent' ? healRequiredValue : 0;
+    // Umbral para estabilizar. Nunca puede superar la barra del totem.
+    const requiredHp = healMode === 'flat'
+        ? Math.min(totemMaxHp, Math.max(1, Math.round(healRequiredValue)))
+        : Math.max(1, Math.min(totemMaxHp, Math.round(totemMaxHp * healRequiredValue / 100)));
     const rawSourceMode = mech.healSourceMode || 'either';
     const healSourceMode = ['skills', 'ammo', 'either', 'both'].includes(rawSourceMode) ? rawSourceMode : 'either';
     const requireParty = mech.requireParty !== false;
-
-    const _requiredForHealer = (socketId) => {
-        if (healMode === 'flat') return flatRequired;
-        const healer = players && players[socketId];
-        const maxHp = Number(healer && healer.maxHp) || 500;
-        return Math.max(1, Math.round(maxHp * healPct / 100));
-    };
 
     // --------------------------- CASTEO EN CURSO ---------------------------
     if (state.casting) {
@@ -314,8 +415,9 @@ function _handleHealerTotemsLogic(mech, mId, target, dist, angle, now, io, playe
                 x: (this.enemy.x || 0) + Math.cos(a) * radius,
                 y: (this.enemy.y || 0) + Math.sin(a) * radius,
                 isTrue: i === trueIndex,
-                healed: 0,
-                required: flatRequired,
+                hp: 0,
+                maxHp: totemMaxHp,
+                required: requiredHp,
                 sources: { skill: 0, ammo: 0 },
                 bothHinted: false
             });
@@ -327,6 +429,69 @@ function _handleHealerTotemsLogic(mech, mId, target, dist, angle, now, io, playe
         state.timeLimit = timeLimitMs;
         state.firstHealerId = null;
 
+        // El totem verdadero se registra como pseudo-entidad curable. Los totems
+        // falsos siguen siendo solo VFX: NO se pueden targetear.
+        const trueTotem = totems[trueIndex];
+        const targetId = `healer_totem_${this.enemy.id}_${mId}`;
+        if (!this.state.healerTotemTargets) this.state.healerTotemTargets = {};
+        if (!this.state.enemies) this.state.enemies = {};
+        const totemTarget = {
+            id: targetId,
+            type: 201,
+            zone: this.enemy.zone,
+            name: '🕯️ Espantapájaros del Oráculo',
+            x: trueTotem.x,
+            y: trueTotem.y,
+            hp: trueTotem.hp,
+            maxHp: trueTotem.maxHp,
+            shield: 0,
+            maxShield: 0,
+            rotation: 0,
+            isInvulnerable: true,
+            isBoss: false,
+            isHealerTotem: true,
+            healerTotemIndex: trueIndex,
+            healRadius: totemHealRadius,
+            enemyId: this.enemy.id,
+            mId: mId,
+            applyHeal: (amount, source, healerId, hx, hy) =>
+                _applyHealToTotem(this, mech, mId, state, trueTotem, amount, source, healerId, hx, hy, io, players)
+        };
+        trueTotem.targetId = targetId;
+        this.state.healerTotemTargets[targetId] = totemTarget;
+        this.state.enemies[targetId] = totemTarget;
+        state.totemTargetId = targetId;
+
+        io.to(zoneStr).emit('enemySpawn', {
+            id: targetId,
+            type: 201,
+            zone: this.enemy.zone,
+            name: '🕯️ Espantapájaros del Oráculo',
+            x: trueTotem.x,
+            y: trueTotem.y,
+            hp: trueTotem.hp,
+            maxHp: trueTotem.maxHp,
+            shield: 0,
+            maxShield: 0,
+            rotation: 0,
+            isInvulnerable: true,
+            isBoss: false,
+            isHealerTotem: true,
+            healerTotemIndex: trueIndex,
+            healRadius: totemHealRadius
+        });
+        io.to(zoneStr).emit('serverEnemyAction', {
+            id: this.enemy.id,
+            action: 'healer_totems_target',
+            mId: mId,
+            targetId: targetId,
+            index: trueIndex,
+            healRadius: totemHealRadius,
+            x: trueTotem.x,
+            y: trueTotem.y,
+            silent: true
+        });
+
         io.to(zoneStr).emit('serverEnemyAction', {
             id: this.enemy.id,
             action: 'healer_totems_start',
@@ -336,10 +501,15 @@ function _handleHealerTotemsLogic(mech, mId, target, dist, angle, now, io, playe
                 index: t.index,
                 x: t.x,
                 y: t.y,
-                healed: 0,
+                hp: 0,
+                maxHp: t.maxHp,
+                healed: 0, // compatibilidad con VFX anterior
                 required: t.required,
                 sources: t.sources
             })),
+            totemMaxHp: totemMaxHp,
+            totemHealRadius: totemHealRadius,
+            targetId: targetId,
             healRequiredMode: healMode,
             healRequiredValue: healRequiredValue,
             healSourceMode: healSourceMode,
@@ -366,67 +536,30 @@ function _handleHealerTotemsLogic(mech, mId, target, dist, angle, now, io, playe
             return true;
         }
 
-        // Procesar curaciones pendientes en esta zona.
+        // Procesar curaciones por proximidad (principalmente munición). Las curaciones
+        // con target directo y las areas ya llaman a _applyHealToTotem por su cuenta.
         if (this.state && Array.isArray(this.state.pendingHeals)) {
             const pending = this.state.pendingHeals;
             const consumed = [];
+            const trueTotem = state.totems.find(t => t.isTrue);
             for (let i = 0; i < pending.length; i++) {
                 const h = pending[i];
                 if (!h || h.zone !== this.enemy.zone) continue;
+                if (h.area || h.totemTargetId || h.handledByTotem) continue;
                 if (h.time < state.startTime) continue;
                 const age = now - h.time;
                 if (age > 2000) { consumed.push(i); continue; }
 
-                // Filtrar por método de curación configurado. Solo cuenta curación
-                // identificada como skill o munición; ignora orígenes desconocidos.
-                const rawSrc = h.source;
-                const src = rawSrc === 'ammo' ? 'ammo' : (rawSrc === 'skill' ? 'skill' : '');
+                const src = h.source === 'ammo' ? 'ammo' : (h.source === 'skill' ? 'skill' : '');
                 if (src !== 'skill' && src !== 'ammo') { consumed.push(i); continue; }
-                if (healSourceMode === 'skills' && src !== 'skill') { consumed.push(i); continue; }
-                if (healSourceMode === 'ammo' && src !== 'ammo') { consumed.push(i); continue; }
 
-                // Encontrar el totem más cercano al jugador que curó.
-                let nearest = null;
-                let nearestDist = Infinity;
-                for (const t of state.totems) {
-                    const d = Math.hypot(h.x - t.x, h.y - t.y);
-                    if (d < nearestDist) { nearestDist = d; nearest = t; }
-                }
-                const totemRadius = Math.max(40, Number(mech.totemHealRadius) || 120);
-                if (nearest && nearestDist <= totemRadius) {
-                    const amount = Math.max(0, Number(h.amount) || 0);
-                    if (amount <= 0) { consumed.push(i); continue; }
-
-                    // El contador se calcula con la Vida Máxima del healer en modo porcentual.
-                    if (!nearest.required) nearest.required = _requiredForHealer(h.socketId);
-                    nearest.healed += amount;
-                    if (src === 'ammo') nearest.sources.ammo += amount;
-                    else if (src === 'skill') nearest.sources.skill += amount;
-                    else { nearest.sources.ammo += amount; nearest.sources.skill += amount; }
-                    if (!state.firstHealerId) state.firstHealerId = h.socketId;
-
-                    // Curar un totem falso solo llena SU contador: no hay castigo.
-                    _emitProgress(this, io, mId, state);
-
-                    if (nearest.isTrue) {
-                        const bothOk = healSourceMode !== 'both' || (nearest.sources.skill > 0 && nearest.sources.ammo > 0);
-                        if (nearest.required > 0 && nearest.healed >= nearest.required && bothOk) {
-                            _applySuccess(this, mech, mId, state, now, io, players);
-                            consumed.push(i);
-                            break;
-                        }
-                        if (healSourceMode === 'both' && !bothOk && nearest.healed >= nearest.required && !nearest.bothHinted) {
-                            nearest.bothHinted = true;
-                            io.to(zoneStr).emit('gameNotification', {
-                                msg: '⚠️ El totem verdadero necesita curación con SKILL y MUNICIÓN.',
-                                type: 'warning'
-                            });
-                        }
-                    }
+                if (trueTotem && Math.hypot(h.x - trueTotem.x, h.y - trueTotem.y) <= totemHealRadius) {
+                    h.handledByTotem = true;
+                    _applyHealToTotem(this, mech, mId, state, trueTotem, h.amount, src, h.socketId, h.x, h.y, io, players);
                 }
                 consumed.push(i);
+                if (state.resolved) break;
             }
-            // Limpiar pendientes consumidos.
             for (let i = consumed.length - 1; i >= 0; i--) {
                 pending.splice(consumed[i], 1);
             }

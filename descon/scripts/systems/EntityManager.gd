@@ -8,6 +8,7 @@ var remote_players = {}
 var enemies = {}
 var enemy_pool = []
 var active_areas = {} # Cache de zonas de efecto (Humo, etc)
+var healer_totem_targets = {} # Targets targeteables del Oráculo
 var frost_last_pos = {} # Ultimo punto del camino de escarcha por caster {ownerId: {p: Vector2, t: int}}
 var _frost_flake_tex: Texture2D = null # Copo de nieve procedural, generado una sola vez
 var loot_drops = {} # Cache de botines activos en el mapa
@@ -510,6 +511,7 @@ func setup(world_ref):
 	NetworkManager.player_stat_sync.connect(_on_remote_stat_sync)
 	NetworkManager.player_disconnected.connect(_on_player_disconnected)
 	NetworkManager.enemy_updated.connect(_on_enemy_updated)
+	NetworkManager.remove_entity.connect(_on_remove_entity)
 	NetworkManager.player_fired.connect(_on_player_fired)
 	NetworkManager.enemy_fired.connect(_on_enemy_fired)
 	NetworkManager.enemy_dead.connect(_on_enemy_dead)
@@ -3224,6 +3226,28 @@ func _on_enemy_updated(data):
 	var id = str(data.id)
 	
 	if remote_players.has(id): return
+
+	# El totem verdadero del Oráculo se registra como target curable, no como enemigo visual.
+	if bool(data.get("isHealerTotem", false)):
+		print("[HealerTotemTarget] creando target id=", id, " pos=", data.get("x", 0), data.get("y", 0))
+		if not healer_totem_targets.has(id):
+			var target_script = load("res://scripts/entities/HealerTotemTarget.gd")
+			var t = target_script.new()
+			t.entity_id = id
+			healer_totem_targets[id] = t
+			if is_instance_valid(world) and is_instance_valid(world.entities_node):
+				world.entities_node.add_child(t)
+			else:
+				add_child(t)
+		var tref = healer_totem_targets[id]
+		if is_instance_valid(tref):
+			tref.global_position = Vector2(float(data.get("x", tref.global_position.x)), float(data.get("y", tref.global_position.y)))
+			tref.current_hp = float(data.get("hp", tref.current_hp))
+			tref.max_hp = float(data.get("maxHp", tref.max_hp))
+			tref.heal_radius = float(data.get("healRadius", tref.heal_radius))
+			tref.zone = int(data.get("zone", tref.zone))
+			tref.visible = true
+		return
 	
 	if is_instance_valid(world) and is_instance_valid(world.local_player):
 		var enemy_zone = _parse_zone_to_int(data.get("zone", -1))
@@ -3332,6 +3356,11 @@ func clear_remote_players():
 		if is_instance_valid(enemies[id]): 
 			enemies[id].deactivate_for_pooling()
 	enemies.clear()
+
+	for id in healer_totem_targets.keys():
+		if is_instance_valid(healer_totem_targets[id]):
+			healer_totem_targets[id].queue_free()
+	healer_totem_targets.clear()
 	for en in enemy_pool:
 		if is_instance_valid(en):
 			en.deactivate_for_pooling()
@@ -3352,6 +3381,14 @@ func clear_remote_players():
 				child.queue_free()
 				
 	print("[EntityManager] Universo y restos limpiados correctamente.")
+
+func _on_remove_entity(id: String) -> void:
+	var sid = str(id)
+	if healer_totem_targets.has(sid):
+		var t = healer_totem_targets[sid]
+		if is_instance_valid(t):
+			t.queue_free()
+		healer_totem_targets.erase(sid)
 
 func _on_enemy_dead(data: Dictionary):
 	var id = str(data.get("id", ""))
@@ -4620,6 +4657,11 @@ func _on_clear_zone_entities(payload):
 		if is_instance_valid(enemies[id]): 
 			enemies[id].deactivate_for_pooling()
 	enemies.clear()
+
+	for id in healer_totem_targets.keys():
+		if is_instance_valid(healer_totem_targets[id]):
+			healer_totem_targets[id].queue_free()
+	healer_totem_targets.clear()
 	
 	for en in enemy_pool:
 		if is_instance_valid(en):

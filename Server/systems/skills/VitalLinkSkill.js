@@ -34,18 +34,23 @@ class VitalLinkSkill extends BaseSkill {
         // Buscar Target en jugadores y NPCs enemigos
         let target = state.players[targetId];
         let isEnemyNPC = false;
+        let isHealerTotem = false;
         if (!target && state.enemies && state.enemies[targetId]) {
             target = state.enemies[targetId];
             isEnemyNPC = true;
         }
+        if (!target && state.healerTotemTargets && state.healerTotemTargets[targetId]) {
+            target = state.healerTotemTargets[targetId];
+            isHealerTotem = true;
+        }
 
-        if (!target || target.isDead) {
+        if (!target || (target.isDead && !isHealerTotem)) {
             socket.emit('gameNotification', { msg: "El objetivo seleccionado no está disponible o ya fue destruido.", type: "error" });
             return false;
         }
 
         // Validar zona
-        const targetZone = isEnemyNPC ? target.zoneId : target.zone;
+        const targetZone = isHealerTotem ? target.zone : (isEnemyNPC ? target.zoneId : target.zone);
         if (targetZone !== p.zone) {
             socket.emit('gameNotification', { msg: "El objetivo seleccionado está en otra zona.", type: "error" });
             return false;
@@ -53,7 +58,9 @@ class VitalLinkSkill extends BaseSkill {
 
         // Determinar si es aliado o enemigo
         let is_ally = false;
-        if (!isEnemyNPC) {
+        if (isHealerTotem) {
+            is_ally = true;
+        } else if (!isEnemyNPC) {
             if (target.socketId === p.socketId) {
                 is_ally = true;
             } else {

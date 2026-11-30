@@ -1490,6 +1490,15 @@ func handle_tank_judgment_action(data: Dictionary) -> void:
 		return
 
 	if action == "tank_judgment_success" or action == "tank_judgment_fail":
+		# v903.3: Aplicar debuff visual + multiplicador predicho de vulnerabilidad al boss en éxito
+		if action == "tank_judgment_success":
+			var vuln_dur_sec := float(data.get("vulnerabilityDuration", 0.0)) / 1000.0
+			var vuln_mult := float(data.get("vulnerabilityMultiplier", 1.0))
+			if vuln_dur_sec > 0.0 and vuln_mult > 1.0 and em.enemies.has(enemy_id):
+				var boss_node = em.enemies[enemy_id]
+				if is_instance_valid(boss_node) and boss_node.has_method("apply_vulnerability"):
+					boss_node.apply_vulnerability(vuln_dur_sec, vuln_mult)
+
 		var vfx: Node = null
 		if em.active_areas.has(key) and is_instance_valid(em.active_areas[key]):
 			vfx = em.active_areas[key]
@@ -1542,6 +1551,27 @@ func handle_healer_totems_action(data: Dictionary) -> void:
 			var vfx_p = em.active_areas[key]
 			if vfx_p.has_method("update_progress"):
 				vfx_p.update_progress(data)
+		return
+
+	if action == "healer_totems_target":
+		return
+
+	if action == "healer_totems_remove_target":
+		if em.has_method("_on_remove_entity"):
+			em._on_remove_entity(str(data.get("targetId", "")))
+		return
+
+	if action == "healer_totems_heal":
+		# Mantener la HP del target curable sincronizada con el totem verdadero.
+		for tid in em.healer_totem_targets.keys():
+			var tt = em.healer_totem_targets[tid]
+			if is_instance_valid(tt):
+				tt.current_hp = float(data.get("hp", tt.current_hp))
+				tt.max_hp = float(data.get("maxHp", tt.max_hp))
+		if em.active_areas.has(key) and is_instance_valid(em.active_areas[key]):
+			var vfx_h = em.active_areas[key]
+			if vfx_h.has_method("show_heal"):
+				vfx_h.show_heal(data)
 		return
 
 	if action == "healer_totems_start":

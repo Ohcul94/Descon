@@ -55,7 +55,7 @@ function startGameLoop(io, state, aiManager) {
         // v247.11: Actualizar grid para IA y Colisiones (Frecuencia 30fps)
         grid.clear();
         Object.values(players).forEach(p => grid.insert(p, 'player'));
-        Object.values(enemies).forEach(e => { if (e.hp > 0) grid.insert(e, 'enemy'); });
+        Object.values(enemies).forEach(e => { if (e.hp > 0 && !e.isHealerTotem) grid.insert(e, 'enemy'); });
 
         const zoneMoveData = {};
         
@@ -1226,6 +1226,32 @@ function startGameLoop(io, state, aiManager) {
                             }
                         }
                     });
+
+                    // Curar el totem verdadero si la baliza está dentro de su radio visible.
+                    const totemTargetsBeacon = Object.values(state.healerTotemTargets || {});
+                    for (const tt of totemTargetsBeacon) {
+                        if (!tt || String(tt.zone) !== String(area.zone)) continue;
+                        if (typeof tt.applyHeal !== 'function') continue;
+                        const distTotem = Math.hypot(tt.x - area.x, tt.y - area.y);
+                        const effectiveRadius = Math.max(area.radius || 0, tt.healRadius || 0);
+                        if (distTotem <= effectiveRadius) {
+                            const maps = (state.SERVER_CONFIG && state.SERVER_CONFIG.mapsConfig) ? state.SERVER_CONFIG.mapsConfig : {};
+                            const mapCfg = maps[area.zone] || maps[String(area.zone)];
+                            const healPenaltyMech = (mapCfg && Array.isArray(mapCfg.ambience)) ? mapCfg.ambience.find(a => a.type === 'healing_penalty') : null;
+                            let finalTotemHeal = healVal;
+                            if (healPenaltyMech) {
+                                if (healPenaltyMech.penaltyPercentage !== undefined && healPenaltyMech.penaltyPercentage !== "") {
+                                    const pct = parseFloat(healPenaltyMech.penaltyPercentage) || 0;
+                                    finalTotemHeal = finalTotemHeal * (1 - pct / 100);
+                                }
+                                if (healPenaltyMech.penaltyFixed !== undefined && healPenaltyMech.penaltyFixed !== "") {
+                                    const fixed = parseFloat(healPenaltyMech.penaltyFixed) || 0;
+                                    finalTotemHeal = Math.max(0, finalTotemHeal - fixed);
+                                }
+                            }
+                            tt.applyHeal(finalTotemHeal, 'skill', area.ownerId, area.x, area.y);
+                        }
+                    }
                 }
                 continue; // La baliza de curación no colisiona físicamente con los enemigos
             }
@@ -1235,19 +1261,31 @@ function startGameLoop(io, state, aiManager) {
                 const owner = players[area.ownerId];
                 let target = players[area.targetId];
                 let isEnemyNPC = false;
+                let isHealerTotem = false;
                 if (!target && enemies[area.targetId]) {
                     target = enemies[area.targetId];
                     isEnemyNPC = true;
                 }
+                if (!target && state.healerTotemTargets && state.healerTotemTargets[area.targetId]) {
+                    target = state.healerTotemTargets[area.targetId];
+                    isHealerTotem = true;
+                }
 
-                // Si alguno murió o se desconectó, romper el lazo
-                if (!owner || owner.isDead || !target || target.isDead) {
+                // Si el totem ya fue retirado, romper el lazo
+                if (isHealerTotem && (!state.healerTotemTargets || !state.healerTotemTargets[area.targetId])) {
                     io.to(`zone_${area.zone}`).emit('removeArea', { id });
                     delete activeAreas[id];
                     continue;
                 }
 
-                const targetZone = isEnemyNPC ? target.zoneId : target.zone;
+                // Si alguno murió o se desconectó, romper el lazo
+                if (!owner || owner.isDead || !target || (target.isDead && !isHealerTotem)) {
+                    io.to(`zone_${area.zone}`).emit('removeArea', { id });
+                    delete activeAreas[id];
+                    continue;
+                }
+
+                const targetZone = isHealerTotem ? target.zone : (isEnemyNPC ? target.zoneId : target.zone);
                 if (owner.zone !== targetZone) {
                     io.to(`zone_${area.zone}`).emit('removeArea', { id });
                     delete activeAreas[id];
@@ -1285,32 +1323,39 @@ function startGameLoop(io, state, aiManager) {
                         }
                     }
 
-                    const oldH = target.hp;
-                    target.hp = Math.min(target.maxHp, target.hp + finalHealVal);
-                    const actualHeal = target.hp - oldH;
-                    if (actualHeal > 0 && area.ownerId && !isEnemyNPC) {
-                        combatTracker.trackHealingDone(area.ownerId, area.targetId, actualHeal, 'vital_link', state);
-                        if (!state.pendingHeals) state.pendingHeals = [];
-                        state.pendingHeals.push({
-                            socketId: area.ownerId,
-                            amount: actualHeal,
-                            x: owner.x,
-                            y: owner.y,
-                            zone: area.zone,
-                            time: now,
-                            source: 'skill'
-                        });
-                    }
+                    let actualHeal = 0;
+                    if (isHealerTotem && typeof target.applyHeal === 'function') {
+                        actualHeal = target.applyHeal(finalHealVal, 'skill', area.ownerId, owner.x, owner.y) || 0;
+                    } else {
+                        const oldH = target.hp;
+                        target.hp = Math.min(target.maxHp, target.hp + finalHealVal);
+                        actualHeal = target.hp - oldH;
+                        if (actualHeal > 0 && area.ownerId && !isEnemyNPC) {
+                            combatTracker.trackHealingDone(area.ownerId, area.targetId, actualHeal, 'vital_link', state);
+                            if (!state.pendingHeals) state.pendingHeals = [];
+                            state.pendingHeals.push({
+                                socketId: area.ownerId,
+                                amount: actualHeal,
+                                x: owner.x,
+                                y: owner.y,
+                                zone: area.zone,
+                                time: now,
+                                source: 'skill',
+                                totemTargetId: isHealerTotem ? target.id : undefined,
+                                handledByTotem: isHealerTotem
+                            });
+                        }
 
-                    if (!isEnemyNPC) {
-                        // Sync estadísticas del receptor jugador
-                        io.to(`zone_${target.zone}`).emit('playerStatSync', {
-                            id: target.socketId,
-                            hp: Math.ceil(target.hp),
-                            shield: Math.ceil(target.shield),
-                            maxHp: target.maxHp,
-                            maxShield: target.maxShield
-                        });
+                        if (!isEnemyNPC && !isHealerTotem) {
+                            // Sync estadísticas del receptor jugador
+                            io.to(`zone_${target.zone}`).emit('playerStatSync', {
+                                id: target.socketId,
+                                hp: Math.ceil(target.hp),
+                                shield: Math.ceil(target.shield),
+                                maxHp: target.maxHp,
+                                maxShield: target.maxShield
+                            });
+                        }
                     }
 
                     // Notificar números verdes de curación sobre el receptor (jugador o NPC)
@@ -1523,6 +1568,37 @@ function startGameLoop(io, state, aiManager) {
                 }
 
             });
+
+            // Curar el totem verdadero si el área de Regeneración Alfa cae sobre él.
+            if (activeAreas[id] && area.type === 'HEAL_ZONE') {
+                const totemTargetsAlpha = Object.values(state.healerTotemTargets || {});
+                for (const tt of totemTargetsAlpha) {
+                    if (!tt || String(tt.zone) !== String(area.zone)) continue;
+                    if (typeof tt.applyHeal !== 'function') continue;
+                    const distTotem = Math.hypot(tt.x - area.x, tt.y - area.y);
+                    if (distTotem <= (area.radius || 0) || distTotem <= (tt.healRadius || 0)) {
+                        const maps = (state.SERVER_CONFIG && state.SERVER_CONFIG.mapsConfig) ? state.SERVER_CONFIG.mapsConfig : {};
+                        const mapCfg = maps[area.zone] || maps[String(area.zone)];
+                        const healPenaltyMech = (mapCfg && Array.isArray(mapCfg.ambience)) ? mapCfg.ambience.find(a => a.type === 'healing_penalty') : null;
+                        let finalTotemHeal = applyHealTalentBonus(players[area.ownerId], area.amount || 1500);
+                        if (healPenaltyMech) {
+                            if (healPenaltyMech.penaltyPercentage !== undefined && healPenaltyMech.penaltyPercentage !== "") {
+                                const pct = parseFloat(healPenaltyMech.penaltyPercentage) || 0;
+                                finalTotemHeal = finalTotemHeal * (1 - pct / 100);
+                            }
+                            if (healPenaltyMech.penaltyFixed !== undefined && healPenaltyMech.penaltyFixed !== "") {
+                                const fixed = parseFloat(healPenaltyMech.penaltyFixed) || 0;
+                                finalTotemHeal = Math.max(0, finalTotemHeal - fixed);
+                            }
+                        }
+                        tt.applyHeal(finalTotemHeal, 'skill', area.ownerId, area.x, area.y);
+                        if (activeAreas[id]) {
+                            io.to(`zone_${area.zone}`).emit('removeArea', { id });
+                            delete activeAreas[id];
+                        }
+                    }
+                }
+            }
 
             // Efectos a Enemigos
             nearbyEnemies.forEach(e => {

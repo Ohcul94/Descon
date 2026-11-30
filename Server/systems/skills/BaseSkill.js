@@ -48,9 +48,12 @@ class BaseSkill {
 
             const targetPlayer = state.players[data.targetId];
             const targetEnemy = state.enemies[data.targetId];
-            const potentialTarget = targetPlayer || targetEnemy;
+            const targetTotem = state.healerTotemTargets ? state.healerTotemTargets[data.targetId] : null;
+            const potentialTarget = targetPlayer || targetEnemy || targetTotem;
 
-            if (!potentialTarget || potentialTarget.hp <= 0) return null;
+            if (!potentialTarget) return null;
+            if (potentialTarget.hp <= 0 && !potentialTarget.isHealerTotem) return null;
+            if (potentialTarget.isDead) return null;
 
             // Validación de Rango (con bonos de talentos)
             const effectiveRange = this.getEffectiveAttr(p, skillConfig, 'range', skillConfig.range || 0);
@@ -99,6 +102,9 @@ class BaseSkill {
                     const isBoss = targetEnemy.type === 4 || targetEnemy.type === 10 || targetEnemy.type === 11;
                     if (isBoss && filters.bosses) isValid = true;
                     else if (!isBoss && filters.enemies) isValid = true;
+                } else if (targetTotem) {
+                    // El totem verdadero cuenta como aliado/healeable por skills de curación.
+                    if (filters.allies || filters.players) isValid = true;
                 }
 
                 if (isValid) {

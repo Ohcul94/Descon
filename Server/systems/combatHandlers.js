@@ -1010,7 +1010,11 @@ socket.on('playerFire', (fireData) => {
 
         // HOOKSHOT: El proyectil hook impactó al enemigo
         if (data.bulletType === "hook") {
-            const hookDmg = p._hookshotDamage || 0;
+            let hookDmg = p._hookshotDamage || 0;
+            if (hookDmg > 0 && enemy.vulnerabilityUntil && Date.now() < Number(enemy.vulnerabilityUntil)) {
+                const hVulnMult = Math.max(1, Number(enemy.vulnerabilityMult) || 1);
+                if (hVulnMult > 1) hookDmg = Math.max(hookDmg + 1, Math.round(hookDmg * hVulnMult));
+            }
             const pullSpeed = p._hookshotPullSpeed || 1500;
 
             if (hookDmg > 0) {
@@ -1231,7 +1235,7 @@ socket.on('playerFire', (fireData) => {
             enemy.lastHit = Date.now();
             enemy.lastHitter = socket.id;
             recordPlayerCombat(p, state);
-            socket.emit('enemyDamaged', { id: enemyId, hp: Math.max(0, enemy.hp), shield: enemy.shield, bulletId });
+            socket.emit('enemyDamaged', { id: enemyId, hp: Math.max(0, enemy.hp), shield: enemy.shield, bulletId, damage: 0 });
             return;
         }
 
@@ -1242,9 +1246,14 @@ socket.on('playerFire', (fireData) => {
 
         // v903.0: El Juicio del Coloso - ventana de vulnerabilidad del jefe.
         // Se aplica DESPUÉS de la validación anti-cheat porque el bonus lo otorga el servidor.
+        let isEnemyVulnerable = false;
+        let activeVulnMult = 1;
         if (enemy.vulnerabilityUntil && Date.now() < Number(enemy.vulnerabilityUntil)) {
-            const vulnMult = Math.max(1, Number(enemy.vulnerabilityMult) || 1);
-            if (vulnMult > 1) finalDamage = Math.round(finalDamage * vulnMult);
+            activeVulnMult = Math.max(1, Number(enemy.vulnerabilityMult) || 1);
+            if (activeVulnMult > 1) {
+                isEnemyVulnerable = true;
+                finalDamage = Math.max(finalDamage + 1, Math.round(finalDamage * activeVulnMult));
+            }
         }
 
         if (isReflect) {
@@ -1303,7 +1312,15 @@ socket.on('playerFire', (fireData) => {
         enemy.lastHitter = socket.id;
         recordPlayerCombat(p, state);
 
-        socket.emit('enemyDamaged', { id: enemyId, hp: Math.max(0, enemy.hp), shield: enemy.shield, bulletId });
+        socket.emit('enemyDamaged', {
+            id: enemyId,
+            hp: Math.max(0, enemy.hp),
+            shield: enemy.shield,
+            bulletId,
+            damage: finalDamage,
+            vulnerable: isEnemyVulnerable,
+            vulnerabilityMult: activeVulnMult
+        });
 
         if (enemy.hp <= 0 && !enemy.isDeadProcessed) {
             handleEnemyDeath(enemyId, io, state, socket.id);

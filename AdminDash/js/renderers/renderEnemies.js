@@ -727,9 +727,10 @@ const fieldLabelsMap = {
                                              // v904.0: El Juicio del Oráculo
                                              totemCount: "Cantidad de Totems (uds)",
                                              totemRadius: "Radio de Disposición de Totems (px)",
+                                             totemMaxHp: "Vida Máxima de cada Totem (pts)",
                                              healSourceMode: "Métodos de Curación Aceptados",
-                                             healRequiredMode: "Modo del Contador del Totem",
-                                             healRequiredValue: "Curación Requerida (pts o % de Vida Máxima del Healer)",
+                                             healRequiredMode: "Modo para Estabilizar el Totem",
+                                             healRequiredValue: (m.healRequiredMode === 'flat') ? "Curación Requerida para Estabilizar (pts)" : "Curación Requerida para Estabilizar (% de la Vida Máxima del Totem)",
                                              totemHealRadius: "Radio de Curación sobre un Totem (px)",
                                              timeLimitMs: "Tiempo Límite para Estabilizar (ms)",
                                              failMode: "Castigo por Fallo",

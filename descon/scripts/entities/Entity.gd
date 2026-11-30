@@ -41,6 +41,7 @@ const DEBUFF_MAP = {
 	"polymorphed": {"type": "poly", "icon": "🟦", "color": Color(0.2, 0.8, 1.0), "name": "Polimorfia"},
 	"rooted": {"type": "root", "icon": "🌱", "color": Color(0.35, 0.75, 0.25), "name": "Enraizado"},
 	"silenced": {"type": "silence", "icon": "🔇", "color": Color(0.6, 0.6, 0.65), "name": "Silencio"},
+	"vulnerable": {"type": "vulnerable", "icon": "💔", "color": Color(0.35, 0.88, 1.0), "name": "Vulnerable"},
 }
 
 const BUFF_MAP = {
@@ -345,6 +346,9 @@ var shield_visual_timer: float = 0.0
 var heal_visual_timer: float = 0.0
 var invulnerable_timer: float = 0.0
 var is_invulnerable: bool = false # v2.7: Sincronía autoritativa
+var vulnerability_timer: float = 0.0 # v903.3: Ventana de vulnerabilidad (El Juicio del Coloso)
+var vulnerability_mult: float = 1.0
+var _vuln_ring_3d: MeshInstance3D = null
 var is_hovered: bool = false # v302.1: Feedback de apuntado
 var is_selected: bool = false # Indicador de target activo
 var _reflect_aura: Sprite2D = null
@@ -621,6 +625,22 @@ func _process(delta):
 
 	if reflect_timer > 0:
 		reflect_timer -= delta
+
+	# v903.3: Ventana de vulnerabilidad (El Juicio del Coloso)
+	if vulnerability_timer > 0.0:
+		vulnerability_timer -= delta
+		if is_instance_valid(_vuln_ring_3d):
+			_vuln_ring_3d.rotation.y += delta * 2.4
+			var v_pulse = 1.0 + 0.07 * sin(Time.get_ticks_msec() * 0.012)
+			_vuln_ring_3d.scale = Vector3(v_pulse, 1.0, v_pulse)
+		if vulnerability_timer <= 0.0:
+			vulnerability_timer = 0.0
+			vulnerability_mult = 1.0
+			status_effects["vulnerable"] = false
+			_clear_vulnerability_visual()
+			if debuffs.has("vulnerable"):
+				debuffs.erase("vulnerable")
+				debuffs_updated.emit()
 	
 	if sync_lock_timer > 0:
 		sync_lock_timer -= delta
@@ -1971,6 +1991,8 @@ func _refresh_debuffs_from_status_effects():
 				debuffs[info.type] = {"time_left": duration, "total": duration, "stacks": 1}
 				changed = true
 		else:
+			if info.type == "vulnerable" and vulnerability_timer > 0.0:
+				continue
 			if debuffs.has(info.type):
 				debuffs.erase(info.type)
 				_debuff_cooldown[info.type] = now
@@ -2214,13 +2236,22 @@ func take_damage(amt: float, attacker_pos: Vector2 = Vector2.ZERO, attacker_id: 
 		
 	reset_combat_timer() # Bloqueo local de regen
 	
+	# v903.3: Si la entidad está vulnerable (El Juicio del Coloso), reflejar el daño amplificado en pantalla
+	var is_vuln_hit = false
+	if vulnerability_timer > 0.0 and vulnerability_mult > 1.0 and amt > 0.0:
+		amt = maxf(amt + 1.0, roundf(amt * vulnerability_mult))
+		is_vuln_hit = true
+
 	# v235.31: Daño Local (Visual) para TODOS (incluyendo player)
 	if current_shield >= amt: current_shield -= amt
 	else:
 		var d = amt - current_shield
 		current_hp -= d; current_shield = 0
 
-	_spawn_damage_text(str(int(amt)), Color.RED)
+	if is_vuln_hit:
+		_spawn_damage_text(str(int(amt)) + "!", Color(1.0, 0.86, 0.25))
+	else:
+		_spawn_damage_text(str(int(amt)), Color.RED)
 	_trigger_hit_flash()
 	_play_shield_hit_vfx()
 
@@ -2228,6 +2259,52 @@ func take_damage(amt: float, attacker_pos: Vector2 = Vector2.ZERO, attacker_id: 
 	if is_in_group("player") and has_method("_emit_stats"):
 		call("_emit_stats") # v164.72: Actualizar HUD local instantáneamente
 	if current_hp <= 0: die()
+
+func apply_vulnerability(duration_sec: float, mult: float) -> void:
+	if duration_sec <= 0.0 or mult <= 1.0:
+		return
+	vulnerability_timer = maxf(vulnerability_timer, duration_sec)
+	vulnerability_mult = maxf(vulnerability_mult, mult)
+	status_effects["vulnerable"] = true
+	set_debuff_timer("vulnerable", vulnerability_timer)
+	var pct := roundi((vulnerability_mult - 1.0) * 100.0)
+	_spawn_damage_text("💔 VULNERABLE +%d%%" % pct, Color(0.42, 0.92, 1.0))
+
+	# Anillo 3D cian-dorado alrededor del jefe indicando vulnerabilidad activa
+	if is_instance_valid(world_root_3d) and not is_instance_valid(_vuln_ring_3d):
+		var ring := MeshInstance3D.new()
+		ring.name = "VulnerabilityRing3D"
+		var r_size := 1.85
+		if is_instance_valid(_3d_model) and _3d_model.has_meta("model_aabb_size"):
+			var aabb_sz: Vector3 = _3d_model.get_meta("model_aabb_size", Vector3.ZERO)
+			var max_xz := maxf(aabb_sz.x * _3d_model.scale.x, aabb_sz.z * _3d_model.scale.z)
+			if max_xz > 0.5:
+				r_size = clampf(max_xz * 0.62, 1.4, 5.5)
+		var tm := TorusMesh.new()
+		tm.inner_radius = r_size * 0.88
+		tm.outer_radius = r_size
+		tm.rings = 32
+		tm.ring_segments = 6
+		ring.mesh = tm
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.35, 0.90, 1.0, 0.85)
+		mat.emission_enabled = true
+		mat.emission = Color(0.35, 0.90, 1.0)
+		mat.emission_energy_multiplier = 5.0
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.no_depth_test = true
+		ring.material_override = mat
+		ring.position = Vector3(0.0, 0.35, 0.0)
+		world_root_3d.add_child(ring)
+		_vuln_ring_3d = ring
+
+func _clear_vulnerability_visual() -> void:
+	if is_instance_valid(_vuln_ring_3d):
+		_vuln_ring_3d.queue_free()
+	_vuln_ring_3d = null
 
 func _make_particle_billboard_mat(p_tex: Texture2D) -> StandardMaterial3D:
 	var m = StandardMaterial3D.new()
@@ -5092,6 +5169,9 @@ func deactivate_for_pooling():
 	if is_instance_valid(name_tag):
 		name_tag.visible = false
 		name_tag.text = ""
+	_clear_vulnerability_visual()
+	vulnerability_timer = 0.0
+	vulnerability_mult = 1.0
 	_safe_free_world_root_3d()
 	_3d_model = null
 	accessory_pivot_3d = null

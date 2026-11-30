@@ -459,6 +459,9 @@ function _handleTankJudgmentLogic(mech, mId, target, dist, angle, now, io, playe
     tank.lastDirectCombatTime = now;
 
     const tankName = tank.user || tank.username || 'el Tanque';
+    const partyMemberIds = _getPartyMembersInZone(tank, players, this.state)
+        .filter(p => p && !p.isDead && p.socketId !== tank.socketId)
+        .map(p => p.socketId);
     io.to(zoneStr).emit('serverEnemyAction', {
         id: this.enemy.id,
         action: 'tank_judgment_start',
@@ -475,7 +478,8 @@ function _handleTankJudgmentLogic(mech, mId, target, dist, angle, now, io, playe
         tankName: tankName,
         tankX: tank.x,
         tankY: tank.y,
-        requireAlone: mech.requireAlone !== false
+        requireAlone: mech.requireAlone !== false,
+        partyMemberIds: partyMemberIds
     });
 
     io.to(zoneStr).emit('enemyCastStart', {
