@@ -823,6 +823,11 @@ func _on_login_success(data):
 	if is_instance_valid(login_ui_node):
 		login_ui_node.visible = false
 	
+	# v410.4: Limpiar de forma proactiva las entidades de la sesión anterior ANTES de cargar el mapa de forma asíncrona,
+	# para no borrar enemigos/bosses que lleguen desde el servidor durante el await ni pisar lastPos del jugador.
+	if is_instance_valid(entity_manager) and entity_manager.has_method("clear_all_entities"):
+		entity_manager.clear_all_entities()
+
 	# Cargar el mapa primero de forma asíncrona sin ocultar el telón de carga
 	await _update_background(target_zone, false)
 	_update_hud_map_name(target_zone)
@@ -832,11 +837,6 @@ func _on_login_success(data):
 
 		if not local_player.shoot_fired.is_connected(_on_local_shoot): 
 			local_player.shoot_fired.connect(_on_local_shoot)
-	
-	# v410.4: Limpiar de forma proactiva todas las entidades locales al reconectarse/loguearse
-	# Esto evita que queden nodos huérfanos de la sesión anterior con referencias 3D rotas
-	if is_instance_valid(entity_manager):
-		entity_manager._on_clear_zone_entities(target_zone)
 		
 	if ui_hud: ui_hud.visible = true
 	# v531.2: ChatUI NO se fuerza a visible — MainHUD restaura estado guardado en hudConfig
@@ -846,6 +846,9 @@ func _on_login_success(data):
 	# Esperar dos frames para que la cámara 2.5D, shaders y visuales 3D se asienten completamente
 	await get_tree().process_frame
 	await get_tree().process_frame
+
+	# Solicitar resincronización al servidor una vez que el cliente terminó de montar el mapa
+	NetworkManager.send_event("requestZoneSync", {})
 	
 	# Retirar el telón de carga suavemente para revelar el mapa y nave limpios
 	await _hide_warp_transition()

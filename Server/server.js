@@ -859,7 +859,7 @@ const handleUserLogin = async (socket, user, username) => {
 
     const cleanEnemiesInZone = {};
     Object.values(enemies).forEach(e => {
-        if (e.zone === userZone && !e.isDead && e.hp > 0) {
+        if (normalizeZone(e.zone) === normalizeZone(userZone) && !e.isDead && e.hp > 0) {
             const cleanE = getCleanEnemyData(e, e.id);
             if (cleanE) cleanEnemiesInZone[e.id] = cleanE;
         }

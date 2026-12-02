@@ -200,10 +200,16 @@ func _ready():
 	
 	_setup_skill_controller()
 
+var _suppress_sphere_validation: bool = false
+
 # v760.5: Quitar automáticamente habilidades equipadas que dejaron de cumplir requisitos
 # (ej: se cambió/retiró una esfera de un color y la habilidad exigía N esferas de ese color).
 func _validate_skill_slot_requirements():
+	if _suppress_sphere_validation:
+		return
 	if not NetworkManager or not NetworkManager.has_method("check_equip_requirements"):
+		return
+	if not NetworkManager.get("quests_state_loaded"):
 		return
 	var sm_node = get_node_or_null("SpheresManager")
 	if not sm_node or not "spheres_data" in sm_node:
@@ -239,6 +245,8 @@ func _validate_skill_slot_requirements():
 # Avisa en el log del HUD qué se removió y por qué.
 func _validate_ammo_slot_requirements():
 	if not NetworkManager or not NetworkManager.has_method("check_equip_requirements"):
+		return
+	if not NetworkManager.get("quests_state_loaded"):
 		return
 	if ammo_slots.is_empty():
 		return
@@ -1444,9 +1452,11 @@ func _on_inventory_received(p_data):
 			var sm = get_node_or_null("SpheresManager")
 			if sm:
 				var sph_data = gd["spheres"]
+				_suppress_sphere_validation = true
 				for i in range(min(sph_data.size(), 4)):
 					# v760.0: Sincronizar slot completo (esfera instalada + skill equipada)
 					sm.equip_item(i, sph_data[i])
+				_suppress_sphere_validation = false
 				_validate_skill_slot_requirements()
 				_validate_ammo_slot_requirements()
 
@@ -2165,8 +2175,11 @@ func _on_login_success(p_in):
 		if sm and gd.has("spheres"):
 			var raw_spheres = gd["spheres"].duplicate()
 			# v246.2: Delegar la hidratación al SpheresManager para evitar desincronizaciones de clases
+			_suppress_sphere_validation = true
 			for i in range(min(raw_spheres.size(), 4)):
 				sm.equip_item(i, raw_spheres[i])
+			_suppress_sphere_validation = false
+			_validate_skill_slot_requirements()
 			
 			if sm.has_method("_update_visuals"):
 				sm._update_visuals()

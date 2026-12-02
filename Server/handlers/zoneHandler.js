@@ -530,6 +530,62 @@ function registerZoneHandlers(socket, io, state) {
             console.error("Error en changeZone:", e);
         }
     });
+
+    // Sincronización bajo demanda cuando el cliente termina de montar el mapa tras login/carga
+    socket.on('requestZoneSync', () => {
+        const p = players[socket.id];
+        if (!p || !p.zone) return;
+
+        const now = Date.now();
+        if (p._lastZoneSyncReq && (now - p._lastZoneSyncReq) < 500) return;
+        p._lastZoneSyncReq = now;
+
+        // Resetear caché AOI para que el gameLoop y este snapshot reenvíen entidades estáticas (ej. Bosses)
+        p._lastSentEnemies = {};
+        p._lastSentPlayers = {};
+
+        const targetZone = p.zone;
+        const normTarget = normalizeZone(targetZone);
+
+        const currentPlayersInZone = {};
+        const zonePlayersIndex = state.playersByZone[targetZone] || {};
+        Object.keys(zonePlayersIndex).forEach(pId => {
+            if (pId !== socket.id) {
+                const cleanP = getCleanPlayerData(zonePlayersIndex[pId], pId);
+                if (cleanP) currentPlayersInZone[pId] = cleanP;
+            }
+        });
+
+        const zoneEnemies = {};
+        Object.keys(enemies).forEach(id => {
+            const e = enemies[id];
+            if (e && normalizeZone(e.zone) === normTarget && !e.isDead && e.hp > 0) {
+                const cleanE = getCleanEnemyData(e, id);
+                if (cleanE) zoneEnemies[id] = cleanE;
+            }
+        });
+
+        socket.emit('currentPlayers', currentPlayersInZone);
+        socket.emit('currentEnemies', zoneEnemies);
+
+        if (state.lootDrops) {
+            Object.keys(state.lootDrops).forEach(lootId => {
+                const drop = state.lootDrops[lootId];
+                if (String(drop.zone) === String(targetZone)) {
+                    socket.emit('lootSpawned', {
+                        id: drop.id,
+                        x: drop.x,
+                        y: drop.y,
+                        zone: drop.zone,
+                        expiresAt: drop.expiresAt
+                    });
+                }
+            });
+        }
+        if (state.resourceNodeManager) {
+            try { state.resourceNodeManager.sendZoneNodes(socket, targetZone); } catch (e) {}
+        }
+    });
 }
 module.exports = {
     registerZoneHandlers

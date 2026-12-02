@@ -142,6 +142,7 @@ var server_config: Dictionary = {} # v301.7: Cache local de la configuración de
 var completed_quests_cache: Array = [] # v400.0: Misiones completadas (para requisitos de equipamiento)
 var active_quests_cache: Array = [] # v600.1: Misiones activas (portales sellados por misión)
 var unlocks_cache: Array = [] # v600.0: Desbloqueos obtenidos (portales, armas, habilidades, talentos)
+var quests_state_loaded: bool = false
 var ping_start_time: int = 0
 var current_ms: int = 0
 var is_registering: bool = false # v244.10: Soporte para creación de cuenta
@@ -265,6 +266,7 @@ func _dispatch_event(e_name: String, e_data: Variant):
 				server_config = e_data.adminConfig
 			
 			# v400.0: Solicitar misiones completadas para validar requisitos de equipamiento
+			quests_state_loaded = false
 			send_event("getQuestsState", {})
 			
 			auth_success.emit(e_data)
@@ -487,6 +489,7 @@ func _dispatch_event(e_name: String, e_data: Variant):
 		"combatMeterUpdate":
 			combat_meter_update.emit(e_data)
 		"questsStateData":
+			quests_state_loaded = true
 			# v400.0: Cachear misiones completadas para validar requisitos de equipamiento
 			if typeof(e_data) == TYPE_DICTIONARY and e_data.has("completed"):
 				completed_quests_cache = e_data["completed"]

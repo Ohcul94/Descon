@@ -10,6 +10,8 @@ var _built = false
 var _structure_sig = ""
 var _status_tick = 0.0
 var _content_v = null
+var _equip_box = null
+var _last_equip_sig = ""
 var _status_box = null
 var _lbl_hp = null
 var _lbl_shield = null
@@ -25,6 +27,18 @@ var _exp_lbl = null
 func setup(p_inv_main):
 	inv_main = p_inv_main
 	set_process(true)
+	if NetworkManager:
+		if not NetworkManager.inventory_data.is_connected(_on_live_stats_event):
+			NetworkManager.inventory_data.connect(_on_live_stats_event)
+		if not NetworkManager.player_stat_sync.is_connected(_on_live_stats_event):
+			NetworkManager.player_stat_sync.connect(_on_live_stats_event)
+		if not NetworkManager.ship_equip_data.is_connected(_on_live_stats_event):
+			NetworkManager.ship_equip_data.connect(_on_live_stats_event)
+
+func _on_live_stats_event(_d = null):
+	if not is_visible_in_tree():
+		return
+	call_deferred("update_ui")
 
 func update_ui():
 	if not inv_main: return
@@ -73,7 +87,9 @@ func _process(delta):
 func _invalidate():
 	_built = false
 	_structure_sig = ""
+	_last_equip_sig = ""
 	_content_v = null
+	_equip_box = null
 	_status_box = null
 	_lbl_hp = null
 	_lbl_shield = null
@@ -90,7 +106,7 @@ func _invalidate():
 		n.queue_free()
 
 func _structure_signature(player) -> String:
-	var parts = [str(player.current_ship_id), str(player.equipped)]
+	var parts = [str(player.current_ship_id)]
 	var sm = player.get_node_or_null("SpheresManager")
 	if is_instance_valid(sm):
 		for sd in sm.spheres_data:
@@ -151,6 +167,13 @@ func _refresh_values(player):
 		_lbl_level.text = str(player.level)
 	_update_exp_refs(player)
 
+	if is_instance_valid(_equip_box):
+		var eq_sig = str(player.equipped)
+		if eq_sig != _last_equip_sig:
+			_last_equip_sig = eq_sig
+			_clear_children(_equip_box)
+			_populate_equipment_section(_equip_box, equip_mods)
+
 	if is_instance_valid(_status_box):
 		_clear_children(_status_box)
 		_add_status_effects(_status_box, player)
@@ -184,6 +207,59 @@ func _find_scroll_container() -> ScrollContainer:
 		if n is ScrollContainer:
 			return n
 	return null
+
+func _populate_equipment_section(parent, equip_mods):
+	# Weapons
+	if equip_mods.weapons.size() > 0:
+		_add_sub_header(parent, "🔫 Armas Equipadas", Color(1.0, 0.4, 0.3))
+		for w in equip_mods.weapons:
+			_add_item_mod_row(parent, w.name, "Daño", w.base_dmg, "+")
+			if w.hp_mod != 0.0:
+				_add_item_mod_row(parent, "", "HP Mod", w.hp_mod, "+" if w.hp_mod > 0 else "", w.hp_mod_flat)
+			if w.speed_mod != 0.0:
+				_add_item_mod_row(parent, "", "Vel. Mod", w.speed_mod, "+" if w.speed_mod > 0 else "", w.speed_mod_flat)
+
+	# Shields
+	if equip_mods.shields.size() > 0:
+		_add_sub_header(parent, "🛡️ Escudos Equipados", Color(0.3, 0.7, 1.0))
+		for s in equip_mods.shields:
+			_add_item_mod_row(parent, s.name, "Escudo", s.base_val, "+")
+			if s.hp_mod != 0.0:
+				_add_item_mod_row(parent, "", "HP Mod", s.hp_mod, "+" if s.hp_mod > 0 else "", s.hp_mod_flat)
+			if s.speed_mod != 0.0:
+				_add_item_mod_row(parent, "", "Vel. Mod", s.speed_mod, "+" if s.speed_mod > 0 else "", s.speed_mod_flat)
+
+	# Engines
+	if equip_mods.engines.size() > 0:
+		_add_sub_header(parent, "🚀 Motores Equipados", Color(1.0, 0.8, 0.0))
+		for e in equip_mods.engines:
+			_add_item_mod_row(parent, e.name, "Velocidad", e.base_val, "+")
+			if e.shield_mod != 0.0:
+				_add_item_mod_row(parent, "", "Escudo Mod", e.shield_mod, "+" if e.shield_mod > 0 else "", e.shield_mod_flat)
+			if e.hp_mod != 0.0:
+				_add_item_mod_row(parent, "", "HP Mod", e.hp_mod, "+" if e.hp_mod > 0 else "", e.hp_mod_flat)
+
+	# Extras
+	if equip_mods.extras.size() > 0:
+		_add_sub_header(parent, "🔧 Extras Equipados", Color(0.8, 0.5, 1.0))
+		for x in equip_mods.extras:
+			_add_item_mod_row(parent, x.name, "HP Base", x.base_val, "+")
+
+	# Totales de equipamiento
+	if equip_mods.total_hp != 0.0 or equip_mods.hp_mod_pct != 0.0 \
+			or equip_mods.total_shield != 0.0 or equip_mods.shield_mod_pct != 0.0 \
+			or equip_mods.total_speed != 0.0 or equip_mods.speed_mod_pct != 0.0 \
+			or equip_mods.total_dmg != 0.0:
+		_add_separator(parent)
+		_add_sub_header(parent, "📊 TOTAL Equipamiento", Color(1.0, 0.85, 0.3))
+		if equip_mods.total_hp != 0.0 or equip_mods.hp_mod_pct != 0.0:
+			_add_mod_summary(parent, "HP Equip", equip_mods.total_hp, equip_mods.hp_mod_pct)
+		if equip_mods.total_shield != 0.0 or equip_mods.shield_mod_pct != 0.0:
+			_add_mod_summary(parent, "Escudo Equip", equip_mods.total_shield, equip_mods.shield_mod_pct)
+		if equip_mods.total_speed != 0.0 or equip_mods.speed_mod_pct != 0.0:
+			_add_mod_summary(parent, "Vel. Equip", equip_mods.total_speed, equip_mods.speed_mod_pct)
+		if equip_mods.total_dmg != 0.0:
+			_add_mod_summary(parent, "Daño Equip", equip_mods.total_dmg, 0.0)
 
 func _build_ui(player):
 	clip_contents = true
@@ -269,58 +345,12 @@ func _build_ui(player):
 
 	# ═══ SECCIÓN 4: MODIFICADORES DE EQUIPAMIENTO ═══
 	_add_section_header(content_v, "⚙️ MODIFICADORES DE EQUIPAMIENTO", Color(1.0, 0.6, 0.0))
-
-	# Weapons
-	if equip_mods.weapons.size() > 0:
-		_add_sub_header(content_v, "🔫 Armas Equipadas", Color(1.0, 0.4, 0.3))
-		for w in equip_mods.weapons:
-			_add_item_mod_row(content_v, w.name, "Daño", w.base_dmg, "+")
-			if w.hp_mod != 0.0:
-				_add_item_mod_row(content_v, "", "HP Mod", w.hp_mod, "+" if w.hp_mod > 0 else "", w.hp_mod_flat)
-			if w.speed_mod != 0.0:
-				_add_item_mod_row(content_v, "", "Vel. Mod", w.speed_mod, "+" if w.speed_mod > 0 else "", w.speed_mod_flat)
-
-	# Shields
-	if equip_mods.shields.size() > 0:
-		_add_sub_header(content_v, "🛡️ Escudos Equipados", Color(0.3, 0.7, 1.0))
-		for s in equip_mods.shields:
-			_add_item_mod_row(content_v, s.name, "Escudo", s.base_val, "+")
-			if s.hp_mod != 0.0:
-				_add_item_mod_row(content_v, "", "HP Mod", s.hp_mod, "+" if s.hp_mod > 0 else "", s.hp_mod_flat)
-			if s.speed_mod != 0.0:
-				_add_item_mod_row(content_v, "", "Vel. Mod", s.speed_mod, "+" if s.speed_mod > 0 else "", s.speed_mod_flat)
-
-	# Engines
-	if equip_mods.engines.size() > 0:
-		_add_sub_header(content_v, "🚀 Motores Equipados", Color(1.0, 0.8, 0.0))
-		for e in equip_mods.engines:
-			_add_item_mod_row(content_v, e.name, "Velocidad", e.base_val, "+")
-			if e.shield_mod != 0.0:
-				_add_item_mod_row(content_v, "", "Escudo Mod", e.shield_mod, "+" if e.shield_mod > 0 else "", e.shield_mod_flat)
-			if e.hp_mod != 0.0:
-				_add_item_mod_row(content_v, "", "HP Mod", e.hp_mod, "+" if e.hp_mod > 0 else "", e.hp_mod_flat)
-
-	# Extras
-	if equip_mods.extras.size() > 0:
-		_add_sub_header(content_v, "🔧 Extras Equipados", Color(0.8, 0.5, 1.0))
-		for x in equip_mods.extras:
-			_add_item_mod_row(content_v, x.name, "HP Base", x.base_val, "+")
-
-	# Totales de equipamiento
-	if equip_mods.total_hp != 0.0 or equip_mods.hp_mod_pct != 0.0 \
-			or equip_mods.total_shield != 0.0 or equip_mods.shield_mod_pct != 0.0 \
-			or equip_mods.total_speed != 0.0 or equip_mods.speed_mod_pct != 0.0 \
-			or equip_mods.total_dmg != 0.0:
-		_add_separator(content_v)
-		_add_sub_header(content_v, "📊 TOTAL Equipamiento", Color(1.0, 0.85, 0.3))
-		if equip_mods.total_hp != 0.0 or equip_mods.hp_mod_pct != 0.0:
-			_add_mod_summary(content_v, "HP Equip", equip_mods.total_hp, equip_mods.hp_mod_pct)
-		if equip_mods.total_shield != 0.0 or equip_mods.shield_mod_pct != 0.0:
-			_add_mod_summary(content_v, "Escudo Equip", equip_mods.total_shield, equip_mods.shield_mod_pct)
-		if equip_mods.total_speed != 0.0 or equip_mods.speed_mod_pct != 0.0:
-			_add_mod_summary(content_v, "Vel. Equip", equip_mods.total_speed, equip_mods.speed_mod_pct)
-		if equip_mods.total_dmg != 0.0:
-			_add_mod_summary(content_v, "Daño Equip", equip_mods.total_dmg, 0.0)
+	_equip_box = VBoxContainer.new()
+	_equip_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_equip_box.add_theme_constant_override("separation", 4)
+	content_v.add_child(_equip_box)
+	_last_equip_sig = str(player.equipped)
+	_populate_equipment_section(_equip_box, equip_mods)
 
 	# ═══ SECCIÓN 5: MODIFICADORES DE ESFERAS ═══
 	_add_section_header(content_v, "🔮 MODIFICADORES DE ESFERAS", Color(0.8, 0.3, 1.0))

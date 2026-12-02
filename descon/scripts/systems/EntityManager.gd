@@ -4661,15 +4661,7 @@ func _on_remote_skill_used(data):
 		elif target_node.has_method("play_skill_vfx"):
 			target_node.play_skill_vfx(skill_name, float(data.get("powerValue", 0.0)))
 
-func _on_clear_zone_entities(payload):
-	var _zoneId = payload
-	var spawn_pos = null
-
-	if typeof(payload) == TYPE_DICTIONARY:
-		_zoneId = payload.get("zoneId", 1)
-		if payload.has("x") and payload.has("y"):
-			spawn_pos = Vector2(payload.x, payload.y)
-
+func clear_all_entities():
 	for id in enemies:
 		if is_instance_valid(enemies[id]): 
 			enemies[id].deactivate_for_pooling()
@@ -4728,6 +4720,17 @@ func _on_clear_zone_entities(payload):
 	
 	if is_instance_valid(world) and is_instance_valid(world.combat_system) and world.combat_system.has_method("clear_all_bullets"):
 		world.combat_system.clear_all_bullets()
+
+func _on_clear_zone_entities(payload):
+	var _zoneId = payload
+	var spawn_pos = null
+
+	if typeof(payload) == TYPE_DICTIONARY:
+		_zoneId = payload.get("zoneId", 1)
+		if payload.has("x") and payload.has("y"):
+			spawn_pos = Vector2(payload.x, payload.y)
+
+	clear_all_entities()
 		
 	var is_dungeon = str(_zoneId).begins_with("dungeon")
 	var is_extraction = str(_zoneId).begins_with("extract_") or str(_zoneId) == "10"
