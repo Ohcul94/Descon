@@ -4313,16 +4313,33 @@ func _on_remove_area(data: Dictionary):
 					var timer = area.get_tree().create_timer(1.8)
 					timer.timeout.connect(area.queue_free)
 				else:
-					var tw = area.create_tween().set_parallel(true)
-					tw.tween_property(area, "scale", Vector3(0.001, 0.001, 0.001), 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-					tw.tween_property(area, "visible", false, 0.14)
-					if area.has_meta("pool_scene_path"):
-						tw.chain().tween_callback(func(): VFXSystem.recycle_vfx_to_pool(area))
+					var anim = area.get_node_or_null("AnimationPlayer")
+					if anim and anim.has_animation("end_animation"):
+						anim.play("end_animation")
+						var tw = area.create_tween()
+						tw.tween_interval(0.4)
+						if area.has_meta("pool_scene_path"):
+							tw.tween_callback(func():
+								if is_instance_valid(area):
+									VFXSystem.recycle_vfx_to_pool(area)
+							)
+						else:
+							tw.tween_callback(func():
+								if is_instance_valid(area):
+									_recycle_children_recursive(area)
+									area.queue_free()
+							)
 					else:
-						tw.chain().tween_callback(func():
-							_recycle_children_recursive(area)
-							area.queue_free()
-						)
+						var tw = area.create_tween().set_parallel(true)
+						tw.tween_property(area, "scale", Vector3(0.001, 0.001, 0.001), 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+						tw.tween_property(area, "visible", false, 0.14)
+						if area.has_meta("pool_scene_path"):
+							tw.chain().tween_callback(func(): VFXSystem.recycle_vfx_to_pool(area))
+						else:
+							tw.chain().tween_callback(func():
+								_recycle_children_recursive(area)
+								area.queue_free()
+							)
 			else:
 				if area is Node2D and str(area.get_meta("type", "")) == "ice":
 					for child in area.get_children():

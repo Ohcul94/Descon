@@ -353,6 +353,7 @@ var is_hovered: bool = false # v302.1: Feedback de apuntado
 var is_selected: bool = false # Indicador de target activo
 var _reflect_aura: Sprite2D = null
 var _active_shield_vfx: Node3D = null
+var _dying_shield_vfx: Node3D = null
 var _heal_shield_scale: float = 1.0
 var _active_shield_type: String = ""
 
@@ -4227,16 +4228,21 @@ func _update_3d_shield(delta: float):
 		if is_instance_valid(_active_shield_vfx):
 			var temp_vfx = _active_shield_vfx
 			_active_shield_vfx = null
+			_dying_shield_vfx = temp_vfx
 			var anim = temp_vfx.get_node_or_null("AnimationPlayer")
 			if anim and anim.has_animation("end_animation"):
 				anim.play("end_animation")
 				var tw_shield = temp_vfx.create_tween()
 				tw_shield.tween_interval(0.4)
 				tw_shield.tween_callback(func():
+					if _dying_shield_vfx == temp_vfx:
+						_dying_shield_vfx = null
 					if is_instance_valid(temp_vfx):
 						VFXSystem.recycle_vfx_to_pool(temp_vfx)
 				)
 			else:
+				if _dying_shield_vfx == temp_vfx:
+					_dying_shield_vfx = null
 				VFXSystem.recycle_vfx_to_pool(temp_vfx)
 
 		_active_shield_type = target_type
@@ -4947,17 +4953,29 @@ func _apply_material_recursive(p_node, p_mat, is_overlay: bool):
 	if p_node is MeshInstance3D:
 		# v311: No interferir con el material de los escudos procedimentales ni del VFX de escudo activo (evita la esfera blanca)
 		if p_node.name != "EnergyShield" and not _is_descendant_of_active_shield(p_node):
-			if is_overlay: p_node.material_overlay = p_mat
-			else: p_node.material_override = p_mat
+			# Protección total: si el nodo tiene un ShaderMaterial (como escudos o VFX) y se intenta resetear con null, no destruirlo
+			if not (p_mat == null and p_node.material_override is ShaderMaterial):
+				if is_overlay: p_node.material_overlay = p_mat
+				else: p_node.material_override = p_mat
 	for child in p_node.get_children():
 		_apply_material_recursive(child, p_mat, is_overlay)
 
 func _is_descendant_of_active_shield(node: Node) -> bool:
-	var parent = node.get_parent()
-	while parent:
-		if (is_instance_valid(_active_shield_vfx) and parent == _active_shield_vfx) or parent.name.begins_with("VFX_Shield_"):
+	if not is_instance_valid(node): return false
+	if (is_instance_valid(_active_shield_vfx) and node == _active_shield_vfx) or (is_instance_valid(_dying_shield_vfx) and node == _dying_shield_vfx):
+		return true
+	if node.has_meta("pool_scene_path"):
+		return true
+	var curr = node.get_parent()
+	while curr:
+		if (is_instance_valid(_active_shield_vfx) and curr == _active_shield_vfx) or (is_instance_valid(_dying_shield_vfx) and curr == _dying_shield_vfx):
 			return true
-		parent = parent.get_parent()
+		if curr.has_meta("pool_scene_path"):
+			return true
+		var c_name = curr.name.to_lower()
+		if "shield" in c_name or "vfx_" in c_name:
+			return true
+		curr = curr.get_parent()
 	return false
 
 func _get_skill_duration(s_name: String, data: Dictionary, default_val: float) -> float:
@@ -5002,12 +5020,14 @@ func _make_materials_unshaded(node: Node):
 		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	if node is MeshInstance3D:
 		if node.name != "EnergyShield" and not _is_descendant_of_active_shield(node):
-			# 1. Si ya tiene material_override, actualizarlo y no tocar surfaces
-			if node.material_override and node.material_override is BaseMaterial3D:
-				if node.material_override.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
-					node.material_override = node.material_override.duplicate()
-					node.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-					node.material_override.cull_mode = BaseMaterial3D.CULL_BACK
+			# 1. Si ya tiene material_override, actualizarlo si es BaseMaterial3D y no tocar surfaces
+			if node.material_override:
+				if node.material_override is BaseMaterial3D:
+					if node.material_override.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
+						node.material_override = node.material_override.duplicate()
+						node.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+						node.material_override.cull_mode = BaseMaterial3D.CULL_BACK
+				# Si es ShaderMaterial u otro material personalizado de VFX/escudo, no tocar surfaces de la malla
 			elif node.mesh:
 				# 2. Modificar directamente los materiales de las superficies de la malla SIN crear Surface Overrides
 				# (evita el bug #85817 de Godot de colisión entre material_override y surface_override_material al destruir o cambiar materiales)

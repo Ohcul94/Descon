@@ -410,12 +410,16 @@ function _handleHealerTotemsLogic(mech, mId, target, dist, angle, now, io, playe
         const radius = Math.max(80, Number(mech.totemRadius) || 200);
         for (let i = 0; i < totemCount; i++) {
             const a = (i / totemCount) * Math.PI * 2;
+            const isTrue = (i === trueIndex);
+            // El totem verdadero empieza vacio (0 HP). Los falsos tienen valores aleatorios
+            // entre 35% y 75% para confundir y obligar a identificar el real por los VFX.
+            const fakeHp = isTrue ? 0 : Math.round(totemMaxHp * (0.35 + Math.random() * 0.40));
             totems.push({
                 index: i,
                 x: (this.enemy.x || 0) + Math.cos(a) * radius,
                 y: (this.enemy.y || 0) + Math.sin(a) * radius,
-                isTrue: i === trueIndex,
-                hp: 0,
+                isTrue: isTrue,
+                hp: fakeHp,
                 maxHp: totemMaxHp,
                 required: requiredHp,
                 sources: { skill: 0, ammo: 0 },
@@ -501,9 +505,9 @@ function _handleHealerTotemsLogic(mech, mId, target, dist, angle, now, io, playe
                 index: t.index,
                 x: t.x,
                 y: t.y,
-                hp: 0,
+                hp: Math.ceil(t.hp || 0),
                 maxHp: t.maxHp,
-                healed: 0, // compatibilidad con VFX anterior
+                healed: Math.ceil(t.hp || 0), // compatibilidad con VFX anterior
                 required: t.required,
                 sources: t.sources
             })),

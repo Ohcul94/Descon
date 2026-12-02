@@ -1330,6 +1330,14 @@ func recycle_vfx_to_pool(vfx_node: Node):
 		vfx_node.visible = false
 	if vfx_node.get_parent():
 		vfx_node.get_parent().remove_child(vfx_node)
+
+	# Restaurar escala, posición, rotación y nombre original de prefab para evitar degradación acumulativa
+	if vfx_node is Node3D:
+		vfx_node.scale = Vector3.ONE
+		vfx_node.position = Vector3.ZERO
+		vfx_node.rotation = Vector3.ZERO
+	if path != "":
+		vfx_node.name = path.get_file().get_basename()
 		
 	if not _vfx_pools.has(path):
 		_vfx_pools[path] = []
@@ -1351,14 +1359,27 @@ func _reset_vfx_node(node: Node):
 		node.emitting = true
 	elif node is AnimationPlayer:
 		node.stop()
-		var anim_to_play = node.current_animation
-		if anim_to_play == "":
-			anim_to_play = node.assigned_animation
-		if anim_to_play == "":
-			anim_to_play = node.autoplay
-		if anim_to_play != "" and node.has_animation(anim_to_play):
-			node.play(anim_to_play)
+		# Si tiene animación RESET, ejecutarla para restaurar todos los tracks y parámetros a valores default
+		if node.has_animation("RESET"):
+			node.play("RESET")
+			node.advance(0.0)
+			node.stop()
+		elif node.has_animation("start_animation"):
+			node.play("start_animation")
+			node.advance(0.0)
+			node.stop()
 		
+		# Solo reproducir autoplay si está configurado explícitamente y existe
+		if node.autoplay != "" and node.has_animation(node.autoplay):
+			node.play(node.autoplay)
+	elif node is MeshInstance3D:
+		# Salvaguarda: limpiar materiales default residuales asignados erróneamente a la superficie de la malla
+		if node.mesh:
+			for i in range(node.mesh.get_surface_count()):
+				var smat = node.mesh.surface_get_material(i)
+				if smat and smat is StandardMaterial3D and smat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and smat.albedo_color == Color.WHITE and not smat.emission_enabled:
+					node.mesh.surface_set_material(i, null)
+
 	for child in node.get_children():
 		_reset_vfx_node(child)
 

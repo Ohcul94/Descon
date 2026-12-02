@@ -2450,7 +2450,8 @@ func _find_target_entity(screen_pos: Vector2 = Vector2.ZERO):
 		if not is_instance_valid(e) or e.is_dead: continue
 		var visual_pos = e.get_visual_position() if e.has_method("get_visual_position") else e.global_position
 		var dist = visual_pos.distance_to(m_pos)
-		if dist < best_dist:
+		var click_radius = (best_dist + 35.0) if e.get("is_healer_totem") == true else best_dist
+		if dist < click_radius and dist < best_dist:
 			best_dist = dist
 			best_target = e
 
@@ -3667,7 +3668,7 @@ func _update_target_debuffs():
 	for child in _target_debuff_hbox.get_children():
 		child.queue_free()
 	
-	var debuff_list = _target_entity.get_debuffs_snapshot()
+	var debuff_list = _target_entity.get_debuffs_snapshot() if _target_entity.has_method("get_debuffs_snapshot") else []
 	
 	for d in debuff_list:
 		var dtype = d.get("type", "")

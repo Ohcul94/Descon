@@ -175,13 +175,19 @@ func _is_target_valid_for_skill(target: Node2D) -> bool:
 	var needs_allies = bool(filters.get("allies", false))
 	var needs_enemies = bool(filters.get("enemies", false))
 	
+	var is_totem = target.get("is_healer_totem") == true
+	
 	if needs_allies and not needs_enemies:
+		if is_totem:
+			return true
 		if target.is_in_group("enemies"):
 			return false
 		if target == parent_entity and s_name == "VÍNCULO VITAL":
 			return false
 		return true
 	elif needs_enemies and not needs_allies:
+		if is_totem:
+			return false
 		return target.is_in_group("enemies")
 		
 	return true

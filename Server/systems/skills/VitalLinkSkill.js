@@ -35,9 +35,16 @@ class VitalLinkSkill extends BaseSkill {
         let target = state.players[targetId];
         let isEnemyNPC = false;
         let isHealerTotem = false;
-        if (!target && state.enemies && state.enemies[targetId]) {
+        if (targetId && String(targetId).startsWith('healer_totem_')) {
+            target = (state.healerTotemTargets && state.healerTotemTargets[targetId]) || (state.enemies && state.enemies[targetId]);
+            isHealerTotem = true;
+        } else if (!target && state.enemies && state.enemies[targetId]) {
             target = state.enemies[targetId];
-            isEnemyNPC = true;
+            if (target.isHealerTotem) {
+                isHealerTotem = true;
+            } else {
+                isEnemyNPC = true;
+            }
         }
         if (!target && state.healerTotemTargets && state.healerTotemTargets[targetId]) {
             target = state.healerTotemTargets[targetId];

@@ -1262,9 +1262,16 @@ function startGameLoop(io, state, aiManager) {
                 let target = players[area.targetId];
                 let isEnemyNPC = false;
                 let isHealerTotem = false;
-                if (!target && enemies[area.targetId]) {
+                if (area.targetId && String(area.targetId).startsWith('healer_totem_')) {
+                    target = (state.healerTotemTargets && state.healerTotemTargets[area.targetId]) || (enemies && enemies[area.targetId]);
+                    isHealerTotem = true;
+                } else if (!target && enemies[area.targetId]) {
                     target = enemies[area.targetId];
-                    isEnemyNPC = true;
+                    if (target.isHealerTotem) {
+                        isHealerTotem = true;
+                    } else {
+                        isEnemyNPC = true;
+                    }
                 }
                 if (!target && state.healerTotemTargets && state.healerTotemTargets[area.targetId]) {
                     target = state.healerTotemTargets[area.targetId];
