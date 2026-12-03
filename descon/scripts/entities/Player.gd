@@ -100,9 +100,14 @@ func set_ammo_slot(slot_idx: int, ammo_type: String):
 		ammo_slots[slot_idx] = ammo_type
 		# Guardar preferencia del usuario
 		save_ammo_slots_local()
+		_sync_ammo_slots_to_server()
 		_emit_stats()
 	else:
 		print("[PLAYER] Error: slot_idx fuera de rango.")
+
+func _sync_ammo_slots_to_server():
+	if NetworkManager and NetworkManager.has_method("send_event"):
+		NetworkManager.send_event("syncAmmoSlots", {"slots": ammo_slots})
 
 var _is_initializing: bool = false # v269.170: Bloqueo de guardado durante login
 var current_zone: int = 1
@@ -142,6 +147,7 @@ var joystick_direction: Vector2 = Vector2.ZERO # v266.400
 # v266.360: Temporizadores de efectos de estado para el HUD de Estados
 var heal_timer: float = 0.0
 var heal_stacks: int = 0
+var dynamic_buff_meta: Dictionary = {}
 
 # Buff de velocidad de la munición Electron
 var electron_speed_buff_timer: float = 0.0
@@ -210,6 +216,10 @@ func _ready():
 			NetworkManager.combo_triggered.connect(_on_combo_triggered)
 		if NetworkManager.has_signal("combo_ready") and not NetworkManager.combo_ready.is_connected(_on_combo_ready):
 			NetworkManager.combo_ready.connect(_on_combo_ready)
+		if NetworkManager.has_signal("combo_charges_sync") and not NetworkManager.combo_charges_sync.is_connected(_on_combo_charges_sync):
+			NetworkManager.combo_charges_sync.connect(_on_combo_charges_sync)
+		if NetworkManager.has_signal("combo_cooldown_refund") and not NetworkManager.combo_cooldown_refund.is_connected(_on_combo_cooldown_refund):
+			NetworkManager.combo_cooldown_refund.connect(_on_combo_cooldown_refund)
 	
 	# v690.2: Si cambia una esfera, validar que las municiones equipadas sigan cumpliendo requisitos
 	var sm_node = get_node_or_null("SpheresManager")
@@ -2282,6 +2292,7 @@ func _on_login_success(p_in):
 	
 	# Cargar slots específicos del usuario ahora que sabemos su nombre
 	load_ammo_slots_local()
+	call_deferred("_sync_ammo_slots_to_server")
 	
 	# v263.030: Refrescar tags de todas las entidades al conocer nuestro propio clan
 	if clan_tag != "":
@@ -2664,9 +2675,66 @@ func _refresh_ultimate_passive_local():
 	else:
 		ultimate_passive_active = true
 
-func _on_combo_ready(_data):
+func _on_combo_cooldown_refund(data):
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var refund_sec = maxf(0.0, float(data.get("refundMs", 0.0)) / 1000.0)
+	if refund_sec <= 0.0:
+		return
+	for i in range(4):
+		var key = "sphere_" + str(i)
+		if cooldowns.has(key) and float(cooldowns[key]) > 0.0:
+			cooldowns[key] = maxf(0.0, float(cooldowns[key]) - refund_sec)
+
+func _on_combo_charges_sync(data):
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var pools = data.get("pools", [])
+	if typeof(pools) != TYPE_ARRAY:
+		pools = []
+	var seen_keys: Dictionary = {}
+	for pool in pools:
+		if typeof(pool) != TYPE_DICTIONARY:
+			continue
+		var pid = str(pool.get("id", ""))
+		if pid == "":
+			continue
+		var d_key = "charge_" + pid
+		seen_keys[d_key] = true
+		var col_str = str(pool.get("color", "#ffe066"))
+		var col = Color(col_str) if Color.html_is_valid(col_str) else Color("#ffe066")
+		dynamic_buff_meta[d_key] = {
+			"icon": str(pool.get("icon", "⚡")),
+			"color": col,
+			"name": str(pool.get("name", pid))
+		}
+		var time_left = maxf(0.0, float(pool.get("durationMs", 0.0)) / 1000.0)
+		var total_sec = maxf(time_left, float(pool.get("totalMs", 0.0)) / 1000.0)
+		var stacks = int(pool.get("stacks", 1))
+		set_debuff_timer(d_key, time_left, stacks)
+		if debuffs.has(d_key) and total_sec > 0.01:
+			debuffs[d_key]["total"] = total_sec
+	for existing_key in debuffs.keys():
+		if str(existing_key).begins_with("charge_") and not seen_keys.has(existing_key):
+			set_debuff_timer(existing_key, 0.0)
+			dynamic_buff_meta.erase(existing_key)
+
+func _on_combo_ready(data):
 	if has_method("_spawn_damage_text"):
-		_spawn_damage_text("🗡️ GOLPE POTENCIADO", Color("#c77dff"))
+		var col = Color("#c77dff")
+		var act_key = ""
+		var pool_icon = "⚡"
+		if typeof(data) == TYPE_DICTIONARY:
+			if data.has("color") and Color.html_is_valid(str(data.get("color", ""))):
+				col = Color(str(data.get("color")))
+			act_key = str(data.get("actionKey", ""))
+			if data.has("poolIcon") and str(data.get("poolIcon", "")) != "":
+				pool_icon = str(data.get("poolIcon"))
+		var icon_tex = Entity.get_action_icon_texture(act_key)
+		if icon_tex != null:
+			_spawn_damage_text("", col, icon_tex, true, act_key.to_lower())
+		else:
+			_spawn_damage_text(pool_icon, col, null, true, act_key.to_lower())
 
 func _on_combo_triggered(data):
 	if typeof(data) != TYPE_DICTIONARY:
@@ -2687,11 +2755,21 @@ func _on_combo_triggered(data):
 
 	for c in combos:
 		if typeof(c) != TYPE_DICTIONARY: continue
-		var lbl = str(c.get("label", "COMBO!"))
+		var act_key = str(c.get("actionKey", ""))
+		var is_ammo = bool(c.get("isAmmo", false))
+		var icon_tex = Entity.get_action_icon_texture(act_key, is_ammo)
 		var bonus = int(c.get("bonusDamage", 0))
-		var txt = lbl if bonus <= 0 else (lbl + " +" + str(bonus))
+		var eff_val = int(c.get("effectValue", 0))
+		var show_val = bonus if bonus > 0 else eff_val
+		var pool_icon = str(c.get("poolIcon", ""))
+		var txt := ""
+		if icon_tex != null:
+			txt = ("+" + str(show_val)) if show_val > 0 else ""
+		else:
+			var emoji = pool_icon if pool_icon != "" else "⚡"
+			txt = (emoji + " +" + str(show_val)) if show_val > 0 else emoji
 		var col = Color(str(c.get("color", "#ffe066")))
 		if is_instance_valid(target_node) and target_node.has_method("_spawn_damage_text"):
-			target_node._spawn_damage_text(txt, col)
+			target_node._spawn_damage_text(txt, col, icon_tex, true, act_key.to_lower())
 		elif has_method("_spawn_damage_text"):
-			_spawn_damage_text(txt, col)
+			_spawn_damage_text(txt, col, icon_tex, true, act_key.to_lower())

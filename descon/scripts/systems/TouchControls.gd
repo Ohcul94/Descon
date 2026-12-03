@@ -182,7 +182,7 @@ func _setup_squad_and_events_icons():
 		grid_container.get_node("IconStay").queue_free()
 
 # Iconos que abren menús/modales (no toggle de UI)
-var _menu_icon_ids: Array = ["EscMenu", "Inventory", "Map", "Logistics", "Housing", "Events", "BattlePass", "Quests"]
+var _menu_icon_ids: Array = ["EscMenu", "Inventory", "Map", "Logistics", "Housing", "Events", "BattlePass", "Quests", "Combos"]
 
 func _get_icon_category(btn_name: String) -> String:
 	if btn_name == "IconUIList":
@@ -289,6 +289,7 @@ func _setup_touch_buttons():
 		{"id": "Squad", "icon": "👥", "tip": "Equipo / Escuadrón (P)"},
 		{"id": "Inventory", "icon": "🎒", "tip": "Equipamiento (V)"},
 		{"id": "Talents", "icon": "🌱", "tip": "Talentos (T)"},
+		{"id": "Combos", "icon": "⚡", "tip": "Combos y Sinergias (K)"},
 		{"id": "Clan", "icon": "🛡️", "tip": "Clan / Flota (G)"},
 		{"id": "Quests", "icon": "📜", "tip": "Misiones (L)"},
 		{"id": "Map", "icon": "🗺️", "tip": "Mapa Galáctico (M)"},
@@ -354,7 +355,7 @@ func _update_icon_tooltips():
 		"AdminPanel": "Admin", "Admin": "Admin",
 		"Squad": "Equipo", "Party": "Equipo", "Chat": "Chat",
 		"Stats": "Estadísticas", "Inspect": "Inspeccionar", "Radar": "Minimapa", "RadarWindow": "Minimapa",
-		"PvP": "Modo combate", "Talents": "Talentos", "Skills": "Habilidades",
+		"PvP": "Modo combate", "Talents": "Talentos", "Combos": "Combos (K)", "Skills": "Habilidades",
 		"Housing": "Housing", "BattlePass": "Pase de Batalla", "CamEdit": "Cámara Libre",
 		"CombatMeter": "Métricas",
 		"TopLeft": "Diagnósticos",

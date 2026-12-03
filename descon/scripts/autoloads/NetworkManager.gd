@@ -35,6 +35,8 @@ signal ultimate_triggered(data)
 signal ultimate_cd_refund(data)
 signal combo_triggered(data)
 signal combo_ready(data)
+signal combo_charges_sync(data)
+signal combo_cooldown_refund(data)
 signal enemy_kill_session(data)
 signal enemy_action(data)
 signal enemy_aura(data)
@@ -440,6 +442,12 @@ func _dispatch_event(e_name: String, e_data: Variant):
 		"comboReady":
 			if typeof(e_data) == TYPE_DICTIONARY:
 				combo_ready.emit(e_data)
+		"comboChargesSync":
+			if typeof(e_data) == TYPE_DICTIONARY:
+				combo_charges_sync.emit(e_data)
+		"comboCooldownRefund":
+			if typeof(e_data) == TYPE_DICTIONARY:
+				combo_cooldown_refund.emit(e_data)
 		"remoteStatSync":
 			if typeof(e_data) == TYPE_DICTIONARY:
 				if str(e_data.get("id", "")) != my_socket_id:

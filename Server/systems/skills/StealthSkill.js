@@ -13,7 +13,6 @@ class StealthSkill extends BaseSkill {
         p.isInvisible = true;
         p.invisibleUntil = Date.now() + duration;
         socket.emit('statusEffectsSync', { stealth: duration });
-        socket.emit('gameNotification', { msg: "¡SIGILO ACTIVADO!", type: "info" });
         
         setTimeout(() => {
             const currentPlayer = state.players[socket.id];

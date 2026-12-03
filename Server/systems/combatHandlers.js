@@ -897,6 +897,17 @@ socket.on('playerFire', (fireData) => {
 
     });
 
+    // SINCRONIZAR SLOTS DE MUNICIÓN EQUIPADOS (Q/W) PARA FILTRAR COMBOS INÚTILES EN HUD
+    socket.on('syncAmmoSlots', (data) => {
+        const p = state.players[socket.id];
+        if (!p || !data || !Array.isArray(data.slots)) return;
+        p.clientAmmoSlots = data.slots
+            .slice(0, 4)
+            .map(s => String(s || '').trim().toLowerCase())
+            .filter(typeKey => typeKey && p.ammo && p.ammo[typeKey] && (p.ammo[typeKey][0] || 0) > 0);
+        comboSystem.syncComboCharges(p, socket, state, io);
+    });
+
     // SISTEMA DE HABILIDADES DE ESFERAS (Soporte Polimórfico v262.10)
     socket.on('playerSphereSkill', async (data) => {
         const p = state.players[socket.id];
@@ -1353,17 +1364,18 @@ socket.on('playerFire', (fireData) => {
             const impactResult = applyAmmoImpactMechanicsToEnemy(enemy, ammoConfig, p, io, finalDamage, state);
             finalDamage = impactResult.finalDamage;
 
-            if (finalDamage > 0) {
-                const comboRes = comboSystem.processAmmoCombos({
-                    attacker: p,
-                    target: enemy,
-                    isPvP: false,
-                    ammoType: activeAmmo,
-                    currentDamage: finalDamage,
-                    io,
-                    state,
-                    attackerSocket: socket
-                });
+            const hadDamageBeforeCombo = finalDamage > 0;
+            const comboRes = comboSystem.processAmmoCombos({
+                attacker: p,
+                target: enemy,
+                isPvP: false,
+                ammoType: activeAmmo,
+                currentDamage: finalDamage,
+                io,
+                state,
+                attackerSocket: socket
+            });
+            if (hadDamageBeforeCombo) {
                 finalDamage += comboRes.bonusDamage;
                 if (p._ultExecuteDmgPct > 0 && enemy.maxHp > 0 && (enemy.hp / enemy.maxHp) < 0.4) {
                     finalDamage = Math.round(finalDamage * (1 + p._ultExecuteDmgPct / 100));
@@ -2049,22 +2061,27 @@ socket.on('playerFire', (fireData) => {
                     const impactResult = applyAmmoImpactMechanicsToPlayer(victim, attackerAmmoConfig, attacker, io, dmg, state);
                     dmg = impactResult.finalDamage;
 
-                    if (dmg > 0) {
-                        const comboRes = comboSystem.processAmmoCombos({
-                            attacker: attacker,
-                            target: victim,
-                            isPvP: true,
-                            ammoType: attackerAmmoType,
-                            currentDamage: dmg,
-                            io,
-                            state,
-                            attackerSocket: socket
-                        });
+                    const hadPvpDmgBeforeCombo = dmg > 0;
+                    const comboRes = comboSystem.processAmmoCombos({
+                        attacker: attacker,
+                        target: victim,
+                        isPvP: true,
+                        ammoType: attackerAmmoType,
+                        currentDamage: dmg,
+                        io,
+                        state,
+                        attackerSocket: socket
+                    });
+                    if (hadPvpDmgBeforeCombo) {
                         dmg += comboRes.bonusDamage;
                         if (attacker._ultExecuteDmgPct > 0 && victim.maxHp > 0 && (victim.hp / victim.maxHp) < 0.4) {
                             dmg = Math.round(dmg * (1 + attacker._ultExecuteDmgPct / 100));
                         }
                     }
+                }
+                if (dmg > 0 && victim.vulnerabilityUntil && now < Number(victim.vulnerabilityUntil)) {
+                    const vulnMult = Math.max(1, Number(victim.vulnerabilityMult) || 1);
+                    if (vulnMult > 1) dmg = Math.max(dmg + 1, Math.round(dmg * vulnMult));
                 }
                 if (dmg > 0 && victim.ultDmgReductionUntil && victim.ultDmgReductionUntil > Date.now()) {
                     dmg = Math.round(dmg * Math.max(0.2, 1.0 - ((victim.ultDmgReductionPct || 30) / 100)));

@@ -120,8 +120,6 @@ class VitalLinkSkill extends BaseSkill {
         };
 
         io.to(`zone_${p.zone}`).emit('spawnArea', state.activeAreas[areaId]);
-        
-        socket.emit('gameNotification', { msg: "¡VÍNCULO VITAL ESTABLECIDO CON ÉXITO!", type: "info" });
         return true;
     }
 }

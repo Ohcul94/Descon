@@ -1016,7 +1016,8 @@ module.exports = class BaseAI {
         // v414.2: También durante el vuelo de Ascensión Telúrica (el enemigo vuela al destino, no camina)
         const isChargingAttack = (this.enemy.mechState && Object.values(this.enemy.mechState).some(m => m.isCharging || m.isSlashing)) || hasGenericCast;
         const isAscendingFlight = this.enemy._ascendingUntil && now < this.enemy._ascendingUntil;
-        if (isChargingAttack || this.enemy.isBurrowed || isAscendingFlight || this.enemy._lockActions) {
+        const isRooted = !!(this.enemy.isRooted && (!this.enemy.rootEndTime || now < this.enemy.rootEndTime));
+        if (isChargingAttack || this.enemy.isBurrowed || isAscendingFlight || this.enemy._lockActions || isRooted) {
             this.enemy.isMoving = false;
         } else if (activeTarget) {
             this.enemy.isMoving = true;

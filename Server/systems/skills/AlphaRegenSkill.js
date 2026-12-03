@@ -49,9 +49,6 @@ class AlphaRegenSkill extends BaseSkill {
         };
 
         io.to(`zone_${p.zone}`).emit('spawnArea', state.activeAreas[areaId]);
-        
-        socket.emit('gameNotification', { msg: "¡PROYECTIL CURATIVO LANZADO HACIA EL OBJETIVO!", type: "info" });
-
     }
 }
 

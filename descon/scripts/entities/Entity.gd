@@ -28,6 +28,98 @@ const PropProcMaterial = preload("res://assets/VFX/Propulsion/propulsion_materia
 const PropMeshMaterial = preload("res://assets/VFX/Propulsion/propulsion_mesh_material.tres")
 const PropSparkProcMaterial = preload("res://assets/VFX/Propulsion/propulsion_spark_material.tres")
 
+static var _combat_icon_cache: Dictionary = {}
+const _COMBAT_AMMO_ICON_FALLBACKS: Dictionary = {
+	"laser": "res://assets/Municiones/Iconos/laser/Laser.png",
+	"missile": "res://assets/Municiones/Iconos/missile/Missile.png",
+	"mine": "res://assets/Municiones/Iconos/mine/Mine.png",
+	"siphon": "res://assets/Municiones/Iconos/siphon/Siphon.png",
+	"emp": "res://assets/Municiones/Iconos/emp/Emp.png",
+	"electron": "res://assets/Municiones/Iconos/electron/Electron.png",
+	"melee": "res://assets/Municiones/Iconos/melee/Melee.png",
+	"heal": "res://assets/Municiones/Iconos/heal/Heal.png",
+}
+const _COMBAT_SKILL_ICON_FALLBACKS: Dictionary = {
+	"blink": "res://assets/Skills/Iconos/Utilidad/Destello/Destello.png",
+	"teleport": "res://assets/Skills/Iconos/Utilidad/Destello/Destello.png",
+	"turbo impulso": "res://assets/Skills/Iconos/Utilidad/Turbo Impulso/Turbo Impulso.png",
+	"hyper dash": "res://assets/Skills/Iconos/Utilidad/HyperDash/HyperDash.png",
+	"dash": "res://assets/Skills/Iconos/Utilidad/HyperDash/HyperDash.png",
+	"invulnerabilidad": "res://assets/Skills/Iconos/Utilidad/Invulnerabilidad/Invulnerabilidad.png",
+	"invul": "res://assets/Skills/Iconos/Utilidad/Invulnerabilidad/Invulnerabilidad.png",
+	"stealth": "res://assets/Skills/Iconos/Utilidad/Invisibilidad/Invisibilidad.png",
+	"resurreccion": "res://assets/Skills/Iconos/Utilidad/Resurrecion/Resurrecion.png",
+	"reflect omega": "res://assets/Skills/Iconos/Ataque/Reflect/Reflect.png",
+	"reflect shield": "res://assets/Skills/Iconos/Ataque/Reflect/Reflect.png",
+	"esfera de terror": "res://assets/Skills/Iconos/Ataque/Miedo/Miedo.png",
+	"provocacion": "res://assets/Skills/Iconos/Ataque/Provocacion/Provocacion.png",
+	"hookshot": "res://assets/Skills/Iconos/Ataque/Hookshot/Hookshot.png",
+	"vinculo vital": "res://assets/Skills/Iconos/Cura/Vinculo Vital/Vinculo Vital.png",
+	"vital link": "res://assets/Skills/Iconos/Cura/Vinculo Vital/Vinculo Vital.png",
+	"regeneracion alfa": "res://assets/Skills/Iconos/Cura/Regeneracion Alfa/Regeneracion Alfa.png",
+	"alpha regen": "res://assets/Skills/Iconos/Cura/Regeneracion Alfa/Regeneracion Alfa.png",
+	"baliza de curacion": "res://assets/Skills/Iconos/Cura/Baliza Curativa/Baliza Curativa.png",
+	"auto reparacion": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
+	"nano regeneracion": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
+	"heal": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
+	"escudo celular": "res://assets/Skills/Iconos/Defensa/Escudo Celular/Escudo Celular.png",
+	"shield": "res://assets/Skills/Iconos/Defensa/Escudo Celular/Escudo Celular.png",
+	"smoke bomb": "res://assets/Skills/Iconos/Defensa/Bomba de Humo/Bomba de Humo.png",
+	"frost trail": "res://assets/Skills/Iconos/Defensa/Camino de Hielo/Camino de Hielo.png",
+	"barrera de viento": "res://assets/Skills/Iconos/Defensa/Barrera de Viento/Barrera de Viento.png",
+}
+
+static func _norm_action_key(raw: String) -> String:
+	var s = raw.strip_edges().to_lower()
+	s = s.replace("á", "a").replace("é", "e").replace("í", "i").replace("ó", "o").replace("ú", "u")
+	s = s.replace("-", " ").replace("_", " ")
+	return s
+
+static func get_action_icon_texture(action_key: String, prefer_ammo: bool = false) -> Texture2D:
+	var norm = _norm_action_key(action_key)
+	if norm == "":
+		return null
+	var cache_key = ("ammo:" if prefer_ammo else "skill:") + norm
+	if _combat_icon_cache.has(cache_key):
+		return _combat_icon_cache[cache_key]
+
+	var icon_path = ""
+	var ml = Engine.get_main_loop()
+	var nm = ml.root.get_node_or_null("NetworkManager") if (ml is SceneTree) else null
+	if nm and typeof(nm.get("server_config")) == TYPE_DICTIONARY:
+		var sc: Dictionary = nm.get("server_config")
+		if prefer_ammo:
+			var shop_ammo = sc.get("shopItems", {}).get("ammo", {})
+			if typeof(shop_ammo) == TYPE_DICTIONARY and shop_ammo.has(norm):
+				var arr = shop_ammo[norm]
+				if typeof(arr) == TYPE_ARRAY and not arr.is_empty() and typeof(arr[0]) == TYPE_DICTIONARY:
+					icon_path = str(arr[0].get("icon", ""))
+		if icon_path == "":
+			var skills_cfg = sc.get("skillsData", {})
+			if typeof(skills_cfg) == TYPE_DICTIONARY:
+				for sk_k in skills_cfg:
+					if _norm_action_key(str(sk_k)) == norm and typeof(skills_cfg[sk_k]) == TYPE_DICTIONARY:
+						icon_path = str(skills_cfg[sk_k].get("icon", ""))
+						break
+		if icon_path == "" and not prefer_ammo:
+			var shop_ammo2 = sc.get("shopItems", {}).get("ammo", {})
+			if typeof(shop_ammo2) == TYPE_DICTIONARY and shop_ammo2.has(norm):
+				var arr2 = shop_ammo2[norm]
+				if typeof(arr2) == TYPE_ARRAY and not arr2.is_empty() and typeof(arr2[0]) == TYPE_DICTIONARY:
+					icon_path = str(arr2[0].get("icon", ""))
+
+	if icon_path == "" or not ResourceLoader.exists(icon_path):
+		if prefer_ammo:
+			icon_path = str(_COMBAT_AMMO_ICON_FALLBACKS.get(norm, _COMBAT_SKILL_ICON_FALLBACKS.get(norm, "")))
+		else:
+			icon_path = str(_COMBAT_SKILL_ICON_FALLBACKS.get(norm, _COMBAT_AMMO_ICON_FALLBACKS.get(norm, "")))
+
+	var tex: Texture2D = null
+	if icon_path != "" and ResourceLoader.exists(icon_path):
+		tex = load(icon_path)
+	_combat_icon_cache[cache_key] = tex
+	return tex
+
 signal debuffs_updated
 
 const DEBUFF_MAP = {
@@ -2530,43 +2622,66 @@ func _play_shield_hit_vfx():
 					VFXSystem.recycle_vfx_to_pool(hit_vfx)
 			)
 
-func _spawn_damage_text(txt: String, clr: Color):
+func _spawn_damage_text(txt: String, clr: Color, icon_tex: Texture2D = null, side_badge: bool = false, action_tag: String = ""):
 	var dt_script = DamageTextScript
 	if dt_script:
-		var dt = Marker2D.new()
-		dt.z_index = 100
-		dt.set_script(dt_script)
-		
-		# v222.95: Añadir al wrapper de UI de la nave para que la SIGA
 		var target_parent = _ui_wrapper if is_instance_valid(_ui_wrapper) else self
-		
+
 		# Spawnea por encima del name_tag para no tapar los nombres ni las barras
 		var spawn_y = -35.0
 		if is_instance_valid(name_tag) and name_tag.visible:
 			spawn_y = minf(name_tag.position.y - 12.0, -35.0)
 		elif is_instance_valid(_ui_wrapper):
 			spawn_y = -35.0
-			
-		# Evitar solapamiento si se spawnean múltiples textos a la vez (ej. vida y escudo juntos)
-		var offset_x = 0
-		var recent_texts = []
+
+		# Evitar duplicar un badge de skill vacío si acaba de aparecer hace <250ms para la misma textura
+		if side_badge and icon_tex != null and txt != "":
+			var now_ms = Time.get_ticks_msec()
+			for child in target_parent.get_children():
+				if child.get_script() == dt_script and child.get("is_side_badge") == true:
+					if (now_ms - int(child.get("spawned_at_ms"))) < 260 and child.get("icon_rect") and child.icon_rect.texture == icon_tex and child.label.text == "":
+						if child.has_method("update_badge"):
+							child.update_badge(txt, clr)
+						return
+
+		var dt = Marker2D.new()
+		dt.z_index = 100
+		dt.set_script(dt_script)
+		dt.is_side_badge = side_badge
+		dt.action_tag = action_tag
+
+		# Separar por carriles: números en el centro, íconos de skill/combo a los costados para que nunca se solapen
+		var offset_x := 0.0
+		var recent_main := []
+		var recent_badges := []
 		for child in target_parent.get_children():
 			if child.get_script() == dt_script:
-				if abs(child.position.y - spawn_y) < 18:
-					recent_texts.append(child)
-					
-		if recent_texts.size() == 1:
-			recent_texts[0].position.x = -30
-			offset_x = 30
-		elif recent_texts.size() == 2:
-			recent_texts[0].position.x = -40
-			recent_texts[1].position.x = 0
-			offset_x = 40
-			
+				if abs(child.position.y - spawn_y) < 30.0:
+					if child.get("is_side_badge") == true:
+						recent_badges.append(child)
+					else:
+						recent_main.append(child)
+
+		if side_badge:
+			var lanes = [52.0, -52.0, 92.0, -92.0]
+			var idx = recent_badges.size() % lanes.size()
+			offset_x = lanes[idx]
+			if recent_badges.size() >= lanes.size():
+				spawn_y -= 26.0 * floori(float(recent_badges.size()) / float(lanes.size()))
+		else:
+			if recent_main.size() == 1:
+				recent_main[0].position.x = -26.0
+				offset_x = 26.0
+			elif recent_main.size() == 2:
+				recent_main[0].position.x = -36.0
+				recent_main[1].position.x = 0.0
+				offset_x = 36.0
+
 		target_parent.add_child(dt)
 		dt.position = Vector2(offset_x, spawn_y)
-		
-		if dt.has_method("setup"): dt.setup(txt, clr)
+
+		if dt.has_method("setup"):
+			dt.setup(txt, clr, icon_tex)
 
 func die():
 	if is_dead: return
@@ -4202,6 +4317,12 @@ func _on_remote_skill_used(data: Dictionary):
 		final_match = (target_id == my_id)
 	else:
 		final_match = (str(data.get("id")) == my_id)
+
+	if str(data.get("id", "")) == my_id and is_in_group("player"):
+		var used_skill = str(data.get("skillName", ""))
+		var skill_icon = get_action_icon_texture(used_skill)
+		if skill_icon != null and has_method("_spawn_damage_text"):
+			_spawn_damage_text("", Color.WHITE, skill_icon, true, _norm_action_key(used_skill))
 
 	if final_match:
 		var s_name = str(data.get("skillName", ""))

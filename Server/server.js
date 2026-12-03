@@ -204,7 +204,8 @@ const CLIENT_CONFIG_KEYS = [
     'talentsLockedConfig',
     'battlePassConfig',
     'rankingConfig',
-    'marketConfig' // v500.0: Casa de Subastas
+    'marketConfig', // v500.0: Casa de Subastas
+    'combatCombosConfig'
 ];
 
 const buildClientConfig = (config) => {
@@ -223,6 +224,9 @@ const buildClientConfig = (config) => {
             if (Array.isArray(list)) clientConfig.shopItems[cat] = list.filter(i => !(i && i.hidden));
         });
     }
+    // Combos dinámicos: asegurar defaults si aún no se guardaron en config.json
+    const { getCombosConfig } = require('./systems/comboSystem');
+    clientConfig.combatCombosConfig = getCombosConfig({ SERVER_CONFIG: config });
     return clientConfig;
 };
 

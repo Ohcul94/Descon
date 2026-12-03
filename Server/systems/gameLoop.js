@@ -10,6 +10,7 @@ const combatTracker = require('./combatTracker');
 const altarDefenseManager = require('./altarDefenseManager');
 const { updatePartyCombatLoop, recordPlayerCombat } = require('../utils/partyUtils');
 const { calculateFinalStats, applyHealTalentBonus } = require('./statCalculator');
+const { tickPlayerCharges } = require('./comboSystem');
 
 const { normalizeZone } = require('../utils/zoneUtils');
 const { getCleanPlayerData } = require('../utils/entitySanitizer');
@@ -839,6 +840,9 @@ function startGameLoop(io, state, aiManager) {
                 }
             }
 
+            // Limpieza y sync de pools de cargas de combos expirados
+            tickPlayerCharges(p, io, state, now);
+
             // v2.5: Delta Compression — Solo emitir statusEffectsSync si algún estado cambió
             // Evita enviar 75+ paquetes/segundo de ceros cuando los jugadores no tienen debuffs activos
             const newStatusSnapshot = `${activeSlow}|${activeStun}|${activeHeal}|${p.healStacks||0}|${activeBleed}|${activePoison}|${activePoly}|${activeRoot}|${activeSilence}|${activeUltDmg > 0 ? 1 : 0}|${activeUltDr > 0 ? 1 : 0}|${activeUltCast > 0 ? 1 : 0}|${activeUltSpeed > 0 ? 1 : 0}|${activeAmbush > 0 ? 1 : 0}|${activeReflect > 0 ? 1 : 0}|${activeInvul > 0 ? 1 : 0}|${activeStealth > 0 ? 1 : 0}`;
@@ -1094,6 +1098,10 @@ function startGameLoop(io, state, aiManager) {
             if ((!e.slowEndTime || now >= e.slowEndTime) && now - (e.lastSlowTime || 0) > 200) {
                 e.isSlowed = false;
                 e.slowMultiplier = 1.0;
+            }
+            if (e.isRooted && e.rootEndTime && now >= e.rootEndTime) {
+                e.isRooted = false;
+                e.rootEndTime = 0;
             }
         });
 

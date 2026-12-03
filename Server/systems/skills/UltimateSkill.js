@@ -284,7 +284,7 @@ class UltimateSkill extends BaseSkill {
 
         try {
             const comboSystem = require('../comboSystem');
-            comboSystem.onSkillUsed(p, ultKey, state, socket);
+            comboSystem.onSkillUsed(p, ultKey, state, socket, { io });
         } catch (e) {}
     }
 }

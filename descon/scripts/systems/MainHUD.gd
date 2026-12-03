@@ -474,6 +474,13 @@ func _input(event: InputEvent):
 		get_viewport().set_input_as_handled()
 		return
 
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_K:
+		var fo = get_viewport().gui_get_focus_owner()
+		if not (fo is LineEdit or fo is TextEdit):
+			toggle_player_combos()
+			get_viewport().set_input_as_handled()
+			return
+
 	if event.is_action_pressed("ui_pvp_toggle"):
 		var requested_status = !_pvp_status
 		if NetworkManager:
@@ -821,6 +828,10 @@ func _on_icon_pressed(id: String):
 
 	if id == "Talents":
 		toggle_player_talents()
+		return
+
+	if id == "Combos":
+		toggle_player_combos()
 		return
 
 	if id == "Clan":
@@ -2572,6 +2583,26 @@ func toggle_player_talents():
 			_player_talents.visible = !_player_talents.visible
 		_update_icon_state("Talents", _player_talents.visible)
 
+var _player_combos = null
+
+func toggle_player_combos():
+	if not is_instance_valid(_player_combos):
+		var combos_node = get_tree().get_first_node_in_group("player_combos_ui")
+		if is_instance_valid(combos_node):
+			_player_combos = combos_node
+		else:
+			_player_combos = Control.new()
+			_player_combos.set_script(load("res://scripts/ui/PlayerCombosUI.gd"))
+			var hud_parent = get_parent() if (get_parent() and get_parent() is CanvasLayer) else self
+			hud_parent.add_child(_player_combos)
+
+	if is_instance_valid(_player_combos):
+		if _player_combos.has_method("toggle"):
+			_player_combos.toggle()
+		else:
+			_player_combos.visible = !_player_combos.visible
+		_update_icon_state("Combos", _player_combos.visible)
+
 var _player_clan = null
 
 func toggle_player_clan():
@@ -2908,7 +2939,11 @@ void fragment() {
 }"
 	return _cooldown_shader
 
-func _get_effect_info(type_key: String) -> Dictionary:
+func _get_effect_info(type_key: String, p_node = null) -> Dictionary:
+	if is_instance_valid(p_node) and "dynamic_buff_meta" in p_node:
+		var dyn = p_node.dynamic_buff_meta.get(type_key, null)
+		if typeof(dyn) == TYPE_DICTIONARY:
+			return {"icon": str(dyn.get("icon", "⚡")), "color": dyn.get("color", Color("#ffe066"))}
 	var clean_key = type_key.to_lower().replace("_", "")
 	for se_key in Entity.DEBUFF_MAP:
 		var info = Entity.DEBUFF_MAP[se_key]
@@ -2957,7 +2992,7 @@ func _update_status_effects_ui():
 	# Crear o actualizar en tiempo real sin destruir el árbol UI por frame
 	for key in p_node.debuffs:
 		var d = p_node.debuffs[key]
-		var info = _get_effect_info(key)
+		var info = _get_effect_info(key, p_node)
 		var icon = info.icon
 		var color = info.color
 		var box_color = Color(color.r, color.g, color.b, 0.7)
@@ -3040,6 +3075,14 @@ func _update_or_create_status_box(key: String, emoji: String, text: String, colo
 		_status_hbox.add_child(box)
 
 	# Actualización reactiva sin instanciación repetida ni tirones de layout
+	var cur_icon_lbl = box.get_node_or_null("IconLabel") as Label
+	if is_instance_valid(cur_icon_lbl) and cur_icon_lbl.text != emoji:
+		cur_icon_lbl.text = emoji
+
+	var cur_sb = box.get_theme_stylebox("panel")
+	if cur_sb is StyleBoxFlat and cur_sb.bg_color != color:
+		cur_sb.bg_color = color
+
 	var cur_txt_lbl = box.get_node_or_null("TextLabel") as Label
 	if is_instance_valid(cur_txt_lbl) and cur_txt_lbl.text != text:
 		cur_txt_lbl.text = text

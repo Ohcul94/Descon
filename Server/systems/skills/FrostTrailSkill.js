@@ -21,8 +21,6 @@ class FrostTrailSkill extends BaseSkill {
         const targetFilters = config.targetFilters || { allies: false, enemies: true, players: true, bosses: false };
         const spacing = Math.max(22, Math.min(radius * 0.4, 55));
 
-        socket.emit('gameNotification', { msg: "¡ESTELA DE HIELO ACTIVADA!", type: "info" });
-
         const spawnPatch = (x, y, dirX, dirY, zone, speed) => {
             const areaId = `frost_${state.nextAreaId++}`;
             state.activeAreas[areaId] = {
