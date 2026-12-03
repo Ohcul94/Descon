@@ -30,6 +30,10 @@ signal reward_received(data)
 signal level_up(data)
 signal admin_config_updated(data)
 signal remote_skill_used(data)
+signal ultimate_updated(data)
+signal ultimate_triggered(data)
+signal combo_triggered(data)
+signal combo_ready(data)
 signal enemy_kill_session(data)
 signal enemy_action(data)
 signal enemy_aura(data)
@@ -420,6 +424,18 @@ func _dispatch_event(e_name: String, e_data: Variant):
 		"remotePlayerUsedSkill":
 			if typeof(e_data) == TYPE_DICTIONARY:
 				remote_skill_used.emit(e_data)
+		"ultimateUpdated":
+			if typeof(e_data) == TYPE_DICTIONARY:
+				ultimate_updated.emit(e_data)
+		"ultimateTriggered":
+			if typeof(e_data) == TYPE_DICTIONARY:
+				ultimate_triggered.emit(e_data)
+		"comboTriggered":
+			if typeof(e_data) == TYPE_DICTIONARY:
+				combo_triggered.emit(e_data)
+		"comboReady":
+			if typeof(e_data) == TYPE_DICTIONARY:
+				combo_ready.emit(e_data)
 		"remoteStatSync":
 			if typeof(e_data) == TYPE_DICTIONARY:
 				if str(e_data.get("id", "")) != my_socket_id:

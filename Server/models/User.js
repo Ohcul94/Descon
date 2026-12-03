@@ -60,6 +60,7 @@ const UserSchema = new mongoose.Schema({
         exp: { type: Number, default: 0 },
         skillPoints: { type: Number, default: 0 },
         skillTree: { type: Object, default: {} },
+        equippedUltimate: { type: String, default: '' },
         zone: { type: Number, default: 1 },
         hudConfig: { type: Object, default: {} },
         hudPositions: { type: Object, default: {} },

@@ -545,8 +545,8 @@ func update_ui():
 func _render_equipped_slots(parent, p, is_comb):
 	if not p or not p.get("ammo_slots"): return
 	
-	var keys = ["Q", "W", "E"]
-	for i in range(3):
+	var keys = ["Q", "W"]
+	for i in range(min(2, p.ammo_slots.size())):
 		var w_id = p.ammo_slots[i]
 		var is_empty = (w_id == "" or w_id == null)
 		var w_cfg = WEAPONS_DATA.get(w_id, {"name": "", "desc": "", "color": Color(0.4, 0.4, 0.4, 0.5), "icon": "—"})
@@ -720,20 +720,21 @@ func _render_weapons_library(grid, p, is_comb):
 			lock_lbl.modulate = Color(1.0, 0.35, 0.35)
 			info_v.add_child(lock_lbl)
 		
-		# Botones de asignación Q, W, E
+		# Botones de asignación Q, W (Slot 3 reservado para Definitiva)
 		var btn_h = HBoxContainer.new()
 		btn_h.alignment = BoxContainer.ALIGNMENT_CENTER
 		btn_h.add_theme_constant_override("separation", 6)
 		hb.add_child(btn_h)
 		
-		var keys = ["Q", "W", "E"]
+		var keys = ["Q", "W"]
+		var slot_count = min(2, p.ammo_slots.size())
 		# v690.1: Índice del slot donde ya está equipada esta munición (-1 si no está)
 		var equipped_slot_idx := -1
-		for j in range(3):
+		for j in range(slot_count):
 			if p.ammo_slots[j] == w_id:
 				equipped_slot_idx = j
 				break
-		for i in range(3):
+		for i in range(slot_count):
 			var btn = Button.new()
 			btn.custom_minimum_size = Vector2(30, 30)
 			btn.add_theme_font_size_override("font_size", 10)

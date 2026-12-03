@@ -414,6 +414,64 @@ function registerSkillHandlers(socket, io, state) {
             socket._investSkillLock = false;
         }
     });
+
+    // Equipar o desequipar Definitiva del Slot 3
+    socket.on('equipUltimate', async (data = {}) => {
+        try {
+            const p = players[socket.id];
+            if (!p) return;
+
+            const ultName = data && data.ultName ? String(data.ultName).trim() : '';
+            const skillsData = state.SERVER_CONFIG?.skillsData || {};
+
+            if (ultName !== '') {
+                const cfg = skillsData[ultName];
+                if (!cfg || !cfg.isUltimate) {
+                    socket.emit('gameNotification', { msg: 'DEFINITIVA INVÁLIDA.', type: 'error' });
+                    return;
+                }
+                const { checkRequirements } = require('../systems/equipRequirements');
+                const reqCheck = checkRequirements(p, cfg.requirements || [], state.SERVER_CONFIG);
+                if (!reqCheck.ok) {
+                    socket.emit('gameNotification', { msg: `REQUISITO NO CUMPLIDO: ${reqCheck.msg}`, type: 'error' });
+                    return;
+                }
+            }
+
+            const user = await User.findById(p.id);
+            if (!user) return;
+            user.gameData.equippedUltimate = ultName;
+            user.markModified('gameData.equippedUltimate');
+            await user.save();
+
+            if (socket.dbUser && socket.dbUser.gameData) {
+                socket.dbUser.gameData.equippedUltimate = ultName;
+            }
+            p.equippedUltimate = ultName;
+            calculateFinalStats(p, state.SERVER_CONFIG);
+
+            socket.emit('ultimateUpdated', {
+                equippedUltimate: p.equippedUltimate,
+                ultimatePassiveActive: !!p.ultimatePassiveActive
+            });
+
+            if (io && typeof io.to === 'function') {
+                io.to(`zone_${p.zone || 1}`).emit('playerStatSync', {
+                    id: socket.id,
+                    hp: Math.ceil(p.hp),
+                    shield: Math.ceil(p.shield),
+                    maxHp: p.maxHp,
+                    maxShield: p.maxShield,
+                    speed: p.speed
+                });
+            }
+
+            const msg = ultName ? `DEFINITIVA EQUIPADA: ${skillsData[ultName]?.name || ultName}` : 'DEFINITIVA DESEQUIPADA.';
+            socket.emit('gameNotification', { msg, type: 'success' });
+        } catch (e) {
+            Logger.error('EQUIP-ULTIMATE', e.message);
+        }
+    });
 }
 
 module.exports = { registerSkillHandlers, sanitizeSkillTree, checkTreePrerequisites };

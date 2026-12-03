@@ -4204,6 +4204,14 @@ func _on_remote_skill_used(data: Dictionary):
 		elif s_name == "INVULNERABILIDAD":
 			invulnerable_timer = _get_skill_duration(s_name, data, 2.0)
 			print("[SKILL-SYNC] Activando visual de INVULNERABILIDAD para aliado: ", username, " por ", invulnerable_timer, "s")
+		elif bool(data.get("isUltimate", false)):
+			var ult_eff = str(data.get("ultEffect", "overload_burst"))
+			if ult_eff == "fortress_pulse":
+				shield_visual_timer = max(shield_visual_timer, 3.0)
+			elif ult_eff == "vital_bloom":
+				heal_visual_timer = max(heal_visual_timer, 2.5)
+			elif ult_eff == "overload_burst":
+				reflect_timer = max(reflect_timer, 2.0)
 
 func _update_3d_shield(delta: float):
 	if shield_visual_timer > 0: shield_visual_timer -= delta

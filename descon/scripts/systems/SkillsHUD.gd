@@ -138,7 +138,7 @@ func _process(_delta):
 
 	_update_skill_ui(0, p_node, get_node_or_null("LaserSlot"))
 	_update_skill_ui(1, p_node, get_node_or_null("MissileSlot"))
-	_update_skill_ui(2, p_node, get_node_or_null("MineSlot"))
+	_update_ultimate_slot_ui(p_node, get_node_or_null("MineSlot"))
 	
 	_update_sphere_ui(0, p_node, get_node_or_null("Sphere1Slot"))
 	_update_sphere_ui(1, p_node, get_node_or_null("Sphere2Slot"))
@@ -574,8 +574,97 @@ void fragment() {
 }"
 	return _cooldown_dark_shader
 
+func _update_ultimate_slot_ui(ref, slot):
+	if not slot: return
+	var l_fill = slot.get_node_or_null("Fill")
+	if l_fill: l_fill.visible = false
+	var l_cd = slot.get_node_or_null("CD")
+	var l_am = _ammo_nodes.get(2)
+	if is_instance_valid(l_am): l_am.visible = false
+
+	var ult_key: String = str(ref.get("equipped_ultimate")) if ref.get("equipped_ultimate") != null else ""
+	var passive_on: bool = bool(ref.get("ultimate_passive_active")) if ref.get("ultimate_passive_active") != null else false
+	var skills_data = NetworkManager.server_config.get("skillsData", {}) if NetworkManager and NetworkManager.server_config else {}
+	var ult_cfg = skills_data.get(ult_key, {}) if ult_key != "" else {}
+
+	# Icono de la Definitiva si tiene uno configurado
+	var icon_rect = slot.get_node_or_null("AmmoIconRect") as TextureRect
+	var has_icon = false
+	if ult_key != "" and typeof(ult_cfg) == TYPE_DICTIONARY:
+		var icon_path = str(ult_cfg.get("icon", ""))
+		if icon_path != "" and ResourceLoader.exists(icon_path):
+			if not is_instance_valid(icon_rect):
+				icon_rect = TextureRect.new()
+				icon_rect.name = "AmmoIconRect"
+				icon_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				slot.add_child(icon_rect)
+			icon_rect.texture = load(icon_path)
+			icon_rect.visible = true
+			has_icon = true
+	if not has_icon and is_instance_valid(icon_rect):
+		icon_rect.texture = null
+		icon_rect.visible = false
+
+	# Cooldown real de la Definitiva
+	var cds = ref.get("cooldowns")
+	if cds == null: cds = {}
+	var rv = float(cds.get("ultimate", 0.0))
+	var max_cd = float(ult_cfg.get("cd", 35000.0)) / 1000.0 if typeof(ult_cfg) == TYPE_DICTIONARY else 35.0
+	if max_cd <= 0.05: max_cd = 35.0
+
+	var overlay = slot.get_node_or_null("CooldownOverlay") as ColorRect
+	if rv > 0.05:
+		var progress = clamp(rv / max_cd, 0.0, 1.0)
+		if not is_instance_valid(overlay):
+			overlay = ColorRect.new()
+			overlay.name = "CooldownOverlay"
+			overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			slot.add_child(overlay)
+		slot.move_child(overlay, _cooldown_overlay_index(slot))
+		var mat = overlay.material as ShaderMaterial
+		if not mat or mat.shader != _get_cooldown_dark_shader():
+			mat = ShaderMaterial.new()
+			mat.shader = _get_cooldown_dark_shader()
+			overlay.material = mat
+		mat.set_shader_parameter("progress", progress)
+		overlay.visible = true
+	elif is_instance_valid(overlay):
+		overlay.visible = false
+
+	if l_cd:
+		l_cd.visible = rv > 0.05
+		l_cd.text = str(snapped(rv, 0.1))
+		l_cd.add_theme_color_override("font_outline_color", Color.BLACK)
+		l_cd.add_theme_constant_override("outline_size", 4)
+		l_cd.add_theme_font_size_override("font_size", 12)
+
+	# Tinte dorado si la pasiva está activa, normal si es híbrido o vacío
+	if ult_key != "" and passive_on:
+		slot.modulate = Color(1.0, 0.92, 0.55, 1.0)
+	else:
+		slot.modulate = Color(1, 1, 1, 1)
+
+	slot.tooltip_text = ""
+	var btn_s = slot.get_node_or_null("TouchButton")
+	if is_instance_valid(btn_s):
+		btn_s.tooltip_text = ""
+	for child in slot.get_children():
+		if child is Label and not child.name in ["BindingLabel", "CD", "ammo-q", "ammo-w", "ammo-e", "Key"]:
+			child.visible = not has_icon
+			if ult_key == "":
+				child.text = "ULT"
+			else:
+				var pub_name = str(ult_cfg.get("name", ult_key)) if typeof(ult_cfg) == TYPE_DICTIONARY else ult_key
+				child.text = pub_name.substr(0, 6).to_upper()
+			break
+
 func _update_skill_ui(slot_idx: int, ref, slot):
 	if not slot or not ref.get("ammo_slots"): return
+	if slot_idx < 0 or slot_idx >= ref.ammo_slots.size(): return
 	var type = ref.ammo_slots[slot_idx]
 	var l_fill = slot.get_node_or_null("Fill")
 	var l_cd = slot.get_node_or_null("CD")
@@ -1011,7 +1100,16 @@ func _on_sphere_slot_gui_input(event: InputEvent, id: int):
 
 func _on_base_slot_gui_input(event: InputEvent, slot_idx: int):
 	var p = get_tree().get_first_node_in_group("player")
+	if slot_idx == 2:
+		if not is_instance_valid(p): return
+		if event == null:
+			p.trigger_ultimate()
+			return
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			p.trigger_ultimate()
+		return
 	if not is_instance_valid(p) or not p.get("ammo_slots"): return
+	if slot_idx < 0 or slot_idx >= p.ammo_slots.size(): return
 	var skill_id = p.ammo_slots[slot_idx]
 	if event == null: 
 		p.trigger_skill_by_id(skill_id)

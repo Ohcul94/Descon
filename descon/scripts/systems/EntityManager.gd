@@ -4583,6 +4583,16 @@ func _on_remote_skill_used(data):
 		var spos = em_sound.global_position if is_instance_valid(em_sound) else Vector2.INF
 		AudioManager.play_skill_sound(skill_name, spos)
 	
+	if bool(data.get("isUltimate", false)):
+		var ult_emisor = null
+		if is_instance_valid(world) and is_instance_valid(world.local_player) and world.local_player.entity_id == sender_id:
+			ult_emisor = world.local_player
+		elif remote_players.has(sender_id):
+			ult_emisor = remote_players[sender_id]
+		if is_instance_valid(ult_emisor):
+			_spawn_ultimate_shockwave_3d(ult_emisor, float(data.get("range", 260.0)), str(data.get("ultEffect", "overload_burst")))
+		return
+
 	if skill_name == "ESFERA DE TERROR":
 		var emisor_node = null
 		if is_instance_valid(world) and is_instance_valid(world.local_player) and world.local_player.entity_id == sender_id:
@@ -4660,6 +4670,65 @@ func _on_remote_skill_used(data):
 			target_node.teleport_to(new_pos)
 		elif target_node.has_method("play_skill_vfx"):
 			target_node.play_skill_vfx(skill_name, float(data.get("powerValue", 0.0)))
+
+func _spawn_ultimate_shockwave_3d(emisor_node, range_px: float, ult_effect: String):
+	if not is_instance_valid(emisor_node) or not is_instance_valid(emisor_node.get("world_root_3d")):
+		return
+	var current_map = get_tree().get_first_node_in_group("map")
+	var s_factor = current_map.scale_factor if is_instance_valid(current_map) and "scale_factor" in current_map else 0.02
+	var correction_z = current_map.correction_z if is_instance_valid(current_map) and "correction_z" in current_map else 1.41421356
+	var target_r3d = maxf(range_px, 140.0) * s_factor
+
+	var col = Color(1.0, 0.35, 0.15)
+	if ult_effect == "fortress_pulse":
+		col = Color(0.25, 0.75, 1.0)
+	elif ult_effect == "phantom_surge":
+		col = Color(0.78, 0.45, 1.0)
+	elif ult_effect == "vital_bloom":
+		col = Color(0.3, 1.0, 0.5)
+
+	var wave_root = Node3D.new()
+	wave_root.name = "UltShockwave3D"
+	wave_root.scale = Vector3(0.15, 1.0, 0.15 * correction_z)
+	emisor_node.world_root_3d.add_child(wave_root)
+	wave_root.position.y = _attack_vfx_base_y() - emisor_node.world_root_3d.position.y + 0.05
+
+	var disc = MeshInstance3D.new()
+	var cyl = CylinderMesh.new()
+	cyl.top_radius = target_r3d
+	cyl.bottom_radius = target_r3d
+	cyl.height = 0.015
+	disc.mesh = cyl
+	var d_mat = StandardMaterial3D.new()
+	d_mat.albedo_color = Color(col.r, col.g, col.b, 0.28)
+	d_mat.emission_enabled = true
+	d_mat.emission = col
+	d_mat.emission_energy_multiplier = 1.6
+	d_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	d_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	disc.material_override = d_mat
+	wave_root.add_child(disc)
+
+	var ring = MeshInstance3D.new()
+	var torus = TorusMesh.new()
+	torus.outer_radius = target_r3d
+	torus.inner_radius = maxf(0.05, target_r3d - 0.14)
+	ring.mesh = torus
+	var r_mat = StandardMaterial3D.new()
+	r_mat.albedo_color = Color(col.r, col.g, col.b, 0.85)
+	r_mat.emission_enabled = true
+	r_mat.emission = col
+	r_mat.emission_energy_multiplier = 3.0
+	r_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	r_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ring.material_override = r_mat
+	wave_root.add_child(ring)
+
+	var tw = wave_root.create_tween().set_parallel(true)
+	tw.tween_property(wave_root, "scale", Vector3(1.0, 1.0, correction_z), 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(d_mat, "albedo_color:a", 0.0, 0.55)
+	tw.tween_property(r_mat, "albedo_color:a", 0.0, 0.55)
+	wave_root.create_tween().tween_callback(wave_root.queue_free).set_delay(0.6)
 
 func clear_all_entities():
 	for id in enemies:

@@ -35,6 +35,10 @@ class SkillManager {
         }
 
         skill.execute(player, data, context);
+        try {
+            const comboSystem = require('../comboSystem');
+            comboSystem.onSkillUsed(player, skillName, context && context.state, context && context.socket);
+        } catch (e) {}
         return true;
     }
 }

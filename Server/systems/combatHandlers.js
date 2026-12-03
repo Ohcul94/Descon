@@ -22,7 +22,9 @@ const ResurreccionSkill = require('./skills/ResurreccionSkill');
 const FearSphereSkill = require('./skills/FearSphereSkill');
 const HookshotSkill = require('./skills/HookshotSkill');
 const SkillStrangeDimension = require('./skills/SkillStrangeDimension');
+const UltimateSkill = require('./skills/UltimateSkill');
 const combatTracker = require('./combatTracker');
+const comboSystem = require('./comboSystem');
 const { checkRequirements, getSkillMasterConfig } = require('./equipRequirements'); // v400.0: Requisitos de equipamiento (munición y skills)
 const { getPlayerRAMAdapter } = require('../utils/ramAdapter');
 const { sendInventoryData } = require('./inventoryHandlers');
@@ -411,6 +413,7 @@ SkillManager.registerSkill(new ResurreccionSkill());
 SkillManager.registerSkill(new FearSphereSkill());
 SkillManager.registerSkill(new HookshotSkill());
 SkillManager.registerSkill(new SkillStrangeDimension());
+const ultimateSkillHandler = new UltimateSkill();
 
 
 // Habilidades de Curación/Soporte
@@ -517,6 +520,36 @@ function registerCombatHandlers(socket, io, state) {
             p.pendingCast = null;
             p.pendingCastTimeout = null;
         }
+    }
+    function validatePendingSkillCast(p, skillName, now, socket) {
+        const requiredCastSkill = getSkillCastTimeMs(skillName || '', p);
+        if (requiredCastSkill > 0) {
+            if (!p.pendingCast || p.pendingCast.type !== 'skill' || (p.pendingCast.skillName || '').toUpperCase() !== (skillName || '').toUpperCase()) {
+                if (!p.isAdmin) {
+                    socket.emit('castRejected', { reason: 'cast_required', type: 'skill', skillName: skillName, required: requiredCastSkill });
+                    socket.emit('gameNotification', { msg: 'CASTEO DE HABILIDAD REQUERIDO: ' + requiredCastSkill + 'ms', type: 'error' });
+                    return false;
+                }
+            } else {
+                const elapsedS = now - p.pendingCast.startTime;
+                const TOLS = 120;
+                if (elapsedS + TOLS < requiredCastSkill && !p.isAdmin) {
+                    socket.emit('castRejected', { reason: 'cast_time', type: 'skill', elapsed: elapsedS, required: requiredCastSkill });
+                    socket.emit('gameNotification', { msg: 'CASTEO INCOMPLETO: ' + elapsedS + 'ms / ' + requiredCastSkill + 'ms', type: 'error' });
+                    return false;
+                }
+                const distMovedS = Math.hypot(p.x - p.pendingCast.x, p.y - p.pendingCast.y);
+                if (distMovedS > 150 && !p.isAdmin) {
+                    socket.emit('castRejected', { reason: 'moved_during_cast', type: 'skill' });
+                    clearPlayerCast(p);
+                    return false;
+                }
+                clearPlayerCast(p);
+            }
+        } else {
+            if (p.pendingCast && p.pendingCast.type === 'skill') clearPlayerCast(p);
+        }
+        return true;
     }
     socket.on('playerCastStart', (castData) => {
         const p = state.players[socket.id];
@@ -897,33 +930,8 @@ socket.on('playerFire', (fireData) => {
         }
 
         const now = Date.now();
-        // ==== GATE CASTEO SKILL (Anti-Hack) ====
-        let requiredCastSkill = getSkillCastTimeMs(data.skillName || '', p);
-        if (requiredCastSkill > 0) {
-            if (!p.pendingCast || p.pendingCast.type !== 'skill' || (p.pendingCast.skillName||'').toUpperCase() !== (data.skillName||'').toUpperCase()) {
-                if (!p.isAdmin) {
-                    socket.emit('castRejected', { reason: 'cast_required', type: 'skill', skillName: data.skillName, required: requiredCastSkill });
-                    socket.emit('gameNotification', { msg: 'CASTEO DE HABILIDAD REQUERIDO: ' + requiredCastSkill + 'ms', type: 'error' });
-                    return;
-                }
-            } else {
-                const elapsedS = now - p.pendingCast.startTime;
-                const TOLS = 120;
-                if (elapsedS + TOLS < requiredCastSkill && !p.isAdmin) {
-                    socket.emit('castRejected', { reason: 'cast_time', type: 'skill', elapsed: elapsedS, required: requiredCastSkill });
-                    socket.emit('gameNotification', { msg: 'CASTEO INCOMPLETO: ' + elapsedS + 'ms / ' + requiredCastSkill + 'ms', type: 'error' });
-                    return;
-                }
-                const distMovedS = Math.hypot(p.x - p.pendingCast.x, p.y - p.pendingCast.y);
-                if (distMovedS > 150 && !p.isAdmin) {
-                    socket.emit('castRejected', { reason: 'moved_during_cast', type: 'skill' });
-                    clearPlayerCast(p);
-                    return;
-                }
-                clearPlayerCast(p);
-            }
-        } else {
-            if (p.pendingCast && p.pendingCast.type === 'skill') clearPlayerCast(p);
+        if (!validatePendingSkillCast(p, data.skillName || '', now, socket)) {
+            return;
         }
         if (!p.sphereCooldowns) p.sphereCooldowns = [0, 0, 0, 0];
         const lastUse = p.sphereCooldowns[sphereIdx] || 0;
@@ -939,6 +947,44 @@ socket.on('playerFire', (fireData) => {
         if (!handled) {
             console.warn(`[SKILL] Habilidad no reconocida o no migrada: ${data.skillName}`);
         }
+    });
+
+    // USO DE HABILIDAD DEFINITIVA (Slot 3)
+    socket.on('playerUseUltimate', (data = {}) => {
+        const p = state.players[socket.id];
+        if (!p || p.isDead || !state.SERVER_CONFIG) return;
+
+        const lobbyZoneId = Number(state.SERVER_CONFIG?.pilotConfig?.startingMapId || 1);
+        if (Number(p.zone) === lobbyZoneId) return;
+        if (p.isSilenced || p.silencedUntil > Date.now()) return;
+
+        const ultKey = p.equippedUltimate ? String(p.equippedUltimate) : '';
+        const cfg = (ultKey && state.SERVER_CONFIG.skillsData) ? state.SERVER_CONFIG.skillsData[ultKey] : null;
+        if (!cfg || !cfg.isUltimate) {
+            socket.emit('gameNotification', { msg: 'NO TENÉS NINGUNA DEFINITIVA EQUIPADA.', type: 'warning' });
+            return;
+        }
+
+        if (Array.isArray(cfg.requirements) && cfg.requirements.length > 0) {
+            const reqCheck = checkRequirements(p, cfg.requirements, state.SERVER_CONFIG);
+            if (!reqCheck.ok) {
+                socket.emit('gameNotification', { msg: `DEFINITIVA BLOQUEADA: ${reqCheck.msg}`, type: 'error' });
+                return;
+            }
+        }
+
+        const now = Date.now();
+        if (!validatePendingSkillCast(p, ultKey, now, socket)) {
+            return;
+        }
+        const cdMs = getSkillEffectiveCooldownMs(ultKey, p);
+        if (p.lastUltimateUse && (now - p.lastUltimateUse < cdMs) && !p.isAdmin) {
+            return;
+        }
+        p.lastUltimateUse = now;
+
+        ultimateSkillHandler.execute(p, { ...data, skillName: ultKey }, { io, state, socket });
+        socket.emit('ultimateTriggered', { ultName: ultKey, cdMs: cdMs });
     });
 
     // IMPACTO DE ESFERA DE TERROR (Mecanismo Autoritativo)
@@ -1216,7 +1262,8 @@ socket.on('playerFire', (fireData) => {
         if (p._talentBonuses) {
             ammoTalentBonus = Number(p._talentBonuses[`ammo:${activeAmmo}:damage`]) || Number(p._talentBonuses[`ammo:${activeAmmo}:dmg_pct`]) || 0;
         }
-        const talentDmgMult = 1.0 + (p._talentBonuses?.laser_dmg_pct || 0) + (p._talentBonuses?.dmg_pct || 0) + weaponTalentBonus + ammoTalentBonus;
+        const ultDmgBuff = (p.ultDamageBuffUntil && p.ultDamageBuffUntil > Date.now()) ? ((p.ultDamageBuffPct || 25) / 100) : 0;
+        const talentDmgMult = 1.0 + (p._talentBonuses?.laser_dmg_pct || 0) + (p._talentBonuses?.dmg_pct || 0) + weaponTalentBonus + ammoTalentBonus + ultDmgBuff;
 
         // Permitimos un 50% extra para críticos/buffs del cliente
         let maxAllowed = (weaponsBase * maxAmmoMult + dmgModFlat) * dmgModMult * talentDmgMult * 1.5;
@@ -1264,6 +1311,20 @@ socket.on('playerFire', (fireData) => {
             // Aplicar efectos de impacto declarativos de munición al enemigo o atacante (heal, siphon, speed_buff, slow, silence, stun, bleed, poison...)
             const impactResult = applyAmmoImpactMechanicsToEnemy(enemy, ammoConfig, p, io, finalDamage, state);
             finalDamage = impactResult.finalDamage;
+
+            if (finalDamage > 0) {
+                const comboRes = comboSystem.processAmmoCombos({
+                    attacker: p,
+                    target: enemy,
+                    isPvP: false,
+                    ammoType: activeAmmo,
+                    currentDamage: finalDamage,
+                    io,
+                    state,
+                    attackerSocket: socket
+                });
+                finalDamage += comboRes.bonusDamage;
+            }
 
             if (enemy.reflectActive) {
                 const reflectMult = enemy.reflectMult !== undefined ? enemy.reflectMult : 0.8;
@@ -1913,7 +1974,8 @@ socket.on('playerFire', (fireData) => {
                 if (attacker._talentBonuses) {
                     ammoTalentBonus = Number(attacker._talentBonuses[`ammo:${attackerAmmoType}:damage`]) || Number(attacker._talentBonuses[`ammo:${attackerAmmoType}:dmg_pct`]) || 0;
                 }
-                const talentDmgMult = 1.0 + (attacker._talentBonuses?.laser_dmg_pct || 0) + (attacker._talentBonuses?.dmg_pct || 0) + weaponTalentBonus + ammoTalentBonus;
+                const ultDmgBuff = (attacker.ultDamageBuffUntil && attacker.ultDamageBuffUntil > Date.now()) ? ((attacker.ultDamageBuffPct || 25) / 100) : 0;
+                const talentDmgMult = 1.0 + (attacker._talentBonuses?.laser_dmg_pct || 0) + (attacker._talentBonuses?.dmg_pct || 0) + weaponTalentBonus + ammoTalentBonus + ultDmgBuff;
 
                 const finalMaxTheoreticalDamage = (baseDmg * maxMultiplier + dmgModFlat) * dmgModMult * talentDmgMult;
                 const maxAllowedDmg = finalMaxTheoreticalDamage * 1.5; // 50% extra para críticos/buffs del cliente
@@ -1936,6 +1998,20 @@ socket.on('playerFire', (fireData) => {
                     // Aplicar efectos de impacto declarativos de munición en PvP (heal, siphon, speed_buff, slow, silence, stun, bleed, poison...)
                     const impactResult = applyAmmoImpactMechanicsToPlayer(victim, attackerAmmoConfig, attacker, io, dmg, state);
                     dmg = impactResult.finalDamage;
+
+                    if (dmg > 0) {
+                        const comboRes = comboSystem.processAmmoCombos({
+                            attacker: attacker,
+                            target: victim,
+                            isPvP: true,
+                            ammoType: attackerAmmoType,
+                            currentDamage: dmg,
+                            io,
+                            state,
+                            attackerSocket: socket
+                        });
+                        dmg += comboRes.bonusDamage;
+                    }
                 }
 
                     if (victim.isAsleep && victim.sleepWakeOnDamage !== false) {

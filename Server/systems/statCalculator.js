@@ -4,6 +4,7 @@
  * v2.0: Soporte dinámico para árbol visual de talentos.
  */
 const security = require('../utils/security');
+const { checkRequirements } = require('./equipRequirements');
 
 /**
  * Calcula los bonuses de talentos desde el skillTree y talentsConfig.
@@ -215,6 +216,30 @@ function calculateFinalStats(player, config) {
     const talentsConfig = config?.talentsConfig;
     const skillTree = player.skillTree || {};
     const talentBonuses = getTalentBonuses(skillTree, talentsConfig);
+
+    // 3b. Pasiva de Especialización de la Definitiva (Slot 3)
+    player.ultimatePassiveActive = false;
+    const ultKey = player.equippedUltimate ? String(player.equippedUltimate) : '';
+    const ultCfg = (ultKey && config && config.skillsData) ? config.skillsData[ultKey] : null;
+    if (ultCfg && ultCfg.isUltimate) {
+        const activeReq = checkRequirements(player, ultCfg.requirements || [], config);
+        if (activeReq.ok) {
+            const passive = ultCfg.passive || {};
+            const passiveReq = checkRequirements(player, passive.requirements || [], config);
+            if (passiveReq.ok) {
+                player.ultimatePassiveActive = true;
+                const ps = passive.stats || {};
+                hpModPct += (Number(ps.hpPct) || 0);
+                shieldModPct += (Number(ps.shieldPct) || 0);
+                speedModPct += (Number(ps.speedPct) || 0);
+                talentBonuses.dmg_pct += (Number(ps.dmgPct) || 0) / 100;
+                talentBonuses.armor_pct += (Number(ps.armorPct) || 0) / 100;
+                talentBonuses.heal_pct += (Number(ps.healPct) || 0) / 100;
+                talentBonuses.cooldown_reduction += (Number(ps.cooldownReduction) || 0) / 100;
+                talentBonuses.crit_chance += (Number(ps.critChance) || 0) / 100;
+            }
+        }
+    }
 
     // 4. Aplicar Modificadores de Equipamiento
     const hpModMult = 1.0 + (hpModPct / 100);

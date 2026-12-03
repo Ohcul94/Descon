@@ -60,7 +60,9 @@ var selected_ammo: Dictionary = {
 	"emp": 0,
 	"electron": 0
 }
-var ammo_slots: Array = ["laser", "missile", "mine"]
+var ammo_slots: Array = ["laser", "missile"]
+var equipped_ultimate: String = ""
+var ultimate_passive_active: bool = false
 
 func save_ammo_slots_local():
 	var f = ConfigFile.new()
@@ -76,7 +78,15 @@ func load_ammo_slots_local():
 	if username != "" and username != "Piloto":
 		filename = "user://ammo_slots_" + username + ".cfg"
 	if f.load(filename) == OK:
-		ammo_slots = f.get_value("hud", "ammo_slots", ["laser", "missile", "mine"])
+		ammo_slots = f.get_value("hud", "ammo_slots", ["laser", "missile"])
+	if typeof(ammo_slots) != TYPE_ARRAY:
+		ammo_slots = ["laser", "missile"]
+	# Migración segura de 3 slots a 2 slots (el slot 3 pasa a ser Definitiva/Keystone)
+	if ammo_slots.size() > 2:
+		ammo_slots.resize(2)
+		save_ammo_slots_local()
+	while ammo_slots.size() < 2:
+		ammo_slots.append("laser" if ammo_slots.is_empty() else "missile")
 
 func set_ammo_slot(slot_idx: int, ammo_type: String):
 	print("[PLAYER] set_ammo_slot convocado. SlotIdx: ", slot_idx, " AmmoType: ", ammo_type, " slots_actuales: ", ammo_slots)
@@ -189,6 +199,14 @@ func _ready():
 			NetworkManager.config_updated.connect(_on_config_updated_recalc)
 		if not NetworkManager.connection_lost.is_connected(_on_connection_lost_player):
 			NetworkManager.connection_lost.connect(_on_connection_lost_player)
+		if NetworkManager.has_signal("ultimate_updated") and not NetworkManager.ultimate_updated.is_connected(_on_ultimate_updated):
+			NetworkManager.ultimate_updated.connect(_on_ultimate_updated)
+		if NetworkManager.has_signal("ultimate_triggered") and not NetworkManager.ultimate_triggered.is_connected(_on_ultimate_triggered):
+			NetworkManager.ultimate_triggered.connect(_on_ultimate_triggered)
+		if NetworkManager.has_signal("combo_triggered") and not NetworkManager.combo_triggered.is_connected(_on_combo_triggered):
+			NetworkManager.combo_triggered.connect(_on_combo_triggered)
+		if NetworkManager.has_signal("combo_ready") and not NetworkManager.combo_ready.is_connected(_on_combo_ready):
+			NetworkManager.combo_ready.connect(_on_combo_ready)
 	
 	# v690.2: Si cambia una esfera, validar que las municiones equipadas sigan cumpliendo requisitos
 	var sm_node = get_node_or_null("SpheresManager")
@@ -197,6 +215,8 @@ func _ready():
 			sm_node.spheres_updated.connect(_validate_ammo_slot_requirements)
 		if not sm_node.spheres_updated.is_connected(_validate_skill_slot_requirements):
 			sm_node.spheres_updated.connect(_validate_skill_slot_requirements)
+		if not sm_node.spheres_updated.is_connected(_refresh_ultimate_passive_local):
+			sm_node.spheres_updated.connect(_refresh_ultimate_passive_local)
 	
 	_setup_skill_controller()
 
@@ -905,10 +925,13 @@ func _handle_input():
 	# ==== DIMENSIÓN EXTRAÑA: Bloquear uso de habilidades (CC check) ====
 	if strange_dimension_cc:
 		return
-	# v260.90: Sistema de 7 Slots Unificados (Láser, Misil, Mina + 4 Esferas)
-	_handle_slot_input("slot_1", ammo_slots[0], -1)
-	_handle_slot_input("slot_2", ammo_slots[1], -1)
-	_handle_slot_input("slot_3", ammo_slots[2], -1)
+	# Sistema de 7 Slots Unificados: 2 Municiones + 1 Definitiva (slot_3) + 4 Esferas (slot_4..7)
+	if ammo_slots.size() >= 1:
+		_handle_slot_input("slot_1", ammo_slots[0], -1)
+	if ammo_slots.size() >= 2:
+		_handle_slot_input("slot_2", ammo_slots[1], -1)
+	if Input.is_action_just_pressed("slot_3"):
+		trigger_ultimate()
 	
 	# Esferas (Slots 4 al 7) - v266.65: Auto-detección centralizada
 	for i in range(4):
@@ -1267,6 +1290,9 @@ func _execute_cast():
 		var sid = int(payload.get("sphereIdx", -1))
 		var pdata = {"angle": was_angle, "pos": payload.get("pos", global_position), "target": payload.get("target", null)}
 		_do_sphere_skill_immediate(sid, pdata)
+	elif was_type == "ultimate":
+		if NetworkManager:
+			NetworkManager.send_event("playerUseUltimate", {})
 	
 	# Procesar el buffer de casteo de forma diferida para evitar conflictos del frame actual
 	call_deferred("_check_and_process_cast_buffer")
@@ -1436,6 +1462,9 @@ func _on_inventory_received(p_data):
 		if gd.has("ohcu"): ohculianos = int(gd["ohcu"])
 		if gd.has("level"): level = int(gd["level"])
 		if gd.has("exp"): current_exp = float(gd["exp"])
+		if gd.has("equippedUltimate"):
+			equipped_ultimate = str(gd["equippedUltimate"])
+			_refresh_ultimate_passive_local()
 
 		
 		# v300.81: Los talentos ahora se sincronizan SOLO a través del TalentSystem.gd
@@ -2184,6 +2213,16 @@ func _on_login_success(p_in):
 			if sm.has_method("_update_visuals"):
 				sm._update_visuals()
 
+		if gd.has("equippedUltimate"):
+			equipped_ultimate = str(gd.get("equippedUltimate", ""))
+		elif p_in.has("equippedUltimate"):
+			equipped_ultimate = str(p_in.get("equippedUltimate", ""))
+		if p_in.has("ultimatePassiveActive"):
+			ultimate_passive_active = bool(p_in.get("ultimatePassiveActive", false))
+		else:
+			_refresh_ultimate_passive_local()
+		call_deferred("_refresh_ultimate_passive_local")
+
 		current_hp = float(gd.get("hp", max_hp)) 
 		current_shield = float(gd.get("shield", max_shield))
 		# v_fix_dead: Guardia de seguridad — si venimos con hp=0 de la DB (legacy o bug), restaurar al loguear
@@ -2385,3 +2424,97 @@ func _refresh_all_entity_tags():
 	for entity in get_tree().get_nodes_in_group("remote_players"):
 		if is_instance_valid(entity) and entity.has_method("_update_tags"):
 			entity._update_tags()
+
+# ============================================================
+# DEFINITIVA (SLOT 3): ACTIVA + PASIVA DE ESPECIALIZACIÓN
+# ============================================================
+
+func equip_ultimate(ult_name: String):
+	if NetworkManager:
+		NetworkManager.send_event("equipUltimate", {"ultName": ult_name})
+
+func trigger_ultimate():
+	if is_dead or is_silenced or is_casting:
+		return
+	if equipped_ultimate == "":
+		return
+	if float(cooldowns.get("ultimate", 0.0)) > 0.05:
+		return
+	var cast_ms: float = 0.0
+	if NetworkManager and NetworkManager.server_config:
+		var u_cfg = NetworkManager.server_config.get("skillsData", {}).get(equipped_ultimate, {})
+		if typeof(u_cfg) == TYPE_DICTIONARY:
+			cast_ms = float(u_cfg.get("castTimeMs", 0.0))
+	if cast_ms > 0.0:
+		_start_cast(cast_ms, "ultimate", rotation, {"skillName": equipped_ultimate, "pos": global_position})
+	elif NetworkManager:
+		NetworkManager.send_event("playerUseUltimate", {})
+
+func _on_ultimate_updated(data):
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	if data.has("equippedUltimate"):
+		equipped_ultimate = str(data.get("equippedUltimate", ""))
+	if data.has("ultimatePassiveActive"):
+		ultimate_passive_active = bool(data.get("ultimatePassiveActive", false))
+
+func _on_ultimate_triggered(data):
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var cd_ms = float(data.get("cdMs", 30000.0))
+	cooldowns["ultimate"] = cd_ms / 1000.0
+
+func _refresh_ultimate_passive_local():
+	if equipped_ultimate == "" or not NetworkManager or not NetworkManager.server_config:
+		ultimate_passive_active = false
+		return
+	var skills = NetworkManager.server_config.get("skillsData", {})
+	var cfg = skills.get(equipped_ultimate, {})
+	if typeof(cfg) != TYPE_DICTIONARY or not bool(cfg.get("isUltimate", false)):
+		ultimate_passive_active = false
+		return
+	var reqs = cfg.get("requirements", [])
+	if typeof(reqs) == TYPE_ARRAY and not reqs.is_empty() and NetworkManager.has_method("check_requirements_local"):
+		var r1 = NetworkManager.check_requirements_local(self, reqs)
+		if not r1.get("ok", true):
+			ultimate_passive_active = false
+			return
+	var passive = cfg.get("passive", {})
+	var p_reqs = passive.get("requirements", []) if typeof(passive) == TYPE_DICTIONARY else []
+	if typeof(p_reqs) == TYPE_ARRAY and not p_reqs.is_empty() and NetworkManager.has_method("check_requirements_local"):
+		var r2 = NetworkManager.check_requirements_local(self, p_reqs)
+		ultimate_passive_active = bool(r2.get("ok", false))
+	else:
+		ultimate_passive_active = true
+
+func _on_combo_ready(_data):
+	if has_method("_spawn_damage_text"):
+		_spawn_damage_text("🗡️ GOLPE POTENCIADO", Color("#c77dff"))
+
+func _on_combo_triggered(data):
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var target_id = str(data.get("targetId", ""))
+	var combos = data.get("combos", [])
+	if typeof(combos) != TYPE_ARRAY or combos.is_empty():
+		return
+
+	var target_node = null
+	for grp in ["enemies", "remote_players"]:
+		for n in get_tree().get_nodes_in_group(grp):
+			if is_instance_valid(n) and str(n.get("entity_id")) == target_id:
+				target_node = n
+				break
+		if target_node:
+			break
+
+	for c in combos:
+		if typeof(c) != TYPE_DICTIONARY: continue
+		var lbl = str(c.get("label", "COMBO!"))
+		var bonus = int(c.get("bonusDamage", 0))
+		var txt = lbl if bonus <= 0 else (lbl + " +" + str(bonus))
+		var col = Color(str(c.get("color", "#ffe066")))
+		if is_instance_valid(target_node) and target_node.has_method("_spawn_damage_text"):
+			target_node._spawn_damage_text(txt, col)
+		elif has_method("_spawn_damage_text"):
+			_spawn_damage_text(txt, col)
