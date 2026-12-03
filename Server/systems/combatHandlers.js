@@ -99,6 +99,18 @@ function applyAmmoImpactMechanicsToEnemy(enemy, ammoConfig, p, io, initialDamage
         // v904.0: Registrar curación para mecánicas de totems (healer trial)
         if (!state.pendingHeals) state.pendingHeals = [];
         state.pendingHeals.push({ socketId: p.socketId, amount: actualHeal, x: p.x, y: p.y, zone: p.zone, time: now, source: 'ammo' });
+
+        if (p._ultHealSpeedBuffPct > 0) {
+            p.electronSpeedBuffActive = true;
+            p.electronSpeedBuffPct = Math.max(p.electronSpeedBuffPct || 0, p._ultHealSpeedBuffPct);
+            p.electronSpeedBuffStacks = 1;
+            p.electronSpeedBuffEndTime = now + 2500;
+            calculateFinalStats(p, state.SERVER_CONFIG);
+            io.to(p.socketId).emit('playerStatSync', {
+                id: p.socketId,
+                electronSpeedBuff: { duration: 2500, pct: p.electronSpeedBuffPct, stacks: 1 }
+            });
+        }
     }
 
     // Siphon (Robo de vida al hacer daño)
@@ -291,6 +303,17 @@ function applyAmmoImpactMechanicsToPlayer(victim, ammoConfig, attacker, io, init
             maxHp: attacker.maxHp, maxShield: attacker.maxShield, isDead: attacker.isDead,
             isInvisible: attacker.isInvisible, isInvulnerable: !!attacker.isInvulnerable
         });
+        if (attacker._ultHealSpeedBuffPct > 0) {
+            victim.electronSpeedBuffActive = true;
+            victim.electronSpeedBuffPct = Math.max(victim.electronSpeedBuffPct || 0, attacker._ultHealSpeedBuffPct);
+            victim.electronSpeedBuffStacks = 1;
+            victim.electronSpeedBuffEndTime = now + 2500;
+            calculateFinalStats(victim, state.SERVER_CONFIG);
+            io.to(victim.socketId).emit('playerStatSync', {
+                id: victim.socketId,
+                electronSpeedBuff: { duration: 2500, pct: victim.electronSpeedBuffPct, stacks: 1 }
+            });
+        }
         currentDamage = 0; // No le causa daño a la víctima
     }
 
@@ -469,6 +492,9 @@ function registerCombatHandlers(socket, io, state) {
                     const mult = Math.max(0.1, 1.0 - (globalCastRed + ammoCastRed));
                     base = Math.round(base * mult);
                 }
+                if (p && p.ultCastSpeedBuffUntil && p.ultCastSpeedBuffUntil > Date.now()) {
+                    base = Math.round(base * 0.6);
+                }
                 return base;
             }
         } catch(e) {}
@@ -488,6 +514,9 @@ function registerCombatHandlers(socket, io, state) {
                     const skillCastRed = Math.abs(Number(sd.id && p._talentBonuses[`skill:${sd.id}:castTimeMs`]) || 0);
                     const mult = Math.max(0.1, 1.0 - (globalCastRed + skillCastRed));
                     base = Math.round(base * mult);
+                }
+                if (p && p.ultCastSpeedBuffUntil && p.ultCastSpeedBuffUntil > Date.now()) {
+                    base = Math.round(base * 0.6);
                 }
                 return base;
             }
@@ -615,14 +644,15 @@ function registerCombatHandlers(socket, io, state) {
             if (required <= 0) return;
             const now = Date.now();
             if (!p.sphereCooldowns) p.sphereCooldowns = [0,0,0,0];
-            const lastUse = (sphereIdx>=0 && sphereIdx<4) ? (p.sphereCooldowns[sphereIdx]||0) : 0;
+            const isEquippedUlt = !!(p.equippedUltimate && String(p.equippedUltimate).toUpperCase() === skillName.toUpperCase() && state.SERVER_CONFIG?.skillsData?.[p.equippedUltimate]?.isUltimate);
+            const lastUse = isEquippedUlt ? (p.lastUltimateUse || 0) : ((sphereIdx>=0 && sphereIdx<4) ? (p.sphereCooldowns[sphereIdx]||0) : 0);
             const cd_ms = getSkillEffectiveCooldownMs(skillName, p);
-            if (sphereIdx>=0 && now - lastUse < cd_ms && !p.isAdmin) {
+            if ((isEquippedUlt || sphereIdx>=0) && now - lastUse < cd_ms && !p.isAdmin) {
                 socket.emit('castRejected', { reason: 'cooldown', type: 'skill' });
                 return;
             }
-            let hasSkill = false;
-            if (p.spheres && Array.isArray(p.spheres)) {
+            let hasSkill = isEquippedUlt;
+            if (!hasSkill && p.spheres && Array.isArray(p.spheres)) {
                 hasSkill = p.spheres.some(s => s.equipped && ((s.equipped.skill_name && s.equipped.skill_name.toUpperCase()===skillName.toUpperCase()) || (s.equipped.name && s.equipped.name.toUpperCase()===skillName.toUpperCase())));
             }
             if (!hasSkill && !p.isAdmin) {
@@ -961,14 +991,22 @@ socket.on('playerFire', (fireData) => {
         const ultKey = p.equippedUltimate ? String(p.equippedUltimate) : '';
         const cfg = (ultKey && state.SERVER_CONFIG.skillsData) ? state.SERVER_CONFIG.skillsData[ultKey] : null;
         if (!cfg || !cfg.isUltimate) {
-            socket.emit('gameNotification', { msg: 'NO TENÉS NINGUNA DEFINITIVA EQUIPADA.', type: 'warning' });
+            if (ultKey) {
+                const { validatePlayerUltimateRequirements } = require('./equipRequirements');
+                validatePlayerUltimateRequirements(p, socket.dbUser, state.SERVER_CONFIG, socket);
+                calculateFinalStats(p, state.SERVER_CONFIG);
+            } else {
+                socket.emit('gameNotification', { msg: 'NO TENÉS NINGUNA DEFINITIVA EQUIPADA.', type: 'warning' });
+            }
             return;
         }
 
         if (Array.isArray(cfg.requirements) && cfg.requirements.length > 0) {
             const reqCheck = checkRequirements(p, cfg.requirements, state.SERVER_CONFIG);
             if (!reqCheck.ok) {
-                socket.emit('gameNotification', { msg: `DEFINITIVA BLOQUEADA: ${reqCheck.msg}`, type: 'error' });
+                const { validatePlayerUltimateRequirements } = require('./equipRequirements');
+                validatePlayerUltimateRequirements(p, socket.dbUser, state.SERVER_CONFIG, socket);
+                calculateFinalStats(p, state.SERVER_CONFIG);
                 return;
             }
         }
@@ -1263,10 +1301,10 @@ socket.on('playerFire', (fireData) => {
             ammoTalentBonus = Number(p._talentBonuses[`ammo:${activeAmmo}:damage`]) || Number(p._talentBonuses[`ammo:${activeAmmo}:dmg_pct`]) || 0;
         }
         const ultDmgBuff = (p.ultDamageBuffUntil && p.ultDamageBuffUntil > Date.now()) ? ((p.ultDamageBuffPct || 25) / 100) : 0;
-        const talentDmgMult = 1.0 + (p._talentBonuses?.laser_dmg_pct || 0) + (p._talentBonuses?.dmg_pct || 0) + weaponTalentBonus + ammoTalentBonus + ultDmgBuff;
+        const talentDmgMultBase = 1.0 + (p._talentBonuses?.laser_dmg_pct || 0) + (p._talentBonuses?.dmg_pct || 0) + weaponTalentBonus + ammoTalentBonus;
 
-        // Permitimos un 50% extra para críticos/buffs del cliente
-        let maxAllowed = (weaponsBase * maxAmmoMult + dmgModFlat) * dmgModMult * talentDmgMult * 1.5;
+        // Permitimos un 50% extra para críticos/buffs del cliente (antes del buff autoritativo de Definitiva)
+        let maxAllowed = (weaponsBase * maxAmmoMult + dmgModFlat) * dmgModMult * talentDmgMultBase * 1.5;
         if (maxAllowed < 1000) maxAllowed = 1000;
         
         let finalDamage = (damage !== null && damage !== undefined && !isNaN(parseFloat(damage)))
@@ -1276,6 +1314,9 @@ socket.on('playerFire', (fireData) => {
         if (finalDamage > maxAllowed && !p.isAdmin && !isReflect) {
             Logger.warn('SECURITY', `Daño PvE excedido de [${p.user}] a enemigo [${enemy.name}]: reportado ${finalDamage}, máx permitido ${Math.round(maxAllowed)} (base: ${weaponsBase}, mult: ${maxAmmoMult})`);
             finalDamage = maxAllowed;
+        }
+        if (ultDmgBuff > 0 && finalDamage > 0 && !isReflect) {
+            finalDamage = Math.round(finalDamage * (1 + ultDmgBuff));
         }
 
         if (finalDamage <= 0) {
@@ -1324,6 +1365,9 @@ socket.on('playerFire', (fireData) => {
                     attackerSocket: socket
                 });
                 finalDamage += comboRes.bonusDamage;
+                if (p._ultExecuteDmgPct > 0 && enemy.maxHp > 0 && (enemy.hp / enemy.maxHp) < 0.4) {
+                    finalDamage = Math.round(finalDamage * (1 + p._ultExecuteDmgPct / 100));
+                }
             }
 
             if (enemy.reflectActive) {
@@ -1813,6 +1857,9 @@ socket.on('playerFire', (fireData) => {
             }
 
             if (p.isInvulnerable || p.inStrangeDimension) dmg = 0;
+            if (dmg > 0 && p.ultDmgReductionUntil && p.ultDmgReductionUntil > Date.now()) {
+                dmg = Math.round(dmg * Math.max(0.2, 1.0 - ((p.ultDmgReductionPct || 30) / 100)));
+            }
 
             const dmgTakenFinal = dmg;
             if (p.shield >= dmg) p.shield -= dmg;
@@ -1975,16 +2022,19 @@ socket.on('playerFire', (fireData) => {
                     ammoTalentBonus = Number(attacker._talentBonuses[`ammo:${attackerAmmoType}:damage`]) || Number(attacker._talentBonuses[`ammo:${attackerAmmoType}:dmg_pct`]) || 0;
                 }
                 const ultDmgBuff = (attacker.ultDamageBuffUntil && attacker.ultDamageBuffUntil > Date.now()) ? ((attacker.ultDamageBuffPct || 25) / 100) : 0;
-                const talentDmgMult = 1.0 + (attacker._talentBonuses?.laser_dmg_pct || 0) + (attacker._talentBonuses?.dmg_pct || 0) + weaponTalentBonus + ammoTalentBonus + ultDmgBuff;
+                const talentDmgMultBase = 1.0 + (attacker._talentBonuses?.laser_dmg_pct || 0) + (attacker._talentBonuses?.dmg_pct || 0) + weaponTalentBonus + ammoTalentBonus;
 
-                const finalMaxTheoreticalDamage = (baseDmg * maxMultiplier + dmgModFlat) * dmgModMult * talentDmgMult;
-                const maxAllowedDmg = finalMaxTheoreticalDamage * 1.5; // 50% extra para críticos/buffs del cliente
+                const finalMaxTheoreticalDamage = (baseDmg * maxMultiplier + dmgModFlat) * dmgModMult * talentDmgMultBase;
+                const maxAllowedDmg = finalMaxTheoreticalDamage * 1.5; // 50% extra para críticos/buffs del cliente (antes del buff autoritativo de Definitiva)
 
                 const isReflect = !!data.isReflect;
                 let dmg = parseFloat(data.damage) || 50;
                 if (dmg > maxAllowedDmg && !attacker.isAdmin && !isReflect) {
                     Logger.warn('SECURITY', `Daño PvP excedido de [${attacker.user}] a [${victim.user}]: reportado ${dmg}, máx permitido ${Math.round(maxAllowedDmg)} (base: ${baseDmg}, mult: ${maxMultiplier})`);
                     dmg = maxAllowedDmg; // Truncar al máximo permitido
+                }
+                if (ultDmgBuff > 0 && dmg > 0 && !isReflect) {
+                    dmg = Math.round(dmg * (1 + ultDmgBuff));
                 }
                 
                 const attackerAmmoTier = 0;
@@ -2011,7 +2061,13 @@ socket.on('playerFire', (fireData) => {
                             attackerSocket: socket
                         });
                         dmg += comboRes.bonusDamage;
+                        if (attacker._ultExecuteDmgPct > 0 && victim.maxHp > 0 && (victim.hp / victim.maxHp) < 0.4) {
+                            dmg = Math.round(dmg * (1 + attacker._ultExecuteDmgPct / 100));
+                        }
                     }
+                }
+                if (dmg > 0 && victim.ultDmgReductionUntil && victim.ultDmgReductionUntil > Date.now()) {
+                    dmg = Math.round(dmg * Math.max(0.2, 1.0 - ((victim.ultDmgReductionPct || 30) / 100)));
                 }
 
                     if (victim.isAsleep && victim.sleepWakeOnDamage !== false) {

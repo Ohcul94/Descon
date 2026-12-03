@@ -724,6 +724,14 @@ function startGameLoop(io, state, aiManager) {
             const activePoison = p.poisonEndTime ? Math.max(0, p.poisonEndTime - now) : 0;
             const activeRoot = p.rootEndTime ? Math.max(0, p.rootEndTime - now) : 0;
             const activeSilence = p.silencedUntil ? Math.max(0, p.silencedUntil - now) : 0;
+            const activeUltDmg = p.ultDamageBuffUntil ? Math.max(0, p.ultDamageBuffUntil - now) : 0;
+            const activeUltDr = p.ultDmgReductionUntil ? Math.max(0, p.ultDmgReductionUntil - now) : 0;
+            const activeUltCast = p.ultCastSpeedBuffUntil ? Math.max(0, p.ultCastSpeedBuffUntil - now) : 0;
+            const activeUltSpeed = p.ultSpeedBuffUntil ? Math.max(0, p.ultSpeedBuffUntil - now) : 0;
+            const activeAmbush = p.ambushReadyUntil ? Math.max(0, p.ambushReadyUntil - now) : 0;
+            const activeReflect = p.reflectEndTime ? Math.max(0, p.reflectEndTime - now) : 0;
+            const activeInvul = p.invulnerableUntil ? Math.max(0, p.invulnerableUntil - now) : 0;
+            const activeStealth = p.invisibleUntil ? Math.max(0, p.invisibleUntil - now) : 0;
             
             // v410.7: Expirar flags booleanas en el servidor cuando sus timers terminen
             if (activeSlow <= 0 && p.isSlowed && (!p.lastSlowTime || now - p.lastSlowTime > 400)) {
@@ -833,7 +841,7 @@ function startGameLoop(io, state, aiManager) {
 
             // v2.5: Delta Compression — Solo emitir statusEffectsSync si algún estado cambió
             // Evita enviar 75+ paquetes/segundo de ceros cuando los jugadores no tienen debuffs activos
-            const newStatusSnapshot = `${activeSlow}|${activeStun}|${activeHeal}|${p.healStacks||0}|${activeBleed}|${activePoison}|${activePoly}|${activeRoot}|${activeSilence}`;
+            const newStatusSnapshot = `${activeSlow}|${activeStun}|${activeHeal}|${p.healStacks||0}|${activeBleed}|${activePoison}|${activePoly}|${activeRoot}|${activeSilence}|${activeUltDmg > 0 ? 1 : 0}|${activeUltDr > 0 ? 1 : 0}|${activeUltCast > 0 ? 1 : 0}|${activeUltSpeed > 0 ? 1 : 0}|${activeAmbush > 0 ? 1 : 0}|${activeReflect > 0 ? 1 : 0}|${activeInvul > 0 ? 1 : 0}|${activeStealth > 0 ? 1 : 0}`;
             if (newStatusSnapshot !== p._lastStatusSnapshot) {
                 p._lastStatusSnapshot = newStatusSnapshot;
                 io.to(p.socketId).emit('statusEffectsSync', {
@@ -846,6 +854,15 @@ function startGameLoop(io, state, aiManager) {
                     poly: activePoly,
                     root: activeRoot,
                     silence: activeSilence,
+                    ult_dmg: activeUltDmg,
+                    ultDmgPct: activeUltDmg > 0 ? (p.ultDamageBuffPct || 25) : 0,
+                    ult_dr: activeUltDr,
+                    ult_cast: activeUltCast,
+                    ult_speed: activeUltSpeed,
+                    ambush: activeAmbush,
+                    reflect: activeReflect,
+                    invul: activeInvul,
+                    stealth: activeStealth,
                     polyCanUseSkills: activePoly > 0 ? (p.polyCanUseSkills !== undefined ? p.polyCanUseSkills : true) : true,
                     polyCanMove: activePoly > 0 ? (p.polyCanMove !== undefined ? p.polyCanMove : true) : true
                 });
@@ -1167,7 +1184,9 @@ function startGameLoop(io, state, aiManager) {
                                         hp: Math.ceil(p.hp),
                                         shield: Math.ceil(p.shield),
                                         maxHp: p.maxHp,
-                                        maxShield: p.maxShield
+                                        maxShield: p.maxShield,
+                                        healPopup: actualHeal > 0 ? Math.max(1, Math.round(actualHeal)) : 0,
+                                        showZeroHealPopup: true
                                     });
                                     
                                     io.to(`zone_${p.zone}`).emit('remotePlayerUsedSkill', {
@@ -1360,7 +1379,9 @@ function startGameLoop(io, state, aiManager) {
                                 hp: Math.ceil(target.hp),
                                 shield: Math.ceil(target.shield),
                                 maxHp: target.maxHp,
-                                maxShield: target.maxShield
+                                maxShield: target.maxShield,
+                                healPopup: actualHeal > 0 ? Math.max(1, Math.round(actualHeal)) : 0,
+                                showZeroHealPopup: true
                             });
                         }
                     }
@@ -1460,7 +1481,9 @@ function startGameLoop(io, state, aiManager) {
                                     hp: Math.ceil(p.hp),
                                     shield: Math.ceil(p.shield),
                                     maxHp: p.maxHp,
-                                    maxShield: p.maxShield
+                                    maxShield: p.maxShield,
+                                    healPopup: actualHeal > 0 ? Math.max(1, Math.round(actualHeal)) : 0,
+                                    showZeroHealPopup: true
                                 });
 
                                 io.to(`zone_${p.zone}`).emit('remotePlayerUsedSkill', {

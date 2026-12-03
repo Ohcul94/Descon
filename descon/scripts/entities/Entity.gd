@@ -47,6 +47,15 @@ const DEBUFF_MAP = {
 const BUFF_MAP = {
 	"heal": {"icon": "💚", "color": Color(0.0, 0.8, 0.2), "name": "Heal"},
 	"electron_speed": {"icon": "⚡", "color": Color(1.0, 0.8, 0.0), "name": "Speed"},
+	"ult_dmg": {"icon": "🔥", "color": Color(1.0, 0.35, 0.15), "name": "Sobrecarga"},
+	"ult_dr": {"icon": "🔰", "color": Color(0.25, 0.65, 1.0), "name": "Mitigación"},
+	"ult_cast": {"icon": "⏱️", "color": Color(0.2, 0.95, 0.95), "name": "Overclock"},
+	"ult_speed": {"icon": "💨", "color": Color(0.72, 0.45, 1.0), "name": "Impulso"},
+	"ambush": {"icon": "🗡️", "color": Color(0.78, 0.48, 1.0), "name": "Emboscada"},
+	"reflect": {"icon": "🪞", "color": Color(1.0, 0.25, 0.35), "name": "Reflejo"},
+	"invul": {"icon": "✨", "color": Color(1.0, 0.85, 0.2), "name": "Invulnerable"},
+	"stealth": {"icon": "👻", "color": Color(0.55, 0.65, 0.85), "name": "Sigilo"},
+	"turbo": {"icon": "🚀", "color": Color(1.0, 0.78, 0.2), "name": "Turbo"},
 }
 
 # Nuevos VFX de escudos
@@ -348,6 +357,7 @@ var invulnerable_timer: float = 0.0
 var is_invulnerable: bool = false # v2.7: Sincronía autoritativa
 var vulnerability_timer: float = 0.0 # v903.3: Ventana de vulnerabilidad (El Juicio del Coloso)
 var vulnerability_mult: float = 1.0
+var _last_local_hit_ms: int = 0
 var _vuln_ring_3d: MeshInstance3D = null
 var is_hovered: bool = false # v302.1: Feedback de apuntado
 var is_selected: bool = false # Indicador de target activo
@@ -1586,6 +1596,8 @@ func update_stats(data):
 	var in_combat = is_in_combat()
 	var threshold = max(25.0, max_hp * 0.02) if in_combat else 0.0
 	var lock_active = (is_local and sync_lock_timer > 0)
+	var from_movement = bool(data.get("_from_movement", false))
+	var block_enemy_up = (from_movement and is_in_group("enemies") and (Time.get_ticks_msec() - _last_local_hit_ms < 500))
 	
 	if data.has("isInvulnerable"):
 		is_invulnerable = bool(data.isInvulnerable)
@@ -1594,13 +1606,13 @@ func update_stats(data):
 	if data.has("hp") and not lock_active:
 		var server_hp = _safe_float(data.get("hp"), current_hp)
 		# Aceptar siempre si no es local, si la vida baja a <=0, si es una curación (server_hp > current_hp), o si supera el umbral de combate
-		if not is_local or server_hp <= 0 or server_hp > current_hp or abs(current_hp - server_hp) > threshold:
+		if (not is_local or server_hp <= 0 or server_hp > current_hp or abs(current_hp - server_hp) > threshold) and not (block_enemy_up and server_hp > current_hp):
 			current_hp = server_hp
 			
 	if (data.has("shield") or data.has("sh")) and not lock_active:
 		var server_sh = _safe_float(data.get("shield", data.get("sh")), current_shield)
 		# Aceptar siempre si no es local, si el escudo baja a <=0, si es una restauración (server_sh > current_shield), o si supera el umbral de combate
-		if not is_local or server_sh <= 0 or server_sh > current_shield or abs(current_shield - server_sh) > threshold:
+		if (not is_local or server_sh <= 0 or server_sh > current_shield or abs(current_shield - server_sh) > threshold) and not (block_enemy_up and server_sh > current_shield):
 			current_shield = server_sh
 			
 	if data.has("maxHp") and not is_in_group("player"):
@@ -1696,17 +1708,20 @@ func update_stats(data):
 	var dh_int = roundi(current_hp) - roundi(old_hp)
 	var ds_int = roundi(current_shield) - roundi(old_shield)
 	
-	var h_val = 0
-	if data.has("healPopup"):
-		h_val = roundi(float(data.healPopup))
-		
-	if h_val > 0:
-		_spawn_damage_text("+" + str(h_val), Color.GREEN)
-	elif not data.has("healPopup"):
-		if dh_int > 0 and old_hp > 0.0:
-			_spawn_damage_text("+" + str(dh_int), Color.GREEN)
+	if not bool(data.get("suppressHealPopup", false)):
+		var h_val = 0
+		if data.has("healPopup"):
+			h_val = roundi(float(data.healPopup))
+		elif is_in_group("enemies") and data.has("amount") and float(data.get("amount", 0.0)) > 0.0:
+			h_val = roundi(float(data.amount))
 			
-	if ds_int > 0:
+		if h_val > 0 or (data.has("healPopup") and bool(data.get("showZeroHealPopup", false))):
+			_spawn_damage_text("+" + str(h_val), Color.GREEN)
+		elif not data.has("healPopup") and not is_in_group("enemies"):
+			if dh_int > 0 and old_hp > 0.0:
+				_spawn_damage_text("+" + str(dh_int), Color.GREEN)
+			
+	if ds_int > 0 and not (from_movement and is_in_group("enemies")) and not bool(data.get("suppressShieldPopup", false)):
 		_spawn_damage_text("+" + str(ds_int), Color(0.0, 0.9, 0.9)) # Celeste / Cian
 		
 	if data.has("spheres"):
@@ -2244,15 +2259,16 @@ func take_damage(amt: float, attacker_pos: Vector2 = Vector2.ZERO, attacker_id: 
 		is_vuln_hit = true
 
 	# v235.31: Daño Local (Visual) para TODOS (incluyendo player)
+	_last_local_hit_ms = Time.get_ticks_msec()
 	if current_shield >= amt: current_shield -= amt
 	else:
 		var d = amt - current_shield
 		current_hp -= d; current_shield = 0
 
 	if is_vuln_hit:
-		_spawn_damage_text(str(int(amt)) + "!", Color(1.0, 0.86, 0.25))
+		_spawn_damage_text(str(roundi(amt)) + "!", Color(1.0, 0.86, 0.25))
 	else:
-		_spawn_damage_text(str(int(amt)), Color.RED)
+		_spawn_damage_text(str(roundi(amt)), Color.RED)
 	_trigger_hit_flash()
 	_play_shield_hit_vfx()
 
@@ -3198,9 +3214,11 @@ func _apply_dash(power_value: float):
 func play_skill_vfx(skill_name: String, amount: float = 0.0):
 	# Mostrar siempre los números de retroalimentación
 	if has_method("_spawn_damage_text"):
-		if skill_name == "ESCUDO CELULAR": _spawn_damage_text("+" + str(int(amount)), Color.AQUA)
-		elif skill_name == "AUTO-REPARACIÓN" or skill_name == "NANO-REGENERACIÓN" or skill_name == "REGENERACIÓN ALFA" or skill_name == "VÍNCULO VITAL" or skill_name == "BALIZA DE CURACION": _spawn_damage_text("+" + str(int(amount)), Color.GREEN)
-		elif skill_name == "TURBO-IMPULSO" or skill_name == "HYPER-DASH": _spawn_damage_text("+" + str(int(amount)), Color.YELLOW)
+		var disp_amt = roundi(amount)
+		if skill_name == "ESCUDO CELULAR": _spawn_damage_text("+" + str(disp_amt), Color.AQUA)
+		elif (skill_name == "AUTO-REPARACIÓN" or skill_name == "NANO-REGENERACIÓN") and is_in_group("player"): _spawn_damage_text("+" + str(disp_amt), Color.GREEN)
+		elif (skill_name == "BALIZA DE CURACION" or skill_name == "VÍNCULO VITAL") and is_in_group("enemies"): _spawn_damage_text("+" + str(disp_amt), Color.GREEN)
+		elif skill_name == "TURBO-IMPULSO" or skill_name == "HYPER-DASH": _spawn_damage_text("+" + str(disp_amt), Color.YELLOW)
 	match skill_name:
 		"TURBO-IMPULSO":
 			if "speed" in self:
@@ -4206,11 +4224,11 @@ func _on_remote_skill_used(data: Dictionary):
 			print("[SKILL-SYNC] Activando visual de INVULNERABILIDAD para aliado: ", username, " por ", invulnerable_timer, "s")
 		elif bool(data.get("isUltimate", false)):
 			var ult_eff = str(data.get("ultEffect", "overload_burst"))
-			if ult_eff == "fortress_pulse":
+			if ult_eff in ["fortress_pulse", "disruptor_pulse"]:
 				shield_visual_timer = max(shield_visual_timer, 3.0)
-			elif ult_eff == "vital_bloom":
+			elif ult_eff in ["vital_bloom", "purify_sanctuary"]:
 				heal_visual_timer = max(heal_visual_timer, 2.5)
-			elif ult_eff == "overload_burst":
+			elif ult_eff in ["overload_burst", "execution_strike"]:
 				reflect_timer = max(reflect_timer, 2.0)
 
 func _update_3d_shield(delta: float):

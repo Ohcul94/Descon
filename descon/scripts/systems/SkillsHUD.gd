@@ -130,7 +130,13 @@ func _process(_delta):
 		if not is_hovering:
 			_on_slot_mouse_exited(_current_hover_slot)
 		else:
-			if not _hover_triggered:
+			var mouse_busy = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or _aim_drag_active
+			if mouse_busy:
+				_hover_click_suppressed = true
+				_hover_timer = 0.0
+				_hover_triggered = false
+				_hide_ammo_popup()
+			elif not _hover_click_suppressed and not _hover_triggered:
 				_hover_timer += _delta
 				if _hover_timer >= 2.0:
 					_hover_triggered = true
@@ -223,6 +229,11 @@ func _sync_hud_keys():
 				if child.name == "Key" or child.name == "ammo-q" or child.name == "ammo-w" or child.name == "ammo-e":
 					child.visible = false
 					continue
+				if child.name == "UltEmojiLabel":
+					continue
+				if slot.name == "MineSlot" and child.name == "Label":
+					child.visible = false
+					continue
 				# El label central de tipo de munición se oculta si hay icono
 				if child.name == "Label" and has_ammo_icon:
 					child.visible = false
@@ -262,6 +273,7 @@ func _fmt_num(v) -> String:
 var _current_hover_slot: Control = null
 var _hover_timer: float = 0.0
 var _hover_triggered: bool = false
+var _hover_click_suppressed: bool = false
 var _ammo_popup: PanelContainer = null
 var _ammo_popup_content: VBoxContainer = null
 
@@ -305,19 +317,21 @@ func _ensure_ammo_popup():
 	target_parent.add_child(_ammo_popup)
 
 func _on_slot_mouse_entered(slot_node: Control):
-	if slot_node != sl and slot_node != smi and slot_node != sei:
+	if not (slot_node in [sl, smi, sei, s1, s2, s3, s4]):
 		return
 	if _current_hover_slot == slot_node:
 		return
 	_current_hover_slot = slot_node
 	_hover_timer = 0.0
 	_hover_triggered = false
+	_hover_click_suppressed = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 
 func _on_slot_mouse_exited(slot_node: Control):
 	if _current_hover_slot == slot_node:
 		_current_hover_slot = null
 		_hover_timer = 0.0
 		_hover_triggered = false
+		_hover_click_suppressed = false
 		_hide_ammo_popup()
 
 func _hide_ammo_popup():
@@ -327,23 +341,33 @@ func _hide_ammo_popup():
 func _show_ammo_popup_for_slot(slot: Control):
 	if not is_instance_valid(slot):
 		return
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or _aim_drag_active:
+		return
 	var p_node = get_tree().get_first_node_in_group("player")
-	if not is_instance_valid(p_node) or not p_node.get("ammo_slots"):
+	if not is_instance_valid(p_node):
 		return
 
-	var slot_idx = -1
-	if slot == sl: slot_idx = 0
-	elif slot == smi: slot_idx = 1
-	elif slot == sei: slot_idx = 2
+	var has_content := false
+	if slot == sl or slot == smi:
+		if not p_node.get("ammo_slots"): return
+		var slot_idx = 0 if slot == sl else 1
+		if slot_idx >= p_node.ammo_slots.size(): return
+		var type = str(p_node.ammo_slots[slot_idx]).to_lower()
+		if type.is_empty(): return
+		var t_idx = int(p_node.selected_ammo.get(type, 0)) if p_node.get("selected_ammo") else 0
+		_update_popup_content(type, t_idx, p_node)
+		has_content = true
+	elif slot == sei:
+		has_content = _update_ultimate_popup_content(p_node)
+	elif slot in [s1, s2, s3, s4]:
+		var sph_idx = 0
+		if slot == s2: sph_idx = 1
+		elif slot == s3: sph_idx = 2
+		elif slot == s4: sph_idx = 3
+		has_content = _update_sphere_skill_popup_content(sph_idx, p_node)
 
-	if slot_idx < 0 or slot_idx >= p_node.ammo_slots.size():
+	if not has_content:
 		return
-	var type = str(p_node.ammo_slots[slot_idx]).to_lower()
-	if type.is_empty():
-		return
-
-	var t_idx = int(p_node.selected_ammo.get(type, 0)) if p_node.get("selected_ammo") else 0
-	_update_popup_content(type, t_idx, p_node)
 
 	_ammo_popup.visible = true
 	_ammo_popup.size = Vector2(250, 0)
@@ -487,22 +511,44 @@ func _update_popup_content(type: String, t_idx: int, ref):
 
 	# 4. Cooldown
 	var base_cd_ms = float(cfg.cooldown) if cfg.has("cooldown") else float(default_cds.get(type, 1000.0))
-	if cd_bonus:
-		var c_val = float(cd_bonus.get("val", 0.0))
-		if c_val != 0.0:
-			var total_cd_ms = max(50.0, base_cd_ms * (1.0 - abs(c_val)))
-			var diff_ms = base_cd_ms - total_cd_ms
-			var base_cd_s = _fmt_time_ms(base_cd_ms)
-			var total_cd_s = _fmt_time_ms(total_cd_ms)
-			add_line.call("⏱️ Recarga: %s - %s (-%s%%) = %s" % [base_cd_s, _fmt_time_ms(diff_ms), _fmt_num(abs(c_val) * 100.0), total_cd_s], Color(0.4, 1.0, 0.5))
-		else:
-			add_line.call("⏱️ Recarga: %s" % [_fmt_time_ms(base_cd_ms)], Color(0.4, 1.0, 0.5))
+	var cd_red = abs(float(cd_bonus.get("val", 0.0))) if cd_bonus else 0.0
+	if is_instance_valid(ts) and ts.has_method("get_bonuses"):
+		cd_red += abs(float(ts.get_bonuses().get("fire_rate_pct", 0.0)))
+	if is_instance_valid(ref) and bool(ref.get("ultimate_passive_active")) and str(ref.get("equipped_ultimate")) != "" and NetworkManager and NetworkManager.server_config:
+		var u_cd_cfg = NetworkManager.server_config.get("skillsData", {}).get(str(ref.get("equipped_ultimate")), {})
+		if typeof(u_cd_cfg) == TYPE_DICTIONARY:
+			var u_ps = u_cd_cfg.get("passive", {}).get("stats", {})
+			if typeof(u_ps) == TYPE_DICTIONARY:
+				cd_red += abs(float(u_ps.get("fireRatePct", 0.0))) / 100.0
+	if cd_red > 0.001:
+		var total_cd_ms = max(50.0, base_cd_ms * maxf(0.1, 1.0 - cd_red))
+		var diff_ms = base_cd_ms - total_cd_ms
+		var base_cd_s = _fmt_time_ms(base_cd_ms)
+		var total_cd_s = _fmt_time_ms(total_cd_ms)
+		add_line.call("⏱️ Recarga: %s - %s (-%s%%) = %s" % [base_cd_s, _fmt_time_ms(diff_ms), _fmt_num(cd_red * 100.0), total_cd_s], Color(0.4, 1.0, 0.5))
 	else:
 		add_line.call("⏱️ Recarga: %s" % [_fmt_time_ms(base_cd_ms)], Color(0.4, 1.0, 0.5))
 
 	# 5. Canalizado
 	if cfg.has("castTimeMs") and int(cfg.castTimeMs) > 0:
-		add_line.call("⏳ Canalizado: " + _fmt_time_ms(cfg.castTimeMs), Color(0.85, 0.85, 1.0))
+		var base_cast_ms = float(cfg.castTimeMs)
+		var cast_red = 0.0
+		var cast_bonus = dyn_bonuses.get("ammo:" + type + ":castTimeMs", null)
+		if cast_bonus:
+			cast_red += abs(float(cast_bonus.get("val", 0.0)))
+		if is_instance_valid(ts) and ts.has_method("get_bonuses"):
+			cast_red += abs(float(ts.get_bonuses().get("cast_time_reduction", 0.0)))
+		if is_instance_valid(ref) and bool(ref.get("ultimate_passive_active")) and str(ref.get("equipped_ultimate")) != "" and NetworkManager and NetworkManager.server_config:
+			var uc_cfg = NetworkManager.server_config.get("skillsData", {}).get(str(ref.get("equipped_ultimate")), {})
+			if typeof(uc_cfg) == TYPE_DICTIONARY:
+				var uc_ps = uc_cfg.get("passive", {}).get("stats", {})
+				if typeof(uc_ps) == TYPE_DICTIONARY:
+					cast_red += abs(float(uc_ps.get("castTimeReductionPct", 0.0))) / 100.0
+		if cast_red > 0.001:
+			var total_cast_ms = roundf(base_cast_ms * maxf(0.1, 1.0 - cast_red))
+			add_line.call("⏳ Canalizado: %s (-%s%%) = %s" % [_fmt_time_ms(base_cast_ms), _fmt_num(cast_red * 100.0), _fmt_time_ms(total_cast_ms)], Color(0.85, 0.85, 1.0))
+		else:
+			add_line.call("⏳ Canalizado: " + _fmt_time_ms(base_cast_ms), Color(0.85, 0.85, 1.0))
 
 	# 6. Radio de explosión
 	if cfg.has("explosionRadius") and int(cfg.explosionRadius) > 0:
@@ -531,6 +577,187 @@ func _update_popup_content(type: String, t_idx: int, ref):
 		"electron":
 			if cfg.has("speedBuffPct"):
 				add_line.call("⚛️ Buff Velocidad: +%s%% por impacto (%s, máx %s acum.)" % [_fmt_num(cfg.speedBuffPct), _fmt_time_ms(cfg.get("speedBuffDurationMs", 3000)), _fmt_num(cfg.get("speedBuffMaxStacks", 4))], Color(0.35, 0.95, 1.0))
+
+func _find_skill_cfg_for_popup(skill_key: String) -> Dictionary:
+	var server_skills = NetworkManager.server_config.get("skillsData", {}) if NetworkManager and NetworkManager.server_config else {}
+	if server_skills.has(skill_key) and typeof(server_skills[skill_key]) == TYPE_DICTIONARY:
+		return server_skills[skill_key]
+	var needle = skill_key.to_upper().strip_edges().replace("Ó", "O").replace("É", "E").replace("Í", "I").replace("Á", "A").replace("Ú", "U").replace("Ü", "U")
+	for k in server_skills.keys():
+		var kn = str(k).to_upper().strip_edges().replace("Ó", "O").replace("É", "E").replace("Í", "I").replace("Á", "A").replace("Ú", "U").replace("Ü", "U")
+		if kn == needle and typeof(server_skills[k]) == TYPE_DICTIONARY:
+			return server_skills[k]
+	if GameConstants and GameConstants.SKILLS_DATA.has(needle):
+		return GameConstants.SKILLS_DATA[needle]
+	return {}
+
+func _branch_color_for_popup(type_str: String) -> Color:
+	var t = type_str.to_lower()
+	if "ataque" in t: return Color(1.0, 0.35, 0.35)
+	if "defensa" in t: return Color(0.35, 0.78, 1.0)
+	if "curacion" in t or "curación" in t: return Color(0.4, 1.0, 0.55)
+	if "utilidad" in t or "movimiento" in t: return Color(1.0, 0.88, 0.3)
+	return Color(0.0, 0.85, 1.0)
+
+func _populate_skill_popup(title_str: String, accent_color: Color, cfg: Dictionary, is_ult: bool = false, passive_on: bool = false):
+	_ensure_ammo_popup()
+	if not is_instance_valid(_ammo_popup_content):
+		return
+	for child in _ammo_popup_content.get_children():
+		_ammo_popup_content.remove_child(child)
+		child.queue_free()
+
+	var sb = _ammo_popup.get_theme_stylebox("panel") as StyleBoxFlat
+	if sb:
+		sb.border_color = accent_color
+
+	var title_lbl = Label.new()
+	title_lbl.text = "=== " + title_str.to_upper() + " ==="
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.add_theme_font_size_override("font_size", 11)
+	title_lbl.add_theme_color_override("font_color", accent_color)
+	title_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+	title_lbl.add_theme_constant_override("outline_size", 3)
+	_ammo_popup_content.add_child(title_lbl)
+
+	var desc_txt = str(cfg.get("desc", "")).strip_edges()
+	if desc_txt != "":
+		var d_lbl = Label.new()
+		d_lbl.text = desc_txt
+		d_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d_lbl.custom_minimum_size = Vector2(226, 0)
+		d_lbl.add_theme_font_size_override("font_size", 9)
+		d_lbl.add_theme_color_override("font_color", Color(0.88, 0.9, 0.96, 0.85))
+		_ammo_popup_content.add_child(d_lbl)
+
+	var add_line = func(text: String, col: Color):
+		var lbl = Label.new()
+		lbl.text = text
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.add_theme_font_size_override("font_size", 10)
+		lbl.add_theme_color_override("font_color", col)
+		lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		lbl.add_theme_constant_override("outline_size", 2)
+		_ammo_popup_content.add_child(lbl)
+
+	var s_type = str(cfg.get("type", "")).to_lower()
+	var amount_val = float(cfg.get("amount", 0))
+	if amount_val > 0.0:
+		if "curacion" in s_type or "curación" in s_type:
+			add_line.call("💚 Curación: " + _fmt_num(amount_val) + " pts", Color(0.35, 1.0, 0.55))
+		elif "defensa" in s_type:
+			if str(cfg.get("ultEffect", "")) == "fortress_pulse" or not cfg.has("ultEffect"):
+				add_line.call("🛡️ Escudo: +" + _fmt_num(amount_val) + " pts", Color(0.4, 0.85, 1.0))
+		elif "utilidad" in s_type and str(cfg.get("ultEffect", "")) == "phantom_surge":
+			add_line.call("💨 Velocidad: +" + _fmt_num(amount_val) + "%", Color(1.0, 0.9, 0.35))
+		else:
+			add_line.call("💥 Potencia/Daño: " + _fmt_num(amount_val) + " pts", Color(1.0, 0.45, 0.45))
+
+	if cfg.has("heal_amount") and float(cfg.heal_amount) > 0:
+		add_line.call("💚 Sanación Onda: " + _fmt_num(cfg.heal_amount) + " pts", Color(0.35, 1.0, 0.55))
+	if cfg.has("executeBonusPct") and float(cfg.executeBonusPct) > 0:
+		add_line.call("🗡️ Bonus Ejecución: hasta +" + _fmt_num(cfg.executeBonusPct) + "%", Color(1.0, 0.35, 0.45))
+	if cfg.has("silenceMs") and float(cfg.silenceMs) > 0:
+		add_line.call("🔇 Silencio: " + _fmt_time_ms(cfg.silenceMs), Color(0.55, 0.75, 1.0))
+	if cfg.has("dmgReductionPct") and float(cfg.dmgReductionPct) > 0:
+		add_line.call("🛡️ Reducción Daño: -" + _fmt_num(cfg.dmgReductionPct) + "%", Color(0.45, 0.85, 1.0))
+	if cfg.has("cdResetPct") and float(cfg.cdResetPct) > 0:
+		add_line.call("⚡ Reset CD Esferas: -" + _fmt_num(cfg.cdResetPct) + "%", Color(0.35, 0.95, 1.0))
+	if cfg.has("slow_amount") and float(cfg.slow_amount) > 0:
+		add_line.call("❄️ Ralentización: -" + _fmt_num(float(cfg.slow_amount) * 100.0) + "%", Color(0.55, 0.88, 1.0))
+	if cfg.has("taunt_duration") and float(cfg.taunt_duration) > 0:
+		add_line.call("😡 Provocación: " + _fmt_time_ms(cfg.taunt_duration), Color(1.0, 0.55, 0.35))
+	if cfg.has("revive_hp_pct") and float(cfg.revive_hp_pct) > 0:
+		add_line.call("🕊️ Revive: %s%% HP / %s%% Esc." % [_fmt_num(cfg.revive_hp_pct), _fmt_num(cfg.get("revive_shield_pct", 0))], Color(0.4, 1.0, 0.65))
+	if cfg.has("range") and float(cfg.range) > 0:
+		add_line.call("🎯 Alcance: " + _fmt_num(cfg.range), Color(0.35, 0.9, 1.0))
+	if cfg.has("duration") and float(cfg.duration) > 0:
+		var dur_ms = float(cfg.duration)
+		if dur_ms < 100.0: dur_ms *= 1000.0
+		add_line.call("⏳ Duración: " + _fmt_time_ms(dur_ms), Color(0.85, 0.85, 1.0))
+	if cfg.has("speed") and float(cfg.speed) > 0:
+		add_line.call("⚡ Velocidad: " + _fmt_num(cfg.speed), Color(1.0, 0.9, 0.35))
+
+	var base_cd_ms = float(cfg.get("cd", 10000.0))
+	if base_cd_ms < 100.0: base_cd_ms *= 1000.0
+	var ts = get_tree().get_first_node_in_group("talent_system")
+	var red_pct = 0.0
+	if is_instance_valid(ts) and ts.has_method("get_bonuses"):
+		var b = ts.get_bonuses()
+		red_pct = abs(float(b.get("cooldown_reduction", 0.0)))
+	var skill_id_str = str(cfg.get("id", ""))
+	if is_instance_valid(ts) and skill_id_str != "" and ts.has_method("get_dynamic_bonuses"):
+		var dyn = ts.get_dynamic_bonuses()
+		var scd = dyn.get("skill:" + skill_id_str + ":cd", null)
+		if scd: red_pct += abs(float(scd.get("val", 0.0)))
+	if red_pct > 0.001:
+		var total_cd = maxf(100.0, base_cd_ms * maxf(0.1, 1.0 - red_pct))
+		add_line.call("⏱️ Recarga: %s (-%s%%) = %s" % [_fmt_time_ms(base_cd_ms), _fmt_num(red_pct * 100.0), _fmt_time_ms(total_cd)], Color(0.4, 1.0, 0.5))
+	else:
+		add_line.call("⏱️ Recarga: " + _fmt_time_ms(base_cd_ms), Color(0.4, 1.0, 0.5))
+
+	if cfg.has("castTimeMs") and int(cfg.castTimeMs) > 0:
+		add_line.call("⏳ Canalizado: " + _fmt_time_ms(cfg.castTimeMs), Color(0.85, 0.85, 1.0))
+
+	if is_ult:
+		var passive_cfg = cfg.get("passive", {})
+		var ps = passive_cfg.get("stats", {}) if typeof(passive_cfg) == TYPE_DICTIONARY else {}
+		var pas_parts: Array = []
+		if typeof(ps) == TYPE_DICTIONARY:
+			if float(ps.get("dmgPct", 0)) != 0: pas_parts.append("+%s%% Daño" % _fmt_num(ps.get("dmgPct")))
+			if float(ps.get("fireRatePct", 0)) != 0: pas_parts.append("+%s%% Cadencia" % _fmt_num(ps.get("fireRatePct")))
+			if float(ps.get("executeDmgPct", 0)) != 0: pas_parts.append("+%s%% Ejecución (<40%% HP)" % _fmt_num(ps.get("executeDmgPct")))
+			if float(ps.get("shieldPct", 0)) != 0: pas_parts.append("+%s%% Escudo" % _fmt_num(ps.get("shieldPct")))
+			if float(ps.get("hpPct", 0)) != 0: pas_parts.append("+%s%% Vida" % _fmt_num(ps.get("hpPct")))
+			if float(ps.get("ccReductionPct", 0)) != 0: pas_parts.append("-%s%% Duración CC" % _fmt_num(ps.get("ccReductionPct")))
+			if float(ps.get("healPct", 0)) != 0: pas_parts.append("+%s%% Curación" % _fmt_num(ps.get("healPct")))
+			if float(ps.get("healSpeedBuffPct", 0)) != 0: pas_parts.append("+%s%% Vel. al curar" % _fmt_num(ps.get("healSpeedBuffPct")))
+			if float(ps.get("speedPct", 0)) != 0: pas_parts.append("+%s%% Velocidad" % _fmt_num(ps.get("speedPct")))
+			if float(ps.get("cooldownReduction", 0)) != 0: pas_parts.append("-%s%% Recarga" % _fmt_num(ps.get("cooldownReduction")))
+			if float(ps.get("castTimeReductionPct", 0)) != 0: pas_parts.append("-%s%% Casteo" % _fmt_num(ps.get("castTimeReductionPct")))
+		var pas_summary = ", ".join(pas_parts)
+		if passive_on:
+			add_line.call("★ Pasiva ACTIVA" + (": " + pas_summary if pas_summary != "" else ""), Color(0.35, 1.0, 0.5))
+		else:
+			add_line.call("⚠ Pasiva INACTIVA" + (" (" + pas_summary + ")" if pas_summary != "" else " (híbrido)"), Color(1.0, 0.78, 0.3))
+
+func _update_ultimate_popup_content(p_node) -> bool:
+	var ult_key = str(p_node.get("equipped_ultimate")) if p_node.get("equipped_ultimate") != null else ""
+	if ult_key == "":
+		return false
+	var cfg = _find_skill_cfg_for_popup(ult_key)
+	if cfg.is_empty():
+		return false
+	var pub_name = str(cfg.get("name", ult_key))
+	var accent = _branch_color_for_popup(str(cfg.get("type", "Ataque")))
+	var passive_on = bool(p_node.get("ultimate_passive_active")) if p_node.get("ultimate_passive_active") != null else false
+	_populate_skill_popup(pub_name, accent, cfg, true, passive_on)
+	return true
+
+func _update_sphere_skill_popup_content(sphere_idx: int, p_node) -> bool:
+	var sm = p_node.get_node_or_null("SpheresManager")
+	if not is_instance_valid(sm) or sphere_idx < 0 or sphere_idx >= sm.spheres_data.size():
+		return false
+	var eq = sm.spheres_data[sphere_idx].get("equipped")
+	if eq == null:
+		return false
+	var sk_name = ""
+	if typeof(eq) == TYPE_DICTIONARY:
+		sk_name = str(eq.get("skill_name", eq.get("name", "")))
+	elif "skill_name" in eq:
+		sk_name = str(eq.skill_name)
+	if sk_name == "":
+		return false
+	var cfg = _find_skill_cfg_for_popup(sk_name)
+	var pub_name = str(cfg.get("name", sk_name)) if not cfg.is_empty() else sk_name
+	var s_type = str(cfg.get("type", eq.get("type", "") if typeof(eq) == TYPE_DICTIONARY else ""))
+	var accent = _branch_color_for_popup(s_type)
+	if cfg.is_empty():
+		var desc_fallback = str(eq.description) if "description" in eq else ""
+		cfg = {"desc": desc_fallback, "type": s_type}
+	_populate_skill_popup(pub_name, accent, cfg, false, false)
+	return true
 
 func _get_cooldown_fill_shader() -> Shader:
 	if _cooldown_fill_shader == null:
@@ -652,15 +879,46 @@ func _update_ultimate_slot_ui(ref, slot):
 	var btn_s = slot.get_node_or_null("TouchButton")
 	if is_instance_valid(btn_s):
 		btn_s.tooltip_text = ""
-	for child in slot.get_children():
-		if child is Label and not child.name in ["BindingLabel", "CD", "ammo-q", "ammo-w", "ammo-e", "Key"]:
-			child.visible = not has_icon
-			if ult_key == "":
-				child.text = "ULT"
+	var ult_type_str: String = str(ult_cfg.get("type", "Ataque")).to_lower() if typeof(ult_cfg) == TYPE_DICTIONARY else "ataque"
+	var branch_col: Color = Color.WHITE
+	if "ataque" in ult_type_str: branch_col = Color(1.0, 0.35, 0.35)
+	elif "defensa" in ult_type_str: branch_col = Color(0.35, 0.78, 1.0)
+	elif "curacion" in ult_type_str or "curación" in ult_type_str: branch_col = Color(0.4, 1.0, 0.5)
+	elif "utilidad" in ult_type_str or "movimiento" in ult_type_str: branch_col = Color(1.0, 0.9, 0.35)
+
+	for child in slot.find_children("*", "Label", true, false):
+		if not child.name in ["BindingLabel", "CD", "ammo-q", "ammo-w", "ammo-e", "Key", "UltEmojiLabel"]:
+			child.visible = false
+
+	var emoji_lbl = slot.get_node_or_null("UltEmojiLabel") as Label
+	if not has_icon:
+		if not is_instance_valid(emoji_lbl):
+			emoji_lbl = Label.new()
+			emoji_lbl.name = "UltEmojiLabel"
+			emoji_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			emoji_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			emoji_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			emoji_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			slot.add_child(emoji_lbl)
+			slot.move_child(emoji_lbl, _cooldown_overlay_index(slot))
+		emoji_lbl.visible = true
+		if ult_key == "":
+			emoji_lbl.text = "ULT"
+			emoji_lbl.add_theme_font_size_override("font_size", 16)
+			emoji_lbl.modulate = Color(1, 1, 1, 0.55)
+		else:
+			var emoji_ic = str(ult_cfg.get("emojiIcon", "")) if typeof(ult_cfg) == TYPE_DICTIONARY else ""
+			if emoji_ic != "":
+				emoji_lbl.text = emoji_ic
+				emoji_lbl.add_theme_font_size_override("font_size", 44)
+				emoji_lbl.modulate = branch_col
 			else:
 				var pub_name = str(ult_cfg.get("name", ult_key)) if typeof(ult_cfg) == TYPE_DICTIONARY else ult_key
-				child.text = pub_name.substr(0, 6).to_upper()
-			break
+				emoji_lbl.text = pub_name.substr(0, 6).to_upper()
+				emoji_lbl.add_theme_font_size_override("font_size", 15)
+				emoji_lbl.modulate = branch_col
+	elif is_instance_valid(emoji_lbl):
+		emoji_lbl.visible = false
 
 func _update_skill_ui(slot_idx: int, ref, slot):
 	if not slot or not ref.get("ammo_slots"): return
@@ -1100,17 +1358,14 @@ func _on_sphere_slot_gui_input(event: InputEvent, id: int):
 
 func _on_base_slot_gui_input(event: InputEvent, slot_idx: int):
 	var p = get_tree().get_first_node_in_group("player")
+	if not is_instance_valid(p): return
+	var skill_id = ""
 	if slot_idx == 2:
-		if not is_instance_valid(p): return
-		if event == null:
-			p.trigger_ultimate()
-			return
-		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			p.trigger_ultimate()
-		return
-	if not is_instance_valid(p) or not p.get("ammo_slots"): return
-	if slot_idx < 0 or slot_idx >= p.ammo_slots.size(): return
-	var skill_id = p.ammo_slots[slot_idx]
+		skill_id = "ultimate"
+	else:
+		if not p.get("ammo_slots"): return
+		if slot_idx < 0 or slot_idx >= p.ammo_slots.size(): return
+		skill_id = p.ammo_slots[slot_idx]
 	if event == null: 
 		p.trigger_skill_by_id(skill_id)
 		return
@@ -1151,8 +1406,8 @@ func _on_touch_button_input(event: InputEvent, node: Control, callback: Callable
 				   (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
 	
 	if is_press:
+		_hover_click_suppressed = true
 		_hide_ammo_popup()
-		_current_hover_slot = null
 		_hover_timer = 0.0
 		_hover_triggered = false
 		# Un solo aim a la vez: evita doble start por emulación touch→mouse

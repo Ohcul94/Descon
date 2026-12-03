@@ -26,11 +26,19 @@ class BuffSkill extends BaseSkill {
 
             target.reflectActive = true;
             target.reflectMult = mult;
+            target.reflectEndTime = Date.now() + durationMs;
+            if (target.socketId) {
+                io.to(target.socketId).emit('statusEffectsSync', { reflect: durationMs });
+            }
             if (target._reflectTimeout) clearTimeout(target._reflectTimeout);
             target._reflectTimeout = setTimeout(() => {
                 target.reflectActive = false;
                 target.reflectMult = undefined;
+                target.reflectEndTime = 0;
                 target._reflectTimeout = null;
+                if (target.socketId) {
+                    io.to(target.socketId).emit('statusEffectsSync', { reflect: 0 });
+                }
             }, durationMs);
 
             // Broadcast con el target resuelto (no el raw data.targetId)

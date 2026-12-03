@@ -33,9 +33,14 @@ function applyDebuff(p, d, io, source) {
     const notify = (msg, type) => {
         if (io && p.socketId) io.to(p.socketId).emit('gameNotification', { msg, type: type || 'warning' });
     };
-    const dur = (v, def) => {
+    const dur = (v, def, isCC = false) => {
         const n = Number(v);
-        return isFinite(n) && n > 0 ? n : def;
+        let dVal = isFinite(n) && n > 0 ? n : def;
+        if (isCC && p._ultCcReductionPct && p._ultCcReductionPct > 0) {
+            const mult = Math.max(0.3, 1.0 - (Number(p._ultCcReductionPct) / 100));
+            dVal = Math.max(200, Math.round(dVal * mult));
+        }
+        return dVal;
     };
 
     switch (d.type) {
@@ -75,7 +80,7 @@ function applyDebuff(p, d, io, source) {
         // PARÁLISIS - bloquea todo (movimiento + casteo + acciones)
         // ----------------------------------------------------------------------------------
         case 'stun': {
-            const stunDur = dur(d.duration, 1500);
+            const stunDur = dur(d.duration, 1500, true);
             p.isStunned = true;
             p.stunEndTime = nowMs() + stunDur;
             if (io && p.socketId) io.to(p.socketId).emit('stunState', { active: true, duration: stunDur });
@@ -87,7 +92,7 @@ function applyDebuff(p, d, io, source) {
         // RALENTIZACIÓN - fija (px/s) o porcentual (%)
         // ----------------------------------------------------------------------------------
         case 'slow': {
-            const slowDur = dur(d.duration, 2500);
+            const slowDur = dur(d.duration, 2500, true);
             const slowAmt = Number(d.amount) || 50;
             const isPct = d.isPercentage !== false;
             p.isSlowed = true;
@@ -110,7 +115,7 @@ function applyDebuff(p, d, io, source) {
         // Opcionalmente puede hacer daño por tick mientras dura (d.dps + d.tickInterval).
         // ----------------------------------------------------------------------------------
         case 'root': {
-            const rootDur = dur(d.duration, 3000);
+            const rootDur = dur(d.duration, 3000, true);
             p.isRooted = true;
             p.rootEndTime = nowMs() + rootDur;
             // Daño por tick opcional mientras está enraizado
@@ -134,7 +139,7 @@ function applyDebuff(p, d, io, source) {
         // silencedUntil es la fuente de verdad (isSilenced es solo un flag corto).
         // ----------------------------------------------------------------------------------
         case 'silence': {
-            const silenceDur = dur(d.duration, 3000);
+            const silenceDur = dur(d.duration, 3000, true);
             p.isSilenced = true;
             p.silencedUntil = nowMs() + silenceDur;
             p.lastSilenceTime = nowMs();

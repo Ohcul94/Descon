@@ -377,6 +377,10 @@ function registerSkillHandlers(socket, io, state) {
             players[socket.id].skillPoints = user.gameData.skillPoints;
             players[socket.id].ohcu = user.gameData.ohcu;
 
+            // 4b. Auto-desequipar Definitiva si requería talentos que acaban de resetearse
+            const { validatePlayerUltimateRequirements } = require('../systems/equipRequirements');
+            validatePlayerUltimateRequirements(players[socket.id], user, state.SERVER_CONFIG, socket);
+
             // 5. Recalcular estadísticas después del reseteo
             calculateFinalStats(players[socket.id], state.SERVER_CONFIG);
 

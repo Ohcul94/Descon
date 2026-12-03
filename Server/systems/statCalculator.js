@@ -219,6 +219,9 @@ function calculateFinalStats(player, config) {
 
     // 3b. Pasiva de Especialización de la Definitiva (Slot 3)
     player.ultimatePassiveActive = false;
+    player._ultExecuteDmgPct = 0;
+    player._ultCcReductionPct = 0;
+    player._ultHealSpeedBuffPct = 0;
     const ultKey = player.equippedUltimate ? String(player.equippedUltimate) : '';
     const ultCfg = (ultKey && config && config.skillsData) ? config.skillsData[ultKey] : null;
     if (ultCfg && ultCfg.isUltimate) {
@@ -233,10 +236,13 @@ function calculateFinalStats(player, config) {
                 shieldModPct += (Number(ps.shieldPct) || 0);
                 speedModPct += (Number(ps.speedPct) || 0);
                 talentBonuses.dmg_pct += (Number(ps.dmgPct) || 0) / 100;
-                talentBonuses.armor_pct += (Number(ps.armorPct) || 0) / 100;
+                talentBonuses.fire_rate_pct += (Number(ps.fireRatePct) || 0) / 100;
                 talentBonuses.heal_pct += (Number(ps.healPct) || 0) / 100;
                 talentBonuses.cooldown_reduction += (Number(ps.cooldownReduction) || 0) / 100;
-                talentBonuses.crit_chance += (Number(ps.critChance) || 0) / 100;
+                talentBonuses.cast_time_reduction += (Number(ps.castTimeReductionPct) || 0) / 100;
+                player._ultExecuteDmgPct = Number(ps.executeDmgPct) || 0;
+                player._ultCcReductionPct = Number(ps.ccReductionPct) || 0;
+                player._ultHealSpeedBuffPct = Number(ps.healSpeedBuffPct) || 0;
             }
         }
     }

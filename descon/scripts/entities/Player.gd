@@ -63,6 +63,7 @@ var selected_ammo: Dictionary = {
 var ammo_slots: Array = ["laser", "missile"]
 var equipped_ultimate: String = ""
 var ultimate_passive_active: bool = false
+var ult_damage_buff_pct: float = 0.0
 
 func save_ammo_slots_local():
 	var f = ConfigFile.new()
@@ -203,6 +204,8 @@ func _ready():
 			NetworkManager.ultimate_updated.connect(_on_ultimate_updated)
 		if NetworkManager.has_signal("ultimate_triggered") and not NetworkManager.ultimate_triggered.is_connected(_on_ultimate_triggered):
 			NetworkManager.ultimate_triggered.connect(_on_ultimate_triggered)
+		if NetworkManager.has_signal("ultimate_cd_refund") and not NetworkManager.ultimate_cd_refund.is_connected(_on_ultimate_cd_refund):
+			NetworkManager.ultimate_cd_refund.connect(_on_ultimate_cd_refund)
 		if NetworkManager.has_signal("combo_triggered") and not NetworkManager.combo_triggered.is_connected(_on_combo_triggered):
 			NetworkManager.combo_triggered.connect(_on_combo_triggered)
 		if NetworkManager.has_signal("combo_ready") and not NetworkManager.combo_ready.is_connected(_on_combo_ready):
@@ -215,6 +218,8 @@ func _ready():
 			sm_node.spheres_updated.connect(_validate_ammo_slot_requirements)
 		if not sm_node.spheres_updated.is_connected(_validate_skill_slot_requirements):
 			sm_node.spheres_updated.connect(_validate_skill_slot_requirements)
+		if not sm_node.spheres_updated.is_connected(_validate_ultimate_slot_requirements):
+			sm_node.spheres_updated.connect(_validate_ultimate_slot_requirements)
 		if not sm_node.spheres_updated.is_connected(_refresh_ultimate_passive_local):
 			sm_node.spheres_updated.connect(_refresh_ultimate_passive_local)
 	
@@ -296,6 +301,8 @@ func _validate_ammo_slot_requirements():
 
 func _on_config_updated_recalc(_cfg):
 	_recalculate_stats()
+	_validate_ultimate_slot_requirements()
+	_refresh_ultimate_passive_local()
 
 func _on_environment_damaged(data: Dictionary):
 	if in_strange_dimension or is_in_strange_dimension:
@@ -482,6 +489,20 @@ func _on_status_effects_sync(data: Dictionary):
 		electron_speed_buff_stacks = int(eb.get("stacks", 0))
 		set_debuff_timer("electron_speed", electron_speed_buff_timer, electron_speed_buff_stacks)
 		_recalculate_stats()
+	_apply_synced_buffs(data)
+
+func _apply_synced_buffs(data: Dictionary):
+	for buff_key in ["ult_dmg", "ult_dr", "ult_cast", "ult_speed", "ambush", "reflect", "invul", "stealth", "turbo"]:
+		if data.has(buff_key):
+			set_debuff_timer(buff_key, float(data[buff_key]) / 1000.0)
+	if data.has("ult_dmg"):
+		if float(data["ult_dmg"]) > 0.0:
+			if data.has("ultDmgPct"):
+				ult_damage_buff_pct = float(data["ultDmgPct"])
+			elif ult_damage_buff_pct <= 0.0:
+				ult_damage_buff_pct = 25.0
+		else:
+			ult_damage_buff_pct = 0.0
 
 func _on_stun_state(data: Dictionary):
 	if data.has("active") and data.active:
@@ -930,8 +951,7 @@ func _handle_input():
 		_handle_slot_input("slot_1", ammo_slots[0], -1)
 	if ammo_slots.size() >= 2:
 		_handle_slot_input("slot_2", ammo_slots[1], -1)
-	if Input.is_action_just_pressed("slot_3"):
-		trigger_ultimate()
+	_handle_slot_input("slot_3", "ultimate", -1)
 	
 	# Esferas (Slots 4 al 7) - v266.65: Auto-detección centralizada
 	for i in range(4):
@@ -960,6 +980,9 @@ func _handle_slot_input(action: String, skill_id: String, type: int):
 		return
 
 	if Input.is_action_just_pressed(action):
+		if skill_id == "":
+			_notify_skill_block("SIN MUNICIÓN EQUIPADA EN " + action.to_upper().replace("SLOT_", "SLOT "))
+			return
 		trigger_skill_by_id(skill_id, type)
 	
 	if Input.is_action_just_released(action):
@@ -970,6 +993,7 @@ func _handle_slot_input(action: String, skill_id: String, type: int):
 # v266.30: Método público para disparar desde el HUD (Celulares/Mouse)
 func trigger_skill_by_id(skill_id: String, type: int = -1):
 	if skill_id == "":
+		_notify_skill_block("SIN MUNICIÓN EQUIPADA")
 		return
 	# v410: Bloqueo de habilidades por Polimorfia
 	if is_polymorphed and not poly_can_use_skills:
@@ -986,6 +1010,19 @@ func trigger_skill_by_id(skill_id: String, type: int = -1):
 	# v268.30: Bloqueo por Interferencia Ambiental
 	if get_meta("skills_blocked", false):
 		return
+
+	# Avisar si es un slot de esfera o definitiva vacío (incluso en zona segura)
+	if skill_id.begins_with("sphere_"):
+		var eq_idx_pre = int(skill_id.replace("sphere_", ""))
+		var eq_sm_pre = get_node_or_null("SpheresManager")
+		var eq_sph_pre = eq_sm_pre.get_equipped_skill(eq_idx_pre) if eq_sm_pre else null
+		if eq_sph_pre == null:
+			_notify_skill_block("SIN HABILIDAD EQUIPADA EN SLOT " + str(eq_idx_pre + 4))
+			return
+	elif skill_id == "ultimate":
+		if equipped_ultimate == "":
+			_notify_skill_block("SIN DEFINITIVA EQUIPADA EN SLOT 3")
+			return
 	
 	# Zona segura (Lobby): bloquear disparos de municiones y uso de habilidades
 	if _is_safe_zone():
@@ -1073,6 +1110,26 @@ func trigger_skill_by_id(skill_id: String, type: int = -1):
 									s_type = 3 # Instant (auto-uso en uno mismo)
 							elif s_data.get("range", 0) > 0:
 								s_type = 0 # Directional
+		elif skill_id == "ultimate":
+			s_name = equipped_ultimate
+			var u_cfg = {}
+			if NetworkManager and NetworkManager.server_config and NetworkManager.server_config.has("skillsData"):
+				u_cfg = NetworkManager.server_config.get("skillsData", {}).get(equipped_ultimate, {})
+			if typeof(u_cfg) != TYPE_DICTIONARY or u_cfg.is_empty():
+				u_cfg = GameConstants.SKILLS_DATA.get(equipped_ultimate, {}) if GameConstants and "SKILLS_DATA" in GameConstants else {}
+			if typeof(u_cfg) == TYPE_DICTIONARY:
+				var raw_ur = u_cfg.get("range")
+				if raw_ur != null and (raw_ur is int or raw_ur is float or raw_ur is String):
+					r_val = float(raw_ur)
+				else:
+					r_val = 0.0
+				filters = u_cfg.get("targetFilters", {})
+				if s_type == -1 and u_cfg.has("aimType"):
+					var u_aim_override = int(u_cfg.get("aimType", -1))
+					if u_aim_override >= 0:
+						s_type = u_aim_override
+			if s_type == -1:
+				s_type = 3 # INSTANT por defecto para Definitivas
 		elif s_type == -1:
 			s_type = 0 # Laser/Missile/Mine son Directional
 			var t_idx = selected_ammo.get(skill_id, 0)
@@ -1094,7 +1151,7 @@ func trigger_skill_by_id(skill_id: String, type: int = -1):
 					r_val *= (1.0 + float(r_mod.get("val", 0.0)))
 		
 		# Auto-target self logic
-		if Input.is_action_pressed("auto_target_self") and skill_id.begins_with("sphere_"):
+		if Input.is_action_pressed("auto_target_self") and (skill_id.begins_with("sphere_") or skill_id == "ultimate"):
 			_on_skill_executed({
 				"skill_id": skill_id,
 				"angle": 0.0,
@@ -1118,6 +1175,8 @@ func _on_skill_executed(p_data: Dictionary):
 	elif id.begins_with("sphere_"):
 		var s_idx = int(id.replace("sphere_", ""))
 		_use_sphere_skill(s_idx, p_data) # v260.91: Integración con lógica de esferas y targeting
+	elif id == "ultimate":
+		_execute_ultimate(p_data)
 
 func is_in_combat() -> bool:
 	if (Time.get_ticks_msec() - last_combat_time) < 10000:
@@ -1152,21 +1211,53 @@ func _handle_cooldowns(p_delta):
 		if cooldowns[s] > 0: cooldowns[s] -= p_delta
 
 # ==== CASTEO HELPERS ====
+func _apply_cast_reduction(base_ms: float, dyn_key: String) -> float:
+	if base_ms <= 0.0:
+		return 0.0
+	var red_pct: float = 0.0
+	var ts = get_tree().get_first_node_in_group("talent_system")
+	if is_instance_valid(ts):
+		if ts.has_method("get_bonuses"):
+			red_pct += abs(float(ts.get_bonuses().get("cast_time_reduction", 0.0)))
+		if dyn_key != "" and ts.has_method("get_dynamic_bonuses"):
+			var d = ts.get_dynamic_bonuses().get(dyn_key, null)
+			if d:
+				red_pct += abs(float(d.get("val", 0.0)))
+	if ultimate_passive_active and equipped_ultimate != "" and NetworkManager and NetworkManager.server_config:
+		var u_cfg = NetworkManager.server_config.get("skillsData", {}).get(equipped_ultimate, {})
+		if typeof(u_cfg) == TYPE_DICTIONARY:
+			var ps = u_cfg.get("passive", {}).get("stats", {})
+			if typeof(ps) == TYPE_DICTIONARY:
+				red_pct += abs(float(ps.get("castTimeReductionPct", 0.0))) / 100.0
+	var mult = maxf(0.1, 1.0 - red_pct)
+	var out_ms = roundf(base_ms * mult)
+	var ult_c = debuffs.get("ult_cast", null)
+	if typeof(ult_c) == TYPE_DICTIONARY and float(ult_c.get("time_left", 0.0)) > 0.0:
+		out_ms = roundf(out_ms * 0.6)
+	return maxf(50.0, out_ms)
+
 func _get_ammo_cast_ms(p_type: String, p_tier: int) -> float:
 	if GameConstants.SHOP_ITEMS and GameConstants.SHOP_ITEMS.has("ammo"):
 		var ammo_cfg = GameConstants.SHOP_ITEMS["ammo"].get(p_type, [])
 		if p_tier >= 0 and p_tier < ammo_cfg.size():
-			return float(ammo_cfg[p_tier].get("castTimeMs", ammo_cfg[p_tier].get("castTime", 0)))
+			var base_ms = float(ammo_cfg[p_tier].get("castTimeMs", ammo_cfg[p_tier].get("castTime", 0)))
+			return _apply_cast_reduction(base_ms, "ammo:" + p_type + ":castTimeMs")
 	return 0.0
 
 func _get_skill_cast_ms(skill_name: String) -> float:
 	if skill_name == "":
 		return 0.0
 	var key = skill_name.to_upper().strip_edges().replace("Ó","O").replace("É","E").replace("Í","I").replace("Á","A").replace("Ú","U")
+	var cfg = {}
 	if GameConstants.SKILLS_DATA.has(skill_name):
-		return float(GameConstants.SKILLS_DATA[skill_name].get("castTimeMs", 0))
-	if GameConstants.SKILLS_DATA.has(key):
-		return float(GameConstants.SKILLS_DATA[key].get("castTimeMs", 0))
+		cfg = GameConstants.SKILLS_DATA[skill_name]
+	elif GameConstants.SKILLS_DATA.has(key):
+		cfg = GameConstants.SKILLS_DATA[key]
+	if typeof(cfg) == TYPE_DICTIONARY and not cfg.is_empty():
+		var base_ms = float(cfg.get("castTimeMs", 0))
+		var sk_id = str(cfg.get("id", ""))
+		var dyn_k = ("skill:" + sk_id + ":castTimeMs") if sk_id != "" else ""
+		return _apply_cast_reduction(base_ms, dyn_k)
 	return 0.0
 
 func _get_cast_color(p_type: String, p_detail: String) -> Color:
@@ -1182,7 +1273,7 @@ func _get_cast_color(p_type: String, p_detail: String) -> Color:
 			"emp": return Color(0.0, 0.75, 1.0)         # Celeste/Azul eléctrico
 			"electron": return Color(1.0, 0.9, 0.0)     # Amarillo eléctrico
 			_: return Color.WHITE
-	elif p_type == "skill":
+	elif p_type == "skill" or p_type == "ultimate":
 		var skill_name = p_detail.to_upper().strip_edges().replace("Ó","O").replace("É","E").replace("Í","I").replace("Á","A").replace("Ú","U")
 		if GameConstants.SKILLS_DATA.has(skill_name):
 			var s_data = GameConstants.SKILLS_DATA[skill_name]
@@ -1333,6 +1424,8 @@ func _check_and_process_cast_buffer():
 		_shoot_skill(action.ammo_type, action.angle, action.pos)
 	elif action.action_type == "skill":
 		_use_sphere_skill(action.sphere_id, action.payload)
+	elif action.action_type == "ultimate":
+		_execute_ultimate(action.payload)
 
 func is_currently_casting() -> bool:
 	return is_casting
@@ -1559,6 +1652,17 @@ func _recalculate_stats():
 	var base_sh_val = float(ship_base.get("shield", 1000)) + total_sh_bonus + shield_mod_flat
 	var base_speed_val = float(ship_base.get("speed", 300)) + speed_bonus + speed_mod_flat
 	
+	var ult_passive_dmg_pct = 0.0
+	if ultimate_passive_active and equipped_ultimate != "" and NetworkManager and NetworkManager.server_config:
+		var u_cfg = NetworkManager.server_config.get("skillsData", {}).get(equipped_ultimate, {})
+		if typeof(u_cfg) == TYPE_DICTIONARY:
+			var ps = u_cfg.get("passive", {}).get("stats", {})
+			if typeof(ps) == TYPE_DICTIONARY:
+				hp_mod_pct += float(ps.get("hpPct", 0.0))
+				shield_mod_pct += float(ps.get("shieldPct", 0.0))
+				speed_mod_pct += float(ps.get("speedPct", 0.0))
+				ult_passive_dmg_pct = float(ps.get("dmgPct", 0.0)) / 100.0
+
 	var hp_mod_mult = 1.0 + hp_mod_pct / 100.0
 	var speed_mod_mult = 1.0 + speed_mod_pct / 100.0
 	var shield_mod_mult = 1.0 + shield_mod_pct / 100.0
@@ -1570,7 +1674,7 @@ func _recalculate_stats():
 		max_hp = base_hp_val * (1.0 + float(bonuses.get("hp_pct", 0.0))) * hp_mod_mult
 		max_shield = base_sh_val * (1.0 + float(bonuses.get("sh_pct", 0.0))) * shield_mod_mult
 		speed = base_speed_val * (1.0 + float(bonuses.get("speed_pct", 0.0))) * speed_mod_mult
-		base_laser_damage = (base_laser_damage * (1.0 + float(bonuses.get("dmg_pct", 0.0))) * dmg_mod_mult) + dmg_mod_flat
+		base_laser_damage = (base_laser_damage * (1.0 + float(bonuses.get("dmg_pct", 0.0)) + ult_passive_dmg_pct) * dmg_mod_mult) + dmg_mod_flat
 		# Bonuses adicionales de talentos
 		hp_regen *= (1.0 + float(bonuses.get("hp_regen", 0.0)))
 		sh_regen *= (1.0 + float(bonuses.get("shield_regen", 0.0)))
@@ -1578,7 +1682,7 @@ func _recalculate_stats():
 		max_hp = base_hp_val * hp_mod_mult
 		max_shield = base_sh_val * shield_mod_mult
 		speed = base_speed_val * speed_mod_mult
-		base_laser_damage = (base_laser_damage * dmg_mod_mult) + dmg_mod_flat
+		base_laser_damage = (base_laser_damage * (1.0 + ult_passive_dmg_pct) * dmg_mod_mult) + dmg_mod_flat
 	
 	if electron_speed_buff_timer > 0.0:
 		speed = speed * (1.0 + (electron_speed_buff_pct * electron_speed_buff_stacks) / 100.0)
@@ -1729,10 +1833,20 @@ func _do_shoot_immediate(p_type: String, p_angle: float, p_target_pos: Vector2 =
 			spd_val *= (1.0 + float(s_mod.get("val", 0.0)))
 
 	# 3. Cooldown
+	var cd_red_pct: float = 0.0
 	var cd_bonus_key = "ammo:" + p_type + ":cooldown"
 	if dyn_bonuses.has(cd_bonus_key):
-		var c_mod = dyn_bonuses[cd_bonus_key]
-		cd_ms = max(50.0, cd_ms * (1.0 - abs(float(c_mod.get("val", 0.0)))))
+		cd_red_pct += abs(float(dyn_bonuses[cd_bonus_key].get("val", 0.0)))
+	if is_instance_valid(ts) and ts.has_method("get_bonuses"):
+		cd_red_pct += abs(float(ts.get_bonuses().get("fire_rate_pct", 0.0)))
+	if ultimate_passive_active and equipped_ultimate != "" and NetworkManager and NetworkManager.server_config:
+		var u_cd_cfg = NetworkManager.server_config.get("skillsData", {}).get(equipped_ultimate, {})
+		if typeof(u_cd_cfg) == TYPE_DICTIONARY:
+			var u_ps = u_cd_cfg.get("passive", {}).get("stats", {})
+			if typeof(u_ps) == TYPE_DICTIONARY:
+				cd_red_pct += abs(float(u_ps.get("fireRatePct", 0.0))) / 100.0
+	if cd_red_pct > 0.0:
+		cd_ms = max(50.0, cd_ms * maxf(0.1, 1.0 - cd_red_pct))
 	cooldowns[p_type] = float(cd_ms) / 1000.0
 	
 	# v260.95: Lógica de Minas y Bombas Electron de Precisión (Despliegue hacia cursor)
@@ -1748,11 +1862,16 @@ func _do_shoot_immediate(p_type: String, p_angle: float, p_target_pos: Vector2 =
 			final_damage += float(d_mod.get("val", 0.0))
 		else:
 			final_damage *= (1.0 + float(d_mod.get("val", 0.0)))
+	if final_damage > 0.0:
+		final_damage = maxf(1.0, roundf(final_damage))
 
+	var ult_debuff = debuffs.get("ult_dmg", null)
+	var has_ult_dmg = typeof(ult_debuff) == TYPE_DICTIONARY and float(ult_debuff.get("time_left", 0.0)) > 0.0
+	var ult_dmg_mult = (1.0 + ult_damage_buff_pct / 100.0) if (has_ult_dmg and ult_damage_buff_pct > 0.0) else 1.0
 	var final_payload = {
 		"id": entity_id, "x": global_position.x, "y": global_position.y,
 		"angle": p_angle, "rotation": rotation, "type": p_type, "ammoType": t_idx, 
-		"senderId": entity_id, "damageBoost": final_damage, "range": r_val,
+		"senderId": entity_id, "damageBoost": final_damage, "ultDmgMult": ult_dmg_mult, "range": r_val,
 		"bulletSpeed": spd_val
 	}
 	
@@ -2274,6 +2393,7 @@ func update_stats(data):
 		electron_speed_buff_stacks = int(eb.get("stacks", 0))
 		set_debuff_timer("electron_speed", electron_speed_buff_timer, electron_speed_buff_stacks)
 		_recalculate_stats()
+	_apply_synced_buffs(data)
 
 	# Raíces: sync periódico. Solo afecta el movimiento.
 	if data.has("root"):
@@ -2434,21 +2554,42 @@ func equip_ultimate(ult_name: String):
 		NetworkManager.send_event("equipUltimate", {"ultName": ult_name})
 
 func trigger_ultimate():
-	if is_dead or is_silenced or is_casting:
+	trigger_skill_by_id("ultimate", -1)
+
+func _execute_ultimate(p_data: Dictionary = {}):
+	if is_dead or is_silenced:
+		return
+	if is_casting:
+		_buffered_cast_action = {
+			"action_type": "ultimate",
+			"payload": p_data.duplicate(true)
+		}
+		_buffered_cast_time = Time.get_ticks_msec()
 		return
 	if equipped_ultimate == "":
+		_notify_skill_block("SIN DEFINITIVA EQUIPADA EN SLOT 3")
+		return
+	if _is_safe_zone():
+		_notify_safe_zone_block()
 		return
 	if float(cooldowns.get("ultimate", 0.0)) > 0.05:
 		return
-	var cast_ms: float = 0.0
-	if NetworkManager and NetworkManager.server_config:
+	var cast_ms: float = _get_skill_cast_ms(equipped_ultimate)
+	if cast_ms <= 0.0 and NetworkManager and NetworkManager.server_config:
 		var u_cfg = NetworkManager.server_config.get("skillsData", {}).get(equipped_ultimate, {})
 		if typeof(u_cfg) == TYPE_DICTIONARY:
 			cast_ms = float(u_cfg.get("castTimeMs", 0.0))
+	var ult_angle = float(p_data.get("angle", rotation))
+	var ult_pos = p_data.get("pos", global_position)
 	if cast_ms > 0.0:
-		_start_cast(cast_ms, "ultimate", rotation, {"skillName": equipped_ultimate, "pos": global_position})
+		_start_cast(cast_ms, "ultimate", ult_angle, {"skillName": equipped_ultimate, "pos": ult_pos})
 	elif NetworkManager:
-		NetworkManager.send_event("playerUseUltimate", {})
+		NetworkManager.send_event("playerUseUltimate", {
+			"skillName": equipped_ultimate,
+			"angle": ult_angle,
+			"x": ult_pos.x if typeof(ult_pos) == TYPE_VECTOR2 else global_position.x,
+			"y": ult_pos.y if typeof(ult_pos) == TYPE_VECTOR2 else global_position.y
+		})
 
 func _on_ultimate_updated(data):
 	if typeof(data) != TYPE_DICTIONARY:
@@ -2464,6 +2605,42 @@ func _on_ultimate_triggered(data):
 	var cd_ms = float(data.get("cdMs", 30000.0))
 	cooldowns["ultimate"] = cd_ms / 1000.0
 
+func _on_ultimate_cd_refund(data):
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var pct = clamp(float(data.get("cdResetPct", 75.0)) / 100.0, 0.0, 1.0)
+	for i in range(4):
+		var key = "sphere_" + str(i)
+		if cooldowns.has(key) and float(cooldowns[key]) > 0.0:
+			cooldowns[key] = float(cooldowns[key]) * (1.0 - pct)
+
+func _validate_ultimate_slot_requirements():
+	if _suppress_sphere_validation or _is_initializing or equipped_ultimate == "":
+		return
+	if not NetworkManager or not NetworkManager.server_config:
+		return
+	if not NetworkManager.get("quests_state_loaded"):
+		return
+	var skills = NetworkManager.server_config.get("skillsData", {})
+	var cfg = skills.get(equipped_ultimate, {})
+	if typeof(cfg) != TYPE_DICTIONARY or not bool(cfg.get("isUltimate", false)):
+		equipped_ultimate = ""
+		ultimate_passive_active = false
+		equip_ultimate("")
+		return
+	var reqs = cfg.get("requirements", [])
+	if typeof(reqs) == TYPE_ARRAY and not reqs.is_empty() and NetworkManager.has_method("check_requirements_local"):
+		var r = NetworkManager.check_requirements_local(reqs)
+		if not bool(r.get("ok", true)):
+			var u_name = str(cfg.get("name", equipped_ultimate))
+			equipped_ultimate = ""
+			ultimate_passive_active = false
+			equip_ultimate("")
+			NetworkManager.game_notification.emit({
+				"msg": "⚠️ DEFINITIVA DESEQUIPADA (" + u_name + "): " + str(r.get("msg", "requisitos no cumplidos")),
+				"type": "warning"
+			})
+
 func _refresh_ultimate_passive_local():
 	if equipped_ultimate == "" or not NetworkManager or not NetworkManager.server_config:
 		ultimate_passive_active = false
@@ -2475,14 +2652,14 @@ func _refresh_ultimate_passive_local():
 		return
 	var reqs = cfg.get("requirements", [])
 	if typeof(reqs) == TYPE_ARRAY and not reqs.is_empty() and NetworkManager.has_method("check_requirements_local"):
-		var r1 = NetworkManager.check_requirements_local(self, reqs)
+		var r1 = NetworkManager.check_requirements_local(reqs)
 		if not r1.get("ok", true):
 			ultimate_passive_active = false
 			return
 	var passive = cfg.get("passive", {})
 	var p_reqs = passive.get("requirements", []) if typeof(passive) == TYPE_DICTIONARY else []
 	if typeof(p_reqs) == TYPE_ARRAY and not p_reqs.is_empty() and NetworkManager.has_method("check_requirements_local"):
-		var r2 = NetworkManager.check_requirements_local(self, p_reqs)
+		var r2 = NetworkManager.check_requirements_local(p_reqs)
 		ultimate_passive_active = bool(r2.get("ok", false))
 	else:
 		ultimate_passive_active = true

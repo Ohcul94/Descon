@@ -231,7 +231,21 @@ const emitConfigForSocket = (socket, eventName, config) => {
 };
 
 const broadcastConfigUpdate = (io, config) => {
+    const { validatePlayerSkillRequirements } = require('./systems/equipRequirements');
     io.sockets.sockets.forEach(socket => {
+        const p = players[socket.id];
+        if (p) {
+            const userRef = socket.dbUser || { username: p.user, gameData: { spheres: p.spheres, equippedUltimate: p.equippedUltimate }, markModified: () => {} };
+            const changed = validatePlayerSkillRequirements(p, userRef, config, socket);
+            if (changed && socket.dbUser && typeof socket.dbUser.save === 'function') {
+                socket.dbUser.gameData.spheres = p.spheres;
+                socket.dbUser.gameData.equippedUltimate = p.equippedUltimate;
+                socket.dbUser.markModified('gameData.spheres');
+                socket.dbUser.markModified('gameData.equippedUltimate');
+                socket.dbUser.save().catch(() => {});
+            }
+            calculateFinalStats(p, config);
+        }
         emitConfigForSocket(socket, 'adminConfigUpdated', config);
     });
 };
@@ -777,6 +791,12 @@ const handleUserLogin = async (socket, user, username) => {
 
     const p_ref = players[socket.id];
     
+    // Validar requisitos de skills y Definitiva al iniciar sesión (si cambió el Admin Dash)
+    const { validatePlayerSkillRequirements } = require('./systems/equipRequirements');
+    if (validatePlayerSkillRequirements(p_ref, user, state.SERVER_CONFIG, socket)) {
+        await user.save();
+    }
+
     // v266.135: Cálculo Maestro de Stats (Base + Ítems + Skills)
     calculateFinalStats(p_ref, state.SERVER_CONFIG);
 

@@ -32,6 +32,7 @@ signal admin_config_updated(data)
 signal remote_skill_used(data)
 signal ultimate_updated(data)
 signal ultimate_triggered(data)
+signal ultimate_cd_refund(data)
 signal combo_triggered(data)
 signal combo_ready(data)
 signal enemy_kill_session(data)
@@ -430,6 +431,9 @@ func _dispatch_event(e_name: String, e_data: Variant):
 		"ultimateTriggered":
 			if typeof(e_data) == TYPE_DICTIONARY:
 				ultimate_triggered.emit(e_data)
+		"ultimateCdRefund":
+			if typeof(e_data) == TYPE_DICTIONARY:
+				ultimate_cd_refund.emit(e_data)
 		"comboTriggered":
 			if typeof(e_data) == TYPE_DICTIONARY:
 				combo_triggered.emit(e_data)
@@ -780,6 +784,9 @@ func check_equip_requirements(item_id: String = "", skill_name: String = "", amm
 		reqs = _get_item_requirements(item_id)
 	return _run_requirements_check(reqs)
 
+func check_requirements_local(reqs: Array) -> Dictionary:
+	return _run_requirements_check(reqs)
+
 # v680.0: Desbloqueo de slots de esferas por requisitos (validación local UX)
 # El servidor es la fuente autoritativa; esto solo evita UI y da feedback.
 func check_sphere_slot_requirements(sphere_slot: int) -> Dictionary:
@@ -857,6 +864,36 @@ func _run_requirements_check(reqs: Array) -> Dictionary:
 					return {"ok": false, "msg": "REQUIERE " + _sphere_requirement_text(needed)}
 			if not any_real:
 				continue
+		elif type_str == "talent":
+			var talent_id: String = str(req.get("talentId", ""))
+			if talent_id == "":
+				continue
+			var min_lvl: int = max(1, int(req.get("minLevel", 1)))
+			var tc: Dictionary = server_config.get("talentsConfig", {}) if server_config.has("talentsConfig") else {}
+			var all_talents: Array = tc.get("talents", []) if typeof(tc) == TYPE_DICTIONARY else []
+			var target_cat: String = ""
+			var target_name: String = talent_id
+			var cat_idx: int = -1
+			var cat_counter: Dictionary = {}
+			for t in all_talents:
+				if typeof(t) != TYPE_DICTIONARY: continue
+				var c_id: String = str(t.get("category", ""))
+				var idx_in_cat: int = int(cat_counter.get(c_id, 0))
+				cat_counter[c_id] = idx_in_cat + 1
+				if str(t.get("id", "")) == talent_id:
+					target_cat = c_id
+					target_name = str(t.get("name", talent_id))
+					cat_idx = idx_in_cat
+					break
+			if cat_idx >= 0:
+				var ts = get_tree().get_first_node_in_group("talent_system")
+				if not is_instance_valid(ts) and is_instance_valid(player_node):
+					ts = player_node.get_node_or_null("TalentSystem")
+				var tree_data: Dictionary = ts.get("skill_tree") if is_instance_valid(ts) and ts.get("skill_tree") != null else {}
+				var branch: Array = tree_data.get(target_cat, []) if typeof(tree_data.get(target_cat)) == TYPE_ARRAY else []
+				var cur_lvl: int = int(branch[cat_idx]) if cat_idx < branch.size() else 0
+				if cur_lvl < min_lvl:
+					return {"ok": false, "msg": "REQUIERE TALENTO: " + target_name + " (Nv. " + str(min_lvl) + ")"}
 	return {"ok": true, "msg": ""}
 
 # v600.3: ¿Este portal físico (zona + etiqueta) está sellado por una misión que lo desbloquea?

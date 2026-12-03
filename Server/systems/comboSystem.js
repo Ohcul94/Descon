@@ -82,6 +82,7 @@ function onSkillUsed(player, skillName, state, socket) {
     player.ambushReadyUntil = Date.now() + windowMs;
     if (socket) {
         socket.emit('comboReady', { comboId: 'emboscada', label: emb.name, durationMs: windowMs });
+        socket.emit('statusEffectsSync', { ambush: windowMs });
     }
 }
 
@@ -219,6 +220,9 @@ function processAmmoCombos({ attacker, target, isPvP, ammoType, currentDamage, i
     const emb = combos.emboscada;
     if (emb.enabled && attacker.ambushReadyUntil && attacker.ambushReadyUntil > now && Array.isArray(emb.triggerAmmos) && emb.triggerAmmos.includes(ammoKey)) {
         attacker.ambushReadyUntil = 0;
+        if (attackerSocket) {
+            attackerSocket.emit('statusEffectsSync', { ambush: 0 });
+        }
         const extra = Math.round(currentDamage * ((Number(emb.bonusDmgPct) || 0) / 100));
         bonusDamage += extra;
         if (Number(emb.slowMs) > 0 && Number(emb.slowAmount) > 0) {

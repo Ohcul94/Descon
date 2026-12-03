@@ -6,7 +6,8 @@ const REQUIREMENTS_TYPES = [
     { value: 'ship', label: 'Nave requerida' },
     { value: 'quest_completed', label: 'Misión completada' },
     { value: 'unlock', label: 'Desbloqueo especial' },
-    { value: 'spheres', label: 'Esferas de colores' }
+    { value: 'spheres', label: 'Esferas de colores' },
+    { value: 'talent', label: 'Talento / Keystone' }
 ];
 const REQ_SECTIONS = {};
 
@@ -47,7 +48,8 @@ function reqSetType(secId, idx, type) {
     else if (type === 'ship') { if (req.shipId === undefined) req.shipId = ''; delete req.min; delete req.questId; delete req.key; delete req.label; delete req.esferas; }
     else if (type === 'quest_completed') { if (req.questId === undefined) req.questId = ''; delete req.min; delete req.key; delete req.label; delete req.esferas; delete req.shipId; }
     else if (type === 'unlock') { if (req.key === undefined) req.key = ''; if (req.label === undefined) req.label = ''; delete req.min; delete req.questId; delete req.esferas; delete req.shipId; }
-    else if (type === 'spheres') { if (!Array.isArray(req.esferas) || req.esferas.length === 0) req.esferas = [{ color: 'verde', count: 1 }]; delete req.min; delete req.questId; delete req.key; delete req.label; delete req.shipId; }
+    else if (type === 'spheres') { if (!Array.isArray(req.esferas) || req.esferas.length === 0) req.esferas = [{ color: 'verde', count: 1 }]; delete req.min; delete req.questId; delete req.key; delete req.label; delete req.shipId; delete req.talentId; delete req.minLevel; }
+    else if (type === 'talent') { if (req.talentId === undefined) req.talentId = ''; if (req.minLevel === undefined) req.minLevel = 1; delete req.min; delete req.questId; delete req.key; delete req.label; delete req.esferas; delete req.shipId; }
     renderRequirementsSection(secId);
 }
 function reqSetValue(secId, idx, key, value) {
@@ -59,6 +61,8 @@ function reqSetValue(secId, idx, key, value) {
     else if (key === 'questId') req.questId = value;
     else if (key === 'key') req.key = value;
     else if (key === 'label') req.label = value;
+    else if (key === 'talentId') req.talentId = value;
+    else if (key === 'minLevel') req.minLevel = Math.max(1, parseInt(value) || 1);
 }
 
 // ============================================================
@@ -170,6 +174,25 @@ function requirementsSectionHtml(secId, itemExpr) {
         } else if (type === 'spheres') {
             // v650.0: Editor dinámico de esferas (mezcla de colores, 1 a 4 esferas total)
             valueField = requirementsSpheresFieldHtml(secId, idx, req);
+        } else if (type === 'talent') {
+            const tc = (typeof config !== 'undefined' && config.talentsConfig) ? config.talentsConfig : {};
+            const allTalents = Array.isArray(tc.talents) ? tc.talents : [];
+            const cats = Array.isArray(tc.categories) ? tc.categories : [];
+            const nodesMap = tc.nodes || {};
+            let tOpts = '<option value="">— Seleccionar Talento / Keystone —</option>';
+            cats.forEach(c => {
+                const list = allTalents.filter(t => t && t.category === c.id);
+                if (!list.length) return;
+                tOpts += '<optgroup label="' + reqAttrEscape(c.name || c.id) + '">';
+                list.forEach(t => {
+                    const tid = t.id || '';
+                    const isKey = nodesMap[tid] && nodesMap[tid].nodeType === 'keystone';
+                    const sel = String(req.talentId || '') === String(tid) ? 'selected' : '';
+                    tOpts += '<option value="' + reqAttrEscape(tid) + '" ' + sel + '>' + (isKey ? '👑 ' : '') + reqAttrEscape(t.name || tid) + ' (' + reqAttrEscape(tid) + ')</option>';
+                });
+                tOpts += '</optgroup>';
+            });
+            valueField = '<select style="flex:1; min-width:220px; background:#1a1a2e; color:#fff; border:1px solid rgba(255,255,255,0.15); border-radius:4px; padding:2px 4px; font-size:0.68rem;" onchange="reqSetValue(\'' + secId + '\', ' + idx + ', \'talentId\', this.value)">' + tOpts + '</select><input type="number" min="1" value="' + (req.minLevel !== undefined ? req.minLevel : 1) + '" title="Nivel mínimo del talento" style="width:64px; background:#1a1a2e; color:#fff; border:1px solid rgba(255,255,255,0.15); border-radius:4px; padding:2px 4px; font-size:0.68rem;" onchange="reqSetValue(\'' + secId + '\', ' + idx + ', \'minLevel\', this.value)">';
         }
         rows += `
             <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px; flex-wrap:wrap;">

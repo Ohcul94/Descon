@@ -464,6 +464,7 @@ static func _ensure_projectile_static_cache() -> void:
 
 var owner_type: String = "player"
 var enemy_type: String = "1" 
+var _ult_dmg_mult: float = 1.0
 var velocity: Vector2 = Vector2.ZERO
 var sprite: Sprite2D = null
 var _has_hit: bool = false
@@ -719,6 +720,7 @@ func setup(p_pos: Vector2, p_angle: float, p_data: Dictionary):
 	var raw_dmg = p_data.get("damageBoost")
 	if raw_dmg == null: raw_dmg = p_data.get("damage")
 	damage = _safe_float(raw_dmg, damage)
+	_ult_dmg_mult = _safe_float(p_data.get("ultDmgMult", 1.0), 1.0)
 	_start_pos = p_pos
 	_start_time_stamp = Time.get_ticks_msec() / 1000.0
 	if type == "melee":
@@ -2139,7 +2141,8 @@ func _on_body_entered(body):
 					
 		if type != "shield_steal" and type != "life_steal" and type != "execution":
 			if not is_enemy_on_enemy:
-				body.take_damage(dmg_to_deal, global_position, owner_id)
+				var local_hit_dmg = roundf(dmg_to_deal * _ult_dmg_mult) if _ult_dmg_mult > 1.0 else dmg_to_deal
+				body.take_damage(local_hit_dmg, global_position, owner_id)
 		
 		if NetworkManager:
 			if owner_type == "player" and body.is_in_group("enemies"):
@@ -2268,7 +2271,8 @@ func _explode():
 			var ent = t["ent"]
 			var eoe = t["eoe"]
 			if not eoe and owner_type == "player":
-				ent.take_damage(damage, global_position, owner_id)
+				var local_aoe_dmg = roundf(damage * _ult_dmg_mult) if _ult_dmg_mult > 1.0 else damage
+				ent.take_damage(local_aoe_dmg, global_position, owner_id)
 			if NetworkManager and owner_type == "player":
 				if ent.is_in_group("enemies"):
 					NetworkManager.send_event("enemyHit", {"enemyId": ent.entity_id, "damage": damage, "bulletType": type})

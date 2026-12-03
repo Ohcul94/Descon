@@ -1539,8 +1539,11 @@ func prewarm_vfx_pool_for_subviewport(sub_vp: SubViewport):
 		bah_script._ensure_meteor_static_cache()
 
 	var em_script = load("res://scripts/systems/EntityManager.gd")
-	if em_script and em_script.has_method("_ensure_ice_storm_static_cache"):
-		em_script._ensure_ice_storm_static_cache()
+	if em_script:
+		if em_script.has_method("_ensure_ice_storm_static_cache"):
+			em_script._ensure_ice_storm_static_cache()
+		if em_script.has_method("_ensure_ult_shockwave_static_cache"):
+			em_script._ensure_ult_shockwave_static_cache()
 
 	var whip_script = load("res://scripts/systems/WhipSummonVisual.gd")
 	if whip_script and whip_script.has_method("_ensure_whip_static_cache"):
@@ -2147,6 +2150,24 @@ func _create_enemy_mechanics_warmup_node() -> Node3D:
 				mi_i.mesh = cyl_m
 				mi_i.material_override = imat
 				root.add_child(mi_i)
+
+		# 4. Shockwave 3D de Definitivas (CylinderMesh + TorusMesh + StandardMaterial3D)
+		if em_script.has_method("_ensure_ult_shockwave_static_cache"):
+			em_script._ensure_ult_shockwave_static_cache()
+		var ult_disc_m = em_script.get("_ult_disc_mesh")
+		var ult_disc_mat = em_script.get("_ult_disc_mat_template")
+		if ult_disc_m and ult_disc_mat:
+			var mi_ud = MeshInstance3D.new()
+			mi_ud.mesh = ult_disc_m
+			mi_ud.material_override = ult_disc_mat
+			root.add_child(mi_ud)
+		var ult_ring_m = em_script.get("_ult_ring_mesh")
+		var ult_ring_mat = em_script.get("_ult_ring_mat_template")
+		if ult_ring_m and ult_ring_mat:
+			var mi_ur = MeshInstance3D.new()
+			mi_ur.mesh = ult_ring_m
+			mi_ur.material_override = ult_ring_mat
+			root.add_child(mi_ur)
 
 	return root
 

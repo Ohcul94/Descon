@@ -49,49 +49,203 @@ function renderCombosSection(grid) {
     }
 }
 
+const ADMIN_SKILLS_COLLAPSED_KEY = 'admin_skills_collapsed_v1';
+
+function _getSkillsCollapseMap() {
+    try {
+        const raw = localStorage.getItem(ADMIN_SKILLS_COLLAPSED_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return (parsed && typeof parsed === 'object') ? parsed : {};
+    } catch (e) {
+        return {};
+    }
+}
+
+function _saveSkillsCollapseMap(map) {
+    try {
+        localStorage.setItem(ADMIN_SKILLS_COLLAPSED_KEY, JSON.stringify(map || {}));
+    } catch (e) {}
+}
+
+function _isSkillCollapsed(skillKey) {
+    const map = _getSkillsCollapseMap();
+    if (Object.prototype.hasOwnProperty.call(map, skillKey)) {
+        return !!map[skillKey];
+    }
+    return true;
+}
+
+function _setSkillCollapsed(skillKey, collapsed) {
+    const map = _getSkillsCollapseMap();
+    map[skillKey] = !!collapsed;
+    _saveSkillsCollapseMap(map);
+}
+
+window.toggleSkillCard = function(skillKey) {
+    const nextCollapsed = !_isSkillCollapsed(skillKey);
+    _setSkillCollapsed(skillKey, nextCollapsed);
+    const domId = typeof reqSectionIdSanitize === 'function'
+        ? reqSectionIdSanitize(skillKey)
+        : String(skillKey).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const chevron = document.getElementById(`skill-chevron-${domId}`);
+    const body = document.getElementById(`skill-body-${domId}`);
+    const card = document.getElementById(`skill-card-${domId}`);
+    if (chevron) chevron.classList.toggle('collapsed', nextCollapsed);
+    if (body) body.classList.toggle('collapsed', nextCollapsed);
+    if (card) card.style.padding = nextCollapsed ? '0.95rem 1.35rem' : '1.5rem';
+    _updateSkillsCollapseSummary();
+};
+
+function _getVisibleSkillEntries(filterStr) {
+    const out = [];
+    if (!config || !config.skillsData) return out;
+    for (const name in config.skillsData) {
+        const s = config.skillsData[name];
+        if (!s) continue;
+        if (currentSkillTab === 'Definitivas') {
+            if (!s.isUltimate) continue;
+        } else if (currentSkillTab !== 'Combos') {
+            if (s.isUltimate || s.type !== currentSkillTab) continue;
+        }
+        if (filterStr && !name.toLowerCase().includes(filterStr) && !JSON.stringify(s).toLowerCase().includes(filterStr)) continue;
+        out.push([name, s]);
+    }
+    return out;
+}
+
+function _updateSkillsCollapseSummary() {
+    const el = document.getElementById('skills-collapse-summary');
+    if (!el) return;
+    const f = typeof getFilter === 'function' ? getFilter() : '';
+    const visibleEntries = _getVisibleSkillEntries(f);
+    const openCount = visibleEntries.filter(([k]) => !_isSkillCollapsed(k)).length;
+    el.textContent = `${visibleEntries.length} ${currentSkillTab === 'Definitivas' ? 'definitivas' : 'habilidades'} · ${openCount} abierta${openCount === 1 ? '' : 's'}`;
+}
+
+window.toggleAllSkillCards = function(collapse) {
+    if (!config || !config.skillsData) return;
+    const f = typeof getFilter === 'function' ? getFilter() : '';
+    const map = _getSkillsCollapseMap();
+    for (const [name] of _getVisibleSkillEntries(f)) {
+        map[name] = !!collapse;
+    }
+    _saveSkillsCollapseMap(map);
+    renderSkills();
+};
+
+function createNewUltimatePrompt() {
+    const raw = prompt('ID interno de la nueva Definitiva (ej: ULT_METEORO):');
+    if (!raw) return;
+    const key = raw.trim().toUpperCase().replace(/\s+/g, '_');
+    if (!key) return;
+    if (!config.skillsData) config.skillsData = {};
+    if (config.skillsData[key]) { alert('Ya existe una skill con ese ID.'); return; }
+    config.skillsData[key] = {
+        id: 'ULT-' + key.slice(0, 8),
+        name: key.replace('ULT_', '').replace(/_/g, ' '),
+        type: 'Ataque',
+        isUltimate: true,
+        ultEffect: 'overload_burst',
+        desc: 'Nueva Definitiva configurable.',
+        cd: 35000,
+        castTimeMs: 0,
+        amount: 400,
+        range: 260,
+        duration: 5000,
+        aimType: 3,
+        canTargetOthers: false,
+        icon: '',
+        sound: '',
+        requirements: [],
+        passive: { requirements: [], stats: {} }
+    };
+    _setSkillCollapsed(key, false);
+    renderSkills();
+}
+
 function renderSkills() {
     const grid = document.getElementById('skills-grid'); grid.innerHTML = '';
     if (currentSkillTab === 'Combos') {
+        grid.style.alignItems = '';
         renderCombosSection(grid);
         return;
     }
+    grid.style.alignItems = 'start';
     const f = getFilter();
-    for(let name in config.skillsData) {
-        const s = config.skillsData[name];
-        
-        // v1.9.2: Filtrar por Esfera seleccionada
-        if (currentSkillTab === 'Definitivas') {
-            if (!s.isUltimate) continue;
-        } else {
-            if (s.isUltimate || s.type !== currentSkillTab) continue;
-        }
+    const visibleEntries = _getVisibleSkillEntries(f);
 
-        if (f && !name.toLowerCase().includes(f) && !JSON.stringify(s).toLowerCase().includes(f)) continue;
-        const card = document.createElement('div'); card.className = 'card';
+    const bar = document.createElement('div');
+    bar.style.cssText = 'grid-column:1/-1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:0.25rem;';
+    const openCount = visibleEntries.filter(([k]) => !_isSkillCollapsed(k)).length;
+    bar.innerHTML = `
+        <span id="skills-collapse-summary" style="font-size:0.72rem; color:var(--text-dim); letter-spacing:0.5px;">
+            ${visibleEntries.length} ${currentSkillTab === 'Definitivas' ? 'definitivas' : 'habilidades'} · ${openCount} abierta${openCount === 1 ? '' : 's'}
+        </span>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button class="btn" style="padding:5px 10px; font-size:0.68rem; background:rgba(6,182,212,0.1); border:1px solid rgba(6,182,212,0.28); color:var(--accent);" onclick="toggleAllSkillCards(false)">▼ Expandir todas</button>
+            <button class="btn" style="padding:5px 10px; font-size:0.68rem; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.16); color:rgba(255,255,255,0.8);" onclick="toggleAllSkillCards(true)">▶ Colapsar todas</button>
+            ${currentSkillTab === 'Definitivas' ? `<button class="btn" style="background:rgba(255,209,102,0.14); border:1px solid rgba(255,209,102,0.45); color:#ffd166; padding:6px 14px; font-size:0.75rem;" onclick="createNewUltimatePrompt()">+ NUEVA DEFINITIVA</button>` : ''}
+        </div>
+    `;
+    grid.appendChild(bar);
+
+    for (const [name, s] of visibleEntries) {
+        const isCollapsed = _isSkillCollapsed(name);
+        const domId = reqSectionIdSanitize(name);
+        const safeAttrKey = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.id = `skill-card-${domId}`;
+        card.style.padding = isCollapsed ? '0.95rem 1.35rem' : '1.5rem';
         if(!s.targetFilters) s.targetFilters = { allies: true, enemies: false, bosses: false, players: true, clan: false, blockProjectiles: false };
         if(s.targetFilters.clan === undefined) s.targetFilters.clan = false;
         if(s.targetFilters.blockProjectiles === undefined) s.targetFilters.blockProjectiles = false;
 
-        // Ícono actual
+        const branchColorMap = {
+            'Ataque': '#ef4444',
+            'Defensa': '#38bdf8',
+            'Curación': '#34d399',
+            'Utilidad': '#facc15'
+        };
+        const accentCol = s.isUltimate ? '#ffd166' : (branchColorMap[s.type] || 'var(--accent)');
+
+        const miniIconHtml = assetIconHtml(s.icon || '', {
+            size: 38,
+            fallback: s.emojiIcon || (s.isUltimate ? '👑' : '🌀'),
+            emptyHtml: `<div style="width:38px; height:38px; border:1px dashed rgba(255,255,255,0.16); border-radius:8px; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.85); font-size:${s.emojiIcon ? '1.35rem' : '0.95rem'}; flex-shrink:0; background:rgba(0,0,0,0.2);">${s.emojiIcon || (s.isUltimate ? '👑' : '🌀')}</div>`
+        });
+
+        // Ícono actual (vista expandida)
         const iconPreviewHtml = assetIconHtml(s.icon || '', {
             size: 72,
-            fallback: '🌀',
-            emptyHtml: `<div style="width:72px; height:72px; border:1px dashed rgba(255,255,255,0.15); border-radius:10px; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.2); font-size:0.7rem; text-align:center; padding:4px; box-sizing:border-box;">Sin Ícono</div>`
+            fallback: s.emojiIcon || (s.isUltimate ? '👑' : '🌀'),
+            emptyHtml: `<div style="width:72px; height:72px; border:1px dashed rgba(255,255,255,0.15); border-radius:10px; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.8); font-size:${s.emojiIcon ? '2rem' : '0.7rem'}; text-align:center; padding:4px; box-sizing:border-box;">${s.emojiIcon || 'Sin Ícono'}</div>`
         });
 
         card.innerHTML = `
+            <div class="mech-card-header" onclick="toggleSkillCard('${safeAttrKey}')" style="gap:12px;">
+                <span id="skill-chevron-${domId}" class="mech-card-chevron ${isCollapsed ? 'collapsed' : ''}" style="font-size:0.75rem; color:${accentCol};">▶</span>
+                <div style="flex-shrink:0; display:flex; align-items:center;">${miniIconHtml}</div>
+                <div style="min-width:0; flex:1;">
+                    <div style="font-weight:700; font-size:0.95rem; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.name || name}</div>
+                    <div style="font-size:0.65rem; color:${accentCol}; opacity:0.8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.isUltimate ? '👑 Definitiva' : (s.type || 'Skill')} · ${name}</div>
+                </div>
+            </div>
+            <div id="skill-body-${domId}" class="mech-card-body ${isCollapsed ? 'collapsed' : ''}">
+            <div style="margin-top:1.1rem; padding-top:1rem; border-top:1px solid rgba(255,255,255,0.06);">
             <div style="display:flex; gap:16px; align-items:flex-start; margin-bottom:1rem;">
                 <!-- Columna ícono -->
                 <div style="flex-shrink:0; display:flex; flex-direction:column; align-items:center; gap:6px;">
                     ${iconPreviewHtml}
-                    <button class="btn" style="padding:4px 8px; font-size:0.62rem; background:rgba(0,210,255,0.08); border:1px solid rgba(0,210,255,0.25); color:var(--primary); cursor:pointer; border-radius:4px; white-space:nowrap;" onclick="triggerAssetUpload('${name}', 'skill_icon')">🖼️ ÍCONO</button>
-                    ${s.icon ? `<button class="btn" style="padding:2px 6px; font-size:0.58rem; background:rgba(255,60,60,0.08); border:1px solid rgba(255,60,60,0.2); color:#ff6060; cursor:pointer; border-radius:4px;" onclick="config.skillsData['${name}'].icon=''; renderSkills();">✕ Quitar</button>` : ''}
+                    <button class="btn" style="padding:4px 8px; font-size:0.62rem; background:rgba(0,210,255,0.08); border:1px solid rgba(0,210,255,0.25); color:var(--primary); cursor:pointer; border-radius:4px; white-space:nowrap;" onclick="triggerAssetUpload('${safeAttrKey}', 'skill_icon')">🖼️ ÍCONO</button>
+                    ${s.icon ? `<button class="btn" style="padding:2px 6px; font-size:0.58rem; background:rgba(255,60,60,0.08); border:1px solid rgba(255,60,60,0.2); color:#ff6060; cursor:pointer; border-radius:4px;" onclick="config.skillsData['${safeAttrKey}'].icon=''; renderSkills();">✕ Quitar</button>` : ''}
                 </div>
                 <!-- Columna nombre + tipo -->
                 <div style="flex-grow:1;">
                     <div class="field" style="margin-bottom:0.5rem;"><label>Protocolo (ID Interno)</label><input type="text" value="${name}" style="color:var(--accent); font-weight:bold; background:transparent; border:none;" readonly></div>
-                    <div class="field full" style="margin-bottom:0.5rem;"><label>Nombre Público</label><input type="text" value="${s.name || name}" onchange="config.skillsData['${name}'].name = this.value; renderAll();"></div>
-                    <div class="field full"><label>Descripción</label><input type="text" value="${s.desc || ''}" onchange="config.skillsData['${name}'].desc = this.value"></div>
+                    <div class="field full" style="margin-bottom:0.5rem;"><label>Nombre Público</label><input type="text" value="${s.name || name}" onchange="config.skillsData['${safeAttrKey}'].name = this.value; renderAll();"></div>
+                    <div class="field full"><label>Descripción</label><input type="text" value="${s.desc || ''}" onchange="config.skillsData['${safeAttrKey}'].desc = this.value"></div>
                 </div>
             </div>
             <div class="form-grid">
@@ -168,22 +322,33 @@ function renderSkills() {
                 <div style="margin-top:1rem; padding:1rem; background:rgba(255,200,40,0.06); border:1px solid rgba(255,200,40,0.28); border-radius:8px;">
                     <label style="color:#ffd166; font-size:0.65rem; font-weight:bold; letter-spacing:1px; display:block; margin-bottom:0.6rem;">👑 DEFINITIVA (SLOT 3) & PASIVA DE ESPECIALIZACIÓN</label>
                     <div class="form-grid">
+                        <div class="field"><label>Dibujito / Emoji (sin PNG)</label><input type="text" value="${s.emojiIcon || ''}" placeholder="💥 🛡️ 🌿 ⚡" style="width:90px;" onchange="config.skillsData['${safeKey}'].emojiIcon = this.value; renderSkills();"></div>
                         <div class="field"><label>Efecto Activo</label>
-                            <select onchange="config.skillsData['${safeKey}'].ultEffect = this.value">
-                                <option value="overload_burst" ${s.ultEffect==='overload_burst'?'selected':''}>Sobrecarga (Explosión + Buff Daño)</option>
-                                <option value="fortress_pulse" ${s.ultEffect==='fortress_pulse'?'selected':''}>Bastión (Escudo + Onda Slow)</option>
-                                <option value="phantom_surge" ${s.ultEffect==='phantom_surge'?'selected':''}>Fantasma (Limpia Slow + Velocidad)</option>
-                                <option value="vital_bloom" ${s.ultEffect==='vital_bloom'?'selected':''}>Florecer (Curación en Área Aliada)</option>
+                            <select onchange="config.skillsData['${safeKey}'].ultEffect = this.value; renderSkills();">
+                                <option value="overload_burst" ${s.ultEffect==='overload_burst'?'selected':''}>Ataque: Sobrecarga (Explosión + Buff Daño)</option>
+                                <option value="execution_strike" ${s.ultEffect==='execution_strike'?'selected':''}>Ataque: Ejecución (Daño por Vida Faltante)</option>
+                                <option value="fortress_pulse" ${s.ultEffect==='fortress_pulse'?'selected':''}>Tanque: Bastión (Escudo + Onda Slow)</option>
+                                <option value="disruptor_pulse" ${s.ultEffect==='disruptor_pulse'?'selected':''}>Tanque: Vórtice (Silencio + Reducción Daño)</option>
+                                <option value="phantom_surge" ${s.ultEffect==='phantom_surge'?'selected':''}>Utilidad: Fantasma (Limpia Slow + Velocidad)</option>
+                                <option value="temporal_overclock" ${s.ultEffect==='temporal_overclock'?'selected':''}>Utilidad: Overclock (Reset CD Esferas + Casteo)</option>
+                                <option value="vital_bloom" ${s.ultEffect==='vital_bloom'?'selected':''}>Curación: Florecer (Curación en Área Aliada)</option>
+                                <option value="purify_sanctuary" ${s.ultEffect==='purify_sanctuary'?'selected':''}>Curación: Santuario (Cleanse Debuffs + Cura)</option>
                             </select>
                         </div>
+                        ${s.ultEffect === 'execution_strike' ? `<div class="field"><label>Bonus Ejecución Máx (%)</label><input type="number" step="5" value="${s.executeBonusPct !== undefined ? s.executeBonusPct : 75}" onchange="config.skillsData['${safeKey}'].executeBonusPct = parseFloat(this.value) || 0"></div>` : ''}
+                        ${s.ultEffect === 'disruptor_pulse' ? `<div class="field"><label>Silencio (ms)</label><input type="number" step="100" value="${s.silenceMs !== undefined ? s.silenceMs : 1500}" onchange="config.skillsData['${safeKey}'].silenceMs = parseInt(this.value) || 0"></div><div class="field"><label>Reducción Daño (%)</label><input type="number" step="5" value="${s.dmgReductionPct !== undefined ? s.dmgReductionPct : 30}" onchange="config.skillsData['${safeKey}'].dmgReductionPct = parseFloat(this.value) || 0"></div>` : ''}
+                        ${s.ultEffect === 'temporal_overclock' ? `<div class="field"><label>Reset CD Esferas (%)</label><input type="number" step="5" min="10" max="100" value="${s.cdResetPct !== undefined ? s.cdResetPct : 75}" onchange="config.skillsData['${safeKey}'].cdResetPct = parseFloat(this.value) || 75"></div>` : ''}
                         <div class="field"><label>Pasiva +% Vida</label><input type="number" step="1" value="${ps.hpPct || 0}" onchange="config.skillsData['${safeKey}'].passive.stats.hpPct = parseFloat(this.value) || 0"></div>
                         <div class="field"><label>Pasiva +% Escudo</label><input type="number" step="1" value="${ps.shieldPct || 0}" onchange="config.skillsData['${safeKey}'].passive.stats.shieldPct = parseFloat(this.value) || 0"></div>
                         <div class="field"><label>Pasiva +% Daño</label><input type="number" step="1" value="${ps.dmgPct || 0}" onchange="config.skillsData['${safeKey}'].passive.stats.dmgPct = parseFloat(this.value) || 0"></div>
-                        <div class="field"><label>Pasiva +% Armadura</label><input type="number" step="1" value="${ps.armorPct || 0}" onchange="config.skillsData['${safeKey}'].passive.stats.armorPct = parseFloat(this.value) || 0"></div>
+                        <div class="field"><label>Pasiva +% Cadencia Disparo</label><input type="number" step="1" value="${ps.fireRatePct || 0}" onchange="config.skillsData['${safeKey}'].passive.stats.fireRatePct = parseFloat(this.value) || 0"></div>
                         <div class="field"><label>Pasiva +% Curación</label><input type="number" step="1" value="${ps.healPct || 0}" onchange="config.skillsData['${safeKey}'].passive.stats.healPct = parseFloat(this.value) || 0"></div>
                         <div class="field"><label>Pasiva +% Velocidad</label><input type="number" step="1" value="${ps.speedPct || 0}" onchange="config.skillsData['${safeKey}'].passive.stats.speedPct = parseFloat(this.value) || 0"></div>
                         <div class="field"><label>Pasiva +% Reducción CD</label><input type="number" step="1" value="${ps.cooldownReduction || 0}" onchange="config.skillsData['${safeKey}'].passive.stats.cooldownReduction = parseFloat(this.value) || 0"></div>
-                        <div class="field"><label>Pasiva +% Crítico</label><input type="number" step="1" value="${ps.critChance || 0}" onchange="config.skillsData['${safeKey}'].passive.stats.critChance = parseFloat(this.value) || 0"></div>
+                        <div class="field"><label>Pasiva +% Daño &lt;40% HP</label><input type="number" step="1" value="${ps.executeDmgPct || 0}" onchange="config.skillsData['${safeKey}'].passive.stats.executeDmgPct = parseFloat(this.value) || 0"></div>
+                        <div class="field"><label>Pasiva -% Duración CC</label><input type="number" step="1" value="${ps.ccReductionPct || 0}" onchange="config.skillsData['${safeKey}'].passive.stats.ccReductionPct = parseFloat(this.value) || 0"></div>
+                        <div class="field"><label>Pasiva +% Vel. al Curar</label><input type="number" step="1" value="${ps.healSpeedBuffPct || 0}" onchange="config.skillsData['${safeKey}'].passive.stats.healSpeedBuffPct = parseFloat(this.value) || 0"></div>
+                        <div class="field"><label>Pasiva -% Casteo</label><input type="number" step="1" value="${ps.castTimeReductionPct || 0}" onchange="config.skillsData['${safeKey}'].passive.stats.castTimeReductionPct = parseFloat(this.value) || 0"></div>
                     </div>
                     <div style="margin-top:0.6rem;">
                         <label style="color:#ffd166; font-size:0.6rem; font-weight:bold; opacity:0.85;">REQUISITOS PARA ACTIVAR LA PASIVA (si no los cumple, solo usa la Activa):</label>
@@ -192,6 +357,8 @@ function renderSkills() {
                 </div>`;
             })() : ''}
             ${requirementsSectionHtml('req_skill_' + reqSectionIdSanitize(name), `config.skillsData["${name.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"]`)}
+            </div>
+            </div>
         `;
         grid.appendChild(card);
     }

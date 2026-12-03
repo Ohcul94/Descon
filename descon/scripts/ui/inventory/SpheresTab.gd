@@ -342,6 +342,8 @@ func _load_skill_icon_texture(skill_name: String) -> Texture2D:
 	return null
 
 func _switch_subtab(sub_tabs, idx: int):
+	if idx != SUB_TAB_BIBLIOTECA and inv_main:
+		inv_main.set_meta("selecting_ultimate", false)
 	if sub_tabs:
 		sub_tabs.current_tab = idx
 	update_ui()
@@ -571,7 +573,7 @@ func _render_spheres_equipment(tab, sub_tabs):
 		sep.custom_minimum_size = Vector2(0, 10)
 		master_v.add_child(sep)
 
-	var spheres_h = HBoxContainer.new(); spheres_h.alignment = BoxContainer.ALIGNMENT_CENTER; spheres_h.add_theme_constant_override("separation", 30); master_v.add_child(spheres_h)
+	var spheres_h = HBoxContainer.new(); spheres_h.alignment = BoxContainer.ALIGNMENT_CENTER; spheres_h.add_theme_constant_override("separation", 14); master_v.add_child(spheres_h)
 
 	for i in range(4):
 		if i >= sm.spheres_data.size(): break
@@ -600,11 +602,11 @@ func _render_spheres_equipment(tab, sub_tabs):
 		var sphere_col = _color_to_rgb(sphere_key) if has_sphere else s_color
 		
 		var v_box = VBoxContainer.new(); spheres_h.add_child(v_box)
-		v_box.custom_minimum_size = Vector2(192, 0)
+		v_box.custom_minimum_size = Vector2(174, 0)
 		var s_label = Label.new(); s_label.text = s_data["name"]; s_label.horizontal_alignment = 1; s_label.modulate = sphere_col if has_sphere else Color(1, 1, 1, 0.5); v_box.add_child(s_label)
 		
 		# ===== v760.1: ESFERA SLOT (slot APARTE, ARRIBA de la habilidad) =====
-		var sphere_panel = PanelContainer.new(); sphere_panel.custom_minimum_size = Vector2(192, 148); v_box.add_child(sphere_panel)
+		var sphere_panel = PanelContainer.new(); sphere_panel.custom_minimum_size = Vector2(174, 148); v_box.add_child(sphere_panel)
 		sphere_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var sp_sb = StyleBoxFlat.new(); sp_sb.bg_color = Color(0.05, 0.05, 0.08, 0.6); sp_sb.border_width_left = 2; sp_sb.border_width_right = 2; sp_sb.border_width_top = 2; sp_sb.border_width_bottom = 2; sp_sb.border_color = sphere_col; sp_sb.corner_radius_top_left = 10; sp_sb.corner_radius_top_right = 10; sp_sb.corner_radius_bottom_left = 4; sp_sb.corner_radius_bottom_right = 4; sphere_panel.add_theme_stylebox_override("panel", sp_sb)
 		
@@ -688,7 +690,7 @@ func _render_spheres_equipment(tab, sub_tabs):
 					)
 		
 		# ===== HABILIDAD SLOT =====
-		var skill_panel = PanelContainer.new(); skill_panel.custom_minimum_size = Vector2(192, 128); v_box.add_child(skill_panel)
+		var skill_panel = PanelContainer.new(); skill_panel.custom_minimum_size = Vector2(174, 128); v_box.add_child(skill_panel)
 		skill_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var sk_sb = StyleBoxFlat.new(); sk_sb.bg_color = Color(0.02, 0.03, 0.06, 0.6); sk_sb.border_width_left = 2; sk_sb.border_width_right = 2; sk_sb.border_width_top = 2; sk_sb.border_width_bottom = 2; sk_sb.border_color = sphere_col if has_sphere else Color(1, 1, 1, 0.2); sk_sb.corner_radius_top_left = 4; sk_sb.corner_radius_top_right = 4; sk_sb.corner_radius_bottom_left = 10; sk_sb.corner_radius_bottom_right = 10; skill_panel.add_theme_stylebox_override("panel", sk_sb)
 		
@@ -737,6 +739,7 @@ func _render_spheres_equipment(tab, sub_tabs):
 				else:
 					b_reconf.pressed.connect(func():
 						inv_main.pending_skill_to_equip = null
+						inv_main.set_meta("selecting_ultimate", false)
 						inv_main.selected_sphere_slot = i
 						inv_main.selected_sphere_type_filter = "ANY"
 						_switch_subtab(sub_tabs, SUB_TAB_BIBLIOTECA)
@@ -759,6 +762,7 @@ func _render_spheres_equipment(tab, sub_tabs):
 				else:
 					b_skill.pressed.connect(func():
 						inv_main.pending_skill_to_equip = null
+						inv_main.set_meta("selecting_ultimate", false)
 						inv_main.selected_sphere_slot = i
 						inv_main.selected_sphere_type_filter = "ANY"
 						_switch_subtab(sub_tabs, SUB_TAB_BIBLIOTECA)
@@ -851,6 +855,7 @@ func _render_spheres_equipment(tab, sub_tabs):
 					inv_main.pending_skill_to_equip = null
 					update_ui()
 				else:
+					inv_main.set_meta("selecting_ultimate", false)
 					inv_main.selected_sphere_slot = i
 					inv_main.selected_sphere_type_filter = "ANY"
 					_switch_subtab(sub_tabs, SUB_TAB_BIBLIOTECA)
@@ -876,106 +881,150 @@ func _render_spheres_equipment(tab, sub_tabs):
 			sk_sb.bg_color = Color(0.05, 0.05, 0.08, 0.4)
 			sk_sb.border_color = Color(1, 1, 1, 0.15)
 
-	# Tarjeta de Definitiva Equipada (Slot 3)
-	_render_ultimate_orbital_banner(master_v, player_node, is_comb, sub_tabs)
+	# 5ta columna a la derecha: Definitiva (Slot 3, requiere talentos y no esfera)
+	_render_ultimate_orbital_column(spheres_h, player_node, is_comb, sub_tabs)
 
-func _render_ultimate_orbital_banner(master_v, player_node, is_comb, sub_tabs):
-	var sep_ult = Control.new()
-	sep_ult.custom_minimum_size = Vector2(0, 12)
-	master_v.add_child(sep_ult)
-
-	var panel = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(560, 74)
-	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.08, 0.14, 0.85)
-	sb.border_color = Color(1.0, 0.82, 0.3, 0.75)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(10)
-	panel.add_theme_stylebox_override("panel", sb)
-	master_v.add_child(panel)
-
-	var hb = HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 14)
-	panel.add_child(hb)
-
+func _render_ultimate_orbital_column(spheres_h, player_node, is_comb, sub_tabs):
 	var ult_key: String = str(player_node.get("equipped_ultimate")) if is_instance_valid(player_node) and player_node.get("equipped_ultimate") != null else ""
 	var passive_on: bool = bool(player_node.get("ultimate_passive_active")) if is_instance_valid(player_node) and player_node.get("ultimate_passive_active") != null else false
 	var skills_data = NetworkManager.server_config.get("skillsData", {}) if NetworkManager and NetworkManager.server_config else {}
 	var ult_cfg = skills_data.get(ult_key, {}) if ult_key != "" else {}
 
-	var icon_center = CenterContainer.new()
-	icon_center.custom_minimum_size = Vector2(52, 52)
-	hb.add_child(icon_center)
+	var ult_type_str: String = str(ult_cfg.get("type", "Ataque")) if typeof(ult_cfg) == TYPE_DICTIONARY else "Ataque"
+	var ult_color: Color = _get_color_from_skill_type(ult_type_str) if ult_key != "" else Color(1, 1, 1, 0.35)
+	var ult_emoji: String = str(ult_cfg.get("emojiIcon", "👑")) if typeof(ult_cfg) == TYPE_DICTIONARY and str(ult_cfg.get("emojiIcon", "")) != "" else "👑"
+
+	var ult_v = VBoxContainer.new()
+	ult_v.custom_minimum_size = Vector2(174, 0)
+	ult_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spheres_h.add_child(ult_v)
+
+	# Título arriba alineado con Slot 1..4
+	var u_label = Label.new()
+	u_label.text = "Definitiva"
+	u_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	u_label.modulate = ult_color if ult_key != "" else Color(1, 1, 1, 0.5)
+	ult_v.add_child(u_label)
+
+	# Espaciador flexible arriba (sin slot de esfera) + estado de pasiva discreto
+	var top_spacer = VBoxContainer.new()
+	top_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	top_spacer.alignment = BoxContainer.ALIGNMENT_END
+	ult_v.add_child(top_spacer)
+
+	var pas_lbl = Label.new()
+	pas_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pas_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pas_lbl.add_theme_font_size_override("font_size", 9)
+	if ult_key == "":
+		pas_lbl.text = "POR TALENTOS\n(SIN ESFERA)"
+		pas_lbl.modulate = Color(1, 1, 1, 0.35)
+	elif passive_on:
+		pas_lbl.text = "★ PASIVA ACTIVA"
+		pas_lbl.modulate = Color(0.35, 1.0, 0.5)
+	else:
+		pas_lbl.text = "SOLO ACTIVA\n(HÍBRIDO)"
+		pas_lbl.modulate = Color(1.0, 0.75, 0.3)
+	top_spacer.add_child(pas_lbl)
+
+	var spacer_pad = Control.new()
+	spacer_pad.custom_minimum_size = Vector2(0, 6)
+	top_spacer.add_child(spacer_pad)
+
+	# Caja cuadrada uniforme con los 4 slots de habilidad (174x128)
+	var ult_panel = PanelContainer.new()
+	ult_panel.custom_minimum_size = Vector2(174, 128)
+	ult_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var u_sb = StyleBoxFlat.new()
+	u_sb.bg_color = Color(0.02, 0.03, 0.06, 0.6)
+	u_sb.border_width_left = 2; u_sb.border_width_right = 2; u_sb.border_width_top = 2; u_sb.border_width_bottom = 2
+	u_sb.border_color = ult_color if ult_key != "" else Color(1, 1, 1, 0.2)
+	u_sb.corner_radius_top_left = 4; u_sb.corner_radius_top_right = 4
+	u_sb.corner_radius_bottom_left = 10; u_sb.corner_radius_bottom_right = 10
+	ult_panel.add_theme_stylebox_override("panel", u_sb)
+	ult_v.add_child(ult_panel)
+
+	var u_center = CenterContainer.new()
+	ult_panel.add_child(u_center)
+	var u_info = VBoxContainer.new()
+	u_info.alignment = BoxContainer.ALIGNMENT_CENTER
+	u_center.add_child(u_info)
 
 	var icon_path = str(ult_cfg.get("icon", "")) if typeof(ult_cfg) == TYPE_DICTIONARY else ""
 	if ult_key != "" and icon_path != "" and ResourceLoader.exists(icon_path):
 		var tex_rect = TextureRect.new()
 		tex_rect.texture = load(icon_path)
-		tex_rect.custom_minimum_size = Vector2(46, 46)
-		tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex_rect.custom_minimum_size = Vector2(88, 88)
 		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon_center.add_child(tex_rect)
-	else:
+		tex_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+		tex_rect.modulate = ult_color
+		u_info.add_child(tex_rect)
+	elif ult_key != "":
 		var ico = Label.new()
-		ico.text = "👑"
-		ico.add_theme_font_size_override("font_size", 28)
-		ico.modulate = Color(1.0, 0.85, 0.3) if ult_key != "" else Color(1, 1, 1, 0.3)
-		icon_center.add_child(ico)
+		ico.text = ult_emoji
+		ico.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ico.add_theme_font_size_override("font_size", 46)
+		ico.modulate = ult_color
+		u_info.add_child(ico)
 
-	var info_v = VBoxContainer.new()
-	info_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_v.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb.add_child(info_v)
+	var ult_lbl = Label.new()
+	ult_lbl.text = str(ult_cfg.get("name", ult_key)).to_upper() if ult_key != "" else "SIN DEFINITIVA"
+	ult_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ult_lbl.add_theme_font_size_override("font_size", 9)
+	ult_lbl.modulate = Color.WHITE if ult_key != "" else Color(1, 1, 1, 0.35)
+	u_info.add_child(ult_lbl)
 
-	var title_l = Label.new()
-	title_l.add_theme_font_size_override("font_size", 12)
-	if ult_key == "":
-		title_l.text = "DEFINITIVA (SLOT 3): VACÍA"
-		title_l.modulate = Color(1, 1, 1, 0.55)
-	else:
-		title_l.text = "DEFINITIVA (SLOT 3): " + str(ult_cfg.get("name", ult_key))
-		title_l.modulate = Color(1.0, 0.85, 0.3)
-	info_v.add_child(title_l)
-
-	var sub_l = Label.new()
-	sub_l.add_theme_font_size_override("font_size", 10)
-	if ult_key == "":
-		sub_l.text = "Equipa una Definitiva desde la Biblioteca de Habilidades."
-		sub_l.modulate = Color(1, 1, 1, 0.45)
-	elif passive_on:
-		sub_l.text = "★ PASIVA DE ESPECIALIZACIÓN ACTIVA"
-		sub_l.modulate = Color(0.35, 1.0, 0.5)
-	else:
-		sub_l.text = "Solo Activa (Build híbrida: no cumple requisito de Pasiva)"
-		sub_l.modulate = Color(1.0, 0.75, 0.3)
-	info_v.add_child(sub_l)
-
-	var btn_choose = Button.new()
-	btn_choose.text = "CAMBIAR" if ult_key != "" else "EQUIPAR"
-	btn_choose.custom_minimum_size = Vector2(88, 30)
-	btn_choose.add_theme_font_size_override("font_size", 10)
-	btn_choose.disabled = is_comb
-	btn_choose.pressed.connect(func():
-		inv_main.selected_sphere_slot = -1
-		inv_main.selected_sphere_type_filter = "DEFINITIVAS"
-		_switch_subtab(sub_tabs, SUB_TAB_BIBLIOTECA)
-	)
-	hb.add_child(btn_choose)
-
+	# Botones uniformes alineados con los slots 1..4
 	if ult_key != "":
-		var btn_unequip = Button.new()
-		btn_unequip.text = "QUITAR"
-		btn_unequip.custom_minimum_size = Vector2(72, 30)
-		btn_unequip.add_theme_font_size_override("font_size", 10)
-		btn_unequip.modulate = Color(1.0, 0.45, 0.45)
-		btn_unequip.disabled = is_comb
-		btn_unequip.pressed.connect(func():
+		var b_reconf = Button.new()
+		b_reconf.text = "RECONFIGURAR"
+		b_reconf.add_theme_font_size_override("font_size", 9)
+		b_reconf.disabled = is_comb
+		b_reconf.pressed.connect(func():
+			inv_main.selected_sphere_slot = -1
+			inv_main.set_meta("selecting_ultimate", true)
+			inv_main.selected_sphere_type_filter = "ANY"
+			_switch_subtab(sub_tabs, SUB_TAB_BIBLIOTECA)
+		)
+		ult_v.add_child(b_reconf)
+
+		var b_unequip = Button.new()
+		b_unequip.text = "DESEQUIPAR"
+		b_unequip.add_theme_font_size_override("font_size", 9)
+		b_unequip.modulate = Color(1, 0.4, 0.4)
+		b_unequip.disabled = is_comb
+		b_unequip.pressed.connect(func():
 			if is_instance_valid(player_node):
 				player_node.equip_ultimate("")
 		)
-		hb.add_child(btn_unequip)
+		ult_v.add_child(b_unequip)
+	else:
+		var b_eq = Button.new()
+		b_eq.text = "EQUIPAR DEFINITIVA"
+		b_eq.add_theme_font_size_override("font_size", 9)
+		b_eq.modulate = Color(0.6, 0.9, 1)
+		b_eq.disabled = is_comb
+		b_eq.pressed.connect(func():
+			inv_main.selected_sphere_slot = -1
+			inv_main.set_meta("selecting_ultimate", true)
+			inv_main.selected_sphere_type_filter = "ANY"
+			_switch_subtab(sub_tabs, SUB_TAB_BIBLIOTECA)
+		)
+		ult_v.add_child(b_eq)
+
+	# Placeholder invisible para igualar altura cuando los otros slots muestran 2 botones y éste 1
+	if ult_key == "":
+		var btn_pad = Control.new()
+		btn_pad.custom_minimum_size = Vector2(0, 25)
+		ult_v.add_child(btn_pad)
+
+	ult_panel.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.pressed and not is_comb:
+			inv_main.selected_sphere_slot = -1
+			inv_main.set_meta("selecting_ultimate", true)
+			inv_main.selected_sphere_type_filter = "ANY"
+			_switch_subtab(sub_tabs, SUB_TAB_BIBLIOTECA)
+	)
 
 # ============================================================
 # SUB-TAB 2: MIS ESFERAS (inventario de esferas físicas)
@@ -1173,8 +1222,11 @@ func _render_spheres_library(tab, sub_tabs):
 	var player_node = get_tree().get_first_node_in_group("player")
 	var is_comb = player_node and player_node.has_method("is_in_combat") and player_node.is_in_combat()
 	
-	# Banner superior cuando el usuario seleccionó un slot específico desde SISTEMA ORBITAL
-	if inv_main.get("selected_sphere_slot") != null and int(inv_main.selected_sphere_slot) >= 0:
+	var selecting_slot: bool = (inv_main.get("selected_sphere_slot") != null and int(inv_main.selected_sphere_slot) >= 0)
+	var selecting_ult: bool = bool(inv_main.get_meta("selecting_ultimate", false)) and not selecting_slot
+
+	# Banner superior cuando el usuario seleccionó un slot específico o Definitiva desde SISTEMA ORBITAL
+	if selecting_slot:
 		var slot_num = int(inv_main.selected_sphere_slot) + 1
 		var banner_panel = PanelContainer.new()
 		var b_sb = StyleBoxFlat.new()
@@ -1205,9 +1257,41 @@ func _render_spheres_library(tab, sub_tabs):
 		bh.add_child(b_cancel)
 		main_v.add_child(banner_panel)
 		main_v.add_child(HSeparator.new())
+	elif selecting_ult:
+		var banner_panel = PanelContainer.new()
+		var b_sb = StyleBoxFlat.new()
+		b_sb.bg_color = Color(0.16, 0.12, 0.03, 0.9)
+		b_sb.border_width_left = 4
+		b_sb.border_color = Color(1.0, 0.85, 0.3)
+		b_sb.set_corner_radius_all(6)
+		banner_panel.add_theme_stylebox_override("panel", b_sb)
+		
+		var bh = HBoxContainer.new()
+		bh.alignment = BoxContainer.ALIGNMENT_CENTER
+		bh.add_theme_constant_override("separation", 20)
+		banner_panel.add_child(bh)
+		
+		var b_lbl = Label.new()
+		b_lbl.text = ">> EQUIPANDO EN: DEFINITIVA (SLOT 3) (Mostrando solo habilidades Definitivas)"
+		b_lbl.modulate = Color(1.0, 0.85, 0.3)
+		b_lbl.add_theme_font_size_override("font_size", 11)
+		bh.add_child(b_lbl)
+		
+		var b_cancel = Button.new()
+		b_cancel.text = "MOSTRAR TODAS"
+		b_cancel.add_theme_font_size_override("font_size", 9)
+		b_cancel.pressed.connect(func():
+			inv_main.set_meta("selecting_ultimate", false)
+			update_ui()
+		)
+		bh.add_child(b_cancel)
+		main_v.add_child(banner_panel)
+		main_v.add_child(HSeparator.new())
 	
 	var filter_h = HBoxContainer.new(); filter_h.alignment = BoxContainer.ALIGNMENT_CENTER; filter_h.add_theme_constant_override("separation", 15); main_v.add_child(filter_h)
-	var filters = ["ANY", "ATAQUE", "DEFENSA", "CURACIÓN", "UTILIDAD", "DEFINITIVAS"]
+	var filters = ["ANY", "ATAQUE", "DEFENSA", "CURACIÓN", "UTILIDAD"]
+	if not (inv_main.selected_sphere_type_filter in filters):
+		inv_main.selected_sphere_type_filter = "ANY"
 	for f in filters:
 		var fb = Button.new(); fb.text = " " + f + " "; fb.flat = (inv_main.selected_sphere_type_filter != f)
 		fb.add_theme_font_size_override("font_size", 10)
@@ -1215,7 +1299,6 @@ func _render_spheres_library(tab, sub_tabs):
 		elif f == "DEFENSA": fb.modulate = Color.AQUA
 		elif f == "CURACIÓN": fb.modulate = Color.GREEN
 		elif f == "UTILIDAD": fb.modulate = Color.YELLOW
-		elif f == "DEFINITIVAS": fb.modulate = Color(1.0, 0.85, 0.3)
 		fb.pressed.connect(func(): inv_main.selected_sphere_type_filter = f; update_ui())
 		filter_h.add_child(fb)
 	
@@ -1255,30 +1338,71 @@ func _render_spheres_library(tab, sub_tabs):
 			var eq = s.get("equipped")
 			if eq: currently_equipped.append(eq.get("skill_name") if typeof(eq) == TYPE_DICTIONARY else eq.skill_name)
 
-	for s_info in all_skills:
-		if inv_main.selected_sphere_type_filter == "DEFINITIVAS":
-			continue
-		if not _skill_type_matches_filter(s_info["type"], inv_main.selected_sphere_type_filter): continue
-		var s_inst = s_info["instance"]
-		_create_skill_card(s_inst, s_info["color"], s_info["icon"], s_info.get("tex_icon"), grid, is_equipped_check_if_already_exists(s_inst.skill_name, currently_equipped), is_comb, sub_tabs)
+	var branch_rank = func(t_str: String) -> int:
+		var u = t_str.to_upper().strip_edges().replace("Ó", "O")
+		if u == "ATAQUE": return 0
+		if u == "DEFENSA": return 1
+		if u == "CURACION": return 2
+		return 3
 
-	# Definitivas (Slot 3) cargadas dinámicamente desde skillsData (isUltimate == true)
-	if inv_main.selected_sphere_type_filter in ["ANY", "DEFINITIVAS"]:
+	var library_entries: Array = []
+	if not selecting_ult:
+		for s_info in all_skills:
+			if not _skill_type_matches_filter(s_info["type"], inv_main.selected_sphere_type_filter):
+				continue
+			var s_inst = s_info["instance"]
+			var disp = str(s_inst.skill_name)
+			if server_skills.has(s_inst.skill_name):
+				disp = str(server_skills[s_inst.skill_name].get("name", disp))
+			library_entries.append({
+				"is_ult": 0,
+				"branch": branch_rank.call(s_info["type"]),
+				"sort_name": disp.to_upper(),
+				"s_info": s_info
+			})
+
+	if not selecting_slot:
 		for u_key in server_skills.keys():
 			var u_cfg = server_skills[u_key]
 			if typeof(u_cfg) != TYPE_DICTIONARY or not bool(u_cfg.get("isUltimate", false)):
 				continue
-			_create_ultimate_card(u_key, u_cfg, grid, player_node, is_comb, sub_tabs)
+			var u_type = str(u_cfg.get("type", "ATAQUE")).to_upper()
+			if not _skill_type_matches_filter(u_type, inv_main.selected_sphere_type_filter):
+				continue
+			library_entries.append({
+				"is_ult": 1,
+				"branch": branch_rank.call(u_type),
+				"sort_name": str(u_cfg.get("name", u_key)).to_upper(),
+				"u_key": u_key,
+				"u_cfg": u_cfg
+			})
+
+	library_entries.sort_custom(func(a, b):
+		if a["branch"] != b["branch"]:
+			return a["branch"] < b["branch"]
+		if a["is_ult"] != b["is_ult"]:
+			return a["is_ult"] < b["is_ult"]
+		return a["sort_name"] < b["sort_name"]
+	)
+
+	for entry in library_entries:
+		if entry["is_ult"] == 0:
+			var s_info = entry["s_info"]
+			var s_inst = s_info["instance"]
+			_create_skill_card(s_inst, s_info["color"], s_info["icon"], s_info.get("tex_icon"), grid, is_equipped_check_if_already_exists(s_inst.skill_name, currently_equipped), is_comb, sub_tabs)
+		else:
+			_create_ultimate_card(entry["u_key"], entry["u_cfg"], grid, player_node, is_comb, sub_tabs)
 
 func _create_ultimate_card(u_key: String, cfg: Dictionary, parent, player_node, is_comb: bool, sub_tabs):
-	var gold = Color(1.0, 0.85, 0.3)
+	var branch_type: String = str(cfg.get("type", "Ataque"))
+	var branch_color: Color = _get_color_from_skill_type(branch_type)
 	var card = PanelContainer.new()
 	card.custom_minimum_size = Vector2(380, 140)
 	parent.add_child(card)
 	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.04, 0.02, 0.78)
+	sb.bg_color = Color(0, 0, 0.05, 0.7)
 	sb.border_width_left = 4
-	sb.border_color = gold
+	sb.border_color = branch_color
 	sb.corner_radius_top_right = 8
 	sb.corner_radius_bottom_right = 8
 	card.add_theme_stylebox_override("panel", sb)
@@ -1292,18 +1416,21 @@ func _create_ultimate_card(u_key: String, cfg: Dictionary, parent, player_node, 
 	hb.add_child(icon_box)
 
 	var icon_path = str(cfg.get("icon", ""))
+	var emoji_txt = str(cfg.get("emojiIcon", "👑"))
+	if emoji_txt == "": emoji_txt = "👑"
 	if icon_path != "" and ResourceLoader.exists(icon_path):
 		var tex_rect = TextureRect.new()
 		tex_rect.texture = load(icon_path)
 		tex_rect.custom_minimum_size = Vector2(100, 100)
 		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tex_rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+		tex_rect.modulate = branch_color
 		icon_box.add_child(tex_rect)
 	else:
 		var ico = Label.new()
-		ico.text = "👑"
-		ico.add_theme_font_size_override("font_size", 64)
-		ico.modulate = gold
+		ico.text = emoji_txt
+		ico.add_theme_font_size_override("font_size", 72)
+		ico.modulate = branch_color
 		icon_box.add_child(ico)
 
 	var v_info = VBoxContainer.new()
@@ -1311,74 +1438,86 @@ func _create_ultimate_card(u_key: String, cfg: Dictionary, parent, player_node, 
 	v_info.alignment = BoxContainer.ALIGNMENT_CENTER
 	hb.add_child(v_info)
 
+	var badge_l = Label.new()
+	badge_l.text = "★ DEFINITIVA (SLOT 3)"
+	badge_l.add_theme_font_size_override("font_size", 9)
+	badge_l.modulate = Color(1.0, 0.85, 0.3)
+	v_info.add_child(badge_l)
+
 	var name_l = Label.new()
-	name_l.text = "[DEFINITIVA] " + str(cfg.get("name", u_key))
-	name_l.add_theme_font_size_override("font_size", 13)
-	name_l.modulate = gold
+	name_l.text = str(cfg.get("name", u_key))
+	name_l.add_theme_font_size_override("font_size", 14)
+	name_l.modulate = branch_color
 	v_info.add_child(name_l)
 
 	var desc_l = Label.new()
 	desc_l.text = str(cfg.get("desc", ""))
 	desc_l.add_theme_font_size_override("font_size", 10)
-	desc_l.modulate.a = 0.72
+	desc_l.modulate.a = 0.6
 	desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v_info.add_child(desc_l)
 
 	var current_ult: String = str(player_node.get("equipped_ultimate")) if is_instance_valid(player_node) and player_node.get("equipped_ultimate") != null else ""
 	var is_equipped: bool = (current_ult == u_key)
 
+	var b_equip = Button.new()
+	b_equip.text = "YA EQUIPADA" if is_equipped else "EQUIPAR"
+	b_equip.disabled = is_equipped or is_comb
+	b_equip.custom_minimum_size = Vector2(80, 0)
+	b_equip.size_flags_vertical = 4
+	hb.add_child(b_equip)
+
 	var act_ok: bool = true
 	var act_msg: String = ""
 	var reqs = cfg.get("requirements", [])
-	if typeof(reqs) == TYPE_ARRAY and not reqs.is_empty() and NetworkManager and NetworkManager.has_method("check_requirements_local") and is_instance_valid(player_node):
-		var r1 = NetworkManager.check_requirements_local(player_node, reqs)
+	if typeof(reqs) == TYPE_ARRAY and not reqs.is_empty() and NetworkManager and NetworkManager.has_method("check_requirements_local"):
+		var r1 = NetworkManager.check_requirements_local(reqs)
 		act_ok = bool(r1.get("ok", true))
 		act_msg = str(r1.get("msg", ""))
 
-	var pas_ok: bool = true
-	var pas_msg: String = ""
+	if not act_ok and not is_equipped:
+		b_equip.disabled = true
+		b_equip.modulate = Color(1, 0.4, 0.4)
+		var req_lbl = Label.new()
+		req_lbl.text = "[BLOQUEADO] " + act_msg
+		req_lbl.add_theme_font_size_override("font_size", 8)
+		req_lbl.modulate = Color(1, 0.35, 0.35)
+		req_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v_info.add_child(req_lbl)
+		card.modulate.a = 0.55
+
 	var p_cfg = cfg.get("passive", {})
 	var p_reqs = p_cfg.get("requirements", []) if typeof(p_cfg) == TYPE_DICTIONARY else []
-	if typeof(p_reqs) == TYPE_ARRAY and not p_reqs.is_empty() and NetworkManager and NetworkManager.has_method("check_requirements_local") and is_instance_valid(player_node):
-		var r2 = NetworkManager.check_requirements_local(player_node, p_reqs)
-		pas_ok = bool(r2.get("ok", false))
-		pas_msg = str(r2.get("msg", ""))
+	if typeof(p_reqs) == TYPE_ARRAY and not p_reqs.is_empty() and NetworkManager and NetworkManager.has_method("check_requirements_local"):
+		var r2 = NetworkManager.check_requirements_local(p_reqs)
+		var pas_ok = bool(r2.get("ok", false))
+		var pas_msg = str(r2.get("msg", ""))
+		var pas_lbl = Label.new()
+		pas_lbl.add_theme_font_size_override("font_size", 8)
+		pas_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if pas_ok:
+			pas_lbl.text = "★ Pasiva de especialización activa"
+			pas_lbl.modulate = Color(0.35, 1.0, 0.5)
+		else:
+			pas_lbl.text = "[PASIVA BLOQUEADA] " + pas_msg
+			pas_lbl.modulate = Color(1, 0.35, 0.35)
+		v_info.add_child(pas_lbl)
 
-	var status_l = Label.new()
-	status_l.add_theme_font_size_override("font_size", 9)
-	status_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if not act_ok:
-		status_l.text = "[BLOQUEADA] " + act_msg
-		status_l.modulate = Color(1.0, 0.35, 0.35)
-		card.modulate.a = 0.55
-	elif pas_ok:
-		status_l.text = "★ Activa + Pasiva de especialización ACTIVA"
-		status_l.modulate = Color(0.35, 1.0, 0.5)
-	else:
-		status_l.text = "⚠ Solo Activa (Pasiva requiere: " + pas_msg + ")"
-		status_l.modulate = Color(1.0, 0.78, 0.3)
-	v_info.add_child(status_l)
-
-	var b_equip = Button.new()
-	b_equip.custom_minimum_size = Vector2(92, 0)
-	b_equip.size_flags_vertical = 4
 	if is_equipped:
-		b_equip.text = "QUITAR"
-		b_equip.modulate = Color(1.0, 0.55, 0.55)
-		b_equip.disabled = is_comb
-		b_equip.pressed.connect(func():
-			if is_instance_valid(player_node):
-				player_node.equip_ultimate("")
-		)
-	else:
-		b_equip.text = "EQUIPAR"
-		b_equip.disabled = is_comb or (not act_ok)
-		b_equip.pressed.connect(func():
-			if is_instance_valid(player_node):
-				player_node.equip_ultimate(u_key)
-				_switch_subtab(sub_tabs, SUB_TAB_ORBITAL)
-		)
-	hb.add_child(b_equip)
+		card.modulate.a = 0.5
+	elif is_comb and act_ok:
+		card.modulate.a = 0.6
+
+	b_equip.pressed.connect(func():
+		if not is_instance_valid(player_node): return
+		if not act_ok:
+			if NetworkManager:
+				NetworkManager.game_notification.emit({"msg": "DEFINITIVA BLOQUEADA: " + act_msg, "type": "error"})
+			return
+		player_node.equip_ultimate(u_key)
+		inv_main.set_meta("selecting_ultimate", false)
+		_switch_subtab(sub_tabs, SUB_TAB_ORBITAL)
+	)
 
 func is_equipped_check_if_already_exists(s_name: String, currently_equipped: Array) -> bool:
 	for eq in currently_equipped:

@@ -97,12 +97,24 @@ class HealSkill extends BaseSkill {
         }
 
         if (target.socketId) {
-            io.to(`zone_${target.zone}`).emit('playerStatSync', {
+            const isSelfHeal = String(target.socketId) === String(p.socketId || socket.id);
+            const isShieldSkill = (this.name === "ESCUDO CELULAR" || this.name === "FORTALEZA-X");
+            const payload = {
                 id: target.socketId,
                 hp: Math.ceil(target.hp),
                 shield: Math.ceil(target.shield),
                 isDead: target.hp <= 0
-            });
+            };
+            if (isShieldSkill) {
+                payload.suppressHealPopup = true;
+                payload.suppressShieldPopup = true;
+            } else if (isSelfHeal) {
+                payload.suppressHealPopup = true;
+            } else {
+                payload.healPopup = actual_val > 0 ? Math.max(1, Math.round(actual_val)) : 0;
+                payload.showZeroHealPopup = true;
+            }
+            io.to(`zone_${target.zone}`).emit('playerStatSync', payload);
         }
 
         this.broadcastUsage(p, data, { io, socket }, actual_val);

@@ -277,9 +277,22 @@ func _get_ammo_breakdown(w_id: String, t_idx: int) -> Dictionary:
 
 	# 5. Canalizado
 	if cfg.has("castTimeMs") and int(cfg.castTimeMs) > 0:
+		var base_cast_ms = float(cfg.castTimeMs)
+		var cast_red = 0.0
+		var cast_bonus = dyn_bonuses.get("ammo:" + w_id + ":castTimeMs", null)
+		if cast_bonus:
+			cast_red += abs(float(cast_bonus.get("val", 0.0)))
+		if is_instance_valid(ts) and ts.has_method("get_bonuses"):
+			cast_red += abs(float(ts.get_bonuses().get("cast_time_reduction", 0.0)))
+		var cast_txt = ""
+		if cast_red > 0.001:
+			var total_cast_ms = roundf(base_cast_ms * maxf(0.1, 1.0 - cast_red))
+			cast_txt = "⏳ Canalizado: %s (-%s%%) = %s" % [_fmt_time_ms(base_cast_ms), _fmt_num(cast_red * 100.0), _fmt_time_ms(total_cast_ms)]
+		else:
+			cast_txt = "⏳ Canalizado: " + _fmt_time_ms(base_cast_ms)
 		res.lines.append({
 			"tag": "castTime",
-			"text": "⏳ Canalizado: " + _fmt_time_ms(cfg.castTimeMs),
+			"text": cast_txt,
 			"color": Color(0.85, 0.85, 1.0)
 		})
 

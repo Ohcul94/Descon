@@ -60,6 +60,40 @@ static var _is_fog_mesh: SphereMesh = null
 static var _is_fog_mat: StandardMaterial3D = null
 static var _is_fog_ppm_template: ParticleProcessMaterial = null
 
+# --- Flyweight Static Cache para Shockwave 3D de Definitivas (Zero Shader Hitch) ---
+static var _ult_disc_mesh: CylinderMesh = null
+static var _ult_ring_mesh: TorusMesh = null
+static var _ult_disc_mat_template: StandardMaterial3D = null
+static var _ult_ring_mat_template: StandardMaterial3D = null
+
+static func _ensure_ult_shockwave_static_cache() -> void:
+	if _ult_disc_mesh != null:
+		return
+	_ult_disc_mesh = CylinderMesh.new()
+	_ult_disc_mesh.top_radius = 1.0
+	_ult_disc_mesh.bottom_radius = 1.0
+	_ult_disc_mesh.height = 0.015
+
+	_ult_ring_mesh = TorusMesh.new()
+	_ult_ring_mesh.outer_radius = 1.0
+	_ult_ring_mesh.inner_radius = 0.95
+
+	_ult_disc_mat_template = StandardMaterial3D.new()
+	_ult_disc_mat_template.albedo_color = Color(1.0, 0.35, 0.15, 0.28)
+	_ult_disc_mat_template.emission_enabled = true
+	_ult_disc_mat_template.emission = Color(1.0, 0.35, 0.15)
+	_ult_disc_mat_template.emission_energy_multiplier = 1.6
+	_ult_disc_mat_template.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ult_disc_mat_template.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	_ult_ring_mat_template = StandardMaterial3D.new()
+	_ult_ring_mat_template.albedo_color = Color(1.0, 0.35, 0.15, 0.85)
+	_ult_ring_mat_template.emission_enabled = true
+	_ult_ring_mat_template.emission = Color(1.0, 0.35, 0.15)
+	_ult_ring_mat_template.emission_energy_multiplier = 3.0
+	_ult_ring_mat_template.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ult_ring_mat_template.cull_mode = BaseMaterial3D.CULL_DISABLED
+
 static func _ensure_ice_storm_static_cache() -> void:
 	if _is_ground_mat != null:
 		return
@@ -3296,7 +3330,9 @@ func _on_enemy_updated(data):
 			var fallback_cfg = GameConstants.ENEMY_MODELS.get(raw_t, {})
 			if fallback_cfg.has("name"):
 				data["name"] = fallback_cfg["name"]
-		eref.update_stats(data)
+		var sync_d = data.duplicate()
+		sync_d["_from_movement"] = true
+		eref.update_stats(sync_d)
 		if is_new and eref.has_method("_update_3d_root_sync"):
 			eref._update_3d_root_sync()
 		if is_in_strange_dimension:
@@ -4680,12 +4716,22 @@ func _spawn_ultimate_shockwave_3d(emisor_node, range_px: float, ult_effect: Stri
 	var target_r3d = maxf(range_px, 140.0) * s_factor
 
 	var col = Color(1.0, 0.35, 0.15)
-	if ult_effect == "fortress_pulse":
+	if ult_effect == "execution_strike":
+		col = Color(1.0, 0.12, 0.25)
+	elif ult_effect == "fortress_pulse":
 		col = Color(0.25, 0.75, 1.0)
+	elif ult_effect == "disruptor_pulse":
+		col = Color(0.2, 0.45, 1.0)
 	elif ult_effect == "phantom_surge":
 		col = Color(0.78, 0.45, 1.0)
+	elif ult_effect == "temporal_overclock":
+		col = Color(0.2, 0.95, 0.95)
 	elif ult_effect == "vital_bloom":
 		col = Color(0.3, 1.0, 0.5)
+	elif ult_effect == "purify_sanctuary":
+		col = Color(0.65, 1.0, 0.75)
+
+	_ensure_ult_shockwave_static_cache()
 
 	var wave_root = Node3D.new()
 	wave_root.name = "UltShockwave3D"
@@ -4694,33 +4740,20 @@ func _spawn_ultimate_shockwave_3d(emisor_node, range_px: float, ult_effect: Stri
 	wave_root.position.y = _attack_vfx_base_y() - emisor_node.world_root_3d.position.y + 0.05
 
 	var disc = MeshInstance3D.new()
-	var cyl = CylinderMesh.new()
-	cyl.top_radius = target_r3d
-	cyl.bottom_radius = target_r3d
-	cyl.height = 0.015
-	disc.mesh = cyl
-	var d_mat = StandardMaterial3D.new()
+	disc.mesh = _ult_disc_mesh
+	disc.scale = Vector3(target_r3d, 1.0, target_r3d)
+	var d_mat = _ult_disc_mat_template.duplicate() as StandardMaterial3D
 	d_mat.albedo_color = Color(col.r, col.g, col.b, 0.28)
-	d_mat.emission_enabled = true
 	d_mat.emission = col
-	d_mat.emission_energy_multiplier = 1.6
-	d_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	d_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	disc.material_override = d_mat
 	wave_root.add_child(disc)
 
 	var ring = MeshInstance3D.new()
-	var torus = TorusMesh.new()
-	torus.outer_radius = target_r3d
-	torus.inner_radius = maxf(0.05, target_r3d - 0.14)
-	ring.mesh = torus
-	var r_mat = StandardMaterial3D.new()
+	ring.mesh = _ult_ring_mesh
+	ring.scale = Vector3(target_r3d, 1.0, target_r3d)
+	var r_mat = _ult_ring_mat_template.duplicate() as StandardMaterial3D
 	r_mat.albedo_color = Color(col.r, col.g, col.b, 0.85)
-	r_mat.emission_enabled = true
 	r_mat.emission = col
-	r_mat.emission_energy_multiplier = 3.0
-	r_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	r_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	ring.material_override = r_mat
 	wave_root.add_child(ring)
 

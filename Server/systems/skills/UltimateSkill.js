@@ -41,23 +41,69 @@ class UltimateSkill extends BaseSkill {
         return true;
     }
 
-    _applyAreaDamage(p, radius, damage, slowAmount, slowDurationMs, io, state) {
+    _damageEnemy(p, enemy, damage, io, state) {
+        let rem = Math.max(0, Number(damage) || 0);
+        if ((enemy.shield || 0) >= rem) {
+            enemy.shield -= rem;
+        } else {
+            rem -= (enemy.shield || 0);
+            enemy.shield = 0;
+            enemy.hp = Math.max(0, enemy.hp - rem);
+        }
+        enemy.lastHit = Date.now();
+        enemy.lastHitter = p.socketId;
+        if (!enemy.playerDamage) enemy.playerDamage = {};
+        enemy.playerDamage[p.socketId] = (enemy.playerDamage[p.socketId] || 0) + damage;
+        if (enemy.threatTable && damage > 0) {
+            enemy.threatTable.addDamageThreat(p.socketId, damage, p);
+        }
+        io.to(`zone_${p.zone}`).emit('enemyDamaged', {
+            id: enemy.id, hp: Math.max(0, enemy.hp), shield: Math.max(0, enemy.shield),
+            maxHp: enemy.maxHp, damage: Math.round(damage)
+        });
+        combatTracker.trackDamageDealt(p.socketId, enemy.id, damage, 'ultimate', state);
+        if (enemy.hp <= 0 && !enemy.isDeadProcessed) {
+            handleEnemyDeath(enemy.id, io, state, p.socketId);
+        }
+    }
+
+    _damagePlayer(p, victim, damage, io, state) {
+        let rem = damage;
+        if (victim.shield >= rem) {
+            victim.shield -= rem;
+        } else {
+            rem -= victim.shield;
+            victim.shield = 0;
+            victim.hp = Math.max(0, victim.hp - rem);
+        }
+        recordPlayerCombat(victim, state);
+        recordPlayerCombat(p, state);
+        if (victim.hp <= 0 && !victim.isDead) {
+            victim.isDead = true;
+            const { checkAndProcessDeathDrop } = require('../deathDropHelper');
+            checkAndProcessDeathDrop(victim, io, state);
+        }
+        this._syncPlayer(victim, io, { damagePopup: Math.round(damage) });
+        combatTracker.trackDamageDealt(p.socketId, victim.socketId, damage, 'ultimate', state);
+    }
+
+    _applyAreaEffects(p, radius, damage, { slowAmount = 0, silenceMs = 0, durationMs = 3000 }, io, state) {
         const now = Date.now();
         Object.values(state.enemies || {}).forEach(enemy => {
             if (!enemy || enemy.zone !== p.zone || enemy.isDeadProcessed || enemy.hp <= 0) return;
             const dist = Math.hypot(enemy.x - p.x, enemy.y - p.y);
             if (dist <= radius) {
-                enemy.hp = Math.max(0, enemy.hp - damage);
-                enemy.lastHitter = p.socketId;
                 if (slowAmount > 0) {
-                    applyDebuff(enemy, 'slow', slowDurationMs, { amount: slowAmount * 100 });
+                    enemy.isSlowed = true;
+                    enemy.slowEndTime = Math.max(enemy.slowEndTime || 0, now + durationMs);
+                    enemy.slowAmount = slowAmount * 100;
                 }
-                io.to(`zone_${p.zone}`).emit('enemyHpSync', {
-                    id: enemy.id, hp: Math.ceil(enemy.hp), maxHp: enemy.maxHp, damagePopup: Math.round(damage)
-                });
-                combatTracker.trackDamageDealt(p.socketId, enemy.id, damage, 'ultimate', state);
-                if (enemy.hp <= 0) {
-                    handleEnemyDeath(enemy.id, io, state, p.socketId);
+                if (silenceMs > 0) {
+                    enemy.isSilenced = true;
+                    enemy.silencedUntil = Math.max(enemy.silencedUntil || 0, now + silenceMs);
+                }
+                if (damage > 0) {
+                    this._damageEnemy(p, enemy, damage, io, state);
                 }
             }
         });
@@ -67,28 +113,33 @@ class UltimateSkill extends BaseSkill {
             if (!this._canDamagePlayer(p, victim, state)) return;
             const dist = Math.hypot(victim.x - p.x, victim.y - p.y);
             if (dist <= radius) {
-                let rem = damage;
-                if (victim.shield >= rem) {
-                    victim.shield -= rem;
-                } else {
-                    rem -= victim.shield;
-                    victim.shield = 0;
-                    victim.hp = Math.max(0, victim.hp - rem);
-                }
                 if (slowAmount > 0) {
-                    applyDebuff(victim, 'slow', slowDurationMs, { amount: slowAmount * 100 });
+                    applyDebuff(victim, { type: 'slow', duration: durationMs, amount: slowAmount * 100, isPercentage: true }, io, p.user || 'Definitiva');
                 }
-                recordPlayerCombat(victim, state);
-                recordPlayerCombat(p, state);
-                if (victim.hp <= 0 && !victim.isDead) {
-                    victim.isDead = true;
-                    const { checkAndProcessDeathDrop } = require('../deathDropHelper');
-                    checkAndProcessDeathDrop(victim, io, state);
+                if (silenceMs > 0) {
+                    applyDebuff(victim, { type: 'silence', duration: silenceMs }, io, p.user || 'Definitiva');
                 }
-                this._syncPlayer(victim, io, { damagePopup: Math.round(damage), slowUntil: now + slowDurationMs });
-                combatTracker.trackDamageDealt(p.socketId, victim.socketId, damage, 'ultimate', state);
+                if (damage > 0) {
+                    this._damagePlayer(p, victim, damage, io, state);
+                }
             }
         });
+    }
+
+    _cleansePlayerDebuffs(ally, io) {
+        ally.isBleeding = false; ally.bleedEndTime = 0;
+        ally.isPoisoned = false; ally.poisonEndTime = 0;
+        ally.isSlowed = false; ally.slowEndTime = 0;
+        ally.isSilenced = false; ally.silencedUntil = 0;
+        ally.isRooted = false; ally.rootEndTime = 0;
+        ally.isStunned = false; ally.stunEndTime = 0;
+        if (io && ally.socketId) {
+            io.to(ally.socketId).emit('slowState', { active: false });
+            io.to(ally.socketId).emit('stunState', { active: false });
+            io.to(ally.socketId).emit('rootState', { active: false });
+            io.to(ally.socketId).emit('silenceState', { active: false });
+            io.to(ally.socketId).emit('statusEffectsSync', { bleed: 0, poison: 0 });
+        }
     }
 
     execute(p, data, { io, state, socket }) {
@@ -102,33 +153,95 @@ class UltimateSkill extends BaseSkill {
         const duration = Number(cfg.duration) || 5000;
         const slowAmount = Number(cfg.slow_amount) || 0.4;
         const now = Date.now();
+        let visualPos = { x: p.x, y: p.y };
 
         if (ultEffect === 'overload_burst') {
-            // Explosión ofensiva alrededor + buff temporal de daño
-            p.ultDamageBuffPct = 25;
+            const dmgBuffPct = Number(cfg.dmgBuffPct !== undefined ? cfg.dmgBuffPct : 25);
+            p.ultDamageBuffPct = dmgBuffPct;
             p.ultDamageBuffUntil = now + duration;
-            this._applyAreaDamage(p, range, amount, 0, 0, io, state);
+            socket.emit('statusEffectsSync', { ult_dmg: duration, ultDmgPct: dmgBuffPct });
+            this._applyAreaEffects(p, range, amount, {}, io, state);
+        } else if (ultEffect === 'execution_strike') {
+            // Busca objetivo válido más cercano en rango (prioriza targetId si viene válido)
+            let bestTarget = null;
+            let bestIsPvP = false;
+            let bestDist = Infinity;
+
+            const tryCandidate = (cand, isPvP) => {
+                if (!cand || cand.zone !== p.zone) return;
+                if (isPvP ? !this._canDamagePlayer(p, cand, state) : (cand.isDeadProcessed || cand.hp <= 0)) return;
+                const d = Math.hypot(cand.x - p.x, cand.y - p.y);
+                if (d <= range && d < bestDist) {
+                    bestDist = d;
+                    bestTarget = cand;
+                    bestIsPvP = isPvP;
+                }
+            };
+
+            Object.values(state.players || {}).forEach(v => tryCandidate(v, true));
+            Object.values(state.enemies || {}).forEach(e => tryCandidate(e, false));
+
+            if (bestTarget) {
+                const maxHp = Math.max(1, Number(bestTarget.maxHp) || 1000);
+                const missingPct = Math.max(0, Math.min(1, 1 - (bestTarget.hp / maxHp)));
+                const bonusCapPct = Number(cfg.executeBonusPct !== undefined ? cfg.executeBonusPct : 75) / 100;
+                const finalDmg = Math.round(amount * (1 + missingPct * bonusCapPct));
+                visualPos = { x: bestTarget.x, y: bestTarget.y };
+                if (bestIsPvP) {
+                    this._damagePlayer(p, bestTarget, finalDmg, io, state);
+                } else {
+                    this._damageEnemy(p, bestTarget, finalDmg, io, state);
+                }
+            } else {
+                socket.emit('gameNotification', { msg: 'SIN OBJETIVO EN RANGO PARA EJECUCIÓN.', type: 'warning' });
+            }
         } else if (ultEffect === 'fortress_pulse') {
-            // Escudo instantáneo + onda que ralentiza alrededor
             p.shield = Math.min(p.maxShield, p.shield + amount);
-            this._syncPlayer(p, io, { healPopup: Math.round(amount) });
-            this._applyAreaDamage(p, range, Math.round(amount * 0.25), slowAmount, duration, io, state);
+            this._syncPlayer(p, io);
+            this._applyAreaEffects(p, range, 0, { slowAmount, durationMs: duration }, io, state);
+        } else if (ultEffect === 'disruptor_pulse') {
+            const silenceMs = Number(cfg.silenceMs !== undefined ? cfg.silenceMs : 1500);
+            const dmgRedPct = Number(cfg.dmgReductionPct !== undefined ? cfg.dmgReductionPct : 30);
+            p.ultDmgReductionPct = dmgRedPct;
+            p.ultDmgReductionUntil = now + duration;
+            socket.emit('statusEffectsSync', { ult_dr: duration });
+            this._applyAreaEffects(p, range, 0, { slowAmount, silenceMs, durationMs: duration }, io, state);
         } else if (ultEffect === 'phantom_surge') {
-            // Impulso de velocidad temporal + limpia slows propios
+            p.electronSpeedBuffActive = true;
             p.electronSpeedBuffPct = Math.max(p.electronSpeedBuffPct || 0, amount);
             p.electronSpeedBuffStacks = 1;
             p.electronSpeedBuffEndTime = now + duration;
+            p.ultSpeedBuffUntil = now + duration;
             p.slowUntil = 0;
+            p.isSlowed = false;
+            p.slowEndTime = 0;
             calculateFinalStats(p, state.SERVER_CONFIG);
             this._syncPlayer(p, io, { speed: p.speed });
+            socket.emit('statusEffectsSync', { ult_speed: duration, slow: 0 });
+        } else if (ultEffect === 'temporal_overclock') {
+            const resetPct = Math.max(10, Math.min(100, Number(cfg.cdResetPct !== undefined ? cfg.cdResetPct : 75)));
+            if (Array.isArray(p.sphereCooldowns)) {
+                for (let i = 0; i < p.sphereCooldowns.length; i++) {
+                    if (p.sphereCooldowns[i] > 0) {
+                        const sName = (p.spheres && p.spheres[i] && p.spheres[i].equipped) ? (p.spheres[i].equipped.skill_name || '') : '';
+                        const skillCfg = state.SERVER_CONFIG?.skillsData?.[sName];
+                        const fullCd = Number(skillCfg?.cd || 8000);
+                        const elapsed = now - p.sphereCooldowns[i];
+                        const remaining = Math.max(0, fullCd - elapsed);
+                        const reducedRem = remaining * (1 - resetPct / 100);
+                        p.sphereCooldowns[i] = now - (fullCd - reducedRem);
+                    }
+                }
+            }
+            p.ultCastSpeedBuffUntil = now + duration;
+            socket.emit('statusEffectsSync', { ult_cast: duration });
+            socket.emit('ultimateCdRefund', { cdResetPct: resetPct, durationMs: duration });
         } else if (ultEffect === 'vital_bloom') {
-            // Pulso de curación en área para sí mismo y aliados en rango
             const healBase = applyHealTalentBonus(p, amount);
             Object.values(state.players || {}).forEach(ally => {
                 if (!ally || ally.zone !== p.zone || ally.isDead) return;
                 if (!this._isAlly(p, ally, state)) return;
-                const dist = Math.hypot(ally.x - p.x, ally.y - p.y);
-                if (dist <= range) {
+                if (Math.hypot(ally.x - p.x, ally.y - p.y) <= range) {
                     const oldHp = ally.hp;
                     const oldSh = ally.shield;
                     ally.hp = Math.min(ally.maxHp, ally.hp + healBase);
@@ -138,9 +251,24 @@ class UltimateSkill extends BaseSkill {
                     combatTracker.trackHealingDone(p.socketId, ally.socketId, actual, 'ultimate', state);
                 }
             });
+        } else if (ultEffect === 'purify_sanctuary') {
+            const healBase = applyHealTalentBonus(p, amount);
+            Object.values(state.players || {}).forEach(ally => {
+                if (!ally || ally.zone !== p.zone || ally.isDead) return;
+                if (!this._isAlly(p, ally, state)) return;
+                if (Math.hypot(ally.x - p.x, ally.y - p.y) <= range) {
+                    this._cleansePlayerDebuffs(ally, io);
+                    const oldHp = ally.hp;
+                    const oldSh = ally.shield;
+                    ally.hp = Math.min(ally.maxHp, ally.hp + healBase);
+                    ally.shield = Math.min(ally.maxShield, ally.shield + Math.round(healBase * 0.35));
+                    const actual = Math.ceil((ally.hp - oldHp) + (ally.shield - oldSh));
+                    this._syncPlayer(ally, io, { healPopup: actual });
+                    combatTracker.trackHealingDone(p.socketId, ally.socketId, actual, 'ultimate', state);
+                }
+            });
         }
 
-        // Broadcast visual estándar para que todos vean la activación
         io.to(`zone_${p.zone}`).emit('remotePlayerUsedSkill', {
             id: socket.id,
             skillName: ultKey,
@@ -150,8 +278,8 @@ class UltimateSkill extends BaseSkill {
             duration: duration,
             targetId: socket.id,
             powerValue: amount,
-            posX: p.x,
-            posY: p.y
+            posX: visualPos.x,
+            posY: visualPos.y
         });
 
         try {

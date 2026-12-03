@@ -125,6 +125,23 @@ function checkRequirements(p, requirements, serverConfig) {
                 }
             }
             if (!anyReal) continue; // Requisito mal formado → se ignora (retrocompatibilidad)
+        } else if (type === 'talent') {
+            const talentId = String(req.talentId || '');
+            if (!talentId) continue;
+            const minLevel = Math.max(1, parseInt(req.minLevel) || 1);
+            const tc = serverConfig && serverConfig.talentsConfig;
+            const allTalents = (tc && Array.isArray(tc.talents)) ? tc.talents : [];
+            const targetTalent = allTalents.find(t => t && String(t.id) === talentId);
+            if (!targetTalent) continue;
+            const cat = String(targetTalent.category || '');
+            const talentsInCat = allTalents.filter(t => t && String(t.category || '') === cat);
+            const idx = talentsInCat.indexOf(targetTalent);
+            const tree = p.skillTree || {};
+            const branch = Array.isArray(tree[cat]) ? tree[cat] : [];
+            const lvl = Math.floor(Number(branch[idx]) || 0);
+            if (lvl < minLevel) {
+                return { ok: false, msg: `REQUIERE TALENTO: ${targetTalent.name || talentId} (Nv. ${minLevel})` };
+            }
         }
         // Tipos desconocidos se ignoran (retrocompatibilidad)
     }
@@ -259,7 +276,56 @@ function validatePlayerSkillRequirements(p, user, serverConfig, socket) {
             p.spheres = JSON.parse(JSON.stringify(user.gameData.spheres));
         }
     }
-    return modified;
+    const ultMod = validatePlayerUltimateRequirements(p, user, serverConfig, socket);
+    return modified || ultMod;
+}
+
+/**
+ * Valida que la Definitiva equipada en el Slot 3 siga siendo válida y cumpla sus requisitos.
+ * Si dejó de cumplirlos (cambio en Admin Dash, reseteo de talentos, retiro de esferas), la desequipa automáticamente.
+ */
+function validatePlayerUltimateRequirements(p, user, serverConfig, socket) {
+    const ultKey = String((user && user.gameData && user.gameData.equippedUltimate) || (p && p.equippedUltimate) || '').trim();
+    if (!ultKey) return false;
+
+    const skillsData = (serverConfig && serverConfig.skillsData) || {};
+    const ultCfg = skillsData[ultKey];
+    let reason = '';
+
+    if (!ultCfg || !ultCfg.isUltimate) {
+        reason = 'Ya no está habilitada como Definitiva';
+    } else if (Array.isArray(ultCfg.requirements) && ultCfg.requirements.length > 0) {
+        const targetPlayer = p || (user && user.gameData);
+        const reqCheck = checkRequirements(targetPlayer, ultCfg.requirements, serverConfig);
+        if (!reqCheck.ok) {
+            reason = reqCheck.msg || 'Requisitos no cumplidos';
+        }
+    }
+
+    if (!reason) return false;
+
+    console.log(`[ULT-AUTO-UNEQUIP] Desequipando ${ultKey} para ${(user && user.username) || (p && p.user)}: ${reason}`);
+    if (user && user.gameData) {
+        user.gameData.equippedUltimate = '';
+        if (typeof user.markModified === 'function') {
+            user.markModified('gameData.equippedUltimate');
+        }
+    }
+    if (p) {
+        p.equippedUltimate = '';
+        p.ultimatePassiveActive = false;
+    }
+    if (socket) {
+        socket.emit('ultimateUpdated', {
+            equippedUltimate: '',
+            ultimatePassiveActive: false
+        });
+        socket.emit('gameNotification', {
+            msg: `⚠️ DEFINITIVA DESEQUIPADA (${(ultCfg && ultCfg.name) || ultKey}): ${reason}`,
+            type: 'warning'
+        });
+    }
+    return true;
 }
 
 module.exports = { 
@@ -271,5 +337,6 @@ module.exports = {
     countPlayerSphereColors, 
     normalizeSphereColor, 
     sphereColorFromSkillType,
-    validatePlayerSkillRequirements
+    validatePlayerSkillRequirements,
+    validatePlayerUltimateRequirements
 };

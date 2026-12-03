@@ -492,6 +492,19 @@ func _draw():
 				draw_arc(Vector2.ZERO, current_r, 0, TAU, 64, fill_color, 2.5)
 				if charge_pct >= 0.95:
 					draw_arc(Vector2.ZERO, radius_val * 1.05, 0, TAU, 64, Color(1.0, 1.0, 1.0, 0.4 + sin(Time.get_ticks_msec() / 80.0) * 0.3), 3.0)
+		elif current_skill.get("id", "") == "ultimate" and config.get("show_range", true):
+			var u_range = _safe_float(current_skill.get("range", 0.0), 0.0)
+			if u_range > 0.0:
+				var u_col = config.get("indicator_color", Color(0, 1, 1, 0.4))
+				if use_perspective:
+					var steps = 64
+					var pts_u = PackedVector2Array()
+					for i in range(steps + 1):
+						var ang = (float(i) / steps) * TAU
+						pts_u.append(_proj.call(Vector2(cos(ang), sin(ang)) * u_range))
+					draw_polyline(pts_u, u_col, 2.0)
+				else:
+					draw_arc(Vector2.ZERO, u_range, 0, TAU, 64, u_col, 2.0)
 		return
 	
 	var range_val: float = 0.0
