@@ -424,12 +424,13 @@ func _input(event: InputEvent):
 	var ui_nodes = get_tree().get_nodes_in_group("inventory_ui")
 	for ui in ui_nodes:
 		if ui.visible:
-			if event.is_action_pressed("ui_events") or event.is_action_pressed("ui_inventory") or event.is_action_pressed("ui_logistics") or event.is_action_pressed("ui_party") or event.is_action_pressed("ui_housing") or event.is_action_pressed("ui_inspect") or event.is_action_pressed("ui_quests") or (event is InputEventKey and (event.keycode == KEY_Y or event.keycode == KEY_L)):
+			if event.is_action_pressed("ui_events") or event.is_action_pressed("ui_inventory") or event.is_action_pressed("ui_logistics") or event.is_action_pressed("ui_party") or event.is_action_pressed("ui_housing") or event.is_action_pressed("ui_inspect") or event.is_action_pressed("ui_quests") or event.is_action_pressed("ui_combos") or (event is InputEventKey and (event.keycode == KEY_Y or event.keycode == KEY_L)):
 				break
 			return
 
 	var focus_node = get_viewport().gui_get_focus_owner()
 	if focus_node is LineEdit or focus_node is TextEdit: return
+	if is_instance_valid(_settings_menu) and _settings_menu.visible: return
 
 	# ESC: deseleccionar target ANTES del menú ESC
 	if is_instance_valid(_target_entity):
@@ -474,12 +475,10 @@ func _input(event: InputEvent):
 		get_viewport().set_input_as_handled()
 		return
 
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_K:
-		var fo = get_viewport().gui_get_focus_owner()
-		if not (fo is LineEdit or fo is TextEdit):
-			toggle_player_combos()
-			get_viewport().set_input_as_handled()
-			return
+	if event.is_action_pressed("ui_combos"):
+		toggle_player_combos()
+		get_viewport().set_input_as_handled()
+		return
 
 	if event.is_action_pressed("ui_pvp_toggle"):
 		var requested_status = !_pvp_status
@@ -2867,6 +2866,7 @@ var _target_entity_pressed: bool = false
 var _target_frame: Control = null
 var _target_vbox: VBoxContainer = null
 var _target_name_lbl: Label = null
+var _target_speed_lbl: Label = null
 var _target_debuff_hbox: HBoxContainer = null
 var _target_casts_vbox: VBoxContainer = null
 var _target_hp_bar: ColorRect = null
@@ -2943,17 +2943,18 @@ func _get_effect_info(type_key: String, p_node = null) -> Dictionary:
 	if is_instance_valid(p_node) and "dynamic_buff_meta" in p_node:
 		var dyn = p_node.dynamic_buff_meta.get(type_key, null)
 		if typeof(dyn) == TYPE_DICTIONARY:
-			return {"icon": str(dyn.get("icon", "⚡")), "color": dyn.get("color", Color("#ffe066"))}
+			var b_state := 2 if bool(dyn.get("is_max", false)) else (1 if bool(dyn.get("ready", false)) else 0)
+			return {"icon": str(dyn.get("icon", "⚡")), "color": dyn.get("color", Color("#ffe066")), "border_state": b_state}
 	var clean_key = type_key.to_lower().replace("_", "")
 	for se_key in Entity.DEBUFF_MAP:
 		var info = Entity.DEBUFF_MAP[se_key]
 		if se_key.to_lower() == clean_key or info.type.to_lower() == clean_key:
-			return {"icon": info.icon, "color": info.color}
+			return {"icon": info.icon, "color": info.color, "border_state": 0}
 	for b_key in Entity.BUFF_MAP:
 		var info = Entity.BUFF_MAP[b_key]
 		if b_key.to_lower() == clean_key or b_key.to_lower().replace("_", "") == clean_key:
-			return {"icon": info.icon, "color": info.color}
-	return {"icon": "🛡️", "color": Color(0.5, 0.5, 0.5)}
+			return {"icon": info.icon, "color": info.color, "border_state": 0}
+	return {"icon": "🛡️", "color": Color(0.5, 0.5, 0.5), "border_state": 0}
 
 func _update_status_effects_ui():
 	if not _status_hbox: return
@@ -3005,7 +3006,7 @@ func _update_status_effects_ui():
 		if d.stacks > 1:
 			txt = "%dx" % d.stacks + txt
 			
-		_update_or_create_status_box(key, icon, txt, box_color, progress)
+		_update_or_create_status_box(key, icon, txt, box_color, progress, int(info.get("border_state", 0)))
 
 func _sync_preview_status_boxes():
 	var children = _status_hbox.get_children()
@@ -3020,7 +3021,7 @@ func _sync_preview_status_boxes():
 	_add_status_box("🧪", "5.0", Color(0.7, 0.1, 0.9, 0.7), 0.2, true)
 	_add_status_box("🛡️", "1.5", Color(0.5, 0.5, 0.5, 0.7), 0.8, true)
 
-func _update_or_create_status_box(key: String, emoji: String, text: String, color: Color, progress: float = 0.0):
+func _update_or_create_status_box(key: String, emoji: String, text: String, color: Color, progress: float = 0.0, border_state: int = 0):
 	var box: PanelContainer = null
 	for child in _status_hbox.get_children():
 		if child.get_meta("debuff_key", "") == key:
@@ -3080,8 +3081,22 @@ func _update_or_create_status_box(key: String, emoji: String, text: String, colo
 		cur_icon_lbl.text = emoji
 
 	var cur_sb = box.get_theme_stylebox("panel")
-	if cur_sb is StyleBoxFlat and cur_sb.bg_color != color:
-		cur_sb.bg_color = color
+	if cur_sb is StyleBoxFlat:
+		if cur_sb.bg_color != color:
+			cur_sb.bg_color = color
+		if int(box.get_meta("last_border_state", -1)) != border_state:
+			box.set_meta("last_border_state", border_state)
+			var bw := 2 if border_state > 0 else 1
+			cur_sb.border_width_left = bw
+			cur_sb.border_width_top = bw
+			cur_sb.border_width_right = bw
+			cur_sb.border_width_bottom = bw
+			if border_state == 2:
+				cur_sb.border_color = Color(1.0, 0.85, 0.2, 1.0)
+			elif border_state == 1:
+				cur_sb.border_color = Color(0.45, 0.95, 1.0, 0.95)
+			else:
+				cur_sb.border_color = Color(1.0, 1.0, 1.0, 0.25)
 
 	var cur_txt_lbl = box.get_node_or_null("TextLabel") as Label
 	if is_instance_valid(cur_txt_lbl) and cur_txt_lbl.text != text:
@@ -3169,7 +3184,7 @@ func _setup_target_frame():
 	sb.content_margin_left = 8
 	sb.content_margin_top = 6
 	sb.content_margin_right = 8
-	sb.content_margin_bottom = 10
+	sb.content_margin_bottom = 6
 	_target_frame.add_theme_stylebox_override("panel", sb)
 	
 	# Contenedor Vertical Exterior: arriba avatar + barras de vida/escudo, abajo barras de casteo dinámicas
@@ -3240,7 +3255,17 @@ func _setup_target_frame():
 	_target_name_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	_target_name_lbl.add_theme_constant_override("outline_size", 4)
 	_target_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_target_name_lbl.clip_text = true
 	header.add_child(_target_name_lbl)
+
+	_target_speed_lbl = Label.new()
+	_target_speed_lbl.text = ""
+	_target_speed_lbl.add_theme_font_size_override("font_size", 10)
+	_target_speed_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.2))
+	_target_speed_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+	_target_speed_lbl.add_theme_constant_override("outline_size", 3)
+	_target_speed_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	header.add_child(_target_speed_lbl)
 	
 	var close_btn = Button.new()
 	close_btn.text = "✕"
@@ -3310,11 +3335,13 @@ func _setup_target_frame():
 	sh_container.add_child(_target_sh_lbl)
 	_target_sh_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	
-	# Debuff icons row (debajo de HP bar)
+	# Debuff / Combo icons row (centrado en todo el ancho debajo del retrato y barras)
 	_target_debuff_hbox = HBoxContainer.new()
-	_target_debuff_hbox.add_theme_constant_override("separation", 3)
+	_target_debuff_hbox.add_theme_constant_override("separation", 4)
 	_target_debuff_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	_target_vbox.add_child(_target_debuff_hbox)
+	_target_debuff_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_target_debuff_hbox.visible = false
+	outer_vbox.add_child(_target_debuff_hbox)
 	
 	# Cast bars container (a todo el ancho en outer_vbox, se expande hacia abajo dinámicamente)
 	_target_casts_vbox = VBoxContainer.new()
@@ -3416,6 +3443,8 @@ func _update_target_frame():
 	# Caso Nodo de Recurso (muestra Stacks en vivo y oculta escudo)
 	if ent.get("is_resource_node") == true:
 		_target_name_lbl.text = ent.username if ("username" in ent and ent.username != "") else "Recurso"
+		if is_instance_valid(_target_speed_lbl):
+			_target_speed_lbl.visible = false
 		
 		# Ocultar barra de escudo para recursos
 		if is_instance_valid(_target_sh_bg) and is_instance_valid(_target_sh_bg.get_parent()):
@@ -3447,6 +3476,26 @@ func _update_target_frame():
 	if "clan_tag" in ent and ent.clan_tag != "":
 		name_text = "[%s] %s" % [ent.clan_tag, ent.username]
 	_target_name_lbl.text = name_text
+
+	if is_instance_valid(_target_speed_lbl):
+		_target_speed_lbl.visible = true
+		var spd := 0
+		if ent.has_method("get_effective_move_speed"):
+			spd = int(ent.get_effective_move_speed())
+		elif "speed" in ent:
+			spd = roundi(float(ent.speed))
+		var se = ent.status_effects if ("status_effects" in ent and typeof(ent.status_effects) == TYPE_DICTIONARY) else {}
+		var is_immobilized = (spd <= 0) or bool(se.get("stunned", false)) or bool(se.get("frozen", false)) or bool(se.get("rooted", false))
+		var is_slowed = bool(se.get("slowed", false)) or (ent.get("slow_timer") != null and float(ent.get("slow_timer")) > 0.0) or (ent.get("_freeze_slow_val") != null and float(ent.get("_freeze_slow_val")) > 0.5) or ("debuffs" in ent and ent.debuffs.has("slow"))
+		if is_immobilized:
+			_target_speed_lbl.text = "🚀 0"
+			_target_speed_lbl.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
+		elif is_slowed:
+			_target_speed_lbl.text = "🚀 %d" % spd
+			_target_speed_lbl.add_theme_color_override("font_color", Color(0.0, 0.78, 1.0))
+		else:
+			_target_speed_lbl.text = "🚀 %d" % spd
+			_target_speed_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.2))
 	
 	var hp_bar = int(ent._display_hp) if "_display_hp" in ent else int(ent.current_hp)
 	var max_hp = int(ent.max_hp) if "max_hp" in ent else 1
@@ -3712,30 +3761,21 @@ func _update_target_debuffs():
 		child.queue_free()
 	
 	var debuff_list = _target_entity.get_debuffs_snapshot() if _target_entity.has_method("get_debuffs_snapshot") else []
+	_target_debuff_hbox.visible = not debuff_list.is_empty()
 	
 	for d in debuff_list:
-		var dtype = d.get("type", "")
-		var icon = "?"
-		var color = Color(0.5, 0.5, 0.5)
-		
-		for se_key in Entity.DEBUFF_MAP:
-			if Entity.DEBUFF_MAP[se_key].type == dtype:
-				icon = Entity.DEBUFF_MAP[se_key].icon
-				color = Entity.DEBUFF_MAP[se_key].color
-				break
-		
-		if icon == "?":
-			for b_key in Entity.BUFF_MAP:
-				if b_key == dtype:
-					icon = Entity.BUFF_MAP[b_key].icon
-					color = Entity.BUFF_MAP[b_key].color
-					break
+		var dtype = str(d.get("type", ""))
+		var info = _get_effect_info(dtype, _target_entity)
+		var icon = str(info.get("icon", "🛡️"))
+		var base_col: Color = info.get("color", Color(0.5, 0.5, 0.5))
+		var box_color = Color(base_col.r, base_col.g, base_col.b, 0.72)
+		var b_state = int(info.get("border_state", 0))
 		
 		var t_left = d.get("time_left", 0.0)
 		var t_tot = d.get("total", t_left)
-		_add_target_debuff_icon(icon, t_left, t_tot, color, d.get("stacks", 1))
+		_add_target_debuff_icon(icon, t_left, t_tot, box_color, d.get("stacks", 1), b_state)
 
-func _add_target_debuff_icon(icon: String, time_left: float, total: float, color: Color, stacks: int):
+func _add_target_debuff_icon(icon: String, time_left: float, total: float, color: Color, stacks: int, border_state: int = 0):
 	var box = PanelContainer.new()
 	box.custom_minimum_size = Vector2(26, 26)
 	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3743,9 +3783,15 @@ func _add_target_debuff_icon(icon: String, time_left: float, total: float, color
 	
 	var sb = StyleBoxFlat.new()
 	sb.bg_color = color
-	sb.border_width_left = 1; sb.border_width_top = 1
-	sb.border_width_right = 1; sb.border_width_bottom = 1
-	sb.border_color = Color(1, 1, 1, 0.25)
+	var bw := 2 if border_state > 0 else 1
+	sb.border_width_left = bw; sb.border_width_top = bw
+	sb.border_width_right = bw; sb.border_width_bottom = bw
+	if border_state == 2:
+		sb.border_color = Color(1.0, 0.85, 0.2, 1.0)
+	elif border_state == 1:
+		sb.border_color = Color(0.45, 0.95, 1.0, 0.95)
+	else:
+		sb.border_color = Color(1, 1, 1, 0.25)
 	sb.set_corner_radius_all(4)
 	box.add_theme_stylebox_override("panel", sb)
 	

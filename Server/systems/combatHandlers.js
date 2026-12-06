@@ -175,7 +175,8 @@ function applyAmmoImpactMechanicsToEnemy(enemy, ammoConfig, p, io, initialDamage
                 const amount = Number(mech.amount) || Number(mech.slowAmount) || 50;
                 enemy.isSlowed = true;
                 enemy.slowEndTime = Math.max(enemy.slowEndTime || 0, now + duration);
-                enemy.slowAmount = amount;
+                enemy.slowAmount = Math.max(enemy.slowAmount || 0, amount);
+                enemy.slowMultiplier = Math.min(enemy.slowMultiplier || 1.0, Math.max(0.1, 1 - (Math.min(90, enemy.slowAmount) / 100)));
                 enemy.lastSlowTime = now;
                 break;
             }
@@ -1109,6 +1110,19 @@ socket.on('playerFire', (fireData) => {
             if (hookDmg > 0 && enemy.vulnerabilityUntil && Date.now() < Number(enemy.vulnerabilityUntil)) {
                 const hVulnMult = Math.max(1, Number(enemy.vulnerabilityMult) || 1);
                 if (hVulnMult > 1) hookDmg = Math.max(hookDmg + 1, Math.round(hookDmg * hVulnMult));
+            }
+            const hookComboRes = comboSystem.onSkillHit({
+                attacker: p,
+                target: enemy,
+                isPvP: false,
+                skillName: 'HOOKSHOT',
+                damage: hookDmg,
+                io,
+                state,
+                attackerSocket: socket
+            });
+            if (hookComboRes.bonusDamage > 0) {
+                hookDmg += hookComboRes.bonusDamage;
             }
             const pullSpeed = p._hookshotPullSpeed || 1500;
 

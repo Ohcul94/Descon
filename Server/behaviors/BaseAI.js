@@ -1017,7 +1017,22 @@ module.exports = class BaseAI {
         const isChargingAttack = (this.enemy.mechState && Object.values(this.enemy.mechState).some(m => m.isCharging || m.isSlashing)) || hasGenericCast;
         const isAscendingFlight = this.enemy._ascendingUntil && now < this.enemy._ascendingUntil;
         const isRooted = !!(this.enemy.isRooted && (!this.enemy.rootEndTime || now < this.enemy.rootEndTime));
-        if (isChargingAttack || this.enemy.isBurrowed || isAscendingFlight || this.enemy._lockActions || isRooted) {
+        const isStunned = !!(this.enemy.stunEndTime ? now < this.enemy.stunEndTime : this.enemy.isStunned);
+        const isFrozen = !!(this.enemy.freezeEndTime ? now < this.enemy.freezeEndTime : this.enemy.isFrozen);
+        const isAsleep = !!(this.enemy.sleepEndTime ? now < this.enemy.sleepEndTime : this.enemy.isAsleep);
+        if (this.enemy.isStunned && this.enemy.stunEndTime && now >= this.enemy.stunEndTime) {
+            this.enemy.isStunned = false;
+            this.enemy.stunEndTime = 0;
+        }
+        if (this.enemy.isFrozen && this.enemy.freezeEndTime && now >= this.enemy.freezeEndTime) {
+            this.enemy.isFrozen = false;
+            this.enemy.freezeEndTime = 0;
+        }
+        if (this.enemy.isAsleep && this.enemy.sleepEndTime && now >= this.enemy.sleepEndTime) {
+            this.enemy.isAsleep = false;
+            this.enemy.sleepEndTime = 0;
+        }
+        if (isChargingAttack || this.enemy.isBurrowed || isAscendingFlight || this.enemy._lockActions || isRooted || isStunned || isFrozen || isAsleep) {
             this.enemy.isMoving = false;
         } else if (activeTarget) {
             this.enemy.isMoving = true;
@@ -3761,7 +3776,8 @@ module.exports = class BaseAI {
         const speedMult = this.ambienceBoost ? (this.ambienceBoost.speedMult || 1) : 1;
         const multiplicadorMult = this.multiplicadorMult || 1;
         const baseSpeed = (this.config.speed || 0) * speedMult * multiplicadorMult;
-        const slowMult = this.enemy.slowMultiplier || 1.0;
+        const slowExpired = !!(this.enemy.slowEndTime && Date.now() >= this.enemy.slowEndTime);
+        const slowMult = slowExpired ? 1.0 : (this.enemy.slowMultiplier || 1.0);
         
         // v268.830: El bono viene en px/s del panel, convertir a px/tick (* 0.033)
         const auraBonus = (this.enemy.auraSpeedBonus || 0) * 0.033;

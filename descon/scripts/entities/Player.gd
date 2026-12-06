@@ -148,6 +148,7 @@ var joystick_direction: Vector2 = Vector2.ZERO # v266.400
 var heal_timer: float = 0.0
 var heal_stacks: int = 0
 var dynamic_buff_meta: Dictionary = {}
+var active_combo_charges: Dictionary = {}
 
 # Buff de velocidad de la munición Electron
 var electron_speed_buff_timer: float = 0.0
@@ -228,6 +229,8 @@ func _ready():
 			sm_node.spheres_updated.connect(_validate_ammo_slot_requirements)
 		if not sm_node.spheres_updated.is_connected(_validate_skill_slot_requirements):
 			sm_node.spheres_updated.connect(_validate_skill_slot_requirements)
+		if not sm_node.spheres_updated.is_connected(_recalculate_stats):
+			sm_node.spheres_updated.connect(_recalculate_stats)
 		if not sm_node.spheres_updated.is_connected(_validate_ultimate_slot_requirements):
 			sm_node.spheres_updated.connect(_validate_ultimate_slot_requirements)
 		if not sm_node.spheres_updated.is_connected(_refresh_ultimate_passive_local):
@@ -861,6 +864,15 @@ func _physics_process(p_delta):
 			electron_speed_buff_stacks = 0
 			_recalculate_stats()
 			set_debuff_timer("electron_speed", 0.0)
+	if not active_combo_charges.is_empty():
+		var expired_pools := []
+		for pid in active_combo_charges:
+			var entry: Dictionary = active_combo_charges[pid]
+			entry["time_left"] = maxf(0.0, float(entry.get("time_left", 0.0)) - p_delta)
+			if entry["time_left"] <= 0.0:
+				expired_pools.append(pid)
+		for ep in expired_pools:
+			active_combo_charges.erase(ep)
 	if _sleep_grace > 0.0:
 		_sleep_grace = max(0.0, _sleep_grace - p_delta)
 		if _sleep_grace <= 0.0 and slow_timer <= 0.0:
@@ -1657,6 +1669,16 @@ func _recalculate_stats():
 				total_hp_bonus += bonus
 	
 	vision_range = float(ship_base.get("vision", 1300.0))
+
+	# Bonificaciones de Esferas equipadas (paridad con statCalculator.js y EstadisticasTab)
+	var sphere_mods = Entity.get_equipped_sphere_bonuses(self)
+	total_hp_bonus += float(sphere_mods.get("hp_flat", 0.0))
+	total_sh_bonus += float(sphere_mods.get("shield_flat", 0.0))
+	speed_bonus += float(sphere_mods.get("speed_flat", 0.0))
+	hp_mod_pct += float(sphere_mods.get("hp_pct", 0.0))
+	shield_mod_pct += float(sphere_mods.get("shield_pct", 0.0))
+	speed_mod_pct += float(sphere_mods.get("speed_pct", 0.0))
+	var sphere_dmg_pct = float(sphere_mods.get("dmg_pct", 0.0)) / 100.0
 			
 	var base_hp_val = float(ship_base.get("hp", 3000)) + total_hp_bonus + hp_mod_flat
 	var base_sh_val = float(ship_base.get("shield", 1000)) + total_sh_bonus + shield_mod_flat
@@ -1681,21 +1703,23 @@ func _recalculate_stats():
 	var talent_system = get_tree().get_first_node_in_group("talent_system")
 	if is_instance_valid(talent_system):
 		var bonuses = talent_system.get_bonuses()
-		max_hp = base_hp_val * (1.0 + float(bonuses.get("hp_pct", 0.0))) * hp_mod_mult
-		max_shield = base_sh_val * (1.0 + float(bonuses.get("sh_pct", 0.0))) * shield_mod_mult
-		speed = base_speed_val * (1.0 + float(bonuses.get("speed_pct", 0.0))) * speed_mod_mult
-		base_laser_damage = (base_laser_damage * (1.0 + float(bonuses.get("dmg_pct", 0.0)) + ult_passive_dmg_pct) * dmg_mod_mult) + dmg_mod_flat
+		max_hp = round(base_hp_val * (1.0 + float(bonuses.get("hp_pct", 0.0))) * hp_mod_mult)
+		max_shield = round(base_sh_val * (1.0 + float(bonuses.get("sh_pct", 0.0))) * shield_mod_mult)
+		speed = round(base_speed_val * (1.0 + float(bonuses.get("speed_pct", 0.0))) * speed_mod_mult)
+		base_laser_damage = (base_laser_damage * (1.0 + float(bonuses.get("dmg_pct", 0.0)) + sphere_dmg_pct + ult_passive_dmg_pct) * dmg_mod_mult) + dmg_mod_flat
 		# Bonuses adicionales de talentos
 		hp_regen *= (1.0 + float(bonuses.get("hp_regen", 0.0)))
 		sh_regen *= (1.0 + float(bonuses.get("shield_regen", 0.0)))
 	else:
-		max_hp = base_hp_val * hp_mod_mult
-		max_shield = base_sh_val * shield_mod_mult
-		speed = base_speed_val * speed_mod_mult
-		base_laser_damage = (base_laser_damage * (1.0 + ult_passive_dmg_pct) * dmg_mod_mult) + dmg_mod_flat
+		max_hp = round(base_hp_val * hp_mod_mult)
+		max_shield = round(base_sh_val * shield_mod_mult)
+		speed = round(base_speed_val * speed_mod_mult)
+		base_laser_damage = (base_laser_damage * (1.0 + sphere_dmg_pct + ult_passive_dmg_pct) * dmg_mod_mult) + dmg_mod_flat
 	
 	if electron_speed_buff_timer > 0.0:
-		speed = speed * (1.0 + (electron_speed_buff_pct * electron_speed_buff_stacks) / 100.0)
+		speed = round(speed * (1.0 + (electron_speed_buff_pct * electron_speed_buff_stacks) / 100.0))
+	if _temp_speed_bonus > 0.0:
+		speed += _temp_speed_bonus
 	
 	save_progress()
 	_update_tags()
@@ -2021,6 +2045,12 @@ func set_joystick_direction(dir: Vector2):
 	if dir != Vector2.ZERO:
 		is_moving = false
 		autopilot_enabled = false
+
+func get_effective_move_speed() -> int:
+	if is_dead or is_stunned or is_rooted or (is_polymorphed and not poly_can_move):
+		return 0
+	var slow_val = (speed * (slow_points / 100.0)) if slow_is_percentage else slow_points
+	return roundi(maxf(10.0, speed - slow_val - _freeze_slow_val))
 
 func _apply_movement():
 	if is_casting:
@@ -2692,30 +2722,35 @@ func _on_combo_charges_sync(data):
 	var pools = data.get("pools", [])
 	if typeof(pools) != TYPE_ARRAY:
 		pools = []
-	var seen_keys: Dictionary = {}
+	var updated_charges: Dictionary = {}
 	for pool in pools:
 		if typeof(pool) != TYPE_DICTIONARY:
 			continue
 		var pid = str(pool.get("id", ""))
 		if pid == "":
 			continue
-		var d_key = "charge_" + pid
-		seen_keys[d_key] = true
 		var col_str = str(pool.get("color", "#ffe066"))
 		var col = Color(col_str) if Color.html_is_valid(col_str) else Color("#ffe066")
-		dynamic_buff_meta[d_key] = {
-			"icon": str(pool.get("icon", "⚡")),
-			"color": col,
-			"name": str(pool.get("name", pid))
-		}
 		var time_left = maxf(0.0, float(pool.get("durationMs", 0.0)) / 1000.0)
 		var total_sec = maxf(time_left, float(pool.get("totalMs", 0.0)) / 1000.0)
-		var stacks = int(pool.get("stacks", 1))
-		set_debuff_timer(d_key, time_left, stacks)
-		if debuffs.has(d_key) and total_sec > 0.01:
-			debuffs[d_key]["total"] = total_sec
+		updated_charges[pid] = {
+			"id": pid,
+			"name": str(pool.get("name", pid)),
+			"icon": str(pool.get("icon", "⚡")),
+			"color": col,
+			"stacks": int(pool.get("stacks", 1)),
+			"max_stacks": max(1, int(pool.get("maxStacks", 5))),
+			"min_ready": max(1, int(pool.get("minReadyStacks", 1))),
+			"is_ready": bool(pool.get("isReady", false)),
+			"is_max": bool(pool.get("isMax", false)),
+			"time_left": time_left,
+			"total": maxf(0.5, total_sec)
+		}
+	active_combo_charges = updated_charges
+
+	# Limpiar cargas viejas si existieran en la barra StatusEffects (ahora viven encima de los slots detonadores)
 	for existing_key in debuffs.keys():
-		if str(existing_key).begins_with("charge_") and not seen_keys.has(existing_key):
+		if str(existing_key).begins_with("charge_"):
 			set_debuff_timer(existing_key, 0.0)
 			dynamic_buff_meta.erase(existing_key)
 
@@ -2724,17 +2759,22 @@ func _on_combo_ready(data):
 		var col = Color("#c77dff")
 		var act_key = ""
 		var pool_icon = "⚡"
+		var stacks := 0
+		var is_max := false
 		if typeof(data) == TYPE_DICTIONARY:
 			if data.has("color") and Color.html_is_valid(str(data.get("color", ""))):
 				col = Color(str(data.get("color")))
 			act_key = str(data.get("actionKey", ""))
 			if data.has("poolIcon") and str(data.get("poolIcon", "")) != "":
 				pool_icon = str(data.get("poolIcon"))
+			stacks = int(data.get("stacks", 0))
+			is_max = bool(data.get("isMaxStacks", false))
 		var icon_tex = Entity.get_action_icon_texture(act_key)
 		if icon_tex != null:
-			_spawn_damage_text("", col, icon_tex, true, act_key.to_lower())
+			_spawn_damage_text("", col, icon_tex, true, act_key.to_lower(), stacks, is_max)
 		else:
-			_spawn_damage_text(pool_icon, col, null, true, act_key.to_lower())
+			var prefix = ("★%d " % stacks) if is_max else (("×%d " % stacks) if stacks > 0 else "")
+			_spawn_damage_text(prefix + pool_icon, col, null, true, act_key.to_lower(), stacks, is_max)
 
 func _on_combo_triggered(data):
 	if typeof(data) != TYPE_DICTIONARY:
@@ -2761,15 +2801,18 @@ func _on_combo_triggered(data):
 		var bonus = int(c.get("bonusDamage", 0))
 		var eff_val = int(c.get("effectValue", 0))
 		var show_val = bonus if bonus > 0 else eff_val
+		var stacks = int(c.get("stacks", 0))
+		var is_max = bool(c.get("isMaxStacks", false))
 		var pool_icon = str(c.get("poolIcon", ""))
 		var txt := ""
 		if icon_tex != null:
 			txt = ("+" + str(show_val)) if show_val > 0 else ""
 		else:
 			var emoji = pool_icon if pool_icon != "" else "⚡"
-			txt = (emoji + " +" + str(show_val)) if show_val > 0 else emoji
+			var st_txt = ("★%d " % stacks) if is_max else (("×%d " % stacks) if stacks > 0 else "")
+			txt = (st_txt + emoji + " +" + str(show_val)) if show_val > 0 else (st_txt + emoji)
 		var col = Color(str(c.get("color", "#ffe066")))
 		if is_instance_valid(target_node) and target_node.has_method("_spawn_damage_text"):
-			target_node._spawn_damage_text(txt, col, icon_tex, true, act_key.to_lower())
+			target_node._spawn_damage_text(txt, col, icon_tex, true, act_key.to_lower(), stacks, is_max)
 		elif has_method("_spawn_damage_text"):
-			_spawn_damage_text(txt, col, icon_tex, true, act_key.to_lower())
+			_spawn_damage_text(txt, col, icon_tex, true, act_key.to_lower(), stacks, is_max)

@@ -355,7 +355,7 @@ func _update_icon_tooltips():
 		"AdminPanel": "Admin", "Admin": "Admin",
 		"Squad": "Equipo", "Party": "Equipo", "Chat": "Chat",
 		"Stats": "Estadísticas", "Inspect": "Inspeccionar", "Radar": "Minimapa", "RadarWindow": "Minimapa",
-		"PvP": "Modo combate", "Talents": "Talentos", "Combos": "Combos (K)", "Skills": "Habilidades",
+		"PvP": "Modo combate", "Talents": "Talentos", "Combos": "Combos", "Skills": "Habilidades",
 		"Housing": "Housing", "BattlePass": "Pase de Batalla", "CamEdit": "Cámara Libre",
 		"CombatMeter": "Métricas",
 		"TopLeft": "Diagnósticos",
@@ -366,6 +366,10 @@ func _update_icon_tooltips():
 	var stay_key = _get_key_text_for_action("stay_still")
 	if stay_key != "":
 		names["Stay"] += " (" + stay_key + ")"
+
+	var combos_key = _get_key_text_for_action("ui_combos")
+	if combos_key != "":
+		names["Combos"] += " (" + combos_key + ")"
 	
 	var buttons = []
 	if is_instance_valid(grid_container):

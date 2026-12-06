@@ -280,14 +280,16 @@ func _build_ui(player):
 
 	var title_lbl = Label.new()
 	title_lbl.text = "📊 CENTRO DE ESTADÍSTICAS DEL PILOTO"
-	title_lbl.add_theme_font_size_override("font_size", 13)
+	title_lbl.add_theme_font_size_override("font_size", 12)
 	title_lbl.modulate = Color(0, 0.82, 1)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.clip_text = true
 	header.add_child(title_lbl)
 
 	var refresh_btn = Button.new()
 	refresh_btn.text = "🔄 REFRESCAR"
-	refresh_btn.custom_minimum_size = Vector2(100, 28)
+	refresh_btn.add_theme_font_size_override("font_size", 11)
+	refresh_btn.custom_minimum_size = Vector2(96, 26)
 	refresh_btn.pressed.connect(func(): _force_rebuild())
 	header.add_child(refresh_btn)
 
@@ -577,53 +579,7 @@ func _get_equipment_modifiers(player) -> Dictionary:
 	return result
 
 func _get_sphere_modifiers(player) -> Dictionary:
-	var result = {
-		"hp_flat": 0.0, "hp_pct": 0.0,
-		"shield_flat": 0.0, "shield_pct": 0.0,
-		"speed_flat": 0.0, "speed_pct": 0.0,
-		"dmg_pct": 0.0, "heal_pct": 0.0
-	}
-	var sm = player.get_node_or_null("SpheresManager")
-	if not is_instance_valid(sm):
-		return result
-
-	var config_spheres = []
-	if NetworkManager and NetworkManager.server_config:
-		config_spheres = NetworkManager.server_config.get("shopItems", {}).get("spheres", [])
-
-	for i in range(min(sm.spheres_data.size(), 4)):
-		var sd = sm.spheres_data[i]
-		var sphere = sd.get("sphere")
-		if sphere == null or typeof(sphere) != TYPE_DICTIONARY:
-			continue
-		var sphere_id = str(sphere.get("id", ""))
-		var master_stats = {}
-		for ms in config_spheres:
-			if str(ms.get("id", "")) == sphere_id:
-				master_stats = ms.get("stats", {})
-				break
-		if master_stats.is_empty():
-			master_stats = sphere.get("stats", {})
-
-		var parse_entry = func(key: String, val: float):
-			match key:
-				"hpMod": result.hp_flat += val
-				"shieldMod": result.shield_flat += val
-				"speedMod": result.speed_flat += val
-				"hpPct", "hp_pct": result.hp_pct += val * 100.0 if abs(val) < 1.0 else val
-				"shieldPct", "shield_pct": result.shield_pct += val * 100.0 if abs(val) < 1.0 else val
-				"speedPct", "speed_pct": result.speed_pct += val * 100.0 if abs(val) < 1.0 else val
-				"dmgPct", "dmg_pct": result.dmg_pct += val * 100.0 if abs(val) < 1.0 else val
-				"healPct", "heal_pct": result.heal_pct += val * 100.0 if abs(val) < 1.0 else val
-
-		if typeof(master_stats) == TYPE_DICTIONARY:
-			for key in master_stats:
-				parse_entry.call(str(key), float(master_stats[key]))
-		elif typeof(master_stats) == TYPE_ARRAY:
-			for entry in master_stats:
-				if typeof(entry) == TYPE_DICTIONARY:
-					parse_entry.call(str(entry.get("key", "")), float(entry.get("val", 0)))
-	return result
+	return Entity.get_equipped_sphere_bonuses(player)
 
 func _get_talent_bonuses(_player) -> Dictionary:
 	var ts = get_tree().get_first_node_in_group("talent_system")
@@ -654,18 +610,22 @@ func _calculate_final(player, ship_base: Dictionary, equip_mods: Dictionary, sph
 	result.damage = round((base_dmg) * (1.0 + t_dmg_pct))
 	result.vision = ship_base.vision
 
-	# Buff de velocidad Electron
+	# Buffs de velocidad activos (Electron + Dash/Turbo temporal)
 	if player.electron_speed_buff_timer > 0.0:
 		var bonus_pct = (player.electron_speed_buff_pct * player.electron_speed_buff_stacks) / 100.0
 		result.speed = round(result.speed * (1.0 + bonus_pct))
+	result.speed += float(player.get("_temp_speed_bonus"))
 
-	# Ralentizaciones activas (slow del servidor + freeze ambiental) — misma fórmula que Player._apply_movement
-	var slow_val = (result.speed * (player.slow_points / 100.0)) if player.slow_is_percentage else player.slow_points
-	var freeze_val = 0.0
-	var fv = player.get("_freeze_slow_val")
-	if fv != null:
-		freeze_val = float(fv)
-	result.speed = round(max(10.0, result.speed - slow_val - freeze_val))
+	if player.get("is_dead") or player.get("is_stunned") or player.get("is_rooted") or (player.get("is_polymorphed") and not player.get("poly_can_move")):
+		result.speed = 0.0
+	else:
+		# Ralentizaciones activas (slow del servidor + freeze ambiental) — misma fórmula que Player._apply_movement
+		var slow_val = (result.speed * (player.slow_points / 100.0)) if player.slow_is_percentage else player.slow_points
+		var freeze_val = 0.0
+		var fv = player.get("_freeze_slow_val")
+		if fv != null:
+			freeze_val = float(fv)
+		result.speed = round(max(10.0, result.speed - slow_val - freeze_val))
 
 	return result
 

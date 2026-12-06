@@ -35,6 +35,7 @@ var drag_offset: Vector2 = Vector2.ZERO
 # Referencias de nodos de UI
 var window_panel: PanelContainer = null
 var header_bar: Control = null
+var _inv_pilot_badge_lbl: Label = null
 
 # Selector de naves
 var ship_dropdown_btn: MenuButton = null
@@ -231,6 +232,13 @@ func _build_ui_structure():
 	title_lbl.add_theme_color_override("font_color", Color(0.0, 0.9, 1.0))
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h_box.add_child(title_lbl)
+
+	_inv_pilot_badge_lbl = Label.new()
+	_inv_pilot_badge_lbl.text = ""
+	_inv_pilot_badge_lbl.add_theme_font_size_override("font_size", 11)
+	_inv_pilot_badge_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+	_inv_pilot_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h_box.add_child(_inv_pilot_badge_lbl)
 
 	var spacer_h = Control.new()
 	spacer_h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1101,6 +1109,13 @@ func hide_tooltip():
 func update_ui():
 	if not is_open: return
 	hide_tooltip()
+	if is_instance_valid(_inv_pilot_badge_lbl):
+		var p = get_tree().get_first_node_in_group("player")
+		if is_instance_valid(p):
+			var clan_txt = ("[" + str(p.clan_tag) + "] ") if str(p.get("clan_tag")) != "" else ""
+			_inv_pilot_badge_lbl.text = "•  %s%s  (Nv. %d)" % [clan_txt, str(p.username), int(p.level)]
+		else:
+			_inv_pilot_badge_lbl.text = ""
 	
 	_update_3d_ship_model()
 	_update_ship_selector_ui()
@@ -1165,10 +1180,46 @@ func _update_ship_info_and_stats():
 		if _is_item_hidden(str(it.get("id", ""))): continue
 		total_hp_bonus += float(it.get("base", 0))
 
-	var final_hp = (base_hp + total_hp_bonus + hp_mod_flat) * (1.0 + hp_mod_pct / 100.0)
-	var final_sh = (base_sh + total_sh_bonus + shield_mod_flat) * (1.0 + shield_mod_pct / 100.0)
-	var final_speed = (base_speed + speed_bonus + speed_mod_flat) * (1.0 + speed_mod_pct / 100.0)
-	var final_atk = ((base_atk + bonus_w) * (1.0 + dmg_mod_pct / 100.0)) + dmg_mod_flat
+	# Integrar Esferas, Talentos y Pasiva de Definitiva (igual que el servidor y Estadísticas)
+	var p = get_tree().get_first_node_in_group("player")
+	var sphere_mods = Entity.get_equipped_sphere_bonuses(p) if is_instance_valid(p) else {}
+	total_hp_bonus += float(sphere_mods.get("hp_flat", 0.0))
+	total_sh_bonus += float(sphere_mods.get("shield_flat", 0.0))
+	speed_bonus += float(sphere_mods.get("speed_flat", 0.0))
+	hp_mod_pct += float(sphere_mods.get("hp_pct", 0.0))
+	shield_mod_pct += float(sphere_mods.get("shield_pct", 0.0))
+	speed_mod_pct += float(sphere_mods.get("speed_pct", 0.0))
+	var sphere_dmg_pct = float(sphere_mods.get("dmg_pct", 0.0)) / 100.0
+
+	var ult_dmg_pct = 0.0
+	if is_instance_valid(p) and p.get("ultimate_passive_active") == true and str(p.get("equipped_ultimate")) != "" and NetworkManager and NetworkManager.server_config:
+		var u_cfg = NetworkManager.server_config.get("skillsData", {}).get(str(p.equipped_ultimate), {})
+		if typeof(u_cfg) == TYPE_DICTIONARY:
+			var ps = u_cfg.get("passive", {}).get("stats", {})
+			if typeof(ps) == TYPE_DICTIONARY:
+				hp_mod_pct += float(ps.get("hpPct", 0.0))
+				shield_mod_pct += float(ps.get("shieldPct", 0.0))
+				speed_mod_pct += float(ps.get("speedPct", 0.0))
+				ult_dmg_pct = float(ps.get("dmgPct", 0.0)) / 100.0
+
+	var talent_bonuses := {}
+	var ts = get_tree().get_first_node_in_group("talent_system")
+	if is_instance_valid(ts):
+		talent_bonuses = ts.get_bonuses()
+
+	var t_hp_mult = 1.0 + float(talent_bonuses.get("hp_pct", 0.0))
+	var t_sh_mult = 1.0 + float(talent_bonuses.get("sh_pct", 0.0))
+	var t_spd_mult = 1.0 + float(talent_bonuses.get("speed_pct", 0.0))
+	var t_dmg_mult = 1.0 + float(talent_bonuses.get("dmg_pct", 0.0)) + sphere_dmg_pct + ult_dmg_pct
+
+	var final_hp = (base_hp + total_hp_bonus + hp_mod_flat) * t_hp_mult * (1.0 + hp_mod_pct / 100.0)
+	var final_sh = (base_sh + total_sh_bonus + shield_mod_flat) * t_sh_mult * (1.0 + shield_mod_pct / 100.0)
+	var final_speed = (base_speed + speed_bonus + speed_mod_flat) * t_spd_mult * (1.0 + speed_mod_pct / 100.0)
+	if is_instance_valid(p) and viewing_ship_id == current_ship_id:
+		if float(p.get("electron_speed_buff_timer")) > 0.0:
+			final_speed *= (1.0 + (float(p.electron_speed_buff_pct) * float(p.electron_speed_buff_stacks)) / 100.0)
+		final_speed += float(p.get("_temp_speed_bonus"))
+	var final_atk = ((base_atk + bonus_w) * t_dmg_mult * (1.0 + dmg_mod_pct / 100.0)) + dmg_mod_flat
 
 	stat_atk_label.text = str(int(round(final_atk)))
 	stat_def_label.text = str(int(round(final_sh)))

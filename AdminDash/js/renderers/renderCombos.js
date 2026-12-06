@@ -56,64 +56,64 @@ const _DEFAULT_CHARGE_POOLS = {
         id: 'bastion',
         enabled: true,
         name: 'Bastión de Cargas',
-        desc: 'Genera cargas de energía defensiva al disparar o desplazarte. Al usar Escudo restaura escudo por carga, o detónalas con Misil/Neutrón para aplicar Vulnerabilidad.',
+        desc: 'Genera cargas defensivas con Láser, EMP, Mina o habilidades de movilidad. Elegí detonar con Escudo Celular/Reflect para restaurar escudo o con Mina para aplicar Vulnerabilidad.',
         icon: '🛡️',
         color: '#4cc9f0',
         maxStacks: 5,
         durationMs: 9000,
         stacksPerHit: 1,
-        generators: { ammos: ['laser', 'plasma', 'emp'], skills: ['dash', 'teleport', 'slow_field'] },
+        generators: { ammos: ['laser', 'emp', 'mine'], skills: ['BLINK', 'HYPER-DASH', 'FROST-TRAIL', 'BARRERA DE VIENTO', 'ULT_BASTION'] },
         detonators: [
-            { id: 'det_bastion_shield', enabled: true, triggerType: 'skill', triggers: ['shield', 'reflect_shield'], minStacks: 1, consumeAll: true, effectType: 'shield_restore', pctPerStack: 5, flatPerStack: 0, label: '🛡️ ESCUDO CARGADO', color: '#4cc9f0' },
-            { id: 'det_bastion_vuln', enabled: true, triggerType: 'ammo', triggers: ['missile', 'neutron'], minStacks: 3, consumeAll: true, effectType: 'apply_vulnerable', pctPerStack: 5, effectDurationMs: 4000, label: '💔 BRECHA TÁCTICA', color: '#f72585' }
+            { id: 'det_bastion_shield', enabled: true, triggerType: 'skill', triggers: ['ESCUDO CELULAR', 'REFLECT-OMEGA'], minStacks: 1, consumeAll: true, effectType: 'shield_restore', pctPerStack: 5, flatPerStack: 0, label: '🛡️ ESCUDO CARGADO', color: '#4cc9f0' },
+            { id: 'det_bastion_vuln', enabled: true, triggerType: 'ammo', triggers: ['mine'], minStacks: 3, consumeAll: true, effectType: 'apply_vulnerable', pctPerStack: 5, effectDurationMs: 4000, label: '💔 BRECHA TÁCTICA', color: '#f72585' }
         ]
     },
     sobrecarga: {
         id: 'sobrecarga',
         enabled: true,
         name: 'Sobrecarga Cinética',
-        desc: 'Acumula cargas disparando ráfagas rápidas. Detónalas con Misil/Plasma para daño explosivo en cadena, o usa habilidades de control para aturdir.',
+        desc: 'Acumula cargas con Láser, Electrón o Melee. Elegí detonar con Misil/Melee para daño explosivo, o impactá con Hookshot / Esfera de Terror / Provocación para aturdir.',
         icon: '⚡',
         color: '#ffd166',
         maxStacks: 4,
         durationMs: 8000,
         stacksPerHit: 1,
-        generators: { ammos: ['laser', 'neutron', 'electron'], skills: [] },
+        generators: { ammos: ['laser', 'electron', 'melee'], skills: ['TURBO-IMPULSO', 'ULT_SOBRECARGA', 'ULT_EJECUCION'] },
         detonators: [
-            { id: 'det_sobrecarga_dmg', enabled: true, triggerType: 'ammo', triggers: ['missile', 'plasma'], minStacks: 2, consumeAll: true, effectType: 'bonus_damage_pct', pctPerStack: 12, label: '⚡ DETONACIÓN', color: '#ffd166' },
-            { id: 'det_sobrecarga_stun', enabled: true, triggerType: 'skill', triggers: ['emp_pulse', 'hookshot', 'gravity_well'], minStacks: 3, consumeAll: true, effectType: 'apply_stun', baseMs: 400, msPerStack: 250, stunImmuneMs: 6000, aoeRadius: 240, label: '⚡ ATURDIDO', color: '#ffbe0b' }
+            { id: 'det_sobrecarga_dmg', enabled: true, triggerType: 'ammo', triggers: ['missile', 'melee'], minStacks: 2, consumeAll: true, effectType: 'bonus_damage_pct', pctPerStack: 12, label: '⚡ DETONACIÓN', color: '#ffd166' },
+            { id: 'det_sobrecarga_stun', enabled: true, triggerType: 'skill', triggers: ['HOOKSHOT', 'ESFERA DE TERROR', 'PROVOCACION'], minStacks: 2, consumeAll: true, effectType: 'apply_stun', baseMs: 450, msPerStack: 250, stunImmuneMs: 6000, aoeRadius: 240, label: '⚡ ATURDIDO', color: '#ffbe0b' }
         ]
     },
     raiz_tactica: {
         id: 'raiz_tactica',
         enabled: true,
         name: 'Vínculo Gravitacional (CC)',
-        desc: 'Disparos tácticos acumulan cargas de anclaje. Con 3 cargas, un Misil o Láser enraíza al objetivo, o un Dash/Shockwave expulsa enemigos cercanos.',
+        desc: 'Disparos tácticos y sigilo acumulan cargas de anclaje. Detoná con EMP para enraizar al objetivo, o con Barrera de Viento / Hyper-Dash para empujar enemigos cercanos.',
         icon: '🌱',
         color: '#52b788',
         maxStacks: 4,
         durationMs: 8500,
         stacksPerHit: 1,
-        generators: { ammos: ['electron', 'emp'], skills: ['slow_field', 'stealth'] },
+        generators: { ammos: ['electron', 'emp'], skills: ['FROST-TRAIL', 'STEALTH', 'SMOKE-BOMB', 'ULT_FANTASMA', 'ULT_VORTICE'] },
         detonators: [
-            { id: 'det_raiz_root', enabled: true, triggerType: 'ammo', triggers: ['missile', 'laser'], minStacks: 3, consumeAll: true, effectType: 'apply_root', baseMs: 900, msPerStack: 350, label: '🌱 ENRAIZADO', color: '#52b788' },
-            { id: 'det_raiz_knock', enabled: true, triggerType: 'skill', triggers: ['shockwave', 'dash'], minStacks: 2, consumeAll: true, effectType: 'knockback', flatPerStack: 45, aoeRadius: 240, label: '💨 ONDA EXPULSORA', color: '#74c69d' }
+            { id: 'det_raiz_root', enabled: true, triggerType: 'ammo', triggers: ['emp'], minStacks: 3, consumeAll: true, effectType: 'apply_root', baseMs: 900, msPerStack: 350, label: '🌱 ENRAIZADO', color: '#52b788' },
+            { id: 'det_raiz_knock', enabled: true, triggerType: 'skill', triggers: ['BARRERA DE VIENTO', 'HYPER-DASH'], minStacks: 2, consumeAll: true, effectType: 'knockback', flatPerStack: 45, aoeRadius: 240, label: '💨 ONDA EXPULSORA', color: '#74c69d' }
         ]
     },
     vitalidad: {
         id: 'vitalidad',
         enabled: true,
         name: 'Síntesis Vital',
-        desc: 'Curar o drenar energía genera cargas vitales. Úsalas con Cura/Invulnerabilidad para un pico de curación o con EMP/Electrón para reducir cooldowns.',
+        desc: 'Curar o robar vida genera cargas vitales. Detoná con Auto-Reparación/Invulnerabilidad para curación adicional, o con Sifón/Electrón para reducir cooldowns de esferas.',
         icon: '💚',
         color: '#80ed99',
         maxStacks: 5,
         durationMs: 10000,
         stacksPerHit: 1,
-        generators: { ammos: ['heal', 'siphon'], skills: ['heal', 'shield'] },
+        generators: { ammos: ['heal', 'siphon'], skills: ['REGENERACIÓN ALFA', 'VÍNCULO VITAL', 'BALIZA DE CURACION', 'ULT_FLORECER', 'ULT_SANTUARIO'] },
         detonators: [
-            { id: 'det_vital_heal', enabled: true, triggerType: 'skill', triggers: ['heal', 'invul'], minStacks: 1, consumeAll: true, effectType: 'hp_heal', pctPerStack: 4, flatPerStack: 0, label: '💚 SÍNTESIS VITAL', color: '#80ed99' },
-            { id: 'det_vital_cdr', enabled: true, triggerType: 'ammo', triggers: ['emp', 'electron'], minStacks: 3, consumeAll: true, effectType: 'cd_refund', baseMs: 0, msPerStack: 450, label: '⏱️ FLUJO TÁCTICO', color: '#4ea8de' }
+            { id: 'det_vital_heal', enabled: true, triggerType: 'skill', triggers: ['AUTO-REPARACIÓN', 'NANO-REGENERACIÓN', 'INVULNERABILIDAD'], minStacks: 1, consumeAll: true, effectType: 'hp_heal', pctPerStack: 4, flatPerStack: 0, label: '💚 SÍNTESIS VITAL', color: '#80ed99' },
+            { id: 'det_vital_cdr', enabled: true, triggerType: 'ammo', triggers: ['siphon', 'electron'], minStacks: 3, consumeAll: true, effectType: 'cd_refund', baseMs: 0, msPerStack: 450, label: '⏱️ FLUJO TÁCTICO', color: '#4ea8de' }
         ]
     }
 };
@@ -382,7 +382,7 @@ window.addPoolDetonator = function(poolId) {
         id: `det_${Date.now()}_${pool.detonators.length}`,
         enabled: true,
         triggerType: 'skill',
-        triggers: ['shield'],
+        triggers: ['ESCUDO CELULAR'],
         minStacks: 2,
         consumeAll: true,
         effectType: 'shield_restore',
@@ -507,7 +507,7 @@ function renderCombosSection(grid) {
             <div>
                 <h2 style="margin:0; font-size:1.15rem; color:#ffe066; letter-spacing:1px;">⚡ COMBOS DE CARGAS Y SINERGIAS (AUTORIDAD SERVIDOR)</h2>
                 <p style="margin:0.2rem 0 0; font-size:0.74rem; color:var(--text-dim);">
-                    Combos abiertos multi-rol: cualquier munición o skill puede generar cargas en el HUD y cualquier skill/munición puede detonarlas (escudo, cura, root, stun, vulnerabilidad, AoE, empuje o CDR).
+                    Combos abiertos y exclusivos: cualquier munición o skill carga stacks, pero al elegir y detonar 1 combo se consumen todos los stacks acumulados (limpiando los pools no usados).
                 </p>
             </div>
             <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">

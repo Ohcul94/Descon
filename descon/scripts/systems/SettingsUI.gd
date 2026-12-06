@@ -312,7 +312,7 @@ func _setup_ui():
 		"auto_target_self": "AUTO-LANZAR HABILIDADES",
 		"stay_still": "QUEDARSE QUIETO (DETENER NAVEGACIÓN)",
 		"ui_menu": "MENÚ DE SISTEMA (ESC)", "ui_inventory": "INVENTARIO (V)", "ui_logistics": "MENÚ DE LOGÍSTICA / FLOTA (F1)", "ui_battlepass": "PASE DE BATALLA (F4)",
-		"ui_talents": "ÁRBOL DE TALENTOS (T)", "ui_clan": "CLAN / FLOTA (G)", "ui_quests": "DIARIO DE MISIONES (L)",
+		"ui_talents": "ÁRBOL DE TALENTOS (T)", "ui_combos": "COMBOS Y SINERGIAS (K)", "ui_clan": "CLAN / FLOTA (G)", "ui_quests": "DIARIO DE MISIONES (L)",
 		"ui_events": "MENÚ DE EVENTOS (F2)",
 		"ui_housing": "MENÚ DE HOUSING (F3)",
 		"ui_map": "MAPA GRANDE (TAB)", "ui_galaxy_map": "MAPA GALÁCTICO (M)", "ui_party": "EQUIPO (P)", "ui_pvp_toggle": "MODO COMBATE (Z)", "ui_stats": "ESTADÍSTICAS (C)",
@@ -869,6 +869,7 @@ func _setup_ui():
 		row.add_child(lbl)
 
 	make_entity_check.call("TAGS JUGADORES (NOMBRE)", "show_player_tags")
+	make_entity_check.call("MOSTRAR MI PROPIO NOMBRE/CLAN", "show_own_name_tag")
 	make_entity_check.call("TAGS ENEMIGOS (NOMBRE)", "show_enemy_tags")
 	make_entity_check.call("BARRAS VIDA/ESCUDO JUGADORES", "show_player_bars")
 	make_entity_check.call("BARRAS VIDA/ESCUDO ENEMIGOS", "show_enemy_bars")

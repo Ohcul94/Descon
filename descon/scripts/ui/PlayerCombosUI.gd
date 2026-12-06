@@ -12,7 +12,7 @@ var is_open: bool = false
 var is_dragging: bool = false
 var drag_offset: Vector2 = Vector2.ZERO
 
-var window_panel: PanelContainer = null
+var window_panel: Panel = null
 var header_bar: Control = null
 var content_vbox: VBoxContainer = null
 var filter_mode: String = "ready" # "all" | "ready" | "pools"
@@ -41,9 +41,10 @@ func _on_config_changed(_d = null):
 		update_ui()
 
 func _build_ui_structure():
-	window_panel = PanelContainer.new()
+	window_panel = Panel.new()
 	window_panel.name = "CombosWindow"
 	window_panel.custom_minimum_size = Vector2(620, 620)
+	window_panel.clip_contents = true
 	window_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	window_panel.gui_input.connect(func(ev):
 		if ev is InputEventMouseButton or ev is InputEventScreenTouch:
@@ -64,6 +65,7 @@ func _build_ui_structure():
 	_reposition_window()
 
 	var margin = MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_top", 10)
 	margin.add_theme_constant_override("margin_bottom", 12)
 	margin.add_theme_constant_override("margin_left", 14)
@@ -71,6 +73,8 @@ func _build_ui_structure():
 	window_panel.add_child(margin)
 
 	var main_vbox = VBoxContainer.new()
+	main_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	main_vbox.add_theme_constant_override("separation", 8)
 	margin.add_child(main_vbox)
 
@@ -127,7 +131,8 @@ func _build_ui_structure():
 
 	# Subtítulo explicativo + Filtros
 	var hint_lbl = Label.new()
-	hint_lbl.text = "Se activan automáticamente en combate al encadenar municiones y habilidades. Tus cargas activas aparecen en la barra de estados del HUD."
+	hint_lbl.text = "Se activan automáticamente en combate. Al detonar 1 combo se consumen todas las cargas activas para que elijas qué efecto priorizar."
+	hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_lbl.add_theme_font_size_override("font_size", 11)
 	hint_lbl.add_theme_color_override("font_color", Color(0.75, 0.82, 0.9))
@@ -157,8 +162,11 @@ func _build_ui_structure():
 
 	# Scroll de tarjetas
 	var scroll = ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.clip_contents = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	main_vbox.add_child(scroll)
 
 	content_vbox = VBoxContainer.new()
@@ -233,13 +241,25 @@ func _on_header_gui_input(event: InputEvent):
 			is_dragging = false
 		handled = true
 	elif event is InputEventMouseMotion and is_dragging:
-		window_panel.global_position = event.global_position + drag_offset
+		var new_pos = event.global_position + drag_offset
+		var vp_size = get_viewport_rect().size
+		new_pos.x = clampf(new_pos.x, 0.0, maxf(0.0, vp_size.x - window_panel.size.x))
+		new_pos.y = clampf(new_pos.y, 0.0, maxf(0.0, vp_size.y - window_panel.size.y))
+		window_panel.global_position = new_pos
 		handled = true
 	elif event is InputEventScreenDrag and is_dragging:
-		window_panel.global_position = event.position + drag_offset
+		var new_pos = event.position + drag_offset
+		var vp_size = get_viewport_rect().size
+		new_pos.x = clampf(new_pos.x, 0.0, maxf(0.0, vp_size.x - window_panel.size.x))
+		new_pos.y = clampf(new_pos.y, 0.0, maxf(0.0, vp_size.y - window_panel.size.y))
+		window_panel.global_position = new_pos
 		handled = true
 	if handled:
 		get_viewport().set_input_as_handled()
+
+func _norm_key(raw: String) -> String:
+	var s = raw.strip_edges().to_lower()
+	return s.replace("á", "a").replace("é", "e").replace("í", "i").replace("ó", "o").replace("ú", "u")
 
 func _get_player_loadout() -> Dictionary:
 	var equipped_ammos: Dictionary = {}
@@ -249,11 +269,11 @@ func _get_player_loadout() -> Dictionary:
 	if is_instance_valid(p):
 		if "ammo_slots" in p and typeof(p.ammo_slots) == TYPE_ARRAY:
 			for a in p.ammo_slots:
-				var k = str(a).strip_edges().to_lower()
+				var k = _norm_key(str(a))
 				if k != "":
 					equipped_ammos[k] = true
 		if "equipped_ultimate" in p and str(p.equipped_ultimate) != "":
-			equipped_skills[str(p.equipped_ultimate).strip_edges().to_lower()] = true
+			equipped_skills[_norm_key(str(p.equipped_ultimate))] = true
 		if "max_shield" in p and float(p.max_shield) > 0.0:
 			has_shield_cap = true
 		var sm = p.get_node_or_null("SpheresManager")
@@ -266,7 +286,7 @@ func _get_player_loadout() -> Dictionary:
 						sk = str(eq.get("skill_name", ""))
 					elif eq is Resource and "skill_name" in eq:
 						sk = str(eq.skill_name)
-					sk = sk.strip_edges().to_lower()
+					sk = _norm_key(sk)
 					if sk != "":
 						equipped_skills[sk] = true
 	return {
@@ -289,23 +309,23 @@ func _resolve_ammo_name(key: String) -> String:
 	return k.capitalize()
 
 func _resolve_skill_name(key: String) -> String:
-	var k = key.strip_edges().to_lower()
+	var k = _norm_key(key)
 	if k == "*": return "Cualquier habilidad"
 	var nm = _nm()
 	if nm and typeof(nm.server_config) == TYPE_DICTIONARY:
 		var skills_cfg = nm.server_config.get("skillsData", {})
 		if typeof(skills_cfg) == TYPE_DICTIONARY:
 			for sk_k in skills_cfg:
-				if str(sk_k).to_lower() == k and typeof(skills_cfg[sk_k]) == TYPE_DICTIONARY:
-					return str(skills_cfg[sk_k].get("name", k.capitalize()))
-	return k.replace("_", " ").capitalize()
+				if _norm_key(str(sk_k)) == k and typeof(skills_cfg[sk_k]) == TYPE_DICTIONARY:
+					return str(skills_cfg[sk_k].get("name", str(sk_k)))
+	return key.strip_edges()
 
 func _format_token_list(tokens: Array, is_ammo: bool, equipped_map: Dictionary) -> String:
 	if tokens.is_empty():
 		return "—"
 	var parts: Array = []
 	for t in tokens:
-		var clean = str(t).strip_edges().to_lower()
+		var clean = _norm_key(str(t))
 		if clean == "": continue
 		var disp = _resolve_ammo_name(clean) if is_ammo else _resolve_skill_name(clean)
 		if clean == "*" or equipped_map.has(clean):
@@ -352,7 +372,7 @@ func _describe_detonator_effect(det: Dictionary) -> String:
 
 func _has_any_match(tokens: Array, equipped_map: Dictionary) -> bool:
 	for t in tokens:
-		var clean = str(t).strip_edges().to_lower()
+		var clean = _norm_key(str(t))
 		if clean == "*" or equipped_map.has(clean):
 			return true
 	return false
@@ -361,6 +381,7 @@ func update_ui():
 	if not is_instance_valid(content_vbox):
 		return
 	for ch in content_vbox.get_children():
+		content_vbox.remove_child(ch)
 		ch.queue_free()
 
 	var nm = _nm()
@@ -369,6 +390,8 @@ func update_ui():
 	if typeof(combos_cfg) != TYPE_DICTIONARY or combos_cfg.is_empty():
 		var empty_lbl = Label.new()
 		empty_lbl.text = "Conectate al servidor o actualizá la configuración para ver los combos activos."
+		empty_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty_lbl.add_theme_color_override("font_color", Color(0.8, 0.8, 0.8))
 		content_vbox.add_child(empty_lbl)
 		return
@@ -442,6 +465,7 @@ func update_ui():
 	if shown_count == 0:
 		var none_lbl = Label.new()
 		none_lbl.text = "No tenés combos usables con tu equipamiento actual. Cambiá a 'Todos' para explorar los disponibles." if filter_mode == "ready" else "No hay combos que coincidan con tu filtro actual."
+		none_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		none_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		none_lbl.add_theme_color_override("font_color", Color(0.7, 0.78, 0.88))
 		content_vbox.add_child(none_lbl)
@@ -451,6 +475,7 @@ func _add_pool_card(pool: Dictionary, loadout: Dictionary, has_gen: bool, has_de
 	var accent = Color(col_str) if Color.html_is_valid(col_str) else Color("#4cc9f0")
 
 	var card = PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb = StyleBoxFlat.new()
 	sb.bg_color = Color(0.04, 0.06, 0.11, 0.92)
 	sb.border_width_left = 4
@@ -478,6 +503,7 @@ func _add_pool_card(pool: Dictionary, loadout: Dictionary, has_gen: bool, has_de
 	var dur_sec = float(pool.get("durationMs", 8000)) / 1000.0
 	title.text = "%s %s  (Máx %d cargas · %.1fs)" % [str(pool.get("icon", "⚡")), str(pool.get("name", "Combo")), int(pool.get("maxStacks", 5)), dur_sec]
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.add_theme_font_size_override("font_size", 13)
 	title.add_theme_color_override("font_color", accent)
 	top.add_child(title)
@@ -551,6 +577,7 @@ func _add_classic_card(key: String, c: Dictionary, loadout: Dictionary, usable: 
 	var accent = Color(col_str) if Color.html_is_valid(col_str) else Color("#ffe066")
 
 	var card = PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb = StyleBoxFlat.new()
 	sb.bg_color = Color(0.035, 0.05, 0.09, 0.88)
 	sb.border_width_left = 3
@@ -574,6 +601,7 @@ func _add_classic_card(key: String, c: Dictionary, loadout: Dictionary, usable: 
 	var lbl = Label.new()
 	lbl.text = str(c.get("name", key.capitalize()))
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.add_theme_font_size_override("font_size", 12)
 	lbl.add_theme_color_override("font_color", accent)
 	top.add_child(lbl)

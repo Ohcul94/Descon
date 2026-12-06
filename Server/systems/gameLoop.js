@@ -15,20 +15,62 @@ const { tickPlayerCharges } = require('./comboSystem');
 const { normalizeZone } = require('../utils/zoneUtils');
 const { getCleanPlayerData } = require('../utils/entitySanitizer');
 
+/** Evaluates whether a timed CC/debuff flag is active at `now`. */
+const isTimedEffectActive = (flag, endTime, now) => {
+    const end = Number(endTime || 0);
+    if (end > 0) return now < end;
+    return !!flag;
+};
+
 const getStatusEffects = (ent) => {
     const now = Date.now();
     return {
-        slowed: !!(ent.isSlowed || (ent.slowEndTime && now < ent.slowEndTime)),
-        stunned: !!(ent.isStunned || (ent.stunEndTime && now < ent.stunEndTime)),
-        bleeding: !!(ent.isBleeding || (ent.bleedEndTime && now < ent.bleedEndTime)),
-        poisoned: !!(ent.isPoisoned || (ent.poisonEndTime && now < ent.poisonEndTime)),
-        frozen: !!(ent.isFrozen || (ent.freezeEndTime && now < ent.freezeEndTime)),
-        feared: !!(ent.isFeared || (ent.fearEndTime && now < ent.fearEndTime)),
+        slowed: isTimedEffectActive(ent.isSlowed, ent.slowEndTime, now),
+        stunned: isTimedEffectActive(ent.isStunned, ent.stunEndTime, now),
+        bleeding: isTimedEffectActive(ent.isBleeding, ent.bleedEndTime, now),
+        poisoned: isTimedEffectActive(ent.isPoisoned, ent.poisonEndTime, now),
+        frozen: isTimedEffectActive(ent.isFrozen, ent.freezeEndTime, now),
+        feared: isTimedEffectActive(ent.isFeared, ent.fearEndTime, now),
         provoked: !!(ent.forcedTarget && ent.tauntEndTime && now < ent.tauntEndTime),
-        polymorphed: !!(ent.isPolymorphed || (ent.polyEndTime && now < ent.polyEndTime)),
-        rooted: !!(ent.isRooted || (ent.rootEndTime && now < ent.rootEndTime)),
-        silenced: !!(ent.isSilenced || (ent.silencedUntil && now < ent.silencedUntil))
+        polymorphed: isTimedEffectActive(ent.isPolymorphed, ent.polyEndTime, now),
+        rooted: isTimedEffectActive(ent.isRooted, ent.rootEndTime, now),
+        silenced: isTimedEffectActive(ent.isSilenced, ent.silencedUntil, now)
     };
+};
+
+const getEnemyRealSpeedPxPerSec = (e, now) => {
+    if (!e) return 0;
+    const lockedByCC = !!(
+        isTimedEffectActive(e.isStunned, e.stunEndTime, now) ||
+        isTimedEffectActive(e.isFrozen, e.freezeEndTime, now) ||
+        isTimedEffectActive(e.isAsleep, e.sleepEndTime, now) ||
+        isTimedEffectActive(e.isRooted, e.rootEndTime, now) ||
+        e.isHooking
+    );
+    if (lockedByCC) return 0;
+    if (e.ai && typeof e.ai.getSpeed === 'function') {
+        return Math.max(0, Math.round(e.ai.getSpeed() / 0.033));
+    }
+    return Math.max(0, Math.round(Number(e.speed) || 0));
+};
+
+const getPlayerRealSpeedPxPerSec = (p, now) => {
+    if (!p) return 0;
+    const locked = !!(
+        p.isDead ||
+        isTimedEffectActive(p.isStunned, p.stunEndTime, now) ||
+        isTimedEffectActive(p.isFrozen, p.freezeEndTime, now) ||
+        isTimedEffectActive(p.isAsleep, p.sleepEndTime, now) ||
+        isTimedEffectActive(p.isRooted, p.rootEndTime, now) ||
+        (isTimedEffectActive(p.isPolymorphed, p.polyEndTime, now) && p.polyCanMove === false)
+    );
+    if (locked) return 0;
+    let spd = Number(p.speed) || 300;
+    if (isTimedEffectActive(p.isSlowed, p.slowEndTime, now) && p.slowPoints) {
+        const slowAmt = p.slowIsPercentage ? (spd * (Number(p.slowPoints) / 100)) : Number(p.slowPoints);
+        spd = Math.max(10, spd - slowAmt);
+    }
+    return Math.max(0, Math.round(spd));
 };
 
 
@@ -247,6 +289,7 @@ function startGameLoop(io, state, aiManager) {
                                     const isInvisible = !!e.isInvisible;
                                     const isCamouflaged = !!e.isCamouflaged;
                                     const isBurrowed = !!e.isBurrowed;
+                                    const currentSpeed = getEnemyRealSpeedPxPerSec(e, now);
                                     const status_effects = getStatusEffects(e);
                                     const last = p._lastSentEnemies[e.id];
                                     let shouldSend = false;
@@ -262,10 +305,14 @@ function startGameLoop(io, state, aiManager) {
                                                           last_se.bleeding !== status_effects.bleeding ||
                                                           last_se.poisoned !== status_effects.poisoned ||
                                                           last_se.frozen !== status_effects.frozen ||
-                                                           last_se.feared !== status_effects.feared ||
-                                                           last_se.provoked !== status_effects.provoked;
+                                                            last_se.feared !== status_effects.feared ||
+                                                            last_se.provoked !== status_effects.provoked ||
+                                                            last_se.rooted !== status_effects.rooted ||
+                                                            last_se.polymorphed !== status_effects.polymorphed ||
+                                                            last_se.silenced !== status_effects.silenced;
                                         const stateChanged = last.hp !== roundedHp || 
                                                              last.shield !== roundedShield || 
+                                                             last.speed !== currentSpeed ||
                                                              last.isRage !== isRage || 
                                                              last.isRamming !== isRamming || 
                                                              last.isInvulnerable !== isInvulnerable ||
@@ -287,6 +334,7 @@ function startGameLoop(io, state, aiManager) {
                                             rotation: roundedRot,
                                             hp: roundedHp,
                                             shield: roundedShield,
+                                            speed: currentSpeed,
                                             zone: e.zone,
                                             isRage: isRage,
                                             isRamming: isRamming,
@@ -294,7 +342,7 @@ function startGameLoop(io, state, aiManager) {
                                             isInvisible: isInvisible,
                                             isCamouflaged: isCamouflaged,
                                             isBurrowed: isBurrowed,
-                                            status_effects: Object.assign(status_effects, e.status_effects || {})
+                                            status_effects: Object.assign({}, e.status_effects || {}, status_effects)
                                         };
                                         if (!last || !last.type) {
                                             aoiData[e.id].type = e.type;
@@ -308,6 +356,7 @@ function startGameLoop(io, state, aiManager) {
                                             rotation: roundedRot,
                                             hp: roundedHp,
                                             shield: roundedShield,
+                                            speed: currentSpeed,
                                             isRage: isRage,
                                             isRamming: isRamming,
                                             isInvulnerable: isInvulnerable,
@@ -872,7 +921,13 @@ function startGameLoop(io, state, aiManager) {
                 });
             }
 
-            // Sync obligatorio solo si hubo cambios por ambiente o regen o sueño
+            const effectiveSpd = getPlayerRealSpeedPxPerSec(p, now);
+            if (effectiveSpd !== p._lastBroadcastSpeed) {
+                p._lastBroadcastSpeed = effectiveSpd;
+                changed = true;
+            }
+
+            // Sync obligatorio solo si hubo cambios por ambiente o regen o sueño o velocidad real PvP
             if (changed) {
                 const statPayload = {
                     id: p.socketId, 
@@ -880,9 +935,11 @@ function startGameLoop(io, state, aiManager) {
                     shield: Math.ceil(p.shield),
                     maxHp: p.maxHp, 
                     maxShield: p.maxShield,
-                    speed: p.speed || 300,
+                    speed: effectiveSpd,
                     isInvisible: p.isInvisible,
                     isSlowed: !!p.isSlowed,
+                    isStunned: !!p.isStunned,
+                    isRooted: !!p.isRooted,
                     isBleeding: !!p.isBleeding,
                     isPoisoned: !!p.isPoisoned
                 };
@@ -1092,16 +1149,39 @@ function startGameLoop(io, state, aiManager) {
 
         // B. Reset temporal de flags para Enemigos
         Object.values(enemies).forEach(e => {
-            if ((!e.silencedUntil || now >= e.silencedUntil) && now - (e.lastSilenceTime || 0) > 200) {
+            if ((e.silencedUntil && now >= e.silencedUntil) || (!e.silencedUntil && e.isSilenced && now - (e.lastSilenceTime || 0) > 200)) {
                 e.isSilenced = false;
+                e.silencedUntil = 0;
             }
-            if ((!e.slowEndTime || now >= e.slowEndTime) && now - (e.lastSlowTime || 0) > 200) {
+            if ((e.slowEndTime && now >= e.slowEndTime) || (!e.slowEndTime && (e.isSlowed || (e.slowMultiplier !== undefined && e.slowMultiplier < 1.0)) && now - (e.lastSlowTime || 0) > 200)) {
                 e.isSlowed = false;
+                e.slowEndTime = 0;
+                e.slowAmount = 0;
                 e.slowMultiplier = 1.0;
             }
-            if (e.isRooted && e.rootEndTime && now >= e.rootEndTime) {
+            if (e.rootEndTime && now >= e.rootEndTime) {
                 e.isRooted = false;
                 e.rootEndTime = 0;
+            }
+            if (e.stunEndTime && now >= e.stunEndTime) {
+                e.isStunned = false;
+                e.stunEndTime = 0;
+            }
+            if (e.freezeEndTime && now >= e.freezeEndTime) {
+                e.isFrozen = false;
+                e.freezeEndTime = 0;
+            }
+            if (e.sleepEndTime && now >= e.sleepEndTime) {
+                e.isAsleep = false;
+                e.sleepEndTime = 0;
+            }
+            if (e.fearEndTime && now >= e.fearEndTime) {
+                e.isFeared = false;
+                e.fearEndTime = 0;
+            }
+            if (e.polyEndTime && now >= e.polyEndTime) {
+                e.isPolymorphed = false;
+                e.polyEndTime = 0;
             }
         });
 

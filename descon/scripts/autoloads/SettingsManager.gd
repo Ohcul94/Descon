@@ -12,7 +12,7 @@ var default_keys = {
 	"slot_1": KEY_Q, "slot_2": KEY_W, "slot_3": KEY_E, "slot_4": KEY_R,
 	"slot_5": KEY_A, "slot_6": KEY_D, "slot_7": KEY_F,
 	"ui_inventory": KEY_V, "ui_logistics": KEY_F1, "ui_menu": KEY_ESCAPE, "ui_events": KEY_F2, "ui_housing": KEY_F3, "ui_battlepass": KEY_F4,
-	"ui_talents": KEY_T, "ui_clan": KEY_G, "ui_quests": KEY_L,
+	"ui_talents": KEY_T, "ui_clan": KEY_G, "ui_quests": KEY_L, "ui_combos": KEY_K,
 	"ui_map": KEY_TAB, "ui_galaxy_map": KEY_M, "ui_party": KEY_P, "ui_pvp_toggle": KEY_Z, "ui_stats": KEY_C,
 	"auto_target_self": KEY_ALT, # v4.9: Atajo para auto-casteo
 	"portal_jump": KEY_SPACE, # Atajo para portal de salto
@@ -87,6 +87,7 @@ var bold_menus: bool = false
 
 # Visibilidad de elementos de UI de entidades
 var show_player_tags: bool = true
+var show_own_name_tag: bool = false
 var show_enemy_tags: bool = true
 var show_player_bars: bool = true
 var show_enemy_bars: bool = true
@@ -188,6 +189,7 @@ func reset_to_factory():
 	sfx_volume = 50.0
 	sfx_muted = false
 	show_player_tags = true
+	show_own_name_tag = false
 	show_enemy_tags = true
 	show_player_bars = true
 	show_enemy_bars = true
@@ -269,6 +271,7 @@ func save_settings():
 	config_file.set_value("accessibility", "bold_chat_bubble", bold_chat_bubble)
 	config_file.set_value("accessibility", "bold_menus", bold_menus)
 	config_file.set_value("interface", "show_player_tags", show_player_tags)
+	config_file.set_value("interface", "show_own_name_tag", show_own_name_tag)
 	config_file.set_value("interface", "show_enemy_tags", show_enemy_tags)
 	config_file.set_value("interface", "show_player_bars", show_player_bars)
 	config_file.set_value("interface", "show_enemy_bars", show_enemy_bars)
@@ -372,6 +375,7 @@ func load_settings():
 		bold_chat_bubble = config_file.get_value("accessibility", "bold_chat_bubble", false)
 		bold_menus = config_file.get_value("accessibility", "bold_menus", false)
 		show_player_tags = config_file.get_value("interface", "show_player_tags", true)
+		show_own_name_tag = config_file.get_value("interface", "show_own_name_tag", false)
 		show_enemy_tags = config_file.get_value("interface", "show_enemy_tags", true)
 		show_player_bars = config_file.get_value("interface", "show_player_bars", true)
 		show_enemy_bars = config_file.get_value("interface", "show_enemy_bars", true)
@@ -423,6 +427,7 @@ func load_settings():
 		bold_chat_bubble = false
 		bold_menus = false
 		show_player_tags = true
+		show_own_name_tag = false
 		show_enemy_tags = true
 		show_player_bars = true
 		show_enemy_bars = true

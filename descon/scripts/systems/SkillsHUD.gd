@@ -151,6 +151,7 @@ func _process(_delta):
 	_update_sphere_ui(2, p_node, get_node_or_null("Sphere3Slot"))
 	_update_sphere_ui(3, p_node, get_node_or_null("Sphere4Slot"))
 	
+	_update_all_slot_combo_badges(p_node)
 	_sync_hud_keys()
 	
 	# Efecto Glitch en slots si hay interferencia
@@ -1537,3 +1538,287 @@ func _input(event: InputEvent):
 		_finish_aim_drag(sc, is_mobile)
 		get_viewport().set_input_as_handled()
 		return
+
+func _norm_combo_key(raw: String) -> String:
+	return raw.strip_edges().to_lower().replace("á", "a").replace("é", "e").replace("í", "i").replace("ó", "o").replace("ú", "u").replace("ü", "u")
+
+func _get_equipped_sphere_skill_name(p_node, idx: int) -> String:
+	var sm = p_node.get_node_or_null("SpheresManager")
+	if not is_instance_valid(sm) or not ("spheres_data" in sm) or idx < 0 or idx >= sm.spheres_data.size():
+		return ""
+	var sd = sm.spheres_data[idx]
+	if typeof(sd) != TYPE_DICTIONARY or sd.get("equipped") == null:
+		return ""
+	var eq = sd.get("equipped")
+	if typeof(eq) == TYPE_DICTIONARY:
+		return str(eq.get("skill_name", ""))
+	if "skill_name" in eq:
+		return str(eq.skill_name)
+	return ""
+
+func _pool_has_equipped_generator(pool: Dictionary, eq_ammos: Dictionary, eq_skills: Dictionary) -> bool:
+	var gens = pool.get("generators", {})
+	if typeof(gens) != TYPE_DICTIONARY:
+		return false
+	var ga = gens.get("ammos", [])
+	if typeof(ga) == TYPE_ARRAY:
+		for a in ga:
+			var ca = _norm_combo_key(str(a))
+			if ca == "*" or eq_ammos.has(ca):
+				return true
+	var gs = gens.get("skills", [])
+	if typeof(gs) == TYPE_ARRAY:
+		for s in gs:
+			var cs = _norm_combo_key(str(s))
+			if cs == "*" or eq_skills.has(cs):
+				return true
+	return false
+
+func _update_all_slot_combo_badges(p_node):
+	var pools_cfg := {}
+	if NetworkManager and typeof(NetworkManager.server_config) == TYPE_DICTIONARY:
+		var cc = NetworkManager.server_config.get("combatCombosConfig", {})
+		if typeof(cc) == TYPE_DICTIONARY:
+			var cp = cc.get("chargePools", {})
+			if typeof(cp) == TYPE_DICTIONARY:
+				pools_cfg = cp
+
+	var ammo0 = ""
+	var ammo1 = ""
+	var eq_ammos := {}
+	if p_node.get("ammo_slots") is Array:
+		if p_node.ammo_slots.size() > 0:
+			ammo0 = str(p_node.ammo_slots[0])
+			if ammo0 != "": eq_ammos[_norm_combo_key(ammo0)] = true
+		if p_node.ammo_slots.size() > 1:
+			ammo1 = str(p_node.ammo_slots[1])
+			if ammo1 != "": eq_ammos[_norm_combo_key(ammo1)] = true
+
+	var ult_key = str(p_node.get("equipped_ultimate")) if p_node.get("equipped_ultimate") != null else ""
+	var s0 = _get_equipped_sphere_skill_name(p_node, 0)
+	var s1 = _get_equipped_sphere_skill_name(p_node, 1)
+	var s2 = _get_equipped_sphere_skill_name(p_node, 2)
+	var s3 = _get_equipped_sphere_skill_name(p_node, 3)
+
+	var eq_skills := {}
+	for sk in [ult_key, s0, s1, s2, s3]:
+		var nsk = _norm_combo_key(sk)
+		if nsk != "": eq_skills[nsk] = true
+
+	_update_slot_combo_badges(get_node_or_null("LaserSlot"), "ammo", ammo0, p_node, pools_cfg, eq_ammos, eq_skills)
+	_update_slot_combo_badges(get_node_or_null("MissileSlot"), "ammo", ammo1, p_node, pools_cfg, eq_ammos, eq_skills)
+	_update_slot_combo_badges(get_node_or_null("MineSlot"), "skill", ult_key, p_node, pools_cfg, eq_ammos, eq_skills)
+	_update_slot_combo_badges(get_node_or_null("Sphere1Slot"), "skill", s0, p_node, pools_cfg, eq_ammos, eq_skills)
+	_update_slot_combo_badges(get_node_or_null("Sphere2Slot"), "skill", s1, p_node, pools_cfg, eq_ammos, eq_skills)
+	_update_slot_combo_badges(get_node_or_null("Sphere3Slot"), "skill", s2, p_node, pools_cfg, eq_ammos, eq_skills)
+	_update_slot_combo_badges(get_node_or_null("Sphere4Slot"), "skill", s3, p_node, pools_cfg, eq_ammos, eq_skills)
+
+func _update_slot_combo_badges(slot: Control, action_kind: String, action_key: String, p_node, pools_cfg: Dictionary, eq_ammos: Dictionary, eq_skills: Dictionary):
+	if not is_instance_valid(slot):
+		return
+	var norm_key = _norm_combo_key(action_key)
+	var matches := []
+	if norm_key != "" and not pools_cfg.is_empty():
+		var has_shield = float(p_node.get("max_shield")) > 0.0
+		for pid in pools_cfg:
+			var pool = pools_cfg[pid]
+			if typeof(pool) != TYPE_DICTIONARY or pool.get("enabled", true) == false:
+				continue
+			if not _pool_has_equipped_generator(pool, eq_ammos, eq_skills):
+				continue
+			var dets = pool.get("detonators", [])
+			if typeof(dets) != TYPE_ARRAY:
+				continue
+			var best_min := -1
+			for d in dets:
+				if typeof(d) != TYPE_DICTIONARY or d.get("enabled", true) == false:
+					continue
+				if str(d.get("effectType", "")) == "shield_restore" and not has_shield:
+					continue
+				var tt = str(d.get("triggerType", "any"))
+				if tt != "any" and tt != action_kind:
+					continue
+				var trigs = d.get("triggers", [])
+				if typeof(trigs) != TYPE_ARRAY:
+					continue
+				var hit := false
+				for t in trigs:
+					var ct = _norm_combo_key(str(t))
+					if ct == "*" or ct == norm_key:
+						hit = true
+						break
+				if hit:
+					var d_min = maxi(1, int(d.get("minStacks", 1)))
+					if best_min < 0 or d_min < best_min:
+						best_min = d_min
+			if best_min > 0:
+				matches.append({
+					"id": str(pid),
+					"pool": pool,
+					"min_stacks": best_min
+				})
+
+	var box = slot.get_node_or_null("ComboBadgesTop") as HBoxContainer
+	if matches.is_empty():
+		if is_instance_valid(box):
+			box.visible = false
+		return
+
+	if slot.clip_contents:
+		slot.clip_contents = false
+
+	if not is_instance_valid(box):
+		box = HBoxContainer.new()
+		box.name = "ComboBadgesTop"
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		box.add_theme_constant_override("separation", 3)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.z_index = 25
+		box.anchor_left = 0.0
+		box.anchor_right = 1.0
+		box.anchor_top = 0.0
+		box.anchor_bottom = 0.0
+		box.offset_left = -8.0
+		box.offset_right = 8.0
+		box.offset_top = -34.0
+		box.offset_bottom = -4.0
+		slot.add_child(box)
+
+	box.visible = true
+
+	# Ajustar cantidad exacta de mini-badges sin destruir/recrear cada frame
+	while box.get_child_count() < matches.size():
+		box.add_child(_create_combo_badge_node())
+	for c_idx in range(box.get_child_count()):
+		box.get_child(c_idx).visible = (c_idx < matches.size())
+
+	var active_charges: Dictionary = p_node.get("active_combo_charges") if (p_node.get("active_combo_charges") is Dictionary) else {}
+
+	for i in range(matches.size()):
+		var m = matches[i]
+		var pid: String = m.id
+		var pool: Dictionary = m.pool
+		var min_req: int = m.min_stacks
+		var eff_max_st: int = maxi(min_req, int(pool.get("maxStacks", 5)))
+		var emoji: String = str(pool.get("icon", "⚡"))
+		var col_str: String = str(pool.get("color", "#ffe066"))
+		var accent: Color = Color(col_str) if Color.html_is_valid(col_str) else Color("#ffe066")
+
+		var ch: Dictionary = active_charges.get(pid, {})
+		var stacks := int(ch.get("stacks", 0))
+		var t_left := float(ch.get("time_left", 0.0))
+		var t_tot := maxf(0.5, float(ch.get("total", float(pool.get("durationMs", 8000)) / 1000.0)))
+		var can_det := stacks >= min_req
+		var is_max := can_det and stacks >= eff_max_st and stacks > 0
+
+		var badge: PanelContainer = box.get_child(i)
+		var state_sig := "%s|%d|%d|%d|%s|%s|%s|%s" % [pid, stacks, min_req, eff_max_st, str(can_det), str(is_max), emoji, col_str]
+		if str(badge.get_meta("state_sig", "")) != state_sig:
+			badge.set_meta("state_sig", state_sig)
+			var sb = badge.get_theme_stylebox("panel") as StyleBoxFlat
+			var icon_lbl = badge.get_node_or_null("VBox/TopRow/IconLabel") as Label
+			var cnt_lbl = badge.get_node_or_null("VBox/TopRow/CountLabel") as Label
+			var bar_fill = badge.get_node_or_null("VBox/TimerBg/TimerFill") as ColorRect
+
+			if icon_lbl:
+				icon_lbl.text = emoji
+			if cnt_lbl:
+				# Mientras no alcanza el mínimo para detonar (ej: 0/2, 1/2), muestra el mínimo requerido; al activarse muestra el tope real (ej: 2/5 o ★5/5)
+				var st_text := ("★%d/%d" % [stacks, eff_max_st]) if is_max else ("%d/%d" % [stacks, min_req] if not can_det else ("%d/%d" % [stacks, eff_max_st]))
+				cnt_lbl.text = st_text
+
+			if can_det:
+				var border_col = Color(1.0, 0.85, 0.2, 1.0) if is_max else accent
+				if sb:
+					sb.bg_color = Color(accent.r * 0.28, accent.g * 0.28, accent.b * 0.28, 0.95)
+					sb.border_color = border_col
+					sb.border_width_left = 2; sb.border_width_top = 2
+					sb.border_width_right = 2; sb.border_width_bottom = 2
+				if icon_lbl:
+					icon_lbl.modulate = Color.WHITE
+				if cnt_lbl:
+					cnt_lbl.modulate = Color(1.0, 0.88, 0.28) if is_max else Color.WHITE
+				if bar_fill:
+					bar_fill.color = border_col
+			else:
+				# Gris / apagado mientras tiene 0 cargas o todavía no alcanza el mínimo para detonar
+				if sb:
+					sb.bg_color = Color(0.08, 0.09, 0.12, 0.88)
+					sb.border_color = Color(0.52, 0.55, 0.62, 0.45)
+					sb.border_width_left = 1; sb.border_width_top = 1
+					sb.border_width_right = 1; sb.border_width_bottom = 1
+				if icon_lbl:
+					icon_lbl.modulate = Color(0.28, 0.28, 0.30, 0.42)
+				if cnt_lbl:
+					cnt_lbl.modulate = Color(0.72, 0.76, 0.82, 0.86) if stacks > 0 else Color(0.55, 0.58, 0.64, 0.68)
+				if bar_fill:
+					bar_fill.color = Color(0.58, 0.62, 0.70, 0.75)
+
+		# Actualizar barra de tiempo restante suave
+		var timer_bg = badge.get_node_or_null("VBox/TimerBg") as Control
+		var timer_fill = badge.get_node_or_null("VBox/TimerBg/TimerFill") as ColorRect
+		if is_instance_valid(timer_bg) and is_instance_valid(timer_fill):
+			timer_bg.visible = (stacks > 0 and t_left > 0.0)
+			if timer_bg.visible:
+				timer_fill.anchor_right = clampf(t_left / t_tot, 0.0, 1.0)
+
+func _create_combo_badge_node() -> PanelContainer:
+	var pc = PanelContainer.new()
+	pc.custom_minimum_size = Vector2(40, 26)
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var sb = StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.09, 0.12, 0.85)
+	sb.border_width_left = 1; sb.border_width_top = 1
+	sb.border_width_right = 1; sb.border_width_bottom = 1
+	sb.border_color = Color(0.55, 0.58, 0.65, 0.45)
+	sb.set_corner_radius_all(5)
+	sb.content_margin_left = 4; sb.content_margin_right = 4
+	sb.content_margin_top = 2; sb.content_margin_bottom = 2
+	pc.add_theme_stylebox_override("panel", sb)
+
+	var vb = VBoxContainer.new()
+	vb.name = "VBox"
+	vb.add_theme_constant_override("separation", 1)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.add_child(vb)
+
+	var top = HBoxContainer.new()
+	top.name = "TopRow"
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_theme_constant_override("separation", 2)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(top)
+
+	var icon_lbl = Label.new()
+	icon_lbl.name = "IconLabel"
+	icon_lbl.text = "⚡"
+	icon_lbl.add_theme_font_size_override("font_size", 12)
+	icon_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(icon_lbl)
+
+	var cnt_lbl = Label.new()
+	cnt_lbl.name = "CountLabel"
+	cnt_lbl.text = "0/1"
+	cnt_lbl.add_theme_font_size_override("font_size", 10)
+	cnt_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+	cnt_lbl.add_theme_constant_override("outline_size", 3)
+	cnt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(cnt_lbl)
+
+	var t_bg = ColorRect.new()
+	t_bg.name = "TimerBg"
+	t_bg.custom_minimum_size = Vector2(0, 3)
+	t_bg.color = Color(0, 0, 0, 0.55)
+	t_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t_bg.visible = false
+	vb.add_child(t_bg)
+
+	var t_fill = ColorRect.new()
+	t_fill.name = "TimerFill"
+	t_fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	t_fill.color = Color(1, 1, 1, 0.8)
+	t_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t_bg.add_child(t_fill)
+
+	return pc

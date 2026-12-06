@@ -397,6 +397,7 @@ var status_effects: Dictionary = {} # v268.68: Almacén de estados (Stun, Frozen
 var hp_regen: float = 5.0; var sh_regen: float = 15.0
 var current_ship_id: int = 1
 @export var speed: float = 300.0
+var _temp_speed_bonus: float = 0.0
 var _last_prop_pos: Vector2 = Vector2.ZERO
 var _last_debuff_popup_time: int = 0
 var target_position: Vector2 = Vector2.ZERO
@@ -635,7 +636,7 @@ func _ready():
 	
 	if name_tag:
 		if name_tag.get_parent() != _ui_wrapper: name_tag.reparent(_ui_wrapper)
-		name_tag.visible = not is_in_group("enemies")
+		name_tag.visible = _should_show_name_tag()
 		name_tag.anchor_left = 0.0
 		name_tag.anchor_top = 0.0
 		name_tag.anchor_right = 0.0
@@ -985,7 +986,7 @@ func _process(delta):
 			_ui_wrapper.global_position = projected_pos_hud
 			_update_hud_zoom_scale(hud_3d_pos if has_projected else Vector3.ZERO)
 			if name_tag:
-				name_tag.visible = _ui_wrapper.visible and (SettingsManager.show_enemy_tags if is_in_group("enemies") else SettingsManager.show_player_tags)
+				name_tag.visible = _ui_wrapper.visible and _should_show_name_tag()
 				_update_hud_offsets()
 		
 		# 3. Resto de efectos (ya se llamó _update_3d_root_sync arriba)
@@ -1616,6 +1617,64 @@ func reset_combat_timer():
 func is_in_combat() -> bool:
 	return (Time.get_ticks_msec() - last_combat_time) < 10000
 
+static func get_equipped_sphere_bonuses(ent_node: Node) -> Dictionary:
+	var result := {
+		"hp_flat": 0.0, "shield_flat": 0.0, "speed_flat": 0.0,
+		"hp_pct": 0.0, "shield_pct": 0.0, "speed_pct": 0.0,
+		"dmg_pct": 0.0, "heal_pct": 0.0
+	}
+	if not is_instance_valid(ent_node):
+		return result
+	var sm = ent_node.get_node_or_null("SpheresManager")
+	if not is_instance_valid(sm) or not ("spheres_data" in sm):
+		return result
+
+	var ml = Engine.get_main_loop()
+	var nm = ml.root.get_node_or_null("NetworkManager") if (ml is SceneTree) else null
+	var sc = nm.get("server_config") if nm else null
+	var config_spheres: Array = []
+	if typeof(sc) == TYPE_DICTIONARY:
+		var raw_cs = sc.get("shopItems", {}).get("spheres", [])
+		if typeof(raw_cs) == TYPE_ARRAY:
+			config_spheres = raw_cs
+
+	for i in range(min(sm.spheres_data.size(), 4)):
+		var sd = sm.spheres_data[i]
+		if typeof(sd) != TYPE_DICTIONARY: continue
+		var sphere = sd.get("sphere")
+		if sphere == null or typeof(sphere) != TYPE_DICTIONARY:
+			continue
+		var sphere_id = str(sphere.get("id", ""))
+		var master_stats = {}
+		for ms in config_spheres:
+			if typeof(ms) == TYPE_DICTIONARY and str(ms.get("id", "")) == sphere_id:
+				master_stats = ms.get("stats", {})
+				break
+		if typeof(master_stats) != TYPE_DICTIONARY and typeof(master_stats) != TYPE_ARRAY:
+			master_stats = {}
+		if master_stats.is_empty():
+			master_stats = sphere.get("stats", {})
+
+		var parse_entry = func(key: String, val: float):
+			match key:
+				"hpMod": result.hp_flat += val
+				"shieldMod": result.shield_flat += val
+				"speedMod": result.speed_flat += val
+				"hpPct", "hp_pct": result.hp_pct += val * 100.0 if abs(val) < 1.0 else val
+				"shieldPct", "shield_pct": result.shield_pct += val * 100.0 if abs(val) < 1.0 else val
+				"speedPct", "speed_pct": result.speed_pct += val * 100.0 if abs(val) < 1.0 else val
+				"dmgPct", "dmg_pct": result.dmg_pct += val * 100.0 if abs(val) < 1.0 else val
+				"healPct", "heal_pct": result.heal_pct += val * 100.0 if abs(val) < 1.0 else val
+
+		if typeof(master_stats) == TYPE_DICTIONARY:
+			for key in master_stats:
+				parse_entry.call(str(key), float(master_stats[key]))
+		elif typeof(master_stats) == TYPE_ARRAY:
+			for entry in master_stats:
+				if typeof(entry) == TYPE_DICTIONARY:
+					parse_entry.call(str(entry.get("key", "")), float(entry.get("val", 0)))
+	return result
+
 func update_stats(data):
 	if data.has("id"): entity_id = str(data.id)
 	var raw = data.get("username", data.get("user", data.get("name", null)))
@@ -1714,6 +1773,10 @@ func update_stats(data):
 	
 	if data.has("speed") and not is_in_group("player"):
 		speed = _safe_float(data.speed, speed)
+	if not is_in_group("player") and not is_in_group("enemies"):
+		if data.has("isSlowed"): status_effects["slowed"] = bool(data.isSlowed)
+		if data.has("isStunned"): status_effects["stunned"] = bool(data.isStunned)
+		if data.has("isRooted"): status_effects["rooted"] = bool(data.isRooted)
 	
 	if data.has("currentShipId") and not is_in_group("enemies"):
 		var sid = int(data.currentShipId)
@@ -1878,6 +1941,13 @@ func _force_update_spheres():
 	# basada en la nueva configuración de SettingsManager.show_own_spheres / show_other_spheres
 	queue_redraw()
 
+func _should_show_name_tag() -> bool:
+	if is_in_group("enemies"):
+		return SettingsManager.show_enemy_tags
+	if is_in_group("player"):
+		return SettingsManager.show_player_tags and SettingsManager.show_own_name_tag
+	return SettingsManager.show_player_tags
+
 func _update_tags():
 	if not name_tag: return
 	if get_meta("is_pooled", false):
@@ -1885,7 +1955,7 @@ func _update_tags():
 		return
 	
 	var is_enemy = is_in_group("enemies")
-	var show_tag = SettingsManager.show_enemy_tags if is_enemy else SettingsManager.show_player_tags
+	var show_tag = _should_show_name_tag()
 	var allow_tag_vis = show_tag and visible and not is_dead and not get_meta("is_pooled", false)
 	if is_enemy and (current_hp <= 0.0 or username == "" or username == "Unknown"):
 		allow_tag_vis = false
@@ -2622,7 +2692,7 @@ func _play_shield_hit_vfx():
 					VFXSystem.recycle_vfx_to_pool(hit_vfx)
 			)
 
-func _spawn_damage_text(txt: String, clr: Color, icon_tex: Texture2D = null, side_badge: bool = false, action_tag: String = ""):
+func _spawn_damage_text(txt: String, clr: Color, icon_tex: Texture2D = null, side_badge: bool = false, action_tag: String = "", stacks: int = 0, is_max: bool = false):
 	var dt_script = DamageTextScript
 	if dt_script:
 		var target_parent = _ui_wrapper if is_instance_valid(_ui_wrapper) else self
@@ -2634,34 +2704,39 @@ func _spawn_damage_text(txt: String, clr: Color, icon_tex: Texture2D = null, sid
 		elif is_instance_valid(_ui_wrapper):
 			spawn_y = -35.0
 
-		# Evitar duplicar un badge de skill vacío si acaba de aparecer hace <250ms para la misma textura
-		if side_badge and icon_tex != null and txt != "":
-			var now_ms = Time.get_ticks_msec()
-			for child in target_parent.get_children():
-				if child.get_script() == dt_script and child.get("is_side_badge") == true:
-					if (now_ms - int(child.get("spawned_at_ms"))) < 260 and child.get("icon_rect") and child.icon_rect.texture == icon_tex and child.label.text == "":
-						if child.has_method("update_badge"):
-							child.update_badge(txt, clr)
-						return
-
-		var dt = Marker2D.new()
-		dt.z_index = 100
-		dt.set_script(dt_script)
-		dt.is_side_badge = side_badge
-		dt.action_tag = action_tag
-
-		# Separar por carriles: números en el centro, íconos de skill/combo a los costados para que nunca se solapen
-		var offset_x := 0.0
+		var active_dts := []
 		var recent_main := []
 		var recent_badges := []
+		var now_ms = Time.get_ticks_msec()
+
 		for child in target_parent.get_children():
-			if child.get_script() == dt_script:
+			if child.get_script() == dt_script and child.visible:
+				# Evitar duplicar un badge de skill vacío si acaba de aparecer hace <350ms para la misma textura
+				if side_badge and icon_tex != null and child.get("is_side_badge") == true:
+					if (now_ms - int(child.get("spawned_at_ms"))) < 350 and child.get("icon_rect") and child.icon_rect.texture == icon_tex and child.label.text == "":
+						if child.has_method("update_badge"):
+							child.update_badge(txt, clr, stacks, is_max)
+						return
+				active_dts.append(child)
 				if abs(child.position.y - spawn_y) < 30.0:
 					if child.get("is_side_badge") == true:
 						recent_badges.append(child)
 					else:
 						recent_main.append(child)
 
+		# Cap por entidad en batallas masivas (20v20): reciclar el popup más viejo si ya hay >= 12 visibles
+		while active_dts.size() >= 12:
+			var oldest = active_dts.pop_front()
+			if is_instance_valid(oldest) and oldest.has_method("_recycle"):
+				oldest._recycle()
+
+		var dt = dt_script.acquire(dt_script)
+		dt.z_index = 100
+		dt.is_side_badge = side_badge
+		dt.action_tag = action_tag
+
+		# Separar por carriles: números en el centro, íconos de skill/combo a los costados para que nunca se solapen
+		var offset_x := 0.0
 		if side_badge:
 			var lanes = [52.0, -52.0, 92.0, -92.0]
 			var idx = recent_badges.size() % lanes.size()
@@ -2681,7 +2756,7 @@ func _spawn_damage_text(txt: String, clr: Color, icon_tex: Texture2D = null, sid
 		dt.position = Vector2(offset_x, spawn_y)
 
 		if dt.has_method("setup"):
-			dt.setup(txt, clr, icon_tex)
+			dt.setup(txt, clr, icon_tex, stacks, is_max)
 
 func die():
 	if is_dead: return
@@ -3318,10 +3393,12 @@ func _apply_dash(power_value: float):
 		dash_duration = dash_duration / 1000.0
 	if "speed" in self:
 		var bonus = power_value
+		self._temp_speed_bonus += bonus
 		self.speed += bonus
 		var tw = create_tween()
 		tw.tween_interval(dash_duration)
 		tw.tween_callback(func():
+			self._temp_speed_bonus = maxf(0.0, self._temp_speed_bonus - bonus)
 			self.speed -= bonus
 		)
 	play_skill_vfx("HYPER-DASH", power_value)
@@ -3338,10 +3415,12 @@ func play_skill_vfx(skill_name: String, amount: float = 0.0):
 		"TURBO-IMPULSO":
 			if "speed" in self:
 				var bonus = amount
+				self._temp_speed_bonus += bonus
 				self.speed += bonus
 				var tw_speed = create_tween()
 				tw_speed.tween_interval(2.0)
 				var cb_speed = func():
+					self._temp_speed_bonus = maxf(0.0, self._temp_speed_bonus - bonus)
 					self.speed -= bonus
 				tw_speed.tween_callback(cb_speed)
 

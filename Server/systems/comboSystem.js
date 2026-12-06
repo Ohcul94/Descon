@@ -67,22 +67,22 @@ const DEFAULT_CHARGE_POOLS = {
         id: 'bastion',
         enabled: true,
         name: 'Bastión de Cargas',
-        desc: 'Genera cargas de energía defensiva al disparar o desplazarte. Al usar Escudo restaura escudo por carga, o detónalas con Misil/Neutrón para aplicar Vulnerabilidad.',
+        desc: 'Genera cargas defensivas con Láser, EMP, Mina o habilidades de movilidad. Elegí detonar con Escudo Celular/Reflect para restaurar escudo o con Mina para aplicar Vulnerabilidad.',
         icon: '🛡️',
         color: '#4cc9f0',
         maxStacks: 5,
         durationMs: 9000,
         stacksPerHit: 1,
         generators: {
-            ammos: ['laser', 'plasma', 'emp'],
-            skills: ['dash', 'teleport', 'slow_field']
+            ammos: ['laser', 'emp', 'mine'],
+            skills: ['BLINK', 'HYPER-DASH', 'FROST-TRAIL', 'BARRERA DE VIENTO', 'ULT_BASTION']
         },
         detonators: [
             {
                 id: 'det_bastion_shield',
                 enabled: true,
                 triggerType: 'skill',
-                triggers: ['shield', 'reflect_shield'],
+                triggers: ['ESCUDO CELULAR', 'REFLECT-OMEGA'],
                 minStacks: 1,
                 consumeAll: true,
                 effectType: 'shield_restore',
@@ -95,7 +95,7 @@ const DEFAULT_CHARGE_POOLS = {
                 id: 'det_bastion_vuln',
                 enabled: true,
                 triggerType: 'ammo',
-                triggers: ['missile', 'neutron'],
+                triggers: ['mine'],
                 minStacks: 3,
                 consumeAll: true,
                 effectType: 'apply_vulnerable',
@@ -110,22 +110,22 @@ const DEFAULT_CHARGE_POOLS = {
         id: 'sobrecarga',
         enabled: true,
         name: 'Sobrecarga Cinética',
-        desc: 'Acumula cargas disparando ráfagas rápidas. Detónalas con Misil/Plasma para daño explosivo en cadena, o usa habilidades de control para aturdir.',
+        desc: 'Acumula cargas con Láser, Electrón o Melee. Elegí detonar con Misil/Melee para daño explosivo, o impactá con Hookshot / Esfera de Terror / Provocación para aturdir.',
         icon: '⚡',
         color: '#ffd166',
         maxStacks: 4,
         durationMs: 8000,
         stacksPerHit: 1,
         generators: {
-            ammos: ['laser', 'neutron', 'electron'],
-            skills: []
+            ammos: ['laser', 'electron', 'melee'],
+            skills: ['TURBO-IMPULSO', 'ULT_SOBRECARGA', 'ULT_EJECUCION']
         },
         detonators: [
             {
                 id: 'det_sobrecarga_dmg',
                 enabled: true,
                 triggerType: 'ammo',
-                triggers: ['missile', 'plasma'],
+                triggers: ['missile', 'melee'],
                 minStacks: 2,
                 consumeAll: true,
                 effectType: 'bonus_damage_pct',
@@ -137,11 +137,11 @@ const DEFAULT_CHARGE_POOLS = {
                 id: 'det_sobrecarga_stun',
                 enabled: true,
                 triggerType: 'skill',
-                triggers: ['emp_pulse', 'hookshot', 'gravity_well'],
-                minStacks: 3,
+                triggers: ['HOOKSHOT', 'ESFERA DE TERROR', 'PROVOCACION'],
+                minStacks: 2,
                 consumeAll: true,
                 effectType: 'apply_stun',
-                baseMs: 400,
+                baseMs: 450,
                 msPerStack: 250,
                 stunImmuneMs: 6000,
                 aoeRadius: 240,
@@ -154,7 +154,7 @@ const DEFAULT_CHARGE_POOLS = {
         id: 'raiz_tactica',
         enabled: true,
         name: 'Vínculo Gravitacional (CC)',
-        desc: 'Disparos tácticos acumulan cargas de anclaje. Con 3 cargas, un Misil o Láser enraíza al objetivo, o un Dash/Shockwave expulsa enemigos cercanos.',
+        desc: 'Disparos tácticos y sigilo acumulan cargas de anclaje. Detoná con EMP para enraizar al objetivo, o con Barrera de Viento / Hyper-Dash para empujar enemigos cercanos.',
         icon: '🌱',
         color: '#52b788',
         maxStacks: 4,
@@ -162,14 +162,14 @@ const DEFAULT_CHARGE_POOLS = {
         stacksPerHit: 1,
         generators: {
             ammos: ['electron', 'emp'],
-            skills: ['slow_field', 'stealth']
+            skills: ['FROST-TRAIL', 'STEALTH', 'SMOKE-BOMB', 'ULT_FANTASMA', 'ULT_VORTICE']
         },
         detonators: [
             {
                 id: 'det_raiz_root',
                 enabled: true,
                 triggerType: 'ammo',
-                triggers: ['missile', 'laser'],
+                triggers: ['emp'],
                 minStacks: 3,
                 consumeAll: true,
                 effectType: 'apply_root',
@@ -182,7 +182,7 @@ const DEFAULT_CHARGE_POOLS = {
                 id: 'det_raiz_knock',
                 enabled: true,
                 triggerType: 'skill',
-                triggers: ['shockwave', 'dash'],
+                triggers: ['BARRERA DE VIENTO', 'HYPER-DASH'],
                 minStacks: 2,
                 consumeAll: true,
                 effectType: 'knockback',
@@ -197,7 +197,7 @@ const DEFAULT_CHARGE_POOLS = {
         id: 'vitalidad',
         enabled: true,
         name: 'Síntesis Vital',
-        desc: 'Curar o drenar energía genera cargas vitales. Úsalas con Cura/Invulnerabilidad para un pico de curación o con EMP/Electrón para reducir cooldowns.',
+        desc: 'Curar o robar vida genera cargas vitales. Detoná con Auto-Reparación/Invulnerabilidad para curación adicional, o con Sifón/Electrón para reducir cooldowns de esferas.',
         icon: '💚',
         color: '#80ed99',
         maxStacks: 5,
@@ -205,14 +205,14 @@ const DEFAULT_CHARGE_POOLS = {
         stacksPerHit: 1,
         generators: {
             ammos: ['heal', 'siphon'],
-            skills: ['heal', 'shield']
+            skills: ['REGENERACIÓN ALFA', 'VÍNCULO VITAL', 'BALIZA DE CURACION', 'ULT_FLORECER', 'ULT_SANTUARIO']
         },
         detonators: [
             {
                 id: 'det_vital_heal',
                 enabled: true,
                 triggerType: 'skill',
-                triggers: ['heal', 'invul'],
+                triggers: ['AUTO-REPARACIÓN', 'NANO-REGENERACIÓN', 'INVULNERABILIDAD'],
                 minStacks: 1,
                 consumeAll: true,
                 effectType: 'hp_heal',
@@ -225,7 +225,7 @@ const DEFAULT_CHARGE_POOLS = {
                 id: 'det_vital_cdr',
                 enabled: true,
                 triggerType: 'ammo',
-                triggers: ['emp', 'electron'],
+                triggers: ['siphon', 'electron'],
                 minStacks: 3,
                 consumeAll: true,
                 effectType: 'cd_refund',
@@ -243,9 +243,15 @@ const DEFAULT_COMBOS_CONFIG = {
     chargePools: DEFAULT_CHARGE_POOLS
 };
 
+const DEFERRED_HIT_SKILLS = new Set(['hookshot']);
+
 function normalizeSkillKey(key) {
     if (!key) return '';
-    return String(key).trim().toLowerCase();
+    return String(key)
+        .trim()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
 }
 
 function normalizeTriggerList(list) {
@@ -287,17 +293,22 @@ function syncComboCharges(player, socket, state, io) {
     const activePools = [];
     for (const [poolId, entry] of Object.entries(player._comboCharges)) {
         const pool = poolsCfg[poolId];
-        if (!entry || entry.stacks <= 0 || !entry.expiresAt || now >= entry.expiresAt || !pool || pool.enabled === false || !_playerCanDetonatePool(player, pool)) {
+        const minReady = _getPlayerMinReadyStacks(player, pool);
+        if (!entry || entry.stacks <= 0 || !entry.expiresAt || now >= entry.expiresAt || !pool || pool.enabled === false || minReady <= 0) {
             delete player._comboCharges[poolId];
             continue;
         }
+        const maxStacks = Math.max(1, Number(pool.maxStacks) || 5);
         activePools.push({
             id: poolId,
             name: String(pool.name || poolId),
             icon: String(pool.icon || '⚡'),
             color: String(pool.color || '#ffe066'),
             stacks: entry.stacks,
-            maxStacks: Math.max(1, Number(pool.maxStacks) || 5),
+            maxStacks,
+            minReadyStacks: minReady,
+            isReady: entry.stacks >= minReady,
+            isMax: entry.stacks >= maxStacks,
             durationMs: Math.max(0, entry.expiresAt - now),
             totalMs: Math.max(500, Number(pool.durationMs) || 8000),
             expiresAt: entry.expiresAt
@@ -346,6 +357,7 @@ function _applyTargetSlow(target, isPvP, amount, durationMs, io, attackerName) {
         target.isSlowed = true;
         target.slowEndTime = Math.max(target.slowEndTime || 0, now + durationMs);
         target.slowAmount = Math.max(target.slowAmount || 0, amount);
+        target.slowMultiplier = Math.min(target.slowMultiplier || 1.0, Math.max(0.1, 1 - (Math.min(90, target.slowAmount) / 100)));
         target.lastSlowTime = now;
     }
 }
@@ -525,14 +537,20 @@ function _dealAoeDamageToTarget(player, entry, dmg, io, state, socket) {
 }
 
 function _refundSphereCooldowns(player, socket, refundMs) {
-    if (!player || !player.skillCooldowns || refundMs <= 0) return;
-    const now = Date.now();
+    if (!player || refundMs <= 0) return;
     let refundedAny = false;
-    for (const sk of Object.keys(player.skillCooldowns)) {
-        if (player.skillCooldowns[sk] > now) {
-            player.skillCooldowns[sk] = Math.max(now, player.skillCooldowns[sk] - refundMs);
-            refundedAny = true;
+    if (Array.isArray(player.sphereCooldowns)) {
+        for (let i = 0; i < player.sphereCooldowns.length; i++) {
+            const lastUse = Number(player.sphereCooldowns[i]) || 0;
+            if (lastUse > 0) {
+                player.sphereCooldowns[i] = Math.max(0, lastUse - refundMs);
+                refundedAny = true;
+            }
         }
+    }
+    if (Number(player.lastUltimateUse) > 0) {
+        player.lastUltimateUse = Math.max(0, Number(player.lastUltimateUse) - refundMs);
+        refundedAny = true;
     }
     if (refundedAny && socket) {
         socket.emit('comboCooldownRefund', { refundMs });
@@ -576,12 +594,14 @@ function _getPlayerEquippedSets(player) {
     return { ammos, skills };
 }
 
-function _playerCanDetonatePool(player, poolCfg) {
-    if (!player || !poolCfg || poolCfg.enabled === false) return false;
+function _getPlayerMinReadyStacks(player, poolCfg) {
+    if (!player || !poolCfg || poolCfg.enabled === false) return 0;
     const detonators = Array.isArray(poolCfg.detonators) ? poolCfg.detonators : [];
-    if (detonators.length === 0) return false;
+    if (detonators.length === 0) return 0;
 
     const { ammos, skills } = _getPlayerEquippedSets(player);
+    let minReady = Infinity;
+
     for (const det of detonators) {
         if (!det || det.enabled === false) continue;
         if (det.effectType === 'shield_restore' && (Number(player.maxShield) || 0) <= 0) continue;
@@ -591,17 +611,25 @@ function _playerCanDetonatePool(player, poolCfg) {
         if (trigs.length === 0) continue;
 
         const hasWildcard = trigs.includes('*');
+        let usable = false;
         if (tt === 'ammo') {
-            if (hasWildcard ? ammos.size > 0 : trigs.some(t => ammos.has(t))) return true;
+            usable = hasWildcard ? ammos.size > 0 : trigs.some(t => ammos.has(t));
         } else if (tt === 'skill') {
-            if (hasWildcard ? skills.size > 0 : trigs.some(t => skills.has(t))) return true;
+            usable = hasWildcard ? skills.size > 0 : trigs.some(t => skills.has(t));
         } else {
             const anyAmmo = hasWildcard ? ammos.size > 0 : trigs.some(t => ammos.has(t));
             const anySkill = hasWildcard ? skills.size > 0 : trigs.some(t => skills.has(t));
-            if (anyAmmo || anySkill) return true;
+            usable = anyAmmo || anySkill;
+        }
+        if (usable) {
+            minReady = Math.min(minReady, Math.max(1, Number(det.minStacks) || 1));
         }
     }
-    return false;
+    return Number.isFinite(minReady) ? minReady : 0;
+}
+
+function _playerCanDetonatePool(player, poolCfg) {
+    return _getPlayerMinReadyStacks(player, poolCfg) > 0;
 }
 
 function _addChargeStack(player, poolId, poolCfg, now) {
@@ -640,6 +668,8 @@ function _executeChargeDetonator({ player, target, isPvP, currentDamage, actionK
     const label = String(det.label || `${poolCfg.icon || '⚡'} ${(poolCfg.name || poolId).toUpperCase()}!`);
     const color = String(det.color || poolCfg.color || '#ffe066');
     const poolIcon = String(poolCfg.icon || '⚡');
+    const maxStacks = Math.max(1, Number(poolCfg.maxStacks) || 5);
+    const isMaxStacks = stacks >= maxStacks;
 
     let bonusDamage = 0;
     let extraHeal = 0;
@@ -657,8 +687,8 @@ function _executeChargeDetonator({ player, target, isPvP, currentDamage, actionK
                 bonusDamage = Math.max(1, Math.round(currentDamage * (pctTotal / 100)));
             } else {
                 const durMs = Math.max(1500, Number(det.effectDurationMs) || 6000);
-                player._comboEmpoweredNext = { pct: pctTotal, flat: flatPer * stacks, expiresAt: now + durMs, label, color, actionKey, poolIcon };
-                if (socket) socket.emit('comboReady', { combo: poolId, label, color, pct: pctTotal, durationMs: durMs, actionKey, poolIcon });
+                player._comboEmpoweredNext = { pct: pctTotal, flat: flatPer * stacks, expiresAt: now + durMs, label, color, actionKey, poolIcon, stacks, maxStacks, isMaxStacks };
+                if (socket) socket.emit('comboReady', { combo: poolId, label, color, pct: pctTotal, durationMs: durMs, actionKey, poolIcon, stacks, maxStacks, isMaxStacks });
                 return { bonusDamage: 0, extraHeal: 0, applied: true, triggerMeta: null };
             }
             break;
@@ -669,68 +699,69 @@ function _executeChargeDetonator({ player, target, isPvP, currentDamage, actionK
                 bonusDamage = Math.max(0, flatTotal);
             } else {
                 const durMs = Math.max(1500, Number(det.effectDurationMs) || 6000);
-                player._comboEmpoweredNext = { pct: 0, flat: flatTotal, expiresAt: now + durMs, label, color, actionKey, poolIcon };
-                if (socket) socket.emit('comboReady', { combo: poolId, label, color, flat: flatTotal, durationMs: durMs, actionKey, poolIcon });
+                player._comboEmpoweredNext = { pct: 0, flat: flatTotal, expiresAt: now + durMs, label, color, actionKey, poolIcon, stacks, maxStacks, isMaxStacks };
+                if (socket) socket.emit('comboReady', { combo: poolId, label, color, flat: flatTotal, durationMs: durMs, actionKey, poolIcon, stacks, maxStacks, isMaxStacks });
                 return { bonusDamage: 0, extraHeal: 0, applied: true, triggerMeta: null };
             }
             break;
         }
         case 'shield_restore': {
-            if ((player.maxShield || 0) <= 0) {
+            if ((player.maxShield || 0) <= 0 || (pctPer <= 0 && flatPer <= 0)) {
                 applied = false;
                 break;
             }
-            const rawShield = Math.round(((player.maxShield || 0) * ((pctPer * stacks) / 100)) + (flatPer * stacks));
-            if (rawShield <= 0) {
-                applied = false;
-                break;
-            }
+            const rawShield = Math.max(1, Math.round(((player.maxShield || 0) * ((pctPer * stacks) / 100)) + (flatPer * stacks)));
             const before = player.shield || 0;
             player.shield = Math.min(player.maxShield, before + rawShield);
-            const gained = Math.round(player.shield - before);
+            const gained = Math.max(0, Math.round(player.shield - before));
             if (realIo) {
-                realIo.to(`zone_${player.zone}`).emit('playerStatSync', {
+                const syncPayload = {
                     id: player.socketId,
                     hp: Math.ceil(player.hp),
                     shield: Math.ceil(player.shield),
                     maxHp: player.maxHp,
                     maxShield: player.maxShield
-                });
+                };
+                if (gained > 0) syncPayload.shieldPopup = gained;
+                realIo.to(`zone_${player.zone}`).emit('playerStatSync', syncPayload);
             }
             return {
                 bonusDamage: 0,
                 extraHeal: 0,
                 applied: true,
-                triggerMeta: { key: `${poolId}:${det.id || 'det'}`, label, bonusDamage: 0, effectValue: gained, color, actionKey, poolIcon, targetIdOverride: player.socketId }
+                triggerMeta: { key: `${poolId}:${det.id || 'det'}`, label, bonusDamage: 0, effectValue: gained, color, actionKey, poolIcon, stacks, maxStacks, isMaxStacks, targetIdOverride: player.socketId }
             };
         }
         case 'hp_heal': {
-            const rawHeal = Math.round(((player.maxHp || 0) * ((pctPer * stacks) / 100)) + (flatPer * stacks));
-            const healTotal = Math.round(applyHealTalentBonus(player, rawHeal));
-            if (healTotal <= 0) {
+            if ((player.maxHp || 0) <= 0 || (pctPer <= 0 && flatPer <= 0)) {
                 applied = false;
                 break;
             }
+            const rawHeal = Math.max(1, Math.round(((player.maxHp || 0) * ((pctPer * stacks) / 100)) + (flatPer * stacks)));
+            const healTotal = Math.max(1, Math.round(applyHealTalentBonus(player, rawHeal)));
             const beforeHp = player.hp || 0;
             player.hp = Math.min(player.maxHp, beforeHp + healTotal);
             const actual = Math.max(0, Math.round(player.hp - beforeHp));
-            combatTracker.trackHealingDone(player.socketId, player.socketId, actual, 'combo_heal', state);
+            if (actual > 0) {
+                combatTracker.trackHealingDone(player.socketId, player.socketId, actual, 'combo_heal', state);
+            }
             if (realIo) {
-                realIo.to(`zone_${player.zone}`).emit('playerStatSync', {
+                const syncPayload = {
                     id: player.socketId,
                     hp: Math.ceil(player.hp),
                     shield: Math.ceil(player.shield),
                     maxHp: player.maxHp,
-                    maxShield: player.maxShield,
-                    healPopup: actual
-                });
+                    maxShield: player.maxShield
+                };
+                if (actual > 0) syncPayload.healPopup = actual;
+                realIo.to(`zone_${player.zone}`).emit('playerStatSync', syncPayload);
             }
             extraHeal = actual;
             return {
                 bonusDamage: 0,
                 extraHeal,
                 applied: true,
-                triggerMeta: { key: `${poolId}:${det.id || 'det'}`, label, bonusDamage: 0, effectValue: actual, color, actionKey, poolIcon, targetIdOverride: player.socketId }
+                triggerMeta: { key: `${poolId}:${det.id || 'det'}`, label, bonusDamage: 0, effectValue: actual, color, actionKey, poolIcon, stacks, maxStacks, isMaxStacks, targetIdOverride: player.socketId }
             };
         }
         case 'aoe_burst': {
@@ -742,7 +773,7 @@ function _executeChargeDetonator({ player, target, isPvP, currentDamage, actionK
                 bonusDamage: 0,
                 extraHeal: 0,
                 applied: targets.length > 0,
-                triggerMeta: { key: `${poolId}:${det.id || 'det'}`, label, bonusDamage: 0, effectValue: aoeDmg, color, actionKey, poolIcon }
+                triggerMeta: { key: `${poolId}:${det.id || 'det'}`, label, bonusDamage: 0, effectValue: aoeDmg, color, actionKey, poolIcon, stacks, maxStacks, isMaxStacks }
             };
         }
         case 'apply_root': {
@@ -796,7 +827,7 @@ function _executeChargeDetonator({ player, target, isPvP, currentDamage, actionK
         case 'cd_refund': {
             const refundMs = _resolveDetonatorDuration(det, stacks, 1000);
             _refundSphereCooldowns(player, socket, refundMs);
-            return { bonusDamage: 0, extraHeal: 0, applied: true, triggerMeta: { key: `${poolId}:${det.id || 'det'}`, label, bonusDamage: 0, effectValue: 0, color, actionKey, poolIcon, targetIdOverride: player.socketId } };
+            return { bonusDamage: 0, extraHeal: 0, applied: true, triggerMeta: { key: `${poolId}:${det.id || 'det'}`, label, bonusDamage: 0, effectValue: 0, color, actionKey, poolIcon, stacks, maxStacks, isMaxStacks, targetIdOverride: player.socketId } };
         }
         default:
             applied = false;
@@ -807,11 +838,11 @@ function _executeChargeDetonator({ player, target, isPvP, currentDamage, actionK
         bonusDamage,
         extraHeal,
         applied,
-        triggerMeta: applied ? { key: `${poolId}:${det.id || 'det'}`, label, bonusDamage, effectValue: bonusDamage, color, actionKey, poolIcon } : null
+        triggerMeta: applied ? { key: `${poolId}:${det.id || 'det'}`, label, bonusDamage, effectValue: bonusDamage, color, actionKey, poolIcon, stacks, maxStacks, isMaxStacks } : null
     };
 }
 
-function _processChargePoolsForAction({ actionKind, actionKey, player, target, isPvP, currentDamage, io, state, socket }) {
+function _processChargePoolsForAction({ actionKind, actionKey, player, target, isPvP, currentDamage, io, state, socket, skipDetonators = false, skipGenerators = false }) {
     const cfg = getCombosConfig(state);
     const poolsCfg = cfg.chargePools || {};
     const normKey = normalizeSkillKey(actionKey);
@@ -825,57 +856,58 @@ function _processChargePoolsForAction({ actionKind, actionKey, player, target, i
     let totalBonusDamage = 0;
     let totalExtraHeal = 0;
     const triggered = [];
-    const detonatedPools = new Set();
+    let detonatedAnyPool = false;
     let chargesDirty = false;
 
-    // 1) Evaluar primero DETONADORES contra cargas acumuladas existentes
-    for (const [poolId, poolCfg] of Object.entries(poolsCfg)) {
-        if (!poolCfg || poolCfg.enabled === false) continue;
-        const entry = player._comboCharges[poolId];
-        if (!entry || entry.stacks <= 0 || now >= entry.expiresAt) continue;
+    // 1) Evaluar primero DETONADORES (EXCLUSIVO: solo se detona 1 combo por ciclo y limpia las cargas de los demás pools no usados)
+    if (!skipDetonators) {
+        for (const [poolId, poolCfg] of Object.entries(poolsCfg)) {
+            if (detonatedAnyPool) break;
+            if (!poolCfg || poolCfg.enabled === false) continue;
+            const entry = player._comboCharges[poolId];
+            if (!entry || entry.stacks <= 0 || now >= entry.expiresAt) continue;
 
-        const detonators = Array.isArray(poolCfg.detonators) ? poolCfg.detonators : [];
-        for (const det of detonators) {
-            if (!det || det.enabled === false) continue;
-            const detType = det.triggerType || 'any';
-            if (detType !== 'any' && detType !== actionKind) continue;
-            if (!matchesTrigger(det.triggers, normKey)) continue;
+            const detonators = Array.isArray(poolCfg.detonators) ? poolCfg.detonators : [];
+            for (const det of detonators) {
+                if (!det || det.enabled === false) continue;
+                const detType = det.triggerType || 'any';
+                if (detType !== 'any' && detType !== actionKind) continue;
+                if (!matchesTrigger(det.triggers, normKey)) continue;
 
-            const minStacks = Math.max(1, Number(det.minStacks) || 1);
-            if (entry.stacks < minStacks) continue;
+                const minStacks = Math.max(1, Number(det.minStacks) || 1);
+                if (entry.stacks < minStacks) continue;
 
-            const usedStacks = entry.stacks;
-            const res = _executeChargeDetonator({
-                player, target, isPvP, currentDamage, actionKey: normKey, poolId, poolCfg, det, stacks: usedStacks, io, state, socket
-            });
+                const usedStacks = entry.stacks;
+                const res = _executeChargeDetonator({
+                    player, target, isPvP, currentDamage, actionKey: normKey, poolId, poolCfg, det, stacks: usedStacks, io, state, socket
+                });
 
-            if (res.applied) {
-                totalBonusDamage += res.bonusDamage || 0;
-                totalExtraHeal += res.extraHeal || 0;
-                if (res.triggerMeta) triggered.push(res.triggerMeta);
-                detonatedPools.add(poolId);
+                if (res.applied) {
+                    totalBonusDamage += res.bonusDamage || 0;
+                    totalExtraHeal += res.extraHeal || 0;
+                    if (res.triggerMeta) triggered.push(res.triggerMeta);
+                    detonatedAnyPool = true;
 
-                if (det.consumeAll !== false) {
-                    delete player._comboCharges[poolId];
-                } else {
-                    entry.stacks -= minStacks;
-                    if (entry.stacks <= 0) delete player._comboCharges[poolId];
+                    // Exclusividad: al elegir y detonar 1 combo, se limpian TODOS los stacks acumulados (incluso de los pools no usados)
+                    player._comboCharges = {};
+                    chargesDirty = true;
+                    break;
                 }
-                chargesDirty = true;
-                break; // Un detonador por pool por acción
             }
         }
     }
 
-    // 2) Evaluar GENERADORES (si el mismo pool no acaba de detonar y el jugador tiene al menos un detonador usable)
-    for (const [poolId, poolCfg] of Object.entries(poolsCfg)) {
-        if (!poolCfg || poolCfg.enabled === false || detonatedPools.has(poolId)) continue;
-        if (!_playerCanDetonatePool(player, poolCfg)) continue;
-        const gens = poolCfg.generators || {};
-        const genList = actionKind === 'ammo' ? gens.ammos : gens.skills;
-        if (matchesTrigger(genList, normKey)) {
-            if (_addChargeStack(player, poolId, poolCfg, now)) {
-                chargesDirty = true;
+    // 2) Evaluar GENERADORES (si no acaba de detonar un combo en esta misma acción y el jugador tiene detonador usable)
+    if (!skipGenerators && !detonatedAnyPool) {
+        for (const [poolId, poolCfg] of Object.entries(poolsCfg)) {
+            if (!poolCfg || poolCfg.enabled === false) continue;
+            if (!_playerCanDetonatePool(player, poolCfg)) continue;
+            const gens = poolCfg.generators || {};
+            const genList = actionKind === 'ammo' ? gens.ammos : gens.skills;
+            if (matchesTrigger(genList, normKey)) {
+                if (_addChargeStack(player, poolId, poolCfg, now)) {
+                    chargesDirty = true;
+                }
             }
         }
     }
@@ -885,6 +917,52 @@ function _processChargePoolsForAction({ actionKind, actionKey, player, target, i
     }
 
     return { bonusDamage: totalBonusDamage, extraHeal: totalExtraHeal, triggered };
+}
+
+function onSkillHit({ attacker, target, isPvP = false, skillName, damage = 0, io, state, attackerSocket }) {
+    if (!attacker || !target || !skillName) {
+        return { bonusDamage: 0, extraHeal: 0, triggered: [] };
+    }
+    const norm = normalizeSkillKey(skillName);
+    const realIo = resolveIo(io, attackerSocket);
+    const poolRes = _processChargePoolsForAction({
+        actionKind: 'skill',
+        actionKey: norm,
+        player: attacker,
+        target,
+        isPvP,
+        currentDamage: Number(damage) || 0,
+        io: realIo,
+        state,
+        socket: attackerSocket,
+        skipGenerators: true
+    });
+
+    if (poolRes.triggered.length > 0 && attackerSocket) {
+        const targetId = poolRes.triggered[0].targetIdOverride || (isPvP ? target.socketId : target.id);
+        attackerSocket.emit('comboTriggered', {
+            targetId,
+            combos: poolRes.triggered.map(c => ({
+                key: c.key,
+                label: c.label,
+                bonusDamage: c.bonusDamage || 0,
+                effectValue: c.effectValue || 0,
+                color: c.color,
+                actionKey: c.actionKey || norm,
+                isAmmo: false,
+                poolIcon: c.poolIcon || '',
+                stacks: c.stacks || 0,
+                maxStacks: c.maxStacks || 0,
+                isMaxStacks: !!c.isMaxStacks
+            }))
+        });
+    }
+
+    return {
+        bonusDamage: poolRes.bonusDamage || 0,
+        extraHeal: poolRes.extraHeal || 0,
+        triggered: poolRes.triggered
+    };
 }
 
 function onSkillUsed(player, skillName, state, socket, extraCtx = null) {
@@ -913,7 +991,7 @@ function onSkillUsed(player, skillName, state, socket, extraCtx = null) {
         }
     }
 
-    // 2) Pools de cargas dinámicos (generación + detonación por skill)
+    // 2) Pools de cargas dinámicos (generación + detonación por skill; si es proyectil diferido como HOOKSHOT, detona al impactar en onSkillHit)
     const poolRes = _processChargePoolsForAction({
         actionKind: 'skill',
         actionKey: norm,
@@ -923,7 +1001,8 @@ function onSkillUsed(player, skillName, state, socket, extraCtx = null) {
         currentDamage: 0,
         io,
         state,
-        socket
+        socket,
+        skipDetonators: DEFERRED_HIT_SKILLS.has(norm)
     });
 
     if (poolRes.triggered.length > 0 && socket) {
@@ -935,7 +1014,10 @@ function onSkillUsed(player, skillName, state, socket, extraCtx = null) {
             color: c.color,
             actionKey: c.actionKey || norm,
             isAmmo: false,
-            poolIcon: c.poolIcon || ''
+            poolIcon: c.poolIcon || '',
+            stacks: c.stacks || 0,
+            maxStacks: c.maxStacks || 0,
+            isMaxStacks: !!c.isMaxStacks
         }));
         socket.emit('comboTriggered', {
             targetId: poolRes.triggered[0].targetIdOverride || player.socketId,
@@ -964,7 +1046,7 @@ function processAmmoCombos({ attacker, target, isPvP, ammoType, currentDamage, i
         attacker._comboEmpoweredNext = null;
         const empDmg = Math.max(1, Math.round(currentDamage * ((Number(emp.pct) || 0) / 100) + (Number(emp.flat) || 0)));
         totalBonusDamage += empDmg;
-        triggered.push({ key: 'empowered_strike', label: emp.label || '⚡ GOLPE POTENCIADO!', bonusDamage: empDmg, effectValue: empDmg, color: emp.color || '#ffd166', actionKey: emp.actionKey || ammo, poolIcon: emp.poolIcon || '⚡' });
+        triggered.push({ key: 'empowered_strike', label: emp.label || '⚡ GOLPE POTENCIADO!', bonusDamage: empDmg, effectValue: empDmg, color: emp.color || '#ffd166', actionKey: emp.actionKey || ammo, poolIcon: emp.poolIcon || '⚡', stacks: emp.stacks || 0, maxStacks: emp.maxStacks || 0, isMaxStacks: !!emp.isMaxStacks });
     }
 
     // 1) Combos clásicos (requieren impacto con daño > 0)
@@ -1085,7 +1167,10 @@ function processAmmoCombos({ attacker, target, isPvP, ammoType, currentDamage, i
                 color: c.color,
                 actionKey: c.actionKey || ammo,
                 isAmmo: true,
-                poolIcon: c.poolIcon || ''
+                poolIcon: c.poolIcon || '',
+                stacks: c.stacks || 0,
+                maxStacks: c.maxStacks || 0,
+                isMaxStacks: !!c.isMaxStacks
             }))
         });
     }
@@ -1103,6 +1188,7 @@ module.exports = {
     getCombosConfig,
     normalizeSkillKey,
     onSkillUsed,
+    onSkillHit,
     processAmmoCombos,
     syncComboCharges,
     tickPlayerCharges

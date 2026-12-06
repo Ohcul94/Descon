@@ -17,6 +17,7 @@ var drag_offset: Vector2 = Vector2.ZERO
 var window_panel: PanelContainer = null
 var header_bar: Control = null
 var stats_tab_instance: Control = null
+var _pilot_badge_lbl: Label = null
 
 
 func _ready():
@@ -99,6 +100,13 @@ func _build_ui_structure():
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h_box.add_child(title_lbl)
 
+	_pilot_badge_lbl = Label.new()
+	_pilot_badge_lbl.text = ""
+	_pilot_badge_lbl.add_theme_font_size_override("font_size", 11)
+	_pilot_badge_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+	_pilot_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h_box.add_child(_pilot_badge_lbl)
+
 	var spacer_h = Control.new()
 	spacer_h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spacer_h.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -129,6 +137,13 @@ func _build_ui_structure():
 
 func update_ui():
 	if not is_open: return
+	if is_instance_valid(_pilot_badge_lbl):
+		var p = get_tree().get_first_node_in_group("player")
+		if is_instance_valid(p):
+			var clan_txt = ("[" + str(p.clan_tag) + "] ") if str(p.get("clan_tag")) != "" else ""
+			_pilot_badge_lbl.text = "•  %s%s  (Nv. %d)" % [clan_txt, str(p.username), int(p.level)]
+		else:
+			_pilot_badge_lbl.text = ""
 	if is_instance_valid(stats_tab_instance) and stats_tab_instance.has_method("update_ui"):
 		stats_tab_instance.update_ui()
 
