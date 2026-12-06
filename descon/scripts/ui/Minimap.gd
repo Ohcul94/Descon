@@ -64,8 +64,14 @@ func _draw_local_player(pos: Vector2, heading_angle: float, _is_rotate: bool):
 	draw_circle(engine_indent, 1.0, Color.WHITE)
 
 func _input(event):
+	if not is_visible_in_tree():
+		return
+
 	# Soporte de atajo de teclado para el Mapa Completo
 	if event.is_action_pressed("ui_map"):
+		var focus_owner = get_viewport().gui_get_focus_owner()
+		if focus_owner is LineEdit or focus_owner is TextEdit:
+			return
 		var inv = get_tree().get_first_node_in_group("inventory_ui")
 		if not (inv and inv.visible):
 			toggle_world_map()

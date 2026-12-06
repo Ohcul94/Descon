@@ -423,6 +423,7 @@ var _execution_marker_last: bool = false
 
 @onready var name_tag = get_node_or_null("NameTag")
 var _ui_wrapper: Node2D = null
+var _combat_text_layer: Node2D = null
 var sprite: Sprite2D = null
 var anim_player: AnimationPlayer = null
 
@@ -626,6 +627,12 @@ func _ready():
 			_ui_wrapper.top_level = false
 			_ui_wrapper.name = "HUD_Layer_Final"
 			add_child(_ui_wrapper)
+
+	if not _combat_text_layer:
+		_combat_text_layer = Node2D.new()
+		_combat_text_layer.name = "CombatTextLayer"
+		_combat_text_layer.z_index = 100
+		add_child(_combat_text_layer)
 	
 	# v190.90: SISTEMA DE RECORTE Y ANIMACIÓN NAVE-1 (Phoenix)
 	# Si somos una nave (no enemigo), configuramos el sprite.
@@ -988,6 +995,7 @@ func _process(delta):
 			if name_tag:
 				name_tag.visible = _ui_wrapper.visible and _should_show_name_tag()
 				_update_hud_offsets()
+		_sync_combat_text_layer()
 		
 		# 3. Resto de efectos (ya se llamó _update_3d_root_sync arriba)
 		_update_3d_shield(delta) # Aquí se procesa la invulnerabilidad
@@ -1005,6 +1013,8 @@ func _process(delta):
 			world_root_3d.visible = false
 		if is_instance_valid(_ui_wrapper):
 			_ui_wrapper.visible = false
+		if is_instance_valid(_combat_text_layer):
+			_combat_text_layer.visible = false
 		if is_instance_valid(_vfx_container_2d):
 			_vfx_container_2d.visible = false
 
@@ -1140,6 +1150,7 @@ func _process(delta):
 	
 	if is_dead:
 		if _ui_wrapper: _ui_wrapper.visible = false
+		if is_instance_valid(_combat_text_layer): _combat_text_layer.visible = false
 		if _reflect_aura: _reflect_aura.visible = false
 		if is_instance_valid(world_root_3d): world_root_3d.visible = false
 		visible = false; return
@@ -2692,71 +2703,152 @@ func _play_shield_hit_vfx():
 					VFXSystem.recycle_vfx_to_pool(hit_vfx)
 			)
 
+func _get_combat_text_3d_pos() -> Vector3:
+	if not is_instance_valid(world_root_3d):
+		return Vector3.ZERO
+	if is_in_group("enemies"):
+		var enemy_cfg = GameConstants.ENEMY_MODELS.get(raw_entity_type, GameConstants.ENEMY_MODELS.get(str(entity_type), {}))
+		var can_float_check = bool(enemy_cfg.get("canFloat", true))
+		if not can_float_check:
+			# Modelos terrestres tienen los pies en world_root_3d.global_position; subimos al centro del torso
+			var body_h := 2.4 if entity_type < 101 else 5.0
+			if is_instance_valid(_3d_model) and _3d_model.has_meta("model_aabb_size"):
+				var aabb_sz: Vector3 = _3d_model.get_meta("model_aabb_size", Vector3.ZERO)
+				if aabb_sz.y > 0.0:
+					body_h = aabb_sz.y * _3d_model.scale.y
+			elif enemy_cfg.has("hudHeight"):
+				body_h = float(enemy_cfg.get("hudHeight", body_h))
+			return world_root_3d.global_position + Vector3(0, body_h * 0.5, 0)
+	return world_root_3d.global_position
+
+func _sync_combat_text_layer(p_force_project: bool = false) -> void:
+	if not is_instance_valid(_combat_text_layer):
+		return
+	var is_single = get_meta("is_single_world", false)
+	if is_single and is_instance_valid(world_root_3d):
+		if p_force_project or _combat_text_layer.get_child_count() > 0:
+			_combat_text_layer.global_position = _project_3d_pos_to_2d(_get_combat_text_3d_pos())
+	else:
+		_combat_text_layer.position = Vector2.ZERO
+	_combat_text_layer.global_rotation = 0.0
+	if is_instance_valid(_ui_wrapper):
+		_combat_text_layer.visible = _ui_wrapper.visible
+		_combat_text_layer.scale = _ui_wrapper.scale
+		_combat_text_layer.modulate = _ui_wrapper.modulate
+
+func _classify_combat_text(txt: String, side_badge: bool) -> String:
+	if side_badge:
+		return "badge"
+	if txt.begins_with("+") and txt != "+0" and txt.substr(1).is_valid_int():
+		return "heal"
+	return "main"
+
 func _spawn_damage_text(txt: String, clr: Color, icon_tex: Texture2D = null, side_badge: bool = false, action_tag: String = "", stacks: int = 0, is_max: bool = false):
 	var dt_script = DamageTextScript
-	if dt_script:
-		var target_parent = _ui_wrapper if is_instance_valid(_ui_wrapper) else self
+	if not dt_script:
+		return
 
-		# Spawnea por encima del name_tag para no tapar los nombres ni las barras
-		var spawn_y = -35.0
+	var use_body_origin := is_instance_valid(_combat_text_layer)
+	var target_parent = _combat_text_layer if use_body_origin else (_ui_wrapper if is_instance_valid(_ui_wrapper) else self)
+	var is_boss := entity_type >= 101 and not is_in_group("player") and not is_in_group("remote_players")
+	var is_enemy_ent := is_in_group("enemies")
+
+	var spawn_y := -6.0 if use_body_origin else -35.0
+	if not use_body_origin:
 		if is_instance_valid(name_tag) and name_tag.visible:
 			spawn_y = minf(name_tag.position.y - 12.0, -35.0)
 		elif is_instance_valid(_ui_wrapper):
 			spawn_y = -35.0
 
-		var active_dts := []
-		var recent_main := []
-		var recent_badges := []
-		var now_ms = Time.get_ticks_msec()
+	var active_dts := []
+	var recent_main := []
+	var recent_badges := []
+	var now_ms = Time.get_ticks_msec()
+	var category := _classify_combat_text(txt, side_badge) if use_body_origin else ""
+	var heal_val := txt.substr(1).to_int() if category == "heal" else 0
 
-		for child in target_parent.get_children():
-			if child.get_script() == dt_script and child.visible:
-				# Evitar duplicar un badge de skill vacío si acaba de aparecer hace <350ms para la misma textura
-				if side_badge and icon_tex != null and child.get("is_side_badge") == true:
-					if (now_ms - int(child.get("spawned_at_ms"))) < 350 and child.get("icon_rect") and child.icon_rect.texture == icon_tex and child.label.text == "":
+	for child in target_parent.get_children():
+		if child.get_script() == dt_script and child.visible:
+			# Evitar duplicar un badge de skill si acaba de aparecer hace <350ms para la misma textura
+			if side_badge and icon_tex != null and child.get("is_side_badge") == true:
+				if (now_ms - int(child.get("spawned_at_ms"))) < 350 and child.get("icon_rect") and child.icon_rect.texture == icon_tex:
+					if child.label.text == "":
 						if child.has_method("update_badge"):
 							child.update_badge(txt, clr, stacks, is_max)
 						return
-				active_dts.append(child)
-				if abs(child.position.y - spawn_y) < 30.0:
-					if child.get("is_side_badge") == true:
-						recent_badges.append(child)
-					else:
-						recent_main.append(child)
+					elif txt == "":
+						return
+			# Agrupar ticks rápidos de curación/escudo del mismo color para no saturar
+			if category == "heal" and child.get("is_coalescable_heal") == true and (now_ms - int(child.get("spawned_at_ms"))) < 240:
+				if child.label and child.label.modulate.is_equal_approx(clr) and child.has_method("accumulate_value"):
+					child.accumulate_value(heal_val)
+					return
 
-		# Cap por entidad en batallas masivas (20v20): reciclar el popup más viejo si ya hay >= 12 visibles
-		while active_dts.size() >= 12:
-			var oldest = active_dts.pop_front()
-			if is_instance_valid(oldest) and oldest.has_method("_recycle"):
-				oldest._recycle()
+			active_dts.append(child)
+			var ref_y := (-10.0 if side_badge else spawn_y) if use_body_origin else spawn_y
+			if abs(child.position.y - ref_y) < 30.0:
+				if child.get("is_side_badge") == true:
+					recent_badges.append(child)
+				else:
+					recent_main.append(child)
 
-		var dt = dt_script.acquire(dt_script)
-		dt.z_index = 100
-		dt.is_side_badge = side_badge
-		dt.action_tag = action_tag
+	# Cap por entidad en batallas masivas (20v20): reciclar el popup más viejo si ya hay >= 12 visibles
+	while active_dts.size() >= 12:
+		var oldest = active_dts.pop_front()
+		if is_instance_valid(oldest) and oldest.has_method("_recycle"):
+			oldest._recycle()
 
-		# Separar por carriles: números en el centro, íconos de skill/combo a los costados para que nunca se solapen
-		var offset_x := 0.0
+	var dt = dt_script.acquire(dt_script)
+	dt.z_index = 100
+	dt.is_side_badge = side_badge
+	dt.action_tag = action_tag
+
+	var offset_x := 0.0
+	if use_body_origin:
+		_sync_combat_text_layer(true)
+	if side_badge:
+		var lanes = [78.0, -78.0, 118.0, -118.0] if (use_body_origin and is_boss) else [54.0, -54.0, 92.0, -92.0]
+		var idx = recent_badges.size() % lanes.size()
+		offset_x = lanes[idx]
+		var badge_base_y := -10.0 if use_body_origin else spawn_y
+		spawn_y = badge_base_y - 26.0 * floori(float(recent_badges.size()) / float(lanes.size()))
+	else:
+		# Centrado sobre la entidad; solo separa un poco si coinciden varios en el mismo instante
+		var pair_sep := 24.0
+		var triple_sep := 34.0
+		if recent_main.size() == 1:
+			recent_main[0].position.x = -pair_sep
+			offset_x = pair_sep
+		elif recent_main.size() == 2:
+			recent_main[0].position.x = -triple_sep
+			recent_main[1].position.x = 0.0
+			offset_x = triple_sep
+		elif recent_main.size() >= 3:
+			spawn_y -= 18.0 * float(recent_main.size() % 3)
+
+	target_parent.add_child(dt)
+	dt.position = Vector2(offset_x, spawn_y)
+
+	if dt.has_method("setup"):
+		dt.setup(txt, clr, icon_tex, stacks, is_max)
+
+	if use_body_origin and dt.has_method("configure_motion"):
 		if side_badge:
-			var lanes = [52.0, -52.0, 92.0, -92.0]
-			var idx = recent_badges.size() % lanes.size()
-			offset_x = lanes[idx]
-			if recent_badges.size() >= lanes.size():
-				spawn_y -= 26.0 * floori(float(recent_badges.size()) / float(lanes.size()))
+			dt.configure_motion(Vector2(0.0, -75.0), 1.15, 18, 0.0, 0.94, 0.90, 1.15)
+		elif category == "heal":
+			dt.is_coalescable_heal = true
+			dt.numeric_prefix = "+"
+			dt.numeric_accum = heal_val
+			var heal_fsize := 20 if is_enemy_ent else 19
+			dt.configure_motion(Vector2(0.0, -100.0), 0.98, heal_fsize, 0.0, 0.94, 0.90, 1.14)
 		else:
-			if recent_main.size() == 1:
-				recent_main[0].position.x = -26.0
-				offset_x = 26.0
-			elif recent_main.size() == 2:
-				recent_main[0].position.x = -36.0
-				recent_main[1].position.x = 0.0
-				offset_x = 36.0
-
-		target_parent.add_child(dt)
-		dt.position = Vector2(offset_x, spawn_y)
-
-		if dt.has_method("setup"):
-			dt.setup(txt, clr, icon_tex, stacks, is_max)
+			var is_big := txt.ends_with("!")
+			var base_fs := 22 if is_enemy_ent else 20
+			var big_fs := 25 if is_enemy_ent else 23
+			var fsize := big_fs if is_big else base_fs
+			var dur := 1.12 if is_big else 1.0
+			var pk := 1.28 if is_big else 1.18
+			dt.configure_motion(Vector2(0.0, -105.0), dur, fsize, 0.0, 0.94, 0.90, pk)
 
 func die():
 	if is_dead: return
@@ -2769,6 +2861,7 @@ func die():
 	# 2. Desaparecer el asset al instante (Evita quedar congelado o en blanco)
 	visible = false
 	if is_instance_valid(_ui_wrapper): _ui_wrapper.visible = false
+	if is_instance_valid(_combat_text_layer): _combat_text_layer.visible = false
 	if is_instance_valid(world_root_3d): world_root_3d.visible = false
 	
 	if is_instance_valid(_3d_propulsion):
@@ -3410,7 +3503,9 @@ func play_skill_vfx(skill_name: String, amount: float = 0.0):
 		if skill_name == "ESCUDO CELULAR": _spawn_damage_text("+" + str(disp_amt), Color.AQUA)
 		elif (skill_name == "AUTO-REPARACIÓN" or skill_name == "NANO-REGENERACIÓN") and is_in_group("player"): _spawn_damage_text("+" + str(disp_amt), Color.GREEN)
 		elif (skill_name == "BALIZA DE CURACION" or skill_name == "VÍNCULO VITAL") and is_in_group("enemies"): _spawn_damage_text("+" + str(disp_amt), Color.GREEN)
-		elif skill_name == "TURBO-IMPULSO" or skill_name == "HYPER-DASH": _spawn_damage_text("+" + str(disp_amt), Color.YELLOW)
+		elif skill_name == "TURBO-IMPULSO" or skill_name == "HYPER-DASH":
+			var spd_icon = get_action_icon_texture(skill_name)
+			_spawn_damage_text("+VEL", Color(1.0, 0.86, 0.22), spd_icon, true, _norm_action_key(skill_name))
 	match skill_name:
 		"TURBO-IMPULSO":
 			if "speed" in self:
@@ -4876,6 +4971,8 @@ func _sync_stealth_hud_opacity() -> void:
 			1.0 / max(m.a, 0.001))
 	else:
 		_ui_wrapper.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	if is_instance_valid(_combat_text_layer):
+		_combat_text_layer.modulate = _ui_wrapper.modulate
 
 func _update_invisibility_visuals(invisible: bool, camouflaged: bool = false):
 	_is_currently_invisible = invisible
@@ -5412,6 +5509,11 @@ func deactivate_for_pooling():
 	if is_instance_valid(_ui_wrapper):
 		_ui_wrapper.visible = false
 		_ui_wrapper.queue_redraw()
+	if is_instance_valid(_combat_text_layer):
+		_combat_text_layer.visible = false
+		for child in _combat_text_layer.get_children().duplicate():
+			if is_instance_valid(child) and child.has_method("_recycle"):
+				child._recycle()
 	if is_instance_valid(name_tag):
 		name_tag.visible = false
 		name_tag.text = ""
@@ -5479,6 +5581,8 @@ func deactivate_for_pooling():
 		sprite.modulate = Color.WHITE
 	if is_instance_valid(_ui_wrapper):
 		_ui_wrapper.modulate = Color(1, 1, 1, 1)
+	if is_instance_valid(_combat_text_layer):
+		_combat_text_layer.modulate = Color(1, 1, 1, 1)
 
 func activate_from_pool():
 	invalidate_map_cache()

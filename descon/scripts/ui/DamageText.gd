@@ -16,6 +16,9 @@ var stack_badge_lbl: Label = Label.new()
 var label: Label = Label.new()
 
 var velocity: Vector2 = Vector2(0, -350)
+var gravity_y: float = 0.0
+var drag_x: float = 0.94
+var drag_y: float = 0.92
 var duration: float = 1.6
 var elapsed: float = 0.0
 var peak_scale: float = 1.2
@@ -26,6 +29,9 @@ var _badge_sb: StyleBoxFlat = null
 var is_side_badge: bool = false
 var action_tag: String = ""
 var spawned_at_ms: int = 0
+var numeric_accum: int = 0
+var numeric_prefix: String = ""
+var is_coalescable_heal: bool = false
 
 static func acquire(dt_script: Script) -> Marker2D:
 	while not _free_pool.is_empty():
@@ -118,14 +124,40 @@ func setup(p_text: String, p_color: Color = Color.WHITE, p_icon: Texture2D = nul
 	spawned_at_ms = Time.get_ticks_msec()
 	elapsed = 0.0
 	velocity = Vector2(0, -350)
+	gravity_y = 0.0
+	drag_x = 0.94
+	drag_y = 0.92
+	numeric_accum = 0
+	numeric_prefix = ""
+	is_coalescable_heal = false
 	duration = 1.65 if p_is_max else 1.55
 	peak_scale = 1.38 if p_is_max else 1.2
 	scale = Vector2(0.55, 0.55)
 	modulate = Color(1.0, 1.0, 1.0, 1.0)
 	visible = true
 	set_process(true)
+	label.add_theme_font_size_override("font_size", 24)
 
 	_apply_visual_content(p_text, p_color, p_icon, p_stacks, p_is_max)
+
+func configure_motion(p_velocity: Vector2, p_duration: float = -1.0, p_font_size: int = 24, p_gravity_y: float = 0.0, p_drag_x: float = 0.94, p_drag_y: float = 0.92, p_peak_scale: float = -1.0):
+	velocity = p_velocity
+	gravity_y = p_gravity_y
+	drag_x = p_drag_x
+	drag_y = p_drag_y
+	if p_duration > 0.0:
+		duration = p_duration
+	if p_peak_scale > 0.0:
+		peak_scale = p_peak_scale
+	if p_font_size > 0:
+		label.add_theme_font_size_override("font_size", p_font_size)
+		_recenter()
+
+func accumulate_value(p_delta_val: int):
+	numeric_accum += p_delta_val
+	label.text = numeric_prefix + str(numeric_accum)
+	elapsed = minf(elapsed, 0.04)
+	_recenter()
 
 func update_badge(p_text: String, p_color: Color, p_stacks: int = 0, p_is_max: bool = false):
 	_ensure_nodes_built()
@@ -185,6 +217,12 @@ func _recycle():
 	visible = false
 	is_side_badge = false
 	action_tag = ""
+	gravity_y = 0.0
+	drag_x = 0.94
+	drag_y = 0.92
+	numeric_accum = 0
+	numeric_prefix = ""
+	is_coalescable_heal = false
 	if get_parent():
 		get_parent().remove_child(self)
 	if _free_pool.size() < MAX_POOL_SIZE:
@@ -199,7 +237,11 @@ func _process(p_delta):
 		return
 
 	position += velocity * p_delta
-	velocity.y *= pow(0.92, p_delta * 60.0)
+	if gravity_y != 0.0:
+		velocity.y += gravity_y * p_delta
+	else:
+		velocity.y *= pow(drag_y, p_delta * 60.0)
+	velocity.x *= pow(drag_x, p_delta * 60.0)
 
 	# Curva pop-out sin Tween: 0..0.14s sube hasta peak_scale, 0.14..0.28s asienta a 1.0
 	if elapsed < 0.14:
@@ -214,7 +256,8 @@ func _process(p_delta):
 	elif scale.x != 1.0:
 		scale = Vector2.ONE
 
-	# Fade-out suave en los últimos 0.55s
-	var fade_start = duration - 0.55
+	# Fade-out suave en el tramo final proporcional a la duración
+	var fade_len = minf(0.55, duration * 0.42)
+	var fade_start = duration - fade_len
 	if elapsed >= fade_start:
-		modulate.a = clampf(1.0 - ((elapsed - fade_start) / 0.55), 0.0, 1.0)
+		modulate.a = clampf(1.0 - ((elapsed - fade_start) / maxf(0.01, fade_len)), 0.0, 1.0)
