@@ -167,7 +167,7 @@ function startCleanupTimer(io, state) {
 }
 
 function registerLootHandlers(socket, io, state) {
-    const { getCategorizedInventory } = require('./inventoryHandlers');
+    const { getCategorizedInventory, sendInventoryData } = require('./inventoryHandlers');
 
     // INSPECCIONAR EL BOTÍN
     socket.on('inspectLoot', (data) => {
@@ -250,13 +250,7 @@ function registerLootHandlers(socket, io, state) {
             console.log(`[LOOT-CLAIM] Jugador ${p.user} recogió ${claimedCount} ítems del botín ${lootId}.`);
  
             // Notificar éxito al cliente y actualizar su inventario
-            const eByShipObj = {};
-            if (user.gameData.equippedByShip instanceof Map) user.gameData.equippedByShip.forEach((v, k) => { eByShipObj[k] = v; });
-            else Object.assign(eByShipObj, user.gameData.equippedByShip);
- 
-            socket.emit('inventoryData', {
-                player: { ...JSON.parse(JSON.stringify(user.gameData)), equippedByShip: eByShipObj, inventoryByCategory: getCategorizedInventory(user.gameData.inventory) }
-            });
+            sendInventoryData(socket, user, state.SERVER_CONFIG);
  
             if (drop.items.length === 0) {
                 socket.emit('gameNotification', { msg: '¡Has recogido todos los ítems!', type: 'success' });
@@ -314,12 +308,7 @@ function registerLootHandlers(socket, io, state) {
                     socket.dbUser = user;
                     p.inventory = JSON.parse(JSON.stringify(user.gameData.inventory));
                     
-                    const eByShipObj = {};
-                    if (user.gameData.equippedByShip instanceof Map) user.gameData.equippedByShip.forEach((v, k) => { eByShipObj[k] = v; });
-                    else Object.assign(eByShipObj, user.gameData.equippedByShip);
-                    socket.emit('inventoryData', {
-                        player: { ...JSON.parse(JSON.stringify(user.gameData)), equippedByShip: eByShipObj, inventoryByCategory: getCategorizedInventory(user.gameData.inventory) }
-                    });
+                    sendInventoryData(socket, user, state.SERVER_CONFIG);
                     socket.emit('lootContent', { lootId, items: drop.items });
                     return socket.emit('gameNotification', { msg: `Recogido parcialmente. Inventario lleno.`, type: 'warning' });
                 }
@@ -339,13 +328,7 @@ function registerLootHandlers(socket, io, state) {
             console.log(`[LOOT-CLAIM] Jugador ${p.user} recogió ítem ${item.name} (${instanceId}) del botín ${lootId}.`);
 
             // Responder e inventorySync
-            const eByShipObj = {};
-            if (user.gameData.equippedByShip instanceof Map) user.gameData.equippedByShip.forEach((v, k) => { eByShipObj[k] = v; });
-            else Object.assign(eByShipObj, user.gameData.equippedByShip);
-
-            socket.emit('inventoryData', {
-                player: { ...JSON.parse(JSON.stringify(user.gameData)), equippedByShip: eByShipObj, inventoryByCategory: getCategorizedInventory(user.gameData.inventory) }
-            });
+            sendInventoryData(socket, user, state.SERVER_CONFIG);
             socket.emit('gameNotification', { msg: `Recogido: ${item.name}`, type: 'success' });
 
             if (drop.items.length === 0) {

@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const Logger = require('../utils/logger');
+const { resolveShipModel } = require('../utils/shipUtils');
 
 // v800.0: SISTEMA DE NIEBLA DE GUERRA PERSISTENTE (God of War - niebla gris degradada)
 // Grilla 64x64 = 4096 celdas por mapa. Cada celda = y*GRID_RES + x
@@ -67,7 +68,7 @@ const cellToWorldPos = (cellIdx, bounds) => {
 const getPlayerVision = (p, state) => {
     let vision = 1300;
     if (state.SERVER_CONFIG && state.SERVER_CONFIG.shipModels) {
-        const ship = state.SERVER_CONFIG.shipModels.find(s => s.id === p.currentShipId);
+        const ship = resolveShipModel(p.currentShipId, state.SERVER_CONFIG);
         if (ship && ship.vision !== undefined) vision = Number(ship.vision);
     }
     // Bonus por talentos/skills podría ir aquí

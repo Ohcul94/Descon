@@ -4,6 +4,8 @@ const { getCleanEnemyData } = require('../utils/entitySanitizer');
 const { clearAllDebuffs } = require('../utils/debuffUtils');
 
 const { normalizeZone } = require('../utils/zoneUtils');
+const { resolveShipModel } = require('../utils/shipUtils');
+const { getPlayerRAMAdapter } = require('../utils/ramAdapter');
 
 const getStatusEffects = (ent) => {
     const now = Date.now();
@@ -192,7 +194,7 @@ function registerMovementHandlers(socket, io, state) {
 
         // v200.30: ANTI-SPEEDHACK (Validación de Distancia)
         if (!p.speed && state.SERVER_CONFIG) {
-            const ship = state.SERVER_CONFIG.shipModels.find(s => s.id === p.currentShipId);
+            const ship = resolveShipModel(p.currentShipId, state.SERVER_CONFIG);
             p.speed = ship ? ship.speed : 500;
         }
 
@@ -338,7 +340,7 @@ function registerMovementHandlers(socket, io, state) {
             // Obtener rango de visión dinámico configurado en el Admin Dash para el modelo de la nave
             let playerVision = 1500;
             if (state.SERVER_CONFIG && state.SERVER_CONFIG.shipModels) {
-                const ship = state.SERVER_CONFIG.shipModels.find(s => s.id === p.currentShipId);
+                const ship = resolveShipModel(p.currentShipId, state.SERVER_CONFIG);
                 if (ship && ship.vision !== undefined) {
                     playerVision = Number(ship.vision);
                 }
@@ -546,12 +548,11 @@ function registerMovementHandlers(socket, io, state) {
         };
         socket.to(`zone_${p.zone}`).emit('newPlayer', respawnPayload);
 
-        // v_fix_inv_drop: Forzar reenvío del inventario real desde la DB al reaparecer.
-        // Garantiza que el cliente recibe el inventario actualizado (posiblemente vacío
-        // tras un drop de muerte) sin depender del timing de checkAndProcessDeathDrop.
-        if (socket.dbUser) {
+        // v_fix_inv_drop: Forzar reenvío del inventario real desde la RAM actualizada (evita mandar dbUser obsoleto)
+        const ramUser = getPlayerRAMAdapter(p) || socket.dbUser;
+        if (ramUser) {
             setTimeout(() => {
-                sendInventoryData(socket, socket.dbUser);
+                sendInventoryData(socket, ramUser, state.SERVER_CONFIG);
             }, 300);
         }
     });

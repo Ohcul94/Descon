@@ -25,6 +25,7 @@ static func item_slot(item_id: String, type_str: String = "") -> String:
 	var id = item_id.to_lower()
 	var t = type_str.to_lower()
 	if id.begins_with("esfera_") or t == "sphere": return "sphere"
+	if id.begins_with("exp_slot_"): return "expander"
 	if id.begins_with("las") or t == "laser" or t == "weapon": return "w"
 	if id.begins_with("sh") or t == "shield": return "s"
 	if id.begins_with("en") or t == "engine": return "e"
@@ -48,6 +49,13 @@ static func format_stats(item: Dictionary) -> String:
 
 	if int(item.get("grantShip", 0)) > 0 or search_id.begins_with("ship_"):
 		return "NAVE DESBLOQUEABLE — USÁLA EN TU BODEGA"
+	if item.has("grantSlot") or slot == "expander":
+		var gs = str(item.get("grantSlot", "")).to_upper()
+		if gs == "":
+			if search_id.ends_with("_w"): gs = "W"
+			elif search_id.ends_with("_s"): gs = "S"
+			elif search_id.ends_with("_e"): gs = "E"
+		return "EXPANSOR DE RANURA (%s: +1) — USÁLO O PULSÁ '+' EN LA NAVE" % (gs if gs != "" else "MÓDULO")
 	if type_str == "consumible":
 		return "USABLE: Objeto comerciable (Mercado)"
 	if slot == "mat":

@@ -20,7 +20,9 @@ func _on_config_updated(config):
 	if typeof(config) != TYPE_DICTIONARY: return
 	FULL_CONFIG = config
 	
-	if config.has("shipModels"): SHIP_MODELS = config.shipModels
+	if config.has("shipModels"):
+		SHIP_MODELS = config.shipModels
+		_normalize_inherited_ships()
 	if config.has("enemyModels"): ENEMY_MODELS = config.enemyModels
 	if config.has("shopItems"): SHOP_ITEMS = config.shopItems
 	if config.has("ammoMultipliers"): AMMO_MULTIPLIERS = config.ammoMultipliers
@@ -70,13 +72,94 @@ var HORDES_CONFIG = {
 }
 
 var SHIP_MODELS = [
-	{ "id": 1, "name": "Phoenix-L1", "hp": 3000, "shield": 1000, "speed": 500, "baseDmg": 5, "slots": { "e": 1, "s": 2, "w": 3, "x": 1 }, "prices": { "hubs": 0, "ohcu": 0 }, "vision": 1300 },
-	{ "id": 2, "name": "Vulture-G2", "hp": 4500, "shield": 2500, "speed": 330, "baseDmg": 10, "slots": { "e": 2, "s": 2, "w": 2, "x": 2 }, "prices": { "hubs": 1000000, "ohcu": 1000 }, "vision": 1300 },
-	{ "id": 3, "name": "Falcon-A3", "hp": 10000, "shield": 6000, "speed": 360, "baseDmg": 10, "slots": { "e": 4, "s": 4, "w": 4, "x": 3 }, "prices": { "hubs": 5000000, "ohcu": 5000 }, "vision": 1300 },
-	{ "id": 4, "name": "Titan-S4", "hp": 25000, "shield": 15000, "speed": 390, "baseDmg": 10, "slots": { "e": 8, "s": 8, "w": 8, "x": 4 }, "prices": { "hubs": 20000000, "ohcu": 15000 }, "vision": 1300 },
-	{ "id": 5, "name": "Wraith-X5", "hp": 70000, "shield": 45000, "speed": 420, "baseDmg": 10, "slots": { "e": 12, "s": 12, "w": 12, "x": 5 }, "prices": { "hubs": 0, "ohcu": 50000 }, "vision": 1300 },
-	{ "id": 6, "name": "Galactus-Z6", "hp": 200000, "shield": 130000, "speed": 460, "baseDmg": 10, "slots": { "e": 16, "s": 16, "w": 16, "x": 6 }, "prices": { "hubs": 0, "ohcu": 200000 }, "vision": 1300 }
+	{ "id": 1, "isBase": true, "name": "Roncorrorincus 1", "hp": 3000, "shield": 1000, "speed": 250, "baseDmg": 5, "slots": { "e": 1, "s": 1, "w": 1, "x": 1 }, "slotLimits": { "maxW": 5, "maxS": 5, "maxE": 5, "maxTotal": 8 }, "prices": { "hubs": 0, "ohcu": 0 }, "vision": 1300 },
+	{ "id": 2, "isBase": false, "inheritsBase": true, "name": "Vulture-G2", "prices": { "hubs": 10000, "ohcu": 1000 } },
+	{ "id": 3, "isBase": false, "inheritsBase": true, "name": "Falcon-A3", "prices": { "hubs": 20000, "ohcu": 2000 } },
+	{ "id": 4, "isBase": false, "inheritsBase": true, "name": "Titan-S4", "prices": { "hubs": 30000, "ohcu": 3000 } },
+	{ "id": 5, "isBase": false, "inheritsBase": true, "name": "Wraith-X5", "prices": { "hubs": 0, "ohcu": 6000 } },
+	{ "id": 6, "isBase": false, "inheritsBase": true, "name": "Galactus-Z6", "prices": { "hubs": 0, "ohcu": 10000 } }
 ]
+
+func get_base_ship() -> Dictionary:
+	if not (SHIP_MODELS is Array) or SHIP_MODELS.is_empty():
+		return { "id": 1, "isBase": true, "name": "Nave Básica", "hp": 3000, "shield": 1000, "speed": 250, "baseDmg": 100, "vision": 1300, "slots": { "w": 1, "s": 1, "e": 1, "x": 1 }, "slotLimits": { "maxW": 5, "maxS": 5, "maxE": 5, "maxTotal": 8 } }
+	for s in SHIP_MODELS:
+		if typeof(s) == TYPE_DICTIONARY and s.get("isBase", false) == true:
+			return s
+	for s in SHIP_MODELS:
+		if typeof(s) == TYPE_DICTIONARY and int(s.get("id", -1)) == 1:
+			return s
+	return SHIP_MODELS[0]
+
+func get_ship_by_id(ship_id: int) -> Dictionary:
+	if SHIP_MODELS is Array:
+		for s in SHIP_MODELS:
+			if typeof(s) == TYPE_DICTIONARY and int(s.get("id", -1)) == ship_id:
+				return s
+	return get_base_ship()
+
+func get_slot_limits() -> Dictionary:
+	var base = get_base_ship()
+	var raw_limits = base.get("slotLimits", {})
+	if typeof(raw_limits) != TYPE_DICTIONARY: raw_limits = {}
+	return {
+		"maxW": max(1, int(raw_limits.get("maxW", 5))),
+		"maxS": max(1, int(raw_limits.get("maxS", 5))),
+		"maxE": max(1, int(raw_limits.get("maxE", 5))),
+		"maxTotal": max(3, int(raw_limits.get("maxTotal", 8))),
+		"respecEnabled": bool(raw_limits.get("respecEnabled", true)),
+		"respecCostHubs": max(0, int(raw_limits.get("respecCostHubs", 50000))),
+		"respecCostOhcu": max(0, int(raw_limits.get("respecCostOhcu", 0))),
+		"respecRefundItems": bool(raw_limits.get("respecRefundItems", false))
+	}
+
+func get_effective_slots(extra_slots: Dictionary = {}) -> Dictionary:
+	var base = get_base_ship()
+	var raw_limits = base.get("slotLimits", {})
+	if typeof(raw_limits) != TYPE_DICTIONARY: raw_limits = {}
+	var max_w = max(1, int(raw_limits.get("maxW", 5)))
+	var max_s = max(1, int(raw_limits.get("maxS", 5)))
+	var max_e = max(1, int(raw_limits.get("maxE", 5)))
+	var max_total = max(3, int(raw_limits.get("maxTotal", 8)))
+
+	var ew = max(0, int(extra_slots.get("w", 0))) if typeof(extra_slots) == TYPE_DICTIONARY else 0
+	var es = max(0, int(extra_slots.get("s", 0))) if typeof(extra_slots) == TYPE_DICTIONARY else 0
+	var ee = max(0, int(extra_slots.get("e", 0))) if typeof(extra_slots) == TYPE_DICTIONARY else 0
+
+	ew = min(ew, max(0, max_w - 1))
+	es = min(es, max(0, max_s - 1))
+	ee = min(ee, max(0, max_e - 1))
+
+	var max_craftable = max(0, max_total - 3)
+	var sum_extra = ew + es + ee
+	if sum_extra > max_craftable:
+		var excess = sum_extra - max_craftable
+		var re = min(ee, excess); ee -= re; excess -= re
+		var rs = min(es, excess); es -= rs; excess -= rs
+		var rw = min(ew, excess); ew -= rw
+
+	return { "w": 1 + ew, "s": 1 + es, "e": 1 + ee, "x": 1 }
+
+func _normalize_inherited_ships():
+	if not (SHIP_MODELS is Array) or SHIP_MODELS.is_empty(): return
+	var base = get_base_ship()
+	var base_slots = { "w": 1, "s": 1, "e": 1, "x": 1 }
+	var base_limits = base.get("slotLimits", { "maxW": 5, "maxS": 5, "maxE": 5, "maxTotal": 8 })
+	for i in range(SHIP_MODELS.size()):
+		var s = SHIP_MODELS[i]
+		if typeof(s) != TYPE_DICTIONARY: continue
+		s["slots"] = base_slots.duplicate()
+		s["slotLimits"] = base_limits.duplicate() if typeof(base_limits) == TYPE_DICTIONARY else { "maxW": 5, "maxS": 5, "maxE": 5, "maxTotal": 8 }
+		if int(s.get("id", -1)) != int(base.get("id", 1)):
+			s["isBase"] = false
+			s["inheritsBase"] = true
+			s["hp"] = base.get("hp", 3000)
+			s["shield"] = base.get("shield", 1000)
+			s["speed"] = base.get("speed", 250)
+			s["vision"] = base.get("vision", 1300)
+			s["baseDmg"] = base.get("baseDmg", 100)
+		else:
+			s["isBase"] = true
 
 var SHOP_ITEMS = {
 	"ammo": {

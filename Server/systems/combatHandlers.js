@@ -2,6 +2,7 @@ const User = require('../models/User');
 const Logger = require('../utils/logger');
 const { handleEnemyDeath } = require('./enemyLogic');
 const { calculateFinalStats, applyHealTalentBonus } = require('./statCalculator');
+const { resolveShipModel } = require('../utils/shipUtils');
 const { checkAndProcessDeathDrop } = require('./deathDropHelper');
 const SkillManager = require('./skills/SkillManager');
 const altarDefenseManager = require('./altarDefenseManager');
@@ -821,7 +822,7 @@ socket.on('playerFire', (fireData) => {
         p.selectedAmmoTier = 0;
 
         const shipId = p.currentShipId || 1;
-        const model = state.SERVER_CONFIG.shipModels ? state.SERVER_CONFIG.shipModels.find(m => m.id === shipId) : null;
+        const model = resolveShipModel(shipId, state.SERVER_CONFIG);
         let baseDamage = (model && model.baseDmg !== undefined) ? Number(model.baseDmg) : 100;
 
         if (p.equipped && p.equipped.w) {
@@ -1277,7 +1278,7 @@ socket.on('playerFire', (fireData) => {
         }
 
         const shipId = p.currentShipId || 1;
-        const model = state.SERVER_CONFIG.shipModels ? state.SERVER_CONFIG.shipModels.find(m => m.id === shipId) : null;
+        const model = resolveShipModel(shipId, state.SERVER_CONFIG);
         let weaponsBase = (model && model.baseDmg !== undefined) ? Number(model.baseDmg) : 100; // Daño base de la nave
 
         if (p.equipped && p.equipped.w) {

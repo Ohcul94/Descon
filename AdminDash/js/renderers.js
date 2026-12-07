@@ -54,7 +54,7 @@ function refreshCurrentTab() {
     const tabId = active.id.replace('view-', '');
     const renderMap = {
         'ships': renderShips, 'enemies': renderEnemies, 'ammo': renderAmmo, 'weapons': renderWeapons, 
-        'shields': renderShields, 'engines': renderEngines, 'spheres': renderSpheres, 'skills': renderSkills, 
+        'shields': renderShields, 'engines': renderEngines, 'spheres': renderSpheres, 'slot-expanders': renderSlotExpanders, 'skills': renderSkills, 
         'mechanics': renderMechanicsLib, 'maps': renderMaps, 'users': renderRegisteredUsers,
         'pilot': renderPilot,
         'modes': renderModes,
@@ -79,7 +79,7 @@ function refreshCurrentTab() {
 function renderAll() {
     if(!config || Object.keys(config).length === 0) return;
     renderShips(); renderEnemies(); renderSkills(); renderMechanicsLib();
-    renderMaps(); renderAmmo(); renderWeapons(); renderShields(); renderEngines(); renderSpheres(); if(typeof renderModifiers === 'function') renderModifiers();
+    renderMaps(); renderAmmo(); renderWeapons(); renderShields(); renderEngines(); renderSpheres(); if(typeof renderSlotExpanders === 'function') renderSlotExpanders(); if(typeof renderModifiers === 'function') renderModifiers();
     renderPilot();
     renderModes();
     renderLootConfig();

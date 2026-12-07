@@ -20,7 +20,13 @@ const UserSchema = new mongoose.Schema({
         ownedShips: { type: [Number], default: [1] },
         maxShips: { type: Number, default: 2 },
         currentShipId: { type: Number, default: 1 },
-        // v210.60: EQUIPAMIENTO ÚNICO POR NAVE
+        // Slots extra crafteados compartidos entre todas las skins de nave (base fija: 1W + 1S + 1E + 1X)
+        extraSlots: {
+            w: { type: Number, default: 0 },
+            s: { type: Number, default: 0 },
+            e: { type: Number, default: 0 }
+        },
+        // v210.60: EQUIPAMIENTO ÚNICO POR NAVE (mantenido por retrocompatibilidad; equipamiento ahora compartido en `equipped`)
         equippedByShip: { 
             type: Map, 
             of: Object, 

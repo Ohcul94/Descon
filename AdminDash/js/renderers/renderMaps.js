@@ -35,7 +35,7 @@ function renderMapDetail() {
                         <div class="form-grid">
                             <div class="field" style="grid-column: span 2;">
                                 <label>Modo de PvP</label>
-                                <select onchange="config.mapsConfig['${selectedMapId}'].pvpMode = this.value; renderMapDetail();" style="background:#0f172a; border:1px solid #334155; color:white; width:100%; font-size:0.8rem; border-radius:4px; padding:6px; margin-top:4px;">
+                                <select onchange="const v = this.value; config.mapsConfig['${selectedMapId}'].pvpMode = v; if (v === 'inferno' && config.mapsConfig['${selectedMapId}'].dropExtraSlots === undefined) { config.mapsConfig['${selectedMapId}'].dropExtraSlots = true; } renderMapDetail();" style="background:#0f172a; border:1px solid #334155; color:white; width:100%; font-size:0.8rem; border-radius:4px; padding:6px; margin-top:4px;">
                                     <option value="tranquila" ${m.pvpMode === 'tranquila' || !m.pvpMode ? 'selected' : ''}>🕊️ Zona Tranquila (PVP Opcional)</option>
                                     <option value="mandatory" ${m.pvpMode === 'mandatory' ? 'selected' : ''}>⚔️ PVP Obligatorio</option>
                                     <option value="partial_drop" ${m.pvpMode === 'partial_drop' ? 'selected' : ''}>🎒 PVP Obligatorio + Partial Drop (Inventario)</option>
@@ -43,6 +43,7 @@ function renderMapDetail() {
                                     <option value="inferno" ${m.pvpMode === 'inferno' ? 'selected' : ''}>🔥 INFIERNO - Pierdes TODO + Nave destruida</option>
                                 </select>
                             </div>
+                            ${(m.pvpMode === 'full_drop' || m.pvpMode === 'inferno') ? (() => { const loseExtra = m.pvpMode === 'inferno' ? (m.dropExtraSlots !== false) : (m.dropExtraSlots === true); return `<div class="field" style="grid-column: span 2; margin-top:6px; padding:10px 12px; border-radius:8px; background:rgba(239,68,68,0.07); border:1px solid rgba(239,68,68,0.22); display:flex; flex-direction:column; gap:8px;"><label style="display:flex; align-items:center; gap:8px; margin:0; cursor:pointer; color:#fca5a5;"><input type="checkbox" ${loseExtra ? 'checked' : ''} onchange="config.mapsConfig['${selectedMapId}'].dropExtraSlots = this.checked; if(!this.checked) config.mapsConfig['${selectedMapId}'].dropExtraSlotsToLoot = false; renderMapDetail();"><span>🧩 Perder ranuras extra instaladas al morir (reinicia a 1W + 1S + 1E)</span></label>${loseExtra ? `<label style="display:flex; align-items:center; gap:8px; margin:0 0 0 22px; cursor:pointer; color:#fcd34d; font-size:0.78rem;"><input type="checkbox" ${m.dropExtraSlotsToLoot === true ? 'checked' : ''} onchange="config.mapsConfig['${selectedMapId}'].dropExtraSlotsToLoot = this.checked;"><span>💎 Dropear al cofre del suelo los expansores de las ranuras perdidas</span></label>` : ''}</div>`; })() : ''}
                             ${(m.pvpMode === 'tranquila' || !m.pvpMode) ? `
                             <div class="field" style="grid-column: span 2;">
                                 <label>Cooldown Cambio de Combate (ms)</label>

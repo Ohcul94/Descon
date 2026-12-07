@@ -17,6 +17,7 @@ const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
 # Estado de datos del inventario y la flota
 var inventory_items: Array = []
 var equipped_data: Dictionary = {"w": [], "s": [], "e": [], "x": []}
+var extra_slots: Dictionary = {"w": 0, "s": 0, "e": 0}
 var equipped_by_ship: Dictionary = {}
 var owned_ships: Array = []
 var current_ship_id: int = 1   # Nave activa en el servidor
@@ -54,6 +55,8 @@ var stat_atk_label: Label = null
 var stat_def_label: Label = null
 var stat_vel_label: Label = null
 var stat_hp_label: Label = null
+var slot_summary_label: Label = null
+var respec_slots_btn: Button = null
 
 # Mochila / Rejilla
 var bag_grid: GridContainer = null
@@ -147,6 +150,7 @@ func _on_ship_equip_data(data: Dictionary):
 	var sid = str(data.get("shipId", -1))
 	var equip = data.get("equip", {})
 	if sid == "-1" or not equip: return
+	equipped_data = equip
 	equipped_by_ship[sid] = equip
 	if is_open and str(viewing_ship_id) == sid:
 		update_ui()
@@ -463,6 +467,34 @@ func _build_ui_structure():
 	stat_def_label = _create_stat_badge(stats_hb, "🛡️ ESC", Color(0.0, 0.85, 1.0))
 	stat_vel_label = _create_stat_badge(stats_hb, "⚡ VEL", Color(1.0, 0.85, 0.2))
 	stat_hp_label = _create_stat_badge(stats_hb, "❤️ HP", Color(0.3, 1.0, 0.5))
+
+	# Fila 5: Resumen de ranuras dinámicas + botón de Reconfiguración (Respec)
+	var slot_bar_hb = HBoxContainer.new()
+	slot_bar_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	slot_bar_hb.add_theme_constant_override("separation", 8)
+	equip_vbox.add_child(slot_bar_hb)
+
+	slot_summary_label = Label.new()
+	slot_summary_label.text = "RANURAS: 3/8"
+	slot_summary_label.add_theme_font_size_override("font_size", 9)
+	slot_summary_label.add_theme_color_override("font_color", Color(0.7, 0.88, 0.95, 0.85))
+	slot_bar_hb.add_child(slot_summary_label)
+
+	respec_slots_btn = Button.new()
+	respec_slots_btn.text = "🔄 RECONFIGURAR"
+	respec_slots_btn.custom_minimum_size = Vector2(108, 22)
+	respec_slots_btn.add_theme_font_size_override("font_size", 8)
+	respec_slots_btn.add_theme_color_override("font_color", Color(0.85, 0.65, 1.0))
+	var sb_respec = StyleBoxFlat.new()
+	sb_respec.bg_color = Color(0.14, 0.08, 0.24, 0.85)
+	sb_respec.border_width_left = 1; sb_respec.border_width_top = 1
+	sb_respec.border_width_right = 1; sb_respec.border_width_bottom = 1
+	sb_respec.border_color = Color(0.66, 0.33, 0.97, 0.55)
+	sb_respec.set_corner_radius_all(4)
+	respec_slots_btn.add_theme_stylebox_override("normal", sb_respec)
+	respec_slots_btn.pressed.connect(_on_respec_slots_pressed)
+	respec_slots_btn.visible = false
+	slot_bar_hb.add_child(respec_slots_btn)
 
 	# ──────────────────────────────────────────────────────────────────────────
 	# C. SECCIÓN DE MOCHILA / BODEGA (REJILLA MU ONLINE)
@@ -1215,9 +1247,10 @@ func _update_ship_info_and_stats():
 
 
 func _get_viewing_ship_equip() -> Dictionary:
+	if typeof(equipped_data) == TYPE_DICTIONARY and not equipped_data.is_empty():
+		return equipped_data
 	var sid_str = str(viewing_ship_id)
 	if equipped_by_ship.has(sid_str): return equipped_by_ship[sid_str]
-	if viewing_ship_id == current_ship_id and not equipped_data.is_empty(): return equipped_data
 	return {"w": [], "s": [], "e": [], "x": []}
 
 
@@ -1231,28 +1264,53 @@ func _filter_slot_items(items: Array) -> Array:
 	return out
 
 
-# Renderizado de ranuras estrictamente CUADRADAS (W, S, E, X)
+# Renderizado de ranuras estrictamente CUADRADAS (W, S, E, X) + Casilla '+' expandible
 func _render_equipment_slots():
-	var ship_model = {}
-	if GameConstants.SHIP_MODELS:
-		for s in GameConstants.SHIP_MODELS:
-			if int(s.get("id")) == viewing_ship_id: ship_model = s; break
-	var slot_caps = ship_model.get("slots", {"w": 1, "s": 1, "e": 1, "x": 1})
+	var slot_caps = GameConstants.get_effective_slots(extra_slots)
+	var limits = GameConstants.get_slot_limits()
 	var ship_equip = _get_viewing_ship_equip()
 
-	_populate_slot_column(left_slots_container, "w", slot_caps.get("w", 1), _filter_slot_items(ship_equip.get("w", [])), Color(1.0, 0.25, 0.25))
-	_populate_slot_column(right_slots_container, "s", slot_caps.get("s", 1), _filter_slot_items(ship_equip.get("s", [])), Color(0.0, 0.85, 1.0))
-	_populate_slot_row(bottom_engine_container, "e", slot_caps.get("e", 1), _filter_slot_items(ship_equip.get("e", [])), Color(1.0, 0.85, 0.2))
-	_populate_slot_row(bottom_extra_container, "x", slot_caps.get("x", 1), _filter_slot_items(ship_equip.get("x", [])), Color(0.8, 0.45, 1.0))
+	var w_cap = int(slot_caps.get("w", 1))
+	var s_cap = int(slot_caps.get("s", 1))
+	var e_cap = int(slot_caps.get("e", 1))
+	var x_cap = int(slot_caps.get("x", 1))
+	var total_used = w_cap + s_cap + e_cap
+	var max_total = int(limits.get("maxTotal", 8))
+
+	if is_instance_valid(slot_summary_label):
+		slot_summary_label.text = "RANURAS: %d/%d  (W:%d/%d · S:%d/%d · E:%d/%d)" % [
+			total_used, max_total,
+			w_cap, int(limits.get("maxW", 5)),
+			s_cap, int(limits.get("maxS", 5)),
+			e_cap, int(limits.get("maxE", 5))
+		]
+	if is_instance_valid(respec_slots_btn):
+		var has_extra = (max(0, int(extra_slots.get("w", 0))) + max(0, int(extra_slots.get("s", 0))) + max(0, int(extra_slots.get("e", 0)))) > 0
+		respec_slots_btn.visible = has_extra and bool(limits.get("respecEnabled", true))
+
+	var w_items = _filter_slot_items(ship_equip.get("w", []))
+	var s_items = _filter_slot_items(ship_equip.get("s", []))
+	var e_items = _filter_slot_items(ship_equip.get("e", []))
+	var x_items = _filter_slot_items(ship_equip.get("x", []))
+
+	var can_w = (w_cap < int(limits.get("maxW", 5))) and (total_used < max_total)
+	var can_s = (s_cap < int(limits.get("maxS", 5))) and (total_used < max_total)
+	var can_e = (e_cap < int(limits.get("maxE", 5))) and (total_used < max_total)
+
+	_populate_slot_column(left_slots_container, "w", max(w_cap, w_items.size()), w_items, Color(1.0, 0.25, 0.25), can_w)
+	_populate_slot_column(right_slots_container, "s", max(s_cap, s_items.size()), s_items, Color(0.0, 0.85, 1.0), can_s)
+	_populate_slot_row(bottom_engine_container, "e", max(e_cap, e_items.size()), e_items, Color(1.0, 0.85, 0.2), can_e)
+	_populate_slot_row(bottom_extra_container, "x", max(x_cap, x_items.size()), x_items, Color(0.8, 0.45, 1.0), false)
 
 
-func _populate_slot_column(container: Control, slot_type: String, max_slots: int, items_array: Array, theme_color: Color):
+func _populate_slot_column(container: Control, slot_type: String, max_slots: int, items_array: Array, theme_color: Color, can_expand: bool = false):
 	for c in container.get_children():
 		container.remove_child(c)
 		c.queue_free()
 
+	var total_cards = max_slots + (1 if can_expand else 0)
 	var grid = GridContainer.new()
-	grid.columns = 2 if max_slots >= 4 else 1
+	grid.columns = 2 if total_cards >= 4 else 1
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1264,8 +1322,11 @@ func _populate_slot_column(container: Control, slot_type: String, max_slots: int
 		var slot_card = _create_slot_card(slot_type, i, item_data, theme_color)
 		grid.add_child(slot_card)
 
+	if can_expand:
+		grid.add_child(_create_expand_slot_card(slot_type, theme_color))
 
-func _populate_slot_row(container: Control, slot_type: String, max_slots: int, items_array: Array, theme_color: Color):
+
+func _populate_slot_row(container: Control, slot_type: String, max_slots: int, items_array: Array, theme_color: Color, can_expand: bool = false):
 	for c in container.get_children():
 		container.remove_child(c)
 		c.queue_free()
@@ -1282,6 +1343,122 @@ func _populate_slot_row(container: Control, slot_type: String, max_slots: int, i
 		var item_data = items_array[i] if i < items_array.size() else null
 		var slot_card = _create_slot_card(slot_type, i, item_data, theme_color)
 		grid.add_child(slot_card)
+
+	if can_expand:
+		grid.add_child(_create_expand_slot_card(slot_type, theme_color))
+
+
+func _find_slot_expander_in_bag(slot_type: String) -> Dictionary:
+	var target = slot_type.to_lower()
+	var master_list: Array = []
+	if GameConstants.SHOP_ITEMS.has("slotExpanders") and GameConstants.SHOP_ITEMS["slotExpanders"] is Array:
+		master_list = GameConstants.SHOP_ITEMS["slotExpanders"]
+	var total_count = 0
+	var first_match: Dictionary = {}
+	for it in inventory_items:
+		if typeof(it) != TYPE_DICTIONARY: continue
+		if _is_item_hidden(str(it.get("id", ""))): continue
+		var gs = str(it.get("grantSlot", "")).to_lower()
+		if gs == "":
+			for m in master_list:
+				if str(m.get("id", "")) == str(it.get("id", "")):
+					gs = str(m.get("grantSlot", "")).to_lower()
+					break
+		if gs == "" and str(it.get("id", "")).to_lower().begins_with("exp_slot_"):
+			gs = str(it.get("id", "")).to_lower().replace("exp_slot_", "")
+		if gs == target:
+			if first_match.is_empty(): first_match = it
+			total_count += max(1, int(it.get("amount", 1)))
+	if first_match.is_empty(): return {}
+	return { "item": first_match, "count": total_count }
+
+
+func _create_expand_slot_card(slot_type: String, theme_color: Color) -> PanelContainer:
+	var found = _find_slot_expander_in_bag(slot_type)
+	var has_expander = not found.is_empty()
+	var cat_name = "Armas (W)" if slot_type == "w" else ("Escudos (S)" if slot_type == "s" else "Motores (E)")
+
+	var p = PanelContainer.new()
+	p.custom_minimum_size = Vector2(46, 46)
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+	var sb = StyleBoxFlat.new()
+	sb.set_corner_radius_all(4)
+	if has_expander:
+		sb.bg_color = Color(0.04, 0.2, 0.12, 0.85)
+		sb.border_width_left = 2; sb.border_width_top = 2
+		sb.border_width_right = 2; sb.border_width_bottom = 2
+		sb.border_color = Color(0.2, 0.95, 0.55, 0.9)
+		p.tooltip_text = "Click para instalar +1 ranura en %s (Disponibles: %d)" % [cat_name, int(found.get("count", 1))]
+	else:
+		sb.bg_color = Color(0.015, 0.025, 0.035, 0.55)
+		sb.border_width_left = 1; sb.border_width_top = 1
+		sb.border_width_right = 1; sb.border_width_bottom = 1
+		sb.border_color = Color(theme_color.r, theme_color.g, theme_color.b, 0.45)
+		p.tooltip_text = "Ampliar %s: requiere Expansor (Crafteo / Mercado)" % cat_name
+	p.add_theme_stylebox_override("panel", sb)
+
+	var v = VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(v)
+
+	var plus_lbl = Label.new()
+	plus_lbl.text = "＋"
+	plus_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	plus_lbl.add_theme_font_size_override("font_size", 15)
+	plus_lbl.modulate = Color(0.3, 1.0, 0.6) if has_expander else Color(theme_color.r, theme_color.g, theme_color.b, 0.55)
+	plus_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(plus_lbl)
+
+	if has_expander:
+		var cnt_lbl = Label.new()
+		cnt_lbl.text = "x" + str(int(found.get("count", 1)))
+		cnt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cnt_lbl.add_theme_font_size_override("font_size", 8)
+		cnt_lbl.modulate = Color(0.5, 1.0, 0.75)
+		cnt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(cnt_lbl)
+
+	p.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			get_viewport().set_input_as_handled()
+			if _is_player_in_combat():
+				NetworkManager.game_notification.emit({"msg": "ERROR: No puedes ampliar ranuras en combate.", "type": "error"})
+				return
+			if has_expander:
+				var exp_item: Dictionary = found["item"]
+				var exp_name = str(exp_item.get("name", "Expansor"))
+				var msg = "¿Instalar [color=yellow]%s[/color] para desbloquear [color=green]+1 ranura[/color] en [color=cyan]%s[/color]?" % [exp_name, cat_name]
+				_show_confirm_modal("AMPLIAR RANURA", msg, func():
+					if NetworkManager:
+						NetworkManager.send_event("installSlotExpander", {"slotType": slot_type})
+				)
+			else:
+				_show_message_modal("RANURA BLOQUEADA", "Necesitás un [color=yellow]Expansor de %s[/color] para abrir esta ranura.\n\nPodés fabricarlo en [color=cyan]Crafteo[/color] o comprarlo en el [color=yellow]Mercado[/color]." % cat_name)
+	)
+	return p
+
+
+func _on_respec_slots_pressed():
+	if _is_player_in_combat():
+		NetworkManager.game_notification.emit({"msg": "ERROR: No puedes reconfigurar en combate.", "type": "error"})
+		return
+	var limits = GameConstants.get_slot_limits()
+	var cost_parts: Array = []
+	var c_hubs = int(limits.get("respecCostHubs", 0))
+	var c_ohcu = int(limits.get("respecCostOhcu", 0))
+	if c_hubs > 0: cost_parts.append(_format_thousands(c_hubs) + " Hubs")
+	if c_ohcu > 0: cost_parts.append(_format_thousands(c_ohcu) + " Ohcu")
+	var cost_txt = " + ".join(cost_parts) if not cost_parts.is_empty() else "Gratis"
+	var refund_txt = "\nSe devolverán los expansores a tu mochila." if bool(limits.get("respecRefundItems", false)) else "\nLos expansores usados no se reembolsan."
+	var msg = "¿Reconfigurar tus ranuras a la base ([color=cyan]1W + 1S + 1E[/color])?\nCosto: [color=yellow]%s[/color]%s\nLos módulos excedentes volverán a la mochila." % [cost_txt, refund_txt]
+	_show_confirm_modal("RECONFIGURAR CHASIS", msg, func():
+		if NetworkManager:
+			NetworkManager.send_event("respecSlots", {})
+	)
 
 
 func _create_slot_card(slot_type: String, slot_index: int, item_data, theme_color: Color) -> PanelContainer:
@@ -1418,6 +1595,16 @@ func _create_bag_slot_cell(item: Dictionary) -> PanelContainer:
 	var icon_rect = ModelIconGenerator.make_icon_rect(item, icon_path, Vector2(38, 38))
 	if icon_rect:
 		p.add_child(icon_rect)
+	elif item.has("grantSlot") or str(item.get("id", "")).to_lower().begins_with("exp_slot_"):
+		var gs = str(item.get("grantSlot", "")).to_upper()
+		var badge_lbl = Label.new()
+		badge_lbl.text = "🧩\n+" + (gs if gs != "" else "S")
+		badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		badge_lbl.add_theme_font_size_override("font_size", 10)
+		badge_lbl.modulate = rarity_color
+		badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(badge_lbl)
 
 	var amount = int(item.get("amount", 1))
 	if amount > 1:
@@ -1520,24 +1707,22 @@ func _equip_item(item: Dictionary):
 
 	var slot = _get_slot_from_id(item_id)
 	var sid_str = str(viewing_ship_id)
-	if not equipped_by_ship.has(sid_str):
-		equipped_by_ship[sid_str] = {"w": [], "s": [], "e": [], "x": []}
+	if typeof(equipped_data) != TYPE_DICTIONARY or equipped_data.is_empty():
+		equipped_data = {"w": [], "s": [], "e": [], "x": []}
+	if not equipped_data.has(slot): equipped_data[slot] = []
 
-	var ship_model = {}
-	if GameConstants.SHIP_MODELS:
-		for s in GameConstants.SHIP_MODELS:
-			if int(s.get("id")) == viewing_ship_id: ship_model = s; break
-	var slot_caps = ship_model.get("slots", {"w": 1, "s": 1, "e": 1, "x": 1})
-	var max_for_slot = slot_caps.get(slot, 1)
+	var slot_caps = GameConstants.get_effective_slots(extra_slots)
+	var max_for_slot = int(slot_caps.get(slot, 1))
 
-	if equipped_by_ship[sid_str][slot].size() >= max_for_slot:
+	if equipped_data[slot].size() >= max_for_slot:
 		NetworkManager.game_notification.emit({
 			"msg": "SLOTS LLENOS: Desequipa un módulo de esa categoría primero.",
 			"type": "error"
 		})
 		return
 
-	equipped_by_ship[sid_str][slot].append(item.duplicate(true))
+	equipped_data[slot].append(item.duplicate(true))
+	equipped_by_ship[sid_str] = equipped_data
 	inventory_items = inventory_items.filter(func(x): return x.get("instanceId", "") != iid)
 	update_ui()
 
@@ -1554,9 +1739,10 @@ func _unequip_item(slot_type: String, slot_index: int, item_data: Dictionary):
 		return
 
 	var sid_str = str(viewing_ship_id)
-	if equipped_by_ship.has(sid_str) and equipped_by_ship[sid_str].has(slot_type):
-		if slot_index >= 0 and slot_index < equipped_by_ship[sid_str][slot_type].size():
-			equipped_by_ship[sid_str][slot_type].remove_at(slot_index)
+	if typeof(equipped_data) == TYPE_DICTIONARY and equipped_data.has(slot_type):
+		if slot_index >= 0 and slot_index < equipped_data[slot_type].size():
+			equipped_data[slot_type].remove_at(slot_index)
+			equipped_by_ship[sid_str] = equipped_data
 			inventory_items.append(item_data.duplicate(true))
 			update_ui()
 			
@@ -1569,9 +1755,14 @@ func _unequip_item(slot_type: String, slot_index: int, item_data: Dictionary):
 
 
 func _use_item(item: Dictionary):
+	if _is_player_in_combat():
+		NetworkManager.game_notification.emit({"msg": "ERROR: Sistemas calientes. Espera fuera de combate para usar ítems.", "type": "error"})
+		return
 	var iid = item.get("instanceId", "")
 	var it_name = str(item.get("name", "ÍTEM"))
 	var msg = "¿Deseas usar [color=yellow]" + it_name + "[/color]? Se consumirá el ítem."
+	if item.has("grantSlot") or str(item.get("id", "")).to_lower().begins_with("exp_slot_"):
+		msg = "¿Instalar [color=yellow]" + it_name + "[/color] para desbloquear [color=green]+1 ranura[/color] en tu nave?"
 	_show_confirm_modal("USAR ÍTEM", msg, func():
 		if NetworkManager:
 			NetworkManager.send_event("useConsumableItem", {"instanceId": iid})
@@ -1724,7 +1915,7 @@ func _get_slot_from_id(item_id: String) -> String:
 	if id.begins_with("las") or id.begins_with("w"): return "w"
 	elif id.begins_with("sh") or id.begins_with("s"): return "s"
 	elif id.begins_with("en") or id.begins_with("e"):
-		if id.begins_with("esfera_"): return "x"
+		if id.begins_with("esfera_") or id.begins_with("exp_slot_"): return "x"
 		return "e"
 	return "x"
 
@@ -1794,6 +1985,8 @@ func _on_inventory_received(data: Dictionary):
 		inventory_items = data.get("inventory", data.get("items", []))
 	if data.has("equipped"):
 		equipped_data = data.equipped
+	if data.has("extraSlots") and typeof(data.extraSlots) == TYPE_DICTIONARY:
+		extra_slots = data.extraSlots.duplicate()
 	if data.has("ownedShips"):
 		owned_ships = data.ownedShips
 	if data.has("currentShipId"):
@@ -1814,6 +2007,7 @@ func _on_inventory_received(data: Dictionary):
 		p.ohculianos = ohcu
 		p.inventory = inventory_items
 		p.equipped = equipped_data
+		p.extra_slots = extra_slots.duplicate()
 		if p.has_method("_recalculate_stats"): p._recalculate_stats()
 		elif p.has_method("_emit_stats"): p._emit_stats()
 
@@ -1985,6 +2179,8 @@ func _show_message_modal(title: String, msg: String):
 	sb.border_width_top = 2
 	sb.border_color = Color(1.0, 0.35, 0.35)
 	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 16; sb.content_margin_right = 16
+	sb.content_margin_top = 14; sb.content_margin_bottom = 14
 	p.add_theme_stylebox_override("panel", sb)
 	overlay.add_child(p)
 
@@ -1995,8 +2191,13 @@ func _show_message_modal(title: String, msg: String):
 	var tl = Label.new(); tl.text = title; tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tl.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35)); v.add_child(tl)
 
-	var lb = Label.new(); lb.text = msg; lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(lb)
+	var rt = RichTextLabel.new()
+	rt.bbcode_enabled = true
+	rt.fit_content = true
+	rt.scroll_active = false
+	rt.custom_minimum_size.x = 300
+	rt.text = "[center]" + msg + "[/center]"
+	v.add_child(rt)
 
 	var btn = Button.new(); btn.text = "ENTENDIDO"; btn.custom_minimum_size = Vector2(100, 30)
 	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

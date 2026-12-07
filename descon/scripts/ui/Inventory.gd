@@ -20,6 +20,7 @@ var inventory_items = []
 var owned_ships = []
 var current_ship_id = 1
 var equipped_data = {"w": [], "s": [], "e": [], "x": []}
+var extra_slots = {"w": 0, "s": 0, "e": 0}
 var hubs = 0
 var ohcu = 0
 var is_open = false
@@ -530,6 +531,8 @@ func _on_inventory_received(data: Dictionary):
 		inventory_items = data.get("inventory", data.get("items", []))
 	if data.has("equipped"):
 		equipped_data = data.equipped
+	if data.has("extraSlots") and typeof(data.extraSlots) == TYPE_DICTIONARY:
+		extra_slots = data.extraSlots.duplicate()
 	if data.has("ownedShips"):
 		owned_ships = data.ownedShips
 	if data.has("currentShipId"):
@@ -570,6 +573,7 @@ func _on_inventory_received(data: Dictionary):
 		p.ohculianos = ohcu
 		if data.has("inventory") or data.has("items"): p.inventory = inventory_items
 		if data.has("equipped"): p.equipped = equipped_data
+		if data.has("extraSlots") and typeof(data.extraSlots) == TYPE_DICTIONARY: p.extra_slots = extra_slots.duplicate()
 		if data.has("ammo") and typeof(data.ammo) == TYPE_DICTIONARY: p.ammo = data.ammo.duplicate()
 		if data.has("selectedAmmo") and typeof(data.selectedAmmo) == TYPE_DICTIONARY: p.selected_ammo = data.selectedAmmo.duplicate()
 		if data.has("currentShipId"):
@@ -693,8 +697,8 @@ func _get_slot_from_id(item_id: String) -> String:
 	if item_id.begins_with("las") or item_id.begins_with("w"): return "w"
 	elif item_id.begins_with("sh") or item_id.begins_with("s"): return "s"
 	elif item_id.begins_with("en") or item_id.begins_with("e"):
-		# v760.0: Las esferas (esfera_*) son consumibles instalables, no motores
-		if item_id.begins_with("esfera_"): return "x"
+		# v760.0: Las esferas (esfera_*) y expansores (exp_slot_*) son consumibles instalables, no motores
+		if item_id.begins_with("esfera_") or item_id.begins_with("exp_slot_"): return "x"
 		return "e"
 	else: return "x"
 

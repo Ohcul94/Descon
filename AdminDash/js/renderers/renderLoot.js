@@ -598,6 +598,9 @@ window.renderCrafting = function() {
         if (config.shopItems.spheres) {
             config.shopItems.spheres.forEach(s => allGameItems.push({ id: s.id, name: `[ESFERA] ${s.name}`, category: 'spheres' }));
         }
+        if (config.shopItems.slotExpanders) {
+            config.shopItems.slotExpanders.forEach(x => allGameItems.push({ id: x.id, name: `[EXPANSOR] ${x.name}`, category: 'slotExpanders' }));
+        }
     }
 
     // --- RENDERIZAR RECETAS (AGRUPADAS POR CATEGORÍA) ---

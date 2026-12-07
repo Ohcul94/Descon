@@ -1090,76 +1090,343 @@ window.updateSphereStatKey = function(sphereIdx, oldKey, newKey) {
     refreshSphereStatsBox(sphereIdx);
 };
 
+function ensureBaseShipStructure() {
+    if (!config || !Array.isArray(config.shipModels) || config.shipModels.length === 0) return null;
+    let base = config.shipModels.find(s => s && s.isBase === true)
+        || config.shipModels.find(s => s && Number(s.id) === 1)
+        || config.shipModels[0];
+    if (!base) return null;
+
+    base.isBase = true;
+    delete base.inheritsBase;
+    base.slots = { w: 1, s: 1, e: 1, x: 1 };
+    if (!base.slotLimits || typeof base.slotLimits !== 'object') {
+        base.slotLimits = { maxW: 5, maxS: 5, maxE: 5, maxTotal: 8, respecEnabled: true, respecCostHubs: 50000, respecCostOhcu: 0, respecRefundItems: false };
+    }
+    base.slotLimits.maxW = Math.max(1, parseInt(base.slotLimits.maxW) || 1);
+    base.slotLimits.maxS = Math.max(1, parseInt(base.slotLimits.maxS) || 1);
+    base.slotLimits.maxE = Math.max(1, parseInt(base.slotLimits.maxE) || 1);
+    base.slotLimits.maxTotal = Math.max(3, parseInt(base.slotLimits.maxTotal) || 3);
+    if (base.slotLimits.respecEnabled === undefined) base.slotLimits.respecEnabled = true;
+    base.slotLimits.respecCostHubs = Math.max(0, parseInt(base.slotLimits.respecCostHubs) || 0);
+    base.slotLimits.respecCostOhcu = Math.max(0, parseInt(base.slotLimits.respecCostOhcu) || 0);
+    base.slotLimits.respecRefundItems = base.slotLimits.respecRefundItems === true;
+    if (!base.prices || typeof base.prices !== 'object') base.prices = { hubs: 0, ohcu: 0 };
+
+    config.shipModels.forEach(s => {
+        if (!s || s === base) return;
+        s.isBase = false;
+        s.inheritsBase = true;
+        delete s.hp;
+        delete s.shield;
+        delete s.speed;
+        delete s.vision;
+        delete s.baseDmg;
+        delete s.base_damage;
+        delete s.slots;
+        delete s.slotLimits;
+        if (!s.prices || typeof s.prices !== 'object') s.prices = { hubs: 0, ohcu: 0 };
+    });
+    return base;
+}
+
+window.ensureBaseShipStructure = ensureBaseShipStructure;
+
+window.updateShipSlotLimit = function(baseIdx, field, rawVal) {
+    const ship = config.shipModels && config.shipModels[baseIdx];
+    if (!ship) return;
+    if (!ship.slotLimits) ship.slotLimits = { maxW: 5, maxS: 5, maxE: 5, maxTotal: 8 };
+    const minVal = (field === 'maxTotal') ? 3 : 1;
+    let val = parseInt(rawVal);
+    if (isNaN(val) || val < minVal) val = minVal;
+    ship.slotLimits[field] = val;
+
+    const inputEl = document.getElementById(`base-slot-${field}`);
+    if (inputEl && parseInt(inputEl.value) !== val) inputEl.value = val;
+
+    refreshShipSlotSummary(baseIdx);
+};
+
+function refreshShipSlotSummary(baseIdx) {
+    const box = document.getElementById(`ship-slot-summary-${baseIdx}`);
+    const ship = config.shipModels && config.shipModels[baseIdx];
+    if (!box || !ship || !ship.slotLimits) return;
+    const { maxW, maxS, maxE, maxTotal } = ship.slotLimits;
+    const sumIndividual = maxW + maxS + maxE;
+    const craftable = Math.max(0, maxTotal - 3);
+    const exceedsNote = maxTotal > sumIndividual
+        ? `<div style="color:#fbbf24; margin-top:4px;">⚠️ El máximo total (${maxTotal}) supera la suma de máximos individuales (${sumIndividual}): el tope efectivo real sería ${sumIndividual}.</div>`
+        : `<div style="color:#4ade80; margin-top:4px;">✅ Máx. ${craftable} slot(s) extra crafteables (3 base + ${craftable} = ${maxTotal} total), respetando el tope de cada categoría.</div>`;
+
+    box.innerHTML = `
+        <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:0.78rem; color:#cbd5e1;">
+            <span>🧱 Base fija: <strong style="color:#fff;">3</strong> (1W + 1S + 1E) + <strong style="color:#c084fc;">1 Extra</strong></span>
+            <span>🧮 Suma máx. individuales (W+S+E): <strong style="color:#38bdf8;">${sumIndividual}</strong></span>
+            <span>🎯 Tope total configurado: <strong style="color:#34d399;">${maxTotal}</strong> (${craftable} crafteables)</span>
+        </div>
+        ${exceedsNote}
+    `;
+}
+
+const ADMIN_SHIPS_COLLAPSED_KEY = 'admin_ships_collapsed_v1';
+
+function _getShipsCollapseMap() {
+    try {
+        const raw = localStorage.getItem(ADMIN_SHIPS_COLLAPSED_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return (parsed && typeof parsed === 'object') ? parsed : {};
+    } catch (e) {
+        return {};
+    }
+}
+
+function _saveShipsCollapseMap(map) {
+    try {
+        localStorage.setItem(ADMIN_SHIPS_COLLAPSED_KEY, JSON.stringify(map || {}));
+    } catch (e) {}
+}
+
+function _isShipCollapsed(ship) {
+    if (!ship) return true;
+    const map = _getShipsCollapseMap();
+    const key = String(ship.id);
+    if (Object.prototype.hasOwnProperty.call(map, key)) {
+        return !!map[key];
+    }
+    // Por defecto: la Nave Básica abierta y las Skins colapsadas
+    return !ship.isBase;
+}
+
+function _setShipCollapsed(shipId, collapsed) {
+    const map = _getShipsCollapseMap();
+    map[String(shipId)] = !!collapsed;
+    _saveShipsCollapseMap(map);
+}
+
+function _getVisibleShipsOrdered() {
+    const f = typeof getFilter === 'function' ? getFilter() : '';
+    const baseShip = ensureBaseShipStructure();
+    if (!baseShip) return [];
+    const ordered = [];
+    config.shipModels.forEach((ship, idx) => {
+        if (ship === baseShip) ordered.unshift({ ship, idx, isBase: true });
+        else ordered.push({ ship, idx, isBase: false });
+    });
+    return ordered.filter(({ ship }) => {
+        if (!f) return true;
+        return (ship.name || '').toLowerCase().includes(f) || String(ship.id).includes(f);
+    });
+}
+
+function _updateShipsCollapseSummary() {
+    const el = document.getElementById('ships-collapse-summary');
+    if (!el) return;
+    const visible = _getVisibleShipsOrdered();
+    const openCount = visible.filter(({ ship }) => !_isShipCollapsed(ship)).length;
+    el.textContent = `${visible.length} nave${visible.length === 1 ? '' : 's'} · ${openCount} abierta${openCount === 1 ? '' : 's'}`;
+}
+
+window.toggleShipCard = function(shipId) {
+    const ship = (config.shipModels || []).find(s => String(s.id) === String(shipId));
+    const nextCollapsed = !_isShipCollapsed(ship || { id: shipId, isBase: false });
+    _setShipCollapsed(shipId, nextCollapsed);
+    const domId = String(shipId).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const chevron = document.getElementById(`ship-chevron-${domId}`);
+    const body = document.getElementById(`ship-body-${domId}`);
+    const card = document.getElementById(`ship-card-${domId}`);
+    if (chevron) chevron.classList.toggle('collapsed', nextCollapsed);
+    if (body) body.classList.toggle('collapsed', nextCollapsed);
+    if (card) card.style.padding = nextCollapsed ? '0.95rem 1.35rem' : '1.5rem';
+    _updateShipsCollapseSummary();
+};
+
+window.toggleAllShipCards = function(collapse) {
+    const visible = _getVisibleShipsOrdered();
+    const map = _getShipsCollapseMap();
+    visible.forEach(({ ship }) => {
+        map[String(ship.id)] = !!collapse;
+    });
+    _saveShipsCollapseMap(map);
+    renderShips();
+};
+
 function renderShips() {
     const grid = document.getElementById('ships-grid'); grid.innerHTML = '';
-    const f = getFilter();
-    config.shipModels.forEach((ship, idx) => {
-        if(f && !ship.name.toLowerCase().includes(f) && !ship.id.toString().includes(f)) return;
-        
+    grid.style.alignItems = 'start';
+    const baseShip = ensureBaseShipStructure();
+    if (!baseShip) return;
+
+    const visibleOrdered = _getVisibleShipsOrdered();
+
+    const bar = document.createElement('div');
+    bar.style.cssText = 'grid-column:1/-1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:0.25rem;';
+    const openCount = visibleOrdered.filter(({ ship }) => !_isShipCollapsed(ship)).length;
+    bar.innerHTML = `
+        <span id="ships-collapse-summary" style="font-size:0.72rem; color:var(--text-dim); letter-spacing:0.5px;">
+            ${visibleOrdered.length} nave${visibleOrdered.length === 1 ? '' : 's'} · ${openCount} abierta${openCount === 1 ? '' : 's'}
+        </span>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button class="btn" style="padding:5px 10px; font-size:0.68rem; background:rgba(6,182,212,0.1); border:1px solid rgba(6,182,212,0.28); color:var(--accent);" onclick="toggleAllShipCards(false)">▼ Expandir todas</button>
+            <button class="btn" style="padding:5px 10px; font-size:0.68rem; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.16); color:rgba(255,255,255,0.8);" onclick="toggleAllShipCards(true)">▶ Colapsar todas</button>
+        </div>
+    `;
+    grid.appendChild(bar);
+
+    visibleOrdered.forEach(({ ship, idx, isBase }) => {
+        const isCollapsed = _isShipCollapsed(ship);
+        const domId = String(ship.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+
         const shipIconWeb = resolveAssetWebUrl(ship.icon || '');
         const previewHtml = shipIconWeb ? `<img src="${shipIconWeb}" style="width:80px; height:80px; object-fit:contain; border-radius:6px; border:1px solid rgba(255,255,255,0.1); background:rgba(0,0,0,0.2);" onerror="this.style.display='none';">` : `<div style="width:80px; height:80px; border:1px dashed rgba(255,255,255,0.15); border-radius:6px; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.2); font-size:0.75rem;">Sin Icono</div>`;
+        const miniIconHtml = (typeof assetIconHtml === 'function')
+            ? assetIconHtml(ship.icon || '', {
+                size: 38,
+                fallback: '🚀',
+                emptyHtml: `<div style="width:38px; height:38px; border:1px dashed rgba(255,255,255,0.16); border-radius:8px; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.85); font-size:0.95rem; flex-shrink:0; background:rgba(0,0,0,0.2);">🚀</div>`
+            })
+            : `<div style="width:38px; height:38px; border:1px dashed rgba(255,255,255,0.16); border-radius:8px; display:flex; align-items:center; justify-content:center;">🚀</div>`;
 
-        const card = document.createElement('div'); card.className = 'card';
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.id = `ship-card-${domId}`;
         card.style.position = 'relative';
-        card.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px;">
-                <div style="background:rgba(255,255,255,0.06); color:#888; border:1px solid rgba(255,255,255,0.1); border-radius:4px; padding:2px 6px; font-size:0.75rem; font-family:'JetBrains Mono'; font-weight:bold;">#ID ${ship.id}</div>
-                <div style="display:flex; gap:12px; align-items:center;">
-                    <!-- Switch de visibilidad -->
-                    <button style="background:none; border:none; color:${ship.hidden ? '#ff9f0a' : '#00d2ff'}; cursor:pointer; font-size:0.75rem; font-weight:bold; display:flex; align-items:center; gap:4px;" onclick="toggleShipVisibility(${idx})">
-                        ${ship.hidden ? '🙈 OCULTO' : '👁️ VISIBLE'}
-                    </button>
-                    <!-- Eliminar -->
-                    <button style="background:none; border:none; color:#ff4444; cursor:pointer; font-size:0.75rem; font-weight:bold;" onclick="removeShip(${idx})">
-                        ✕ ELIMINAR
-                    </button>
+        card.style.padding = isCollapsed ? '0.95rem 1.35rem' : '1.5rem';
+        if (isBase) {
+            card.style.gridColumn = '1 / -1';
+            card.style.border = '1px solid rgba(0, 210, 255, 0.45)';
+            card.style.boxShadow = '0 0 24px rgba(0, 210, 255, 0.08)';
+        }
+
+        const accentCol = isBase ? '#38bdf8' : '#c084fc';
+        const roleBadge = isBase
+            ? `<span style="background:rgba(0,210,255,0.15); color:#38bdf8; border:1px solid rgba(0,210,255,0.35); border-radius:4px; padding:2px 7px; font-size:0.65rem; font-weight:bold;">⭐ NAVE BÁSICA</span>`
+            : `<span style="background:rgba(168,85,247,0.14); color:#c084fc; border:1px solid rgba(168,85,247,0.3); border-radius:4px; padding:2px 7px; font-size:0.65rem; font-weight:bold;">🎨 SKIN</span>`;
+
+        const deleteBtnHtml = isBase
+            ? `<span style="color:#64748b; font-size:0.68rem; font-style:italic;">Protegida</span>`
+            : `<button style="background:none; border:none; color:#ff4444; cursor:pointer; font-size:0.75rem; font-weight:bold;" onclick="event.stopPropagation(); removeShip(${idx})">✕ ELIMINAR</button>`;
+
+        const limits = ship.slotLimits || { maxW: 5, maxS: 5, maxE: 5, maxTotal: 8 };
+        const headerSubtitle = isBase
+            ? `HP ${ship.hp} · ESC ${ship.shield} · VEL ${ship.speed} · Máx. Slots ${limits.maxTotal}`
+            : `Hubs: ${(ship.prices && ship.prices.hubs) || 0} · Ohcu: ${(ship.prices && ship.prices.ohcu) || 0}`;
+
+        const statsAndSlotsHtml = isBase ? `
+            <h5 style="color:var(--primary); margin:15px 0 5px; font-size:0.75rem; border-bottom:1px solid rgba(0,210,255,0.15); padding-bottom:2px;">📊 ESTADÍSTICAS BASE (HEREDADAS POR TODAS LAS SKINS)</h5>
+            <div class="form-grid" style="margin-top: 0.5rem; display:grid;">
+                <div class="field"><label>HP Total (pts)</label><input type="number" value="${ship.hp}" onchange="config.shipModels[${idx}].hp = parseInt(this.value) || 0"></div>
+                <div class="field"><label>Escudo Total (pts)</label><input type="number" value="${ship.shield}" onchange="config.shipModels[${idx}].shield = parseInt(this.value) || 0"></div>
+                <div class="field"><label>Velocidad (px/s)</label><input type="number" value="${ship.speed}" onchange="config.shipModels[${idx}].speed = parseInt(this.value) || 0"></div>
+                <div class="field"><label>Rango de Visión (px)</label><input type="number" value="${ship.vision || 1300}" onchange="config.shipModels[${idx}].vision = parseInt(this.value) || 1300"></div>
+                <div class="field"><label>Daño Base (sin armas)</label><input type="number" value="${ship.baseDmg !== undefined ? ship.baseDmg : 100}" onchange="config.shipModels[${idx}].baseDmg = parseInt(this.value) || 0"></div>
+            </div>
+
+            <h5 style="color:#34d399; margin:18px 0 6px; font-size:0.75rem; border-bottom:1px solid rgba(52,211,153,0.2); padding-bottom:2px;">🧩 LÍMITES DINÁMICOS DE SLOTS (Base fija: 1W + 1S + 1E = 3 | Extras: 1 fijo)</h5>
+            <div class="form-grid" style="margin-top: 0.5rem; display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:12px;">
+                <div class="field">
+                    <label>Máx. Slots Armas (W) [Min 1]</label>
+                    <input id="base-slot-maxW" type="number" min="1" value="${limits.maxW}" oninput="updateShipSlotLimit(${idx}, 'maxW', this.value)" onchange="updateShipSlotLimit(${idx}, 'maxW', this.value)">
+                </div>
+                <div class="field">
+                    <label>Máx. Slots Escudos (S) [Min 1]</label>
+                    <input id="base-slot-maxS" type="number" min="1" value="${limits.maxS}" oninput="updateShipSlotLimit(${idx}, 'maxS', this.value)" onchange="updateShipSlotLimit(${idx}, 'maxS', this.value)">
+                </div>
+                <div class="field">
+                    <label>Máx. Slots Motores (E) [Min 1]</label>
+                    <input id="base-slot-maxE" type="number" min="1" value="${limits.maxE}" oninput="updateShipSlotLimit(${idx}, 'maxE', this.value)" onchange="updateShipSlotLimit(${idx}, 'maxE', this.value)">
+                </div>
+                <div class="field">
+                    <label>Máx. Slots Totales (W+S+E) [Min 3]</label>
+                    <input id="base-slot-maxTotal" type="number" min="3" value="${limits.maxTotal}" oninput="updateShipSlotLimit(${idx}, 'maxTotal', this.value)" onchange="updateShipSlotLimit(${idx}, 'maxTotal', this.value)">
                 </div>
             </div>
-            
-            <div style="display:flex; gap:15px; align-items:flex-start; margin-top:0.5rem;">
-                <div style="flex-shrink:0; display:flex; flex-direction:column; align-items:center; gap:6px;">
-                    ${previewHtml}
-                    <button class="btn" style="padding:4px 8px; font-size:0.65rem; background:rgba(0,210,255,0.08); border:1px solid rgba(0,210,255,0.2); color:var(--primary); cursor:pointer; border-radius:4px;" onclick="openAssetPicker(${idx}, 'ship_icon')">🖼️ ICONO</button>
+            <div id="ship-slot-summary-${idx}" style="margin-top:10px; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.7); border:1px solid rgba(56,189,248,0.18); font-size:0.75rem;"></div>
+
+            <h5 style="color:#a855f7; margin:16px 0 6px; font-size:0.75rem; border-bottom:1px solid rgba(168,85,247,0.22); padding-bottom:2px;">🔄 RECONFIGURACIÓN DE CHASIS (RESPEC DE SLOTS A 1+1+1)</h5>
+            <div class="form-grid" style="margin-top: 0.5rem; display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:12px; align-items:end;">
+                <div class="field">
+                    <label>Permitir Resetear Slots</label>
+                    <input type="checkbox" ${limits.respecEnabled !== false ? 'checked' : ''} onchange="config.shipModels[${idx}].slotLimits.respecEnabled = this.checked">
                 </div>
-                <div style="flex-grow:1; display:flex; flex-direction:column; gap:10px;">
-                    <div class="field"><label>Nombre de la Nave</label><input type="text" value="${ship.name}" onchange="config.shipModels[${idx}].name = this.value"></div>
-                    <div class="field">
-                        <label>Ruta Asset 3D (.glb)</label>
-                        <div style="display:flex; gap:8px; align-items:center; width:100%;">
-                            <input type="text" value="${ship.assetPath || ''}" placeholder="res://assets/Personajes/3D/Nave..." onchange="config.shipModels[${idx}].assetPath = this.value" style="flex-grow:1; margin:0;">
-                            <button class="btn btn-primary" style="padding:8px 12px; font-size:0.75rem; flex-shrink:0; background:var(--accent); border-color:var(--accent);" onclick="triggerAssetUpload(${idx}, 'ship_glb')">📁 SELECCIONAR GLB</button>
+                <div class="field">
+                    <label>Costo Respec Hubs</label>
+                    <input type="number" min="0" value="${limits.respecCostHubs || 0}" onchange="config.shipModels[${idx}].slotLimits.respecCostHubs = Math.max(0, parseInt(this.value) || 0)">
+                </div>
+                <div class="field">
+                    <label>Costo Respec Ohcu</label>
+                    <input type="number" min="0" value="${limits.respecCostOhcu || 0}" onchange="config.shipModels[${idx}].slotLimits.respecCostOhcu = Math.max(0, parseInt(this.value) || 0)">
+                </div>
+                <div class="field">
+                    <label title="Si se marca, al resetear devuelve a la mochila los expansores consumidos">Devolver Expansores al Resetear</label>
+                    <input type="checkbox" ${limits.respecRefundItems === true ? 'checked' : ''} onchange="config.shipModels[${idx}].slotLimits.respecRefundItems = this.checked">
+                </div>
+            </div>
+        ` : `
+            <div style="margin-top:12px; padding:10px 12px; border-radius:8px; background:rgba(168,85,247,0.06); border:1px dashed rgba(168,85,247,0.28); font-size:0.75rem; color:#cbd5e1;">
+                📊 <strong>Herencia activa:</strong> HP (${baseShip.hp}), Escudo (${baseShip.shield}), Velocidad (${baseShip.speed}), Visión (${baseShip.vision || 1300}), Daño Base (${baseShip.baseDmg ?? 100}) y slots de <strong>${baseShip.name}</strong>.
+            </div>
+        `;
+
+        card.innerHTML = `
+            <div class="mech-card-header" onclick="toggleShipCard('${domId}')" style="gap:12px; justify-content:space-between; flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+                    <span id="ship-chevron-${domId}" class="mech-card-chevron ${isCollapsed ? 'collapsed' : ''}" style="font-size:0.75rem; color:${accentCol};">▶</span>
+                    <div style="flex-shrink:0; display:flex; align-items:center;">${miniIconHtml}</div>
+                    <div style="min-width:0; flex:1;">
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                            <span style="background:rgba(255,255,255,0.06); color:#888; border:1px solid rgba(255,255,255,0.1); border-radius:4px; padding:1px 5px; font-size:0.68rem; font-family:'JetBrains Mono'; font-weight:bold;">#${ship.id}</span>
+                            ${roleBadge}
+                            <span id="ship-title-${domId}" style="font-weight:700; font-size:0.95rem; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${ship.name}</span>
                         </div>
+                        <div id="ship-sub-${domId}" style="font-size:0.68rem; color:${accentCol}; opacity:0.85; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">${headerSubtitle}</div>
+                    </div>
+                </div>
+                <div style="display:flex; gap:12px; align-items:center; flex-shrink:0;">
+                    <button style="background:none; border:none; color:${ship.hidden ? '#ff9f0a' : '#00d2ff'}; cursor:pointer; font-size:0.75rem; font-weight:bold; display:flex; align-items:center; gap:4px;" onclick="event.stopPropagation(); toggleShipVisibility(${idx})">
+                        ${ship.hidden ? '🙈 OCULTO' : '👁️ VISIBLE'}
+                    </button>
+                    ${deleteBtnHtml}
+                </div>
+            </div>
+
+            <div id="ship-body-${domId}" class="mech-card-body ${isCollapsed ? 'collapsed' : ''}">
+                <div style="margin-top:1.1rem; padding-top:1rem; border-top:1px solid rgba(255,255,255,0.06);">
+                    <div style="display:flex; gap:15px; align-items:flex-start;">
+                        <div style="flex-shrink:0; display:flex; flex-direction:column; align-items:center; gap:6px;">
+                            ${previewHtml}
+                            <button class="btn" style="padding:4px 8px; font-size:0.65rem; background:rgba(0,210,255,0.08); border:1px solid rgba(0,210,255,0.2); color:var(--primary); cursor:pointer; border-radius:4px;" onclick="openAssetPicker(${idx}, 'ship_icon')">🖼️ ICONO</button>
+                        </div>
+                        <div style="flex-grow:1; display:flex; flex-direction:column; gap:10px;">
+                            <div class="field"><label>${isBase ? 'Nombre de la Nave Básica' : 'Nombre de la Skin / Nave'}</label><input type="text" value="${ship.name}" onchange="config.shipModels[${idx}].name = this.value; const t=document.getElementById('ship-title-${domId}'); if(t) t.textContent=this.value;"></div>
+                            <div class="field">
+                                <label>Ruta Asset 3D (.glb)</label>
+                                <div style="display:flex; gap:8px; align-items:center; width:100%;">
+                                    <input type="text" value="${ship.assetPath || ''}" placeholder="res://assets/Personajes/3D/Nave..." onchange="config.shipModels[${idx}].assetPath = this.value" style="flex-grow:1; margin:0;">
+                                    <button class="btn btn-primary" style="padding:8px 12px; font-size:0.75rem; flex-shrink:0; background:var(--accent); border-color:var(--accent);" onclick="triggerAssetUpload(${idx}, 'ship_glb')">📁 SELECCIONAR GLB</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h5 style="color:var(--accent); margin:15px 0 5px; font-size:0.75rem; border-bottom:1px solid rgba(6,182,212,0.15); padding-bottom:2px;">⚙️ ROTACIÓN 3D INICIAL</h5>
+                    <div class="form-grid" style="grid-template-columns: 1fr 1fr 1fr; gap:10px; margin-bottom:15px; display:grid;">
+                        <div class="field"><label>Rotación X (grados)</label><input type="number" value="${ship.rotX || 0}" onchange="config.shipModels[${idx}].rotX = parseFloat(this.value) || 0"></div>
+                        <div class="field"><label>Rotación Y (grados)</label><input type="number" value="${ship.rotY || 0}" onchange="config.shipModels[${idx}].rotY = parseFloat(this.value) || 0"></div>
+                        <div class="field"><label>Rotación Z (grados)</label><input type="number" value="${ship.rotZ || 0}" onchange="config.shipModels[${idx}].rotZ = parseFloat(this.value) || 0"></div>
+                    </div>
+
+                    ${statsAndSlotsHtml}
+
+                    <div class="price-group" style="display:flex; gap:15px; margin-top:1rem;">
+                        <div class="field" style="flex:1;"><label>Precio Hubs (qty)</label><input type="number" value="${ship.prices.hubs || 0}" onchange="config.shipModels[${idx}].prices.hubs = parseInt(this.value) || 0; const sub=document.getElementById('ship-sub-${domId}'); if(sub && !${isBase}) sub.textContent='Hubs: '+(config.shipModels[${idx}].prices.hubs||0)+' · Ohcu: '+(config.shipModels[${idx}].prices.ohcu||0);"></div>
+                        <div class="field" style="flex:1;"><label>Precio Ohcu (qty)</label><input type="number" value="${ship.prices.ohcu || 0}" onchange="config.shipModels[${idx}].prices.ohcu = parseInt(this.value) || 0; const sub=document.getElementById('ship-sub-${domId}'); if(sub && !${isBase}) sub.textContent='Hubs: '+(config.shipModels[${idx}].prices.hubs||0)+' · Ohcu: '+(config.shipModels[${idx}].prices.ohcu||0);"></div>
                     </div>
                 </div>
             </div>
-
-            <h5 style="color:var(--accent); margin:15px 0 5px; font-size:0.75rem; border-bottom:1px solid rgba(6,182,212,0.15); padding-bottom:2px;">⚙️ ROTACIÓN 3D INICIAL</h5>
-            <div class="form-grid" style="grid-template-columns: 1fr 1fr 1fr; gap:10px; margin-bottom:15px; display:grid;">
-                <div class="field"><label>Rotación X (grados)</label><input type="number" value="${ship.rotX || 0}" onchange="config.shipModels[${idx}].rotX = parseFloat(this.value) || 0"></div>
-                <div class="field"><label>Rotación Y (grados)</label><input type="number" value="${ship.rotY || 0}" onchange="config.shipModels[${idx}].rotY = parseFloat(this.value) || 0"></div>
-                <div class="field"><label>Rotación Z (grados)</label><input type="number" value="${ship.rotZ || 0}" onchange="config.shipModels[${idx}].rotZ = parseFloat(this.value) || 0"></div>
-            </div>
-
-            <h5 style="color:var(--primary); margin:15px 0 5px; font-size:0.75rem; border-bottom:1px solid rgba(0,210,255,0.15); padding-bottom:2px;">📊 ESTADÍSTICAS</h5>
-            <div class="form-grid" style="margin-top: 0.5rem; display:grid;">
-                <div class="field"><label>HP Total (pts)</label><input type="number" value="${ship.hp}" onchange="config.shipModels[${idx}].hp = parseInt(this.value)"></div>
-                <div class="field"><label>Escudo Total (pts)</label><input type="number" value="${ship.shield}" onchange="config.shipModels[${idx}].shield = parseInt(this.value)"></div>
-                <div class="field"><label>Velocidad (px/s)</label><input type="number" value="${ship.speed}" onchange="config.shipModels[${idx}].speed = parseInt(this.value)"></div>
-                <div class="field"><label>Rango de Visión (px)</label><input type="number" value="${ship.vision || 1300}" onchange="config.shipModels[${idx}].vision = parseInt(this.value)"></div>
-                <div class="field"><label>Daño Base (sin armas)</label><input type="number" value="${ship.baseDmg !== undefined ? ship.baseDmg : 100}" onchange="config.shipModels[${idx}].baseDmg = parseInt(this.value)"></div>
-            </div>
-            <div class="form-grid" style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #333; display:grid;">
-                <div class="field"><label>Slots Armas (W)</label><input type="number" value="${ship.slots.w || 0}" onchange="config.shipModels[${idx}].slots.w = parseInt(this.value)"></div>
-                <div class="field"><label>Slots Escudos (S)</label><input type="number" value="${ship.slots.s || 0}" onchange="config.shipModels[${idx}].slots.s = parseInt(this.value)"></div>
-                <div class="field"><label>Slots Motores (E)</label><input type="number" value="${ship.slots.e || 0}" onchange="config.shipModels[${idx}].slots.e = parseInt(this.value)"></div>
-                <div class="field"><label>Slots Extras (X)</label><input type="number" value="${ship.slots.x || 0}" onchange="config.shipModels[${idx}].slots.x = parseInt(this.value)"></div>
-            </div>
-            <div class="price-group" style="display:flex; gap:15px; margin-top:1rem;">
-                <div class="field" style="flex:1;"><label>Precio Hubs (qty)</label><input type="number" value="${ship.prices.hubs}" onchange="config.shipModels[${idx}].prices.hubs = parseInt(this.value)"></div>
-                <div class="field" style="flex:1;"><label>Precio Ohcu (qty)</label><input type="number" value="${ship.prices.ohcu}" onchange="config.shipModels[${idx}].prices.ohcu = parseInt(this.value)"></div>
-            </div>
         `;
         grid.appendChild(card);
+        if (isBase) refreshShipSlotSummary(idx);
     });
 }
 
@@ -1221,44 +1488,171 @@ window.addNewSphere = function() {
     renderSpheres();
 };
 
-window.removeNewShip = function(idx) {
+function renderSlotExpanders() {
+    const grid = document.getElementById('slot-expanders-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    const f = getFilter();
+    if (!config.shopItems) config.shopItems = {};
+    if (!Array.isArray(config.shopItems.slotExpanders)) config.shopItems.slotExpanders = [];
+
+    const slotOptions = [
+        { value: 'w', label: '⚔️ Armas (W)', color: '#ff4444' },
+        { value: 's', label: '🛡️ Escudos (S)', color: '#00d2ff' },
+        { value: 'e', label: '🚀 Motores (E)', color: '#ffcc00' }
+    ];
+
+    config.shopItems.slotExpanders.forEach((exp, i) => {
+        if (f && !(exp.name || '').toLowerCase().includes(f) && !(exp.id || '').toLowerCase().includes(f)) return;
+        const iconWeb = resolveAssetWebUrl(exp.icon || '');
+        const iconPreview = iconWeb
+            ? `<img src="${iconWeb}" style="width:76px; height:76px; object-fit:contain; border-radius:8px; border:1px solid rgba(255,255,255,0.12); background:rgba(0,0,0,0.3);" onerror="this.style.display='none';">`
+            : `<div style="width:76px; height:76px; border:1px dashed rgba(255,255,255,0.15); border-radius:8px; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.35); font-size:1.6rem;">🧩</div>`;
+
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <div class="card-tag">ID: ${exp.id}</div>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <button style="background:none; border:none; color:${exp.hidden ? '#ff9f0a' : '#00d2ff'}; cursor:pointer; font-size:0.75rem; font-weight:bold;" onclick="toggleSlotExpanderVisibility(${i})">
+                        ${exp.hidden ? '🙈 OCULTO' : '👁️ VISIBLE'}
+                    </button>
+                    <button style="background:none; border:none; color:#ff4444; cursor:pointer; font-size:0.75rem; font-weight:bold;" onclick="removeSlotExpander(${i})">
+                        ✕ ELIMINAR
+                    </button>
+                </div>
+            </div>
+
+            <div style="display:flex; gap:14px; align-items:flex-start; margin-bottom:0.85rem;">
+                <div style="flex-shrink:0; display:flex; flex-direction:column; align-items:center; gap:6px;">
+                    ${iconPreview}
+                    <button class="btn" style="padding:4px 8px; font-size:0.62rem; background:rgba(0,210,255,0.08); border:1px solid rgba(0,210,255,0.25); color:var(--primary); cursor:pointer; border-radius:4px;" onclick="triggerAssetUpload(${i}, 'slot_expander_icon')">🖼️ ICONO</button>
+                    ${exp.icon ? `<button class="btn" style="padding:2px 6px; font-size:0.58rem; background:rgba(255,60,60,0.08); border:1px solid rgba(255,60,60,0.2); color:#ff6060; cursor:pointer; border-radius:4px;" onclick="config.shopItems.slotExpanders[${i}].icon=''; renderSlotExpanders();">✕ Quitar</button>` : ''}
+                </div>
+                <div style="flex-grow:1;">
+                    <div class="field full"><label>Nombre del Expansor</label><input type="text" value="${exp.name || ''}" onchange="config.shopItems.slotExpanders[${i}].name = this.value"></div>
+                    <div class="field full"><label>Descripción</label><input type="text" value="${exp.desc || ''}" onchange="config.shopItems.slotExpanders[${i}].desc = this.value"></div>
+                    <div style="display:flex; gap:10px; margin-top:8px;">
+                        <div class="field" style="margin:0; flex:1;">
+                            <label>ID Ítem (ej: exp_slot_w)</label>
+                            <input type="text" value="${exp.id || ''}" onchange="config.shopItems.slotExpanders[${i}].id = this.value" style="font-family:'JetBrains Mono',monospace;">
+                        </div>
+                        <div class="field" style="margin:0; flex:1;">
+                            <label>Color Borde (Hex)</label>
+                            <div style="display:flex; gap:6px; align-items:center;">
+                                <input type="color" value="${exp.color || '#34d399'}" onchange="config.shopItems.slotExpanders[${i}].color = this.value" style="width:36px; height:32px; padding:2px; cursor:pointer; border:1px solid rgba(255,255,255,0.15); border-radius:4px; background:transparent;">
+                                <input type="text" value="${exp.color || '#34d399'}" onchange="config.shopItems.slotExpanders[${i}].color = this.value" style="flex:1; font-family:'JetBrains Mono',monospace; font-size:0.75rem;">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-top:0.5rem; padding:0.7rem; background:rgba(52,211,153,0.06); border:1px solid rgba(52,211,153,0.18); border-radius:6px;">
+                <label style="color:#34d399; font-size:0.65rem; font-weight:bold; letter-spacing:1px;">🧩 RANURA QUE DESBLOQUEA (+1)</label>
+                <div style="display:flex; gap:8px; margin-top:0.5rem; flex-wrap:wrap;">
+                    ${slotOptions.map(opt => `
+                        <button type="button" style="padding:5px 12px; font-size:0.72rem; border-radius:6px; cursor:pointer; border:2px solid ${(exp.grantSlot || 'w') === opt.value ? opt.color : 'rgba(255,255,255,0.1)'}; background:${(exp.grantSlot || 'w') === opt.value ? opt.color + '22' : 'rgba(255,255,255,0.03)'}; color:${(exp.grantSlot || 'w') === opt.value ? opt.color : '#888'}; font-weight:${(exp.grantSlot || 'w') === opt.value ? 'bold' : 'normal'}; transition:all 0.2s;" onclick="config.shopItems.slotExpanders[${i}].grantSlot = '${opt.value}'; config.shopItems.slotExpanders[${i}].color = '${opt.color}'; renderSlotExpanders();">
+                            ${opt.label}
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+
+            <div class="form-grid" style="margin-top:0.9rem; display:grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap:10px;">
+                <div class="field"><label>Max Stack</label><input type="number" min="1" value="${exp.maxStack || 10}" onchange="config.shopItems.slotExpanders[${i}].maxStack = Math.max(1, parseInt(this.value) || 1)"></div>
+                <div class="field"><label>Precio Hubs (opcional)</label><input type="number" min="0" value="${exp.prices ? exp.prices.hubs : 0}" onchange="if(!config.shopItems.slotExpanders[${i}].prices) config.shopItems.slotExpanders[${i}].prices={hubs:0,ohcu:0}; config.shopItems.slotExpanders[${i}].prices.hubs = Math.max(0, parseInt(this.value) || 0)"></div>
+                <div class="field"><label>Precio Ohcu (opcional)</label><input type="number" min="0" value="${exp.prices ? exp.prices.ohcu : 0}" onchange="if(!config.shopItems.slotExpanders[${i}].prices) config.shopItems.slotExpanders[${i}].prices={hubs:0,ohcu:0}; config.shopItems.slotExpanders[${i}].prices.ohcu = Math.max(0, parseInt(this.value) || 0)"></div>
+            </div>
+
+            <div style="display:flex; gap:18px; margin-top:0.85rem; padding-top:0.85rem; border-top:1px solid #333; flex-wrap:wrap;">
+                <label style="display:flex; align-items:center; gap:6px; font-size:0.75rem; color:#cbd5e1; cursor:pointer;">
+                    <input type="checkbox" ${exp.inShop === true ? 'checked' : ''} onchange="config.shopItems.slotExpanders[${i}].inShop = this.checked">
+                    Vender en Tienda NPC
+                </label>
+                <label style="display:flex; align-items:center; gap:6px; font-size:0.75rem; color:#cbd5e1; cursor:pointer;">
+                    <input type="checkbox" ${!exp.soulbound ? 'checked' : ''} onchange="config.shopItems.slotExpanders[${i}].soulbound = !this.checked">
+                    Comerciable en Mercado / Trade
+                </label>
+            </div>
+        `;
+        grid.appendChild(card);
+    });
+}
+window.renderSlotExpanders = renderSlotExpanders;
+
+window.toggleSlotExpanderVisibility = function(i) {
+    if (!config.shopItems.slotExpanders[i]) return;
+    config.shopItems.slotExpanders[i].hidden = !config.shopItems.slotExpanders[i].hidden;
+    renderSlotExpanders();
+};
+
+window.addNewSlotExpander = function() {
+    if (!config.shopItems) config.shopItems = {};
+    if (!Array.isArray(config.shopItems.slotExpanders)) config.shopItems.slotExpanders = [];
+    const n = config.shopItems.slotExpanders.length + 1;
+    config.shopItems.slotExpanders.push({
+        id: 'exp_slot_custom_' + n,
+        name: 'Expansor de Ranura ' + n,
+        desc: 'Amplía en +1 la capacidad de ranuras de tu nave.',
+        type: 'consumible',
+        grantSlot: 'w',
+        icon: '',
+        color: '#ff4444',
+        maxStack: 10,
+        inShop: false,
+        soulbound: false,
+        prices: { hubs: 0, ohcu: 0 }
+    });
+    renderSlotExpanders();
+};
+
+window.removeSlotExpander = function(i) {
+    if (!config.shopItems?.slotExpanders?.[i]) return;
+    if (confirm(`¿Eliminar el expansor "${config.shopItems.slotExpanders[i].name}"?`)) {
+        config.shopItems.slotExpanders.splice(i, 1);
+        renderSlotExpanders();
+    }
+};
+
+window.addNewShip = function() {
     if (!config.shipModels) config.shipModels = [];
+    ensureBaseShipStructure();
     let maxId = 0;
     config.shipModels.forEach(s => {
         if (s.id > maxId) maxId = s.id;
     });
-    
+
     const newShip = {
         id: maxId + 1,
-        name: "Nueva Nave N" + (maxId + 1),
+        isBase: false,
+        inheritsBase: true,
+        name: "Nueva Skin N" + (maxId + 1),
         assetPath: "res://assets/Personajes/3D/Nave" + (maxId + 1) + "/Nave" + (maxId + 1) + ".glb",
         icon: "",
         rotX: 0,
         rotY: 0,
         rotZ: 0,
-        hp: 3000,
-        shield: 1000,
-        speed: 300,
-        vision: 1300,
-        baseDmg: 100,
-        slots: {
-            w: 1,
-            s: 1,
-            e: 1,
-            x: 1
-        },
         prices: {
             hubs: 10000,
             ohcu: 100
         }
     };
     config.shipModels.push(newShip);
+    _setShipCollapsed(newShip.id, false);
     renderShips();
 };
 
+window.removeNewShip = window.addNewShip;
+
 window.removeShip = function(idx) {
-    if (!config.shipModels) return;
-    if (confirm(`¿Estás seguro de que deseas eliminar la nave "${config.shipModels[idx].name}"?`)) {
+    if (!config.shipModels || !config.shipModels[idx]) return;
+    if (config.shipModels[idx].isBase) {
+        alert("No podés eliminar la Nave Básica.");
+        return;
+    }
+    if (confirm(`¿Estás seguro de que deseas eliminar la skin "${config.shipModels[idx].name}"?`)) {
         config.shipModels.splice(idx, 1);
         renderShips();
     }

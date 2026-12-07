@@ -100,7 +100,10 @@ func _create_shop_card(it, cat, parent):
 		sl.modulate = s[1]
 		v.add_child(sl)
 
-	var d = Label.new(); d.text = it.get("desc", ""); d.horizontal_alignment = 1; d.modulate.a = 0.5; d.add_theme_font_size_override("font_size", 8); v.add_child(d)
+	var desc_txt = str(it.get("desc", ""))
+	if cat == "ships" and desc_txt == "" and not it.get("isBase", false):
+		desc_txt = "Diseño visual (Skin) • Hereda stats de Nave Básica"
+	var d = Label.new(); d.text = desc_txt; d.horizontal_alignment = 1; d.modulate.a = 0.55; d.add_theme_font_size_override("font_size", 8); v.add_child(d)
 	
 	var is_owned = false
 	if cat == "ships":
@@ -551,13 +554,19 @@ func _open_detail_modal(it):
 		l_val.modulate = color
 		stats_grid.add_child(l_val)
 		
-	add_stat.call("Integridad de Casco (HP):", inv_main._format_val(it.get("hp", 0)), Color.GREEN)
-	add_stat.call("Generador de Escudo (SH):", inv_main._format_val(it.get("shield", 0)), Color.AQUA)
-	add_stat.call("Empuje de Motores (VEL):", inv_main._format_val(it.get("speed", 0)), Color.YELLOW)
+	var base_ship = GameConstants.get_base_ship()
+	var eff_hp = it.get("hp", base_ship.get("hp", 0))
+	var eff_sh = it.get("shield", base_ship.get("shield", 0))
+	var eff_sp = it.get("speed", base_ship.get("speed", 0))
+	add_stat.call("Integridad de Casco (HP):", inv_main._format_val(eff_hp), Color.GREEN)
+	add_stat.call("Generador de Escudo (SH):", inv_main._format_val(eff_sh), Color.AQUA)
+	add_stat.call("Empuje de Motores (VEL):", inv_main._format_val(eff_sp), Color.YELLOW)
 	
-	var slots = it.get("slots", {"w": 0, "s": 0, "e": 0, "x": 0})
-	var slots_text = "Armas: %d | Escudos: %d | Motores: %d | Extras: %d" % [slots.get("w", 0), slots.get("s", 0), slots.get("e", 0), slots.get("x", 0)]
-	add_stat.call("Distribución de Ranuras:", slots_text, Color.MEDIUM_PURPLE)
+	var slots = it.get("slots", base_ship.get("slots", {"w": 1, "s": 1, "e": 1, "x": 1}))
+	var slots_text = "Base: %d W | %d S | %d E | %d X" % [slots.get("w", 1), slots.get("s", 1), slots.get("e", 1), slots.get("x", 1)]
+	add_stat.call("Ranuras Base:", slots_text, Color.MEDIUM_PURPLE)
+	if not it.get("isBase", false):
+		add_stat.call("Tipo:", "Skin (Hereda de Nave Básica)", Color.CYAN)
 	
 	# Verificar propiedad de la nave
 	var is_owned = false

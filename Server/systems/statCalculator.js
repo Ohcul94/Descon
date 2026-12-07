@@ -5,6 +5,7 @@
  */
 const security = require('../utils/security');
 const { checkRequirements } = require('./equipRequirements');
+const { resolveShipModel } = require('../utils/shipUtils');
 
 /**
  * Calcula los bonuses de talentos desde el skillTree y talentsConfig.
@@ -87,9 +88,9 @@ function calculateFinalStats(player, config) {
 
     const isAdmin = !!(player.isAdmin || security.isAdmin(player.user));
 
-    // 1. Obtener Base de la Nave
+    // 1. Obtener Base de la Nave (heredado desde la Nave Base)
     const shipId = player.currentShipId || 1;
-    const model = config.shipModels.find(m => m.id === shipId);
+    const model = resolveShipModel(shipId, config);
     
     let baseHp = 2000;
     let baseShield = 1000;

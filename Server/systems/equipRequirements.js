@@ -39,6 +39,7 @@ function getMasterItemConfig(itemId, serverConfig) {
         ...(serverConfig.shopItems?.shields || []),
         ...(serverConfig.shopItems?.engines || []),
         ...(serverConfig.shopItems?.extra || []),
+        ...(serverConfig.shopItems?.slotExpanders || []),
         ...(serverConfig.shopItems?.resources || [])
     ];
     let found = allShopItems.find(item => item.id === itemId);

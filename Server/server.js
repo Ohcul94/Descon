@@ -21,6 +21,7 @@ const { isAdmin, isAdminSocket, checkLoginLock, registerLoginFailure, registerLo
 const bugReports = require('./systems/bugReportManager'); // v1.0: Reportes de Bugs
 
 const { normalizeZone, isSameZone } = require('./utils/zoneUtils');
+const { normalizeShipConfig, resolveShipModel, getBaseShip } = require('./utils/shipUtils');
 
 // v1.0: Filtrar mensajes de soporte expirados de más de 72 horas
 const cleanExpiredSupportMail = (mailbox) => {
@@ -44,6 +45,7 @@ const syncPlayerItems = (userOrPlayer, serverConfig) => {
         ...(serverConfig.shopItems?.extra || []),
         ...(serverConfig.shopItems?.extras || []),
         ...(serverConfig.shopItems?.spheres || []),
+        ...(serverConfig.shopItems?.slotExpanders || []),
         ...(serverConfig.shopItems?.resources || [])
     ];
 
@@ -86,6 +88,12 @@ const syncPlayerItems = (userOrPlayer, serverConfig) => {
             // v500.0: Propagación del flag soulbound (Mercado)
             const newSoulbound = master.soulbound === true;
             if (!!item.soulbound !== newSoulbound) { item.soulbound = newSoulbound; itemMod = true; }
+
+            if (master.grantSlot !== undefined && item.grantSlot !== master.grantSlot) {
+                item.grantSlot = master.grantSlot;
+                item.type = "consumible";
+                itemMod = true;
+            }
 
             return itemMod;
         }
@@ -214,12 +222,15 @@ const buildClientConfig = (config) => {
     CLIENT_CONFIG_KEYS.forEach(key => {
         if (config[key] !== undefined) clientConfig[key] = config[key];
     });
+    if (Array.isArray(clientConfig.shipModels)) {
+        clientConfig.shipModels = clientConfig.shipModels.map(s => resolveShipModel(s, config)).filter(Boolean);
+    }
     // v620.0: Ojito de visibilidad — quitar ítems hidden del config del cliente (armas/escudos/motores).
     // Las municiones se conservan con su flag hidden para mantener alineados los índices de tiers.
     if (clientConfig.shopItems && typeof clientConfig.shopItems === 'object') {
         // Shallow copy to prevent mutating the original server config in memory (RAM reference fix)
         clientConfig.shopItems = { ...clientConfig.shopItems };
-        ['weapons', 'shields', 'engines', 'extra'].forEach(cat => {
+        ['weapons', 'shields', 'engines', 'extra', 'slotExpanders'].forEach(cat => {
             const list = clientConfig.shopItems[cat];
             if (Array.isArray(list)) clientConfig.shopItems[cat] = list.filter(i => !(i && i.hidden));
         });
@@ -266,6 +277,7 @@ const watchConfigFile = () => {
             watchTimeout = setTimeout(async () => {
                 try {
                     const newConfig = await fs.readJson(CONFIG_FILE);
+                    if (newConfig) normalizeShipConfig(newConfig);
                     // Comparar si realmente cambió el JSON para evitar loops
                     if (JSON.stringify(newConfig) !== JSON.stringify(state.SERVER_CONFIG)) {
                         console.log("[SERVER-WATCHER] 🔄 Cambios detectados en config.json. Recargando en caliente...");
@@ -489,26 +501,80 @@ const handleUserLogin = async (socket, user, username) => {
     try {
         const config = state.SERVER_CONFIG;
         if (config && config.shipModels) {
-            const model = config.shipModels.find(m => m.id === shipId);
+            const model = resolveShipModel(shipId, config);
             if (model) {
                 baseHp = model.hp; baseSh = model.shield;
             }
         }
     } catch (e) { }
 
-    // v214.120: Sincronía Maestra al Login (Garantizar que 'equipped' global no esté vacío)
-    const resolvedEquip = (function () {
+    if (!user.gameData.extraSlots || typeof user.gameData.extraSlots !== 'object') {
+        user.gameData.extraSlots = { w: 0, s: 0, e: 0 };
+        user.markModified('gameData.extraSlots');
+    }
+
+    // Equipamiento compartido entre todas las skins de nave:
+    // Priorizar `equipped`, o fallback desde `equippedByShip[currentShipId]`.
+    // Si existían ítems guardados en otras naves de equippedByShip (legado), moverlos al inventario para no perder nada.
+    const resolvedEquip = await (async function () {
         const ebs = user.gameData.equippedByShip;
         const sid = (user.gameData.currentShipId || 1).toString();
+        const hasAny = (eq) => eq && (
+            (Array.isArray(eq.w) && eq.w.length > 0) ||
+            (Array.isArray(eq.s) && eq.s.length > 0) ||
+            (Array.isArray(eq.e) && eq.e.length > 0) ||
+            (Array.isArray(eq.x) && eq.x.length > 0)
+        );
         let raw = { w: [], s: [], e: [], x: [] };
-        if (ebs) {
-            if (typeof ebs.get === 'function') { raw = ebs.get(sid) || raw; }
-            else { raw = ebs[sid] || raw; }
-        }
-        if ((!raw.w || raw.w.length == 0) && (user.gameData.equipped && user.gameData.equipped.w && user.gameData.equipped.w.length > 0)) {
+        if (hasAny(user.gameData.equipped)) {
             raw = user.gameData.equipped;
+        } else if (ebs) {
+            const fromMap = (typeof ebs.get === 'function') ? ebs.get(sid) : ebs[sid];
+            if (hasAny(fromMap)) raw = fromMap;
         }
-        return JSON.parse(JSON.stringify(raw));
+        const normalized = {
+            w: Array.isArray(raw.w) ? [...raw.w] : [],
+            s: Array.isArray(raw.s) ? [...raw.s] : [],
+            e: Array.isArray(raw.e) ? [...raw.e] : [],
+            x: Array.isArray(raw.x) ? [...raw.x] : []
+        };
+
+        // Rescatar ítems de otras naves inactivas en equippedByShip al inventario (migración única)
+        let migratedLegacyShips = false;
+        if (ebs) {
+            const keys = (typeof ebs.keys === 'function') ? Array.from(ebs.keys()) : Object.keys(ebs);
+            if (!Array.isArray(user.gameData.inventory)) user.gameData.inventory = [];
+            const activeIds = new Set();
+            ['w', 's', 'e', 'x'].forEach(c => normalized[c].forEach(it => { if (it && it.instanceId) activeIds.add(it.instanceId); }));
+
+            keys.forEach(k => {
+                if (k === sid) return;
+                const oldEq = (typeof ebs.get === 'function') ? ebs.get(k) : ebs[k];
+                if (!oldEq || typeof oldEq !== 'object') return;
+                ['w', 's', 'e', 'x'].forEach(c => {
+                    if (Array.isArray(oldEq[c]) && oldEq[c].length > 0) {
+                        oldEq[c].forEach(it => {
+                            if (it && (!it.instanceId || !activeIds.has(it.instanceId))) {
+                                user.gameData.inventory.push(it);
+                                if (it.instanceId) activeIds.add(it.instanceId);
+                            }
+                        });
+                        oldEq[c] = [];
+                        migratedLegacyShips = true;
+                    }
+                });
+                if (typeof ebs.delete === 'function') ebs.delete(k);
+                else delete ebs[k];
+            });
+        }
+        user.gameData.equipped = JSON.parse(JSON.stringify(normalized));
+        if (migratedLegacyShips) {
+            user.markModified('gameData.inventory');
+            user.markModified('gameData.equippedByShip');
+            user.markModified('gameData.equipped');
+            await user.save();
+        }
+        return JSON.parse(JSON.stringify(normalized));
     })();
 
     // v235.50: Migración Híbrida de Slots (Garantizar 4 slots para todos)
@@ -751,6 +817,7 @@ const handleUserLogin = async (socket, user, username) => {
         exp: user.gameData.exp || 0,
         clanId: user.gameData.clanId, // v244.110: Mantener referencia para filtros de combate
         currentShipId: user.gameData.currentShipId || startShip,
+        extraSlots: JSON.parse(JSON.stringify(user.gameData.extraSlots || { w: 0, s: 0, e: 0 })),
         zone: user.gameData.zone || startZone,
         pvpEnabled: !!user.gameData.pvpEnabled,
         lastPos: { x: user.gameData.lastPos?.x || 2000, y: user.gameData.lastPos?.y || 2000 },
@@ -860,7 +927,7 @@ const handleUserLogin = async (socket, user, username) => {
             equipped: JSON.parse(JSON.stringify(user.gameData.equipped || { w: [], s: [], e: [], x: [] })),
             supportMailbox: JSON.parse(JSON.stringify(user.gameData.supportMailbox || []))
         }, state.SERVER_CONFIG),
-        adminConfig: isAdminSocket(socket) ? adminConfig : buildClientConfig(adminConfig)
+        adminConfig: isAdminSocket(socket) ? (adminConfig ? normalizeShipConfig(adminConfig) : adminConfig) : buildClientConfig(adminConfig)
     };
     socket.emit('loginSuccess', loginPayload);
 
@@ -967,6 +1034,7 @@ global.serverClearProjectiles = (zone, bossId) => {
 // Cargar configuraci├│n inicial
 fs.readJson(CONFIG_FILE).then(config => {
     state.SERVER_CONFIG = config || {};
+    normalizeShipConfig(state.SERVER_CONFIG);
     
     // Migración: asegurar que talentsConfig.categories exista
     if (!state.SERVER_CONFIG.talentsConfig) state.SERVER_CONFIG.talentsConfig = {};
@@ -1342,6 +1410,7 @@ const savePlayerToDB = async (socketId) => {
                     "gameData.hudPositions": p.hudPositions || {},
                     "gameData.hudLayouts": p.hudLayouts || [],
                     "gameData.currentShipId": p.currentShipId || 1,
+                    "gameData.extraSlots": p.extraSlots || { w: 0, s: 0, e: 0 },
                     // v6.02: Campos de persistencia del estado en RAM
                     "gameData.vaultItems": p.vaultItems || [],
                     "gameData.vaultUnlockedTabs": p.vaultUnlockedTabs || 1,
@@ -1549,7 +1618,7 @@ io.on('connection', (socket) => {
                 Logger.success('ADMIN', `Gran Maestro ${username} conectado desde el Command Center.`);
                 return socket.emit('loginSuccess', {
                     user: username,
-                    adminConfig: adminConfig
+                    adminConfig: adminConfig ? normalizeShipConfig(adminConfig) : adminConfig
                 });
             }
 
@@ -1593,11 +1662,15 @@ io.on('connection', (socket) => {
                 const invCount = user.gameData.inventory ? user.gameData.inventory.length : 0;
                 // console.log(`[SERVER-LOG] Enviando ${invCount} items a Socket: ${socket.id}`);
 
-                // v263.000: MIGRACIÓN AUTOMÁTICA - Sincronizar equipped → equippedByShip
+                // Equipamiento compartido entre skins: sincronizar equipped -> equippedByShip[currentKey]
                 const currentKey = String(user.gameData.currentShipId || 1);
                 const currentEquipped = user.gameData.equipped || { w: [], s: [], e: [], x: [] };
                 
                 let needsSave = false;
+                if (!user.gameData.extraSlots || typeof user.gameData.extraSlots !== 'object') {
+                    user.gameData.extraSlots = { w: 0, s: 0, e: 0 };
+                    needsSave = true;
+                }
                 if (!user.gameData.equippedByShip) {
                     user.gameData.equippedByShip = {};
                     needsSave = true;
@@ -1614,12 +1687,14 @@ io.on('connection', (socket) => {
                 const activeHasItems = currentEquipped && (
                     (currentEquipped.w && currentEquipped.w.length > 0) ||
                     (currentEquipped.s && currentEquipped.s.length > 0) ||
-                    (currentEquipped.e && currentEquipped.e.length > 0)
+                    (currentEquipped.e && currentEquipped.e.length > 0) ||
+                    (currentEquipped.x && currentEquipped.x.length > 0)
                 );
                 const mapEmpty = !activeInMap || (
                     (!activeInMap.w || activeInMap.w.length === 0) &&
                     (!activeInMap.s || activeInMap.s.length === 0) &&
-                    (!activeInMap.e || activeInMap.e.length === 0)
+                    (!activeInMap.e || activeInMap.e.length === 0) &&
+                    (!activeInMap.x || activeInMap.x.length === 0)
                 );
 
                 if (activeHasItems && mapEmpty) {
@@ -1628,9 +1703,19 @@ io.on('connection', (socket) => {
                     else user.gameData.equippedByShip[currentKey] = eByShipObj[currentKey];
                     user.markModified('gameData.equippedByShip');
                     needsSave = true;
+                } else if (!activeHasItems && !mapEmpty) {
+                    user.gameData.equipped = JSON.parse(JSON.stringify(activeInMap));
+                    user.markModified('gameData.equipped');
+                    needsSave = true;
                 }
 
                 if (needsSave) await user.save();
+
+                // Exponer el equipamiento compartido para todas las skins poseídas por compatibilidad
+                const sharedEquipCopy = JSON.parse(JSON.stringify(user.gameData.equipped || currentEquipped));
+                (user.gameData.ownedShips || [1]).forEach(sid => {
+                    eByShipObj[String(sid)] = sharedEquipCopy;
+                });
 
                 socket.emit('inventoryData', {
                     player: {
@@ -1718,6 +1803,7 @@ io.on('connection', (socket) => {
                     }
                 }
             }
+            normalizeShipConfig(config);
             await fs.writeJson(CONFIG_FILE, config, { spaces: 4 });
             console.log(`[ADMIN-SAVE] Archivo ${CONFIG_FILE} guardado con éxito.`);
             
@@ -2447,7 +2533,10 @@ io.on('connection', (socket) => {
 
     // ENVIAR CONFIG AL CONECTAR
     fs.readJson(CONFIG_FILE).then(config => {
-        if (config) emitConfigForSocket(socket, 'adminConfigLoaded', config);
+        if (config) {
+            normalizeShipConfig(config);
+            emitConfigForSocket(socket, 'adminConfigLoaded', config);
+        }
     }).catch(e => { /* Config por defecto en cliente */ });
 
     // v1.3: SISTEMA DE INVENTARIO Y ECONOMÍA - Modularizado en systems/inventoryHandlers.js

@@ -30,6 +30,9 @@ function getPlayerRAMAdapter(p) {
             get currentShipId() { return p.currentShipId || 1; },
             set currentShipId(v) { p.currentShipId = v; },
 
+            get extraSlots() { return p.extraSlots || { w: 0, s: 0, e: 0 }; },
+            set extraSlots(v) { p.extraSlots = v; },
+
             get equippedByShip() { return p.equippedByShip || {}; },
             set equippedByShip(v) { p.equippedByShip = v; },
 
@@ -135,6 +138,8 @@ function getPlayerRAMAdapter(p) {
                         "gameData.vaultUnlockedTabs": p.vaultUnlockedTabs,
                         "gameData.inventoryMaxSlots": p.inventoryMaxSlots,
                         "gameData.ownedShips": p.ownedShips,
+                        "gameData.currentShipId": p.currentShipId || 1,
+                        "gameData.extraSlots": p.extraSlots || { w: 0, s: 0, e: 0 },
                         "gameData.equippedByShip": p.equippedByShip,
                         "gameData.equipped": p.equipped,
                         "gameData.ammo": p.ammo,
@@ -174,6 +179,7 @@ function getPlayerRAMAdapter(p) {
                     equipped: p.equipped,
                     ownedShips: p.ownedShips,
                     currentShipId: p.currentShipId,
+                    extraSlots: p.extraSlots || { w: 0, s: 0, e: 0 },
                     equippedByShip: p.equippedByShip,
                     ammo: p.ammo,
                     selectedAmmo: p.selectedAmmo,

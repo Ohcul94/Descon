@@ -2,6 +2,7 @@ const User = require('../models/User');
 const { getPlayerRAMAdapter } = require('../utils/ramAdapter'); // v6.02
 const { sendInventoryData } = require('./inventoryHandlers');
 const { calculateFinalStats } = require('./statCalculator');
+const { resolveShipModel } = require('../utils/shipUtils');
 
 /**
  * Procesa la pérdida de todos los ítems equipados e inventario si el mapa tiene activado 'full_drop',
@@ -13,7 +14,7 @@ const { calculateFinalStats } = require('./statCalculator');
 async function checkAndProcessDeathDrop(p, io, state) {
     if (!p || p.isDeadDropProcessed) return;
 
-    const mapCfg = state.SERVER_CONFIG?.mapsConfig?.[p.zone];
+    const mapCfg = state.SERVER_CONFIG?.mapsConfig?.[String(p.zone)];
     const isFullDrop = mapCfg?.pvpMode === 'full_drop';
     const isPartialDrop = mapCfg?.pvpMode === 'partial_drop';
     const isInferno = mapCfg?.pvpMode === 'inferno';
@@ -27,33 +28,33 @@ async function checkAndProcessDeathDrop(p, io, state) {
 
             const droppedItems = [];
             
-            // 1. Recolectar del inventario del usuario en DB (Siempre)
+            // 1. Recolectar del inventario del usuario (Siempre)
             if (user.gameData.inventory && Array.isArray(user.gameData.inventory)) {
                 user.gameData.inventory.forEach(item => {
                     if (item) droppedItems.push(item);
                 });
             }
             
-            // 2. Recolectar de ítems equipados del usuario en DB (full_drop e inferno)
+            // 2. Recolectar de ítems equipados compartidos (full_drop e inferno)
             const dropEquipped = isFullDrop || isInferno;
             if (dropEquipped) {
                 const currentShipIdStr = String(user.gameData.currentShipId || 1);
-                
-                // Intentar leer de equippedByShip en la DB
-                let shipEquip = { w: [], s: [], e: [], x: [] };
-                if (user.gameData.equippedByShip) {
+                let shipEquip = user.gameData.equipped;
+                const hasMainEquip = shipEquip && (
+                    (Array.isArray(shipEquip.w) && shipEquip.w.length > 0) ||
+                    (Array.isArray(shipEquip.s) && shipEquip.s.length > 0) ||
+                    (Array.isArray(shipEquip.e) && shipEquip.e.length > 0) ||
+                    (Array.isArray(shipEquip.x) && shipEquip.x.length > 0)
+                );
+
+                if (!hasMainEquip && user.gameData.equippedByShip) {
                     if (typeof user.gameData.equippedByShip.get === 'function') {
                         shipEquip = user.gameData.equippedByShip.get(currentShipIdStr) || shipEquip;
                     } else {
                         shipEquip = user.gameData.equippedByShip[currentShipIdStr] || shipEquip;
                     }
                 }
-                
-                // Fallback a equipped si ebs está vacío
-                const hasEquippedItems = (shipEquip.w && shipEquip.w.length > 0) || (shipEquip.s && shipEquip.s.length > 0) || (shipEquip.e && shipEquip.e.length > 0);
-                if (!hasEquippedItems && user.gameData.equipped) {
-                    shipEquip = user.gameData.equipped;
-                }
+                if (!shipEquip) shipEquip = { w: [], s: [], e: [], x: [] };
 
                 const slots = ['w', 's', 'e', 'x'];
                 slots.forEach(slot => {
@@ -63,6 +64,46 @@ async function checkAndProcessDeathDrop(p, io, state) {
                         });
                     }
                 });
+            }
+
+            // 2b. Pérdida de ranuras extra instaladas (extraSlots)
+            // - En inferno: por defecto activo (salvo dropExtraSlots === false)
+            // - En full_drop: activo si el mapa tiene mapCfg.dropExtraSlots === true
+            const shouldDropExtraSlots = isInferno
+                ? (mapCfg?.dropExtraSlots !== false)
+                : (isFullDrop && mapCfg?.dropExtraSlots === true);
+
+            let lostExtraSlots = false;
+            if (shouldDropExtraSlots) {
+                const curExtra = user.gameData.extraSlots || { w: 0, s: 0, e: 0 };
+                const ew = Math.max(0, parseInt(curExtra.w) || 0);
+                const es = Math.max(0, parseInt(curExtra.s) || 0);
+                const ee = Math.max(0, parseInt(curExtra.e) || 0);
+                if (ew + es + ee > 0) {
+                    lostExtraSlots = true;
+                    if (mapCfg?.dropExtraSlotsToLoot === true) {
+                        const expandersMaster = state.SERVER_CONFIG?.shopItems?.slotExpanders || [];
+                        [['w', ew], ['s', es], ['e', ee]].forEach(([cat, qty]) => {
+                            if (qty <= 0) return;
+                            const master = expandersMaster.find(x => String(x.grantSlot || '').toLowerCase() === cat);
+                            if (master) {
+                                droppedItems.push({
+                                    id: master.id,
+                                    name: master.name,
+                                    type: 'consumible',
+                                    grantSlot: cat,
+                                    base: 0,
+                                    amount: qty,
+                                    instanceId: Date.now() + Math.random().toString(36).substr(2, 5),
+                                    rarity: master.rarity || 0,
+                                    color: master.color || '#ffffff',
+                                    icon: master.icon || '',
+                                    soulbound: master.soulbound === true
+                                });
+                            }
+                        });
+                    }
+                }
             }
 
             // 3. Si hay ítems, spawnearlos en el suelo como un cofre físico interactivo
@@ -96,6 +137,9 @@ async function checkAndProcessDeathDrop(p, io, state) {
 
             // 4. Vaciar en RAM
             p.inventory = [];
+            if (shouldDropExtraSlots) {
+                p.extraSlots = { w: 0, s: 0, e: 0 };
+            }
             if (dropEquipped) {
                 p.equipped = { w: [], s: [], e: [], x: [] };
                 const currentShipIdStr = String(p.currentShipId || user.gameData.currentShipId || 1);
@@ -115,6 +159,19 @@ async function checkAndProcessDeathDrop(p, io, state) {
 
             // 5. Vaciar en la Base de Datos (MongoDB) de forma autoritativa
             user.gameData.inventory = [];
+            if (shouldDropExtraSlots) {
+                user.gameData.extraSlots = { w: 0, s: 0, e: 0 };
+                user.markModified('gameData.extraSlots');
+                if (lostExtraSlots && !isInferno) {
+                    const sockDrop = io.sockets.sockets.get(p.socketId);
+                    if (sockDrop) {
+                        sockDrop.emit('gameNotification', {
+                            msg: '🧩 Tus ranuras extra instaladas se han perdido al morir (ranuras reiniciadas a 1W+1S+1E).',
+                            type: 'error'
+                        });
+                    }
+                }
+            }
             if (dropEquipped) {
                 user.gameData.equipped = { w: [], s: [], e: [], x: [] };
                 
@@ -134,7 +191,7 @@ async function checkAndProcessDeathDrop(p, io, state) {
             if (isInferno) {
                 const defaultShipId = state.SERVER_CONFIG?.pilotConfig?.startingShipId ?? 1;
                 const currentShip = user.gameData.currentShipId || defaultShipId;
-                const shipModel = state.SERVER_CONFIG?.shipModels?.find(s => s.id === currentShip);
+                const shipModel = resolveShipModel(currentShip, state.SERVER_CONFIG);
                 const shipName = shipModel?.name || `Nave #${currentShip}`;
 
                 // Remover la nave actual de ownedShips (excepto si es la default)
@@ -155,21 +212,19 @@ async function checkAndProcessDeathDrop(p, io, state) {
                     console.log(`[INFERNO] Nave ${shipName} (ID: ${currentShip}) destruida permanentemente a ${p.user}`);
                 }
 
-                // Reset a la nave por defecto
+                // Reset a la nave por defecto (manteniendo equipamiento compartido según reglas de drop)
                 user.gameData.currentShipId = defaultShipId;
+                p.currentShipId = defaultShipId;
+                p.type = defaultShipId;
                 const defaultShipKey = String(defaultShipId);
                 user.markModified('gameData.currentShipId');
 
-                // Asegurar que la nave default tenga entrada en equippedByShip
+                const sharedEq = user.gameData.equipped || { w: [], s: [], e: [], x: [] };
                 if (user.gameData.equippedByShip) {
                     if (user.gameData.equippedByShip instanceof Map) {
-                        if (!user.gameData.equippedByShip.has(defaultShipKey)) {
-                            user.gameData.equippedByShip.set(defaultShipKey, { w: [], s: [], e: [], x: [] });
-                        }
+                        user.gameData.equippedByShip.set(defaultShipKey, JSON.parse(JSON.stringify(sharedEq)));
                     } else {
-                        if (!user.gameData.equippedByShip[defaultShipKey]) {
-                            user.gameData.equippedByShip[defaultShipKey] = { w: [], s: [], e: [], x: [] };
-                        }
+                        user.gameData.equippedByShip[defaultShipKey] = JSON.parse(JSON.stringify(sharedEq));
                     }
                     user.markModified('gameData.equippedByShip');
                 }
@@ -243,7 +298,7 @@ async function checkAndProcessDeathDrop(p, io, state) {
             // Sincronizar visualmente al cliente local su inventario vacío
             const socket = io.sockets.sockets.get(p.socketId);
             if (socket) {
-                sendInventoryData(socket, user);
+                sendInventoryData(socket, user, state.SERVER_CONFIG);
             }
         } catch (err) {
             console.error("[PVP-DROP] Error al procesar muerte y vaciar base de datos:", err);

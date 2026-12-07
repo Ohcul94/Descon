@@ -29,8 +29,9 @@ function isItemConfigHidden(config, category, itemId) {
         return !!(found && found.hidden);
     }
 
-    if (cat === 'weapons' || cat === 'shields' || cat === 'engines' || cat === 'extra') {
-        const list = Array.isArray(shop[cat]) ? shop[cat] : [];
+    if (cat === 'weapons' || cat === 'shields' || cat === 'engines' || cat === 'extra' || cat === 'slotexpanders') {
+        const key = (cat === 'slotexpanders') ? 'slotExpanders' : cat;
+        const list = Array.isArray(shop[key]) ? shop[key] : [];
         const found = list.find(i => i && String(i.id) === id);
         return !!(found && found.hidden);
     }
@@ -54,6 +55,7 @@ function sanitizeInventoryForClient(inventory, config) {
             && !isItemConfigHidden(config, 'shields', it.id)
             && !isItemConfigHidden(config, 'engines', it.id)
             && !isItemConfigHidden(config, 'extra', it.id)
+            && !isItemConfigHidden(config, 'slotExpanders', it.id)
             && !isItemConfigHidden(config, 'ammo', it.id);
     });
 }

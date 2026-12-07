@@ -2,6 +2,7 @@
  * partyUtils.js - Helpers para party (escuadrón)
  * Centraliza la lógica de verificación de party para evitar duplicación.
  */
+const { resolveShipModel } = require('./shipUtils');
 
 function getPartyIdByUid(uid, state) {
     if (!uid || !state || !state.playerParty) return null;
@@ -46,7 +47,7 @@ function getPartyVisionRadius(player, state) {
     if (!player) return 1650;
     let playerVision = 1300;
     if (state && state.SERVER_CONFIG && state.SERVER_CONFIG.shipModels) {
-        const ship = state.SERVER_CONFIG.shipModels.find(s => s && s.id === player.currentShipId);
+        const ship = resolveShipModel(player.currentShipId, state.SERVER_CONFIG);
         if (ship && ship.vision !== undefined) {
             playerVision = Number(ship.vision);
         }

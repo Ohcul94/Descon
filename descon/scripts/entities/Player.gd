@@ -32,6 +32,7 @@ var hubs: int = 0
 var ohculianos: int = 0
 var inventory: Array = []
 var equipped: Dictionary = {"w": [], "s": [], "e": [], "x": []}
+var extra_slots: Dictionary = {"w": 0, "s": 0, "e": 0}
 var owned_ships: Array = [1]
 var base_laser_damage: float = 100.0
 var level: int = 1
@@ -1573,6 +1574,8 @@ func _on_inventory_received(p_data):
 		elif gd.has("inventory"): 
 			inventory = gd["inventory"]
 		if gd.has("equipped"): equipped = gd["equipped"]
+		if gd.has("extraSlots") and typeof(gd["extraSlots"]) == TYPE_DICTIONARY:
+			extra_slots = gd["extraSlots"].duplicate()
 		if gd.has("hubs"): hubs = int(gd["hubs"])
 		if gd.has("ohcu"): ohculianos = int(gd["ohcu"])
 		if gd.has("level"): level = int(gd["level"])

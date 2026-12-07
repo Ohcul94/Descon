@@ -630,14 +630,24 @@ func show_pvp_warning(target_zone_id: Variant, pvp_mode: String):
 	var title_text = "🚨 ADVERTENCIA DE SEGURIDAD 🚨"
 	var desc = ""
 
+	var z_key = str(target_zone_id.get("zoneId", "1")) if typeof(target_zone_id) == TYPE_DICTIONARY else str(target_zone_id)
+	var map_cfg: Dictionary = GameConstants.MAPS_CONFIG.get(z_key, {}) if (GameConstants.get("MAPS_CONFIG") is Dictionary) else {}
+	var drop_extra = bool(map_cfg.get("dropExtraSlots", pvp_mode == "inferno"))
+	var drop_extra_loot = bool(map_cfg.get("dropExtraSlotsToLoot", false))
+	var extra_warn = ""
+	if (pvp_mode == "full_drop" or pvp_mode == "inferno") and drop_extra:
+		extra_warn = "\n• Pierdes TODAS tus ranuras extra instaladas (vuelve a 1W+1S+1E)"
+		if drop_extra_loot:
+			extra_warn += " y caen al cofre del suelo"
+
 	if pvp_mode == "inferno":
 		warn_color = Color(1.0, 0.1, 0.1)
 		title_text = "🔥 INFIERNO - ¡NO HAY RETORNO! 🔥"
-		desc = "[center][color=#ff0000][b]🔥 ¡ZONA INFIERNO! 🔥[/b][/color]\n\n[color=#ff4444][b]⚠️ PVP OBLIGATORIO ⚠️[/b][/color]\n\nSi eres derrotado en este mapa:\n[color=red][b]• Pierdes TODO tu inventario\n• Pierdes TODOS tus items equipados\n• ¡TU NAVE SERÁ DESTRUIDA PERMANENTEMENTE!\n• Serás enviado al Lobby con la nave por defecto[/b][/color]\n\n[color=#ff6666][b]¿ESTÁS ABSOLUTAMENTE SEGURO DE INGRESAR?[/b][/color][/center]"
+		desc = "[center][color=#ff0000][b]🔥 ¡ZONA INFIERNO! 🔥[/b][/color]\n\n[color=#ff4444][b]⚠️ PVP OBLIGATORIO ⚠️[/b][/color]\n\nSi eres derrotado en este mapa:\n[color=red][b]• Pierdes TODO tu inventario\n• Pierdes TODOS tus items equipados\n• ¡TU NAVE SERÁ DESTRUIDA PERMANENTEMENTE!" + extra_warn + "\n• Serás enviado al Lobby con la nave por defecto[/b][/color]\n\n[color=#ff6666][b]¿ESTÁS ABSOLUTAMENTE SEGURO DE INGRESAR?[/b][/color][/center]"
 	elif pvp_mode == "full_drop":
 		warn_color = Color(1.0, 0.2, 0.2)
 		title_text = "🚨 ADVERTENCIA CRÍTICA 🚨"
-		desc = "[center]¡ATENCIÓN PILOTO! El sector tiene:\n[color=#ff3333][b]⚡ PVP OBLIGATORIO Y PÉRDIDA TOTAL DE ITEMS ⚡[/b][/color]\n\nSi eres derrotado en este mapa, [color=yellow][b]perderás y dropearás absolutamente todo[/b][/color] lo que tengas equipado y en el inventario.\n\n¿Deseas ingresar bajo tu propio riesgo?[/center]"
+		desc = "[center]¡ATENCIÓN PILOTO! El sector tiene:\n[color=#ff3333][b]⚡ PVP OBLIGATORIO Y PÉRDIDA TOTAL DE ITEMS ⚡[/b][/color]\n\nSi eres derrotado en este mapa, [color=yellow][b]perderás y dropearás absolutamente todo[/b][/color] lo que tengas equipado y en el inventario." + ("[color=red][b]" + extra_warn + "[/b][/color]" if extra_warn != "" else "") + "\n\n¿Deseas ingresar bajo tu propio riesgo?[/center]"
 	elif pvp_mode == "partial_drop":
 		warn_color = Color(1.0, 0.5, 0.1)
 		title_text = "🚨 ADVERTENCIA CRÍTICA 🚨"

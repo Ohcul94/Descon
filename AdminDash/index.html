@@ -345,6 +345,7 @@
                         <div class="nav-link sub" onclick="showTab('shields')">🛡️ Escudos</div>
                         <div class="nav-link sub" onclick="showTab('engines')">🚀 Motores</div>
                         <div class="nav-link sub" onclick="showTab('spheres')">🔮 Esferas</div>
+                        <div class="nav-link sub" onclick="showTab('slot-expanders')">🧩 Expansores de Slots</div>
                         <div class="nav-link sub" onclick="showTab('modifiers')">🧪 Modificadores</div>
                     </div>
                 </div>
@@ -450,8 +451,11 @@
             </div>
 
             <div id="view-ships" class="view active">
-                <div style="display: flex; justify-content: flex-end; margin-bottom: 1.5rem;">
-                    <button class="btn btn-primary" onclick="addNewShip()">➕ AGREGAR NUEVA NAVE</button>
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem;">
+                    <div style="color: #94a3b8; font-size: 0.85rem;">
+                        ⭐ <strong style="color:#fff;">Nave Básica:</strong> define las estadísticas globales y límites dinámicos de slots. El resto de naves funcionan como <strong style="color:var(--accent);">Skins</strong> que heredan de la Básica.
+                    </div>
+                    <button class="btn btn-primary" onclick="addNewShip()">➕ AGREGAR NUEVA SKIN</button>
                 </div>
                 <div id="ships-grid" class="grid"></div>
             </div>
@@ -594,6 +598,16 @@
                     <button class="btn btn-primary" onclick="addNewSphere()">➕ AGREGAR NUEVA ESFERA</button>
                 </div>
                 <div id="spheres-grid" class="grid"></div>
+            </div>
+
+            <div id="view-slot-expanders" class="view">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem;">
+                    <div style="color: #94a3b8; font-size: 0.85rem;">
+                        🧩 <strong style="color:#fff;">Expansores de Ranuras:</strong> ítems consumibles y comerciables en el Mercado que desbloquean ranuras extra (W, S, E) en la nave del piloto. Asignales una receta en <strong style="color:var(--accent);">Crafteo → Recetas</strong>.
+                    </div>
+                    <button class="btn btn-primary" onclick="addNewSlotExpander()">➕ AGREGAR EXPANSOR DE SLOT</button>
+                </div>
+                <div id="slot-expanders-grid" class="grid"></div>
             </div>
 
             <div id="view-modifiers" class="view">

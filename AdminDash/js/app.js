@@ -110,7 +110,7 @@ function showTab(tabId) {
         'maps': 'folder-maps', 'map-detail': 'folder-maps',
         'enemies': 'folder-enemies', 'enemy-detail': 'folder-enemies',
         'mechanics': 'folder-mechanics',
-        'ammo': 'folder-equipment', 'weapons': 'folder-equipment', 'shields': 'folder-equipment', 'engines': 'folder-equipment', 'spheres': 'folder-equipment', 'modifiers': 'folder-equipment',
+        'ammo': 'folder-equipment', 'weapons': 'folder-equipment', 'shields': 'folder-equipment', 'engines': 'folder-equipment', 'spheres': 'folder-equipment', 'slot-expanders': 'folder-equipment', 'modifiers': 'folder-equipment',
         'market': 'folder-market',
         'skills': 'folder-skills',
         'modes': 'folder-modes',
@@ -164,6 +164,7 @@ function showTab(tabId) {
         'shields': 'Equipamiento: Escudos',
         'engines': 'Equipamiento: Motores',
         'spheres': 'Equipamiento: Esferas',
+        'slot-expanders': 'Equipamiento: Expansores de Slots',
         'modifiers': 'Equipamiento: Modificadores',
         'market': 'Regulador de Mercado',
         'skills': 'Protocolos de Combate', 'mechanics': 'Librería de Mecánicas',
@@ -2531,6 +2532,10 @@ function saveConfig() {
     if (document.getElementById('view-json').classList.contains('active')) {
         try { config = JSON.parse(document.getElementById('json-editor').value); }
         catch (e) { showToast("ERROR JSON: " + e.message); return; }
+    }
+
+    if (typeof window.ensureBaseShipStructure === 'function') {
+        window.ensureBaseShipStructure();
     }
 
     console.log("Enviando configuración al servidor...", config);

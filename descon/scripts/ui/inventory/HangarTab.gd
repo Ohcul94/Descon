@@ -96,11 +96,13 @@ func update_ui():
 	var s_title = Label.new(); s_title.text = model.get("name", "Nave").to_upper(); s_title.add_theme_font_size_override("font_size", 20); name_h.add_child(s_title)
 
 	var slots_v = VBoxContainer.new(); slots_v.add_theme_constant_override("separation", 15); left_v.add_child(slots_v)
-	var slots = model.get("slots") if model.has("slots") else {"w":0, "s":0, "e":0, "x":1}
-	_render_group(slots_v, "w", "MODULO DE ATAQUE", slots["w"])
-	_render_group(slots_v, "s", "MODULO DE DEFENSA", slots["s"])
-	_render_group(slots_v, "e", "MODULO DE MOTOR", slots["e"])
-	_render_group(slots_v, "x", "MODULO DE EXTRAS", slots.get("x", 1))
+	var ex_slots = inv_main.extra_slots if "extra_slots" in inv_main else {}
+	var slots = GameConstants.get_effective_slots(ex_slots)
+	var cur_eq = _find_ship_equip(viewing_id)
+	_render_group(slots_v, "w", "MODULO DE ATAQUE", max(int(slots.get("w", 1)), (cur_eq.get("w", []) as Array).size()))
+	_render_group(slots_v, "s", "MODULO DE DEFENSA", max(int(slots.get("s", 1)), (cur_eq.get("s", []) as Array).size()))
+	_render_group(slots_v, "e", "MODULO DE MOTOR", max(int(slots.get("e", 1)), (cur_eq.get("e", []) as Array).size()))
+	_render_group(slots_v, "x", "MODULO DE EXTRAS", max(int(slots.get("x", 1)), (cur_eq.get("x", []) as Array).size()))
 
 	# Columna 2: Visor 3D de la Nave (Centro)
 	var middle_v = VBoxContainer.new(); middle_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; middle_v.size_flags_stretch_ratio = 1.3; body_h.add_child(middle_v)
@@ -381,9 +383,10 @@ func _create_fleet_card(sid, parent):
 	parent.add_child(p)
 
 func _find_ship_equip(ship_id) -> Dictionary:
+	if typeof(inv_main.equipped_data) == TYPE_DICTIONARY and not inv_main.equipped_data.is_empty():
+		return inv_main.equipped_data
 	var sid_str = str(ship_id)
 	if inv_main.equipped_by_ship.has(sid_str): return inv_main.equipped_by_ship[sid_str]
-	if int(ship_id) == inv_main.current_ship_id: return inv_main.equipped_data
 	return {}
 
 func _render_group(parent, type, title, count):
@@ -486,13 +489,18 @@ func _render_group(parent, type, title, count):
 							in_combat = player_node.is_in_combat()
 						
 						if not in_combat:
-							# v308.3: Actualización optimista local al desequipar
-							var sid_str2 = str(viewing_id)
-							if inv_main.equipped_by_ship.has(sid_str2) and inv_main.equipped_by_ship[sid_str2].has(type):
-								inv_main.equipped_by_ship[sid_str2][type].remove_at(i)
+							# v308.3: Actualización optimista local al desequipar (equipamiento compartido)
+							if typeof(inv_main.equipped_data) == TYPE_DICTIONARY and inv_main.equipped_data.has(type) and i < inv_main.equipped_data[type].size():
+								inv_main.equipped_data[type].remove_at(i)
+								inv_main.equipped_by_ship[str(viewing_id)] = inv_main.equipped_data
 								inv_main.inventory_items.append(item_data.duplicate(true))
-								inv_main.inv_main_preserve_ship_id = viewing_id  # Preservar vista de nave
-								call_deferred("update_ui")  # v308.4: Diferido para no destruir el nodo durante su propio evento
+								inv_main.inv_main_preserve_ship_id = viewing_id
+								call_deferred("update_ui")
+							elif inv_main.equipped_by_ship.has(str(viewing_id)) and inv_main.equipped_by_ship[str(viewing_id)].has(type):
+								inv_main.equipped_by_ship[str(viewing_id)][type].remove_at(i)
+								inv_main.inventory_items.append(item_data.duplicate(true))
+								inv_main.inv_main_preserve_ship_id = viewing_id
+								call_deferred("update_ui")
 							NetworkManager.send_event("unequipItem", {"category": type, "instanceId": item_data.get("instanceId", ""), "shipId": viewing_id})
 						else:
 							NetworkManager.game_notification.emit({
@@ -821,15 +829,17 @@ func _create_item_row(it, parent):
 					return
 
 			if not in_combat:
-				# v308.3: Actualización optimista local — Respuesta visual inmediata sin esperar al servidor
+				# v308.3: Actualización optimista local — equipamiento compartido
 				var sid_str = str(viewing_id)
-				if not inv_main.equipped_by_ship.has(sid_str):
-					inv_main.equipped_by_ship[sid_str] = {"w": [], "s": [], "e": [], "x": []}
+				if typeof(inv_main.equipped_data) != TYPE_DICTIONARY or inv_main.equipped_data.is_empty():
+					inv_main.equipped_data = {"w": [], "s": [], "e": [], "x": []}
 				var slot = inv_main._get_slot_from_id(str(it.get("id", "")))
-				inv_main.equipped_by_ship[sid_str][slot].append(it.duplicate(true))
+				if not inv_main.equipped_data.has(slot): inv_main.equipped_data[slot] = []
+				inv_main.equipped_data[slot].append(it.duplicate(true))
+				inv_main.equipped_by_ship[sid_str] = inv_main.equipped_data
 				inv_main.inventory_items = inv_main.inventory_items.filter(func(x): return x.get("instanceId", "") != iid)
-				inv_main.inv_main_preserve_ship_id = viewing_id  # Preservar para que _on_inventory_received no cambie la vista
-				call_deferred("update_ui")  # v308.4: Diferido para no destruir el nodo durante su propio evento de botón
+				inv_main.inv_main_preserve_ship_id = viewing_id
+				call_deferred("update_ui")
 				NetworkManager.send_event("equipItem", {"instanceId": iid, "shipId": viewing_id})
 			else:
 				NetworkManager.game_notification.emit({
@@ -854,6 +864,7 @@ func _create_item_row(it, parent):
 			var it_name = str(it.get("name", "ITEM")).to_upper()
 			# v720.0: Validación local — si la nave ya está en el hangar, avisar en logs y no abrir el modal
 			var grant_ship = int(it.get("grantShip", -1))
+			var grant_slot = str(it.get("grantSlot", ""))
 			if grant_ship > 0:
 				var owned_list: Array = []
 				if inv_main and "owned_ships" in inv_main and inv_main.owned_ships is Array:
@@ -865,6 +876,12 @@ func _create_item_row(it, parent):
 						"type": "error"
 					})
 					return
+			elif grant_slot != "" or str(it.get("id", "")).to_lower().begins_with("exp_slot_"):
+				var use_slot_msg = "¿Deseas instalar [color=yellow]" + it_name + "[/color] para ampliar +1 ranura en tu nave?"
+				inv_main._show_modal("INSTALAR EXPANSOR", use_slot_msg, func():
+					NetworkManager.send_event("useConsumableItem", {"instanceId": iid})
+				)
+				return
 			else:
 				# v760.0: Esferas fabricadas/crafteadas → flujo de instalación en la pestaña Esferas
 				var player_node = get_tree().get_first_node_in_group("player")

@@ -243,8 +243,18 @@ function findItemAnywhere(user, instId) {
     // 1. Buscar en inventario
     const invItem = user.gameData.inventory.find(it => it.instanceId === instId);
     if (invItem) return invItem;
+
+    // 2. Buscar en equipamiento compartido
+    if (user.gameData.equipped) {
+        for (const cat of ['w', 's', 'e', 'x']) {
+            if (Array.isArray(user.gameData.equipped[cat])) {
+                const found = user.gameData.equipped[cat].find(it => it.instanceId === instId);
+                if (found) return found;
+            }
+        }
+    }
     
-    // 2. Buscar en naves (equippedByShip)
+    // 3. Buscar en naves (equippedByShip) por compatibilidad
     if (user.gameData.equippedByShip) {
         const ebs = user.gameData.equippedByShip;
         const ships = (ebs instanceof Map) ? Array.from(ebs.values()) : Object.values(ebs);
@@ -264,8 +274,32 @@ function extractItemAnywhere(user, instId) {
     // Buscar en inventario y sacarlo
     const idx = user.gameData.inventory.findIndex(it => it.instanceId === instId);
     if (idx !== -1) return user.gameData.inventory.splice(idx, 1)[0];
+
+    // Buscar en equipamiento compartido
+    if (user.gameData.equipped) {
+        for (const cat of ['w', 's', 'e', 'x']) {
+            if (Array.isArray(user.gameData.equipped[cat])) {
+                const eidx = user.gameData.equipped[cat].findIndex(it => it.instanceId === instId);
+                if (eidx !== -1) {
+                    const item = user.gameData.equipped[cat].splice(eidx, 1)[0];
+                    user.markModified('gameData.equipped');
+                    // Sincronizar en equippedByShip si existe
+                    if (user.gameData.equippedByShip) {
+                        const curKey = String(user.gameData.currentShipId || 1);
+                        const ebs = user.gameData.equippedByShip;
+                        const shipEq = (ebs instanceof Map) ? ebs.get(curKey) : ebs[curKey];
+                        if (shipEq && Array.isArray(shipEq[cat])) {
+                            shipEq[cat] = shipEq[cat].filter(it => it.instanceId !== instId);
+                            user.markModified('gameData.equippedByShip');
+                        }
+                    }
+                    return item;
+                }
+            }
+        }
+    }
     
-    // Si no está en inventario, buscar en naves y sacarlo de ahí (esto lo desequipa de paso)
+    // Si no está en inventario ni en equipped, buscar en equippedByShip y sacarlo de ahí
     if (user.gameData.equippedByShip) {
         const ebs = user.gameData.equippedByShip;
         const keys = (ebs instanceof Map) ? Array.from(ebs.keys()) : Object.keys(ebs);

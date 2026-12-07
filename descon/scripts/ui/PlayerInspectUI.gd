@@ -1029,17 +1029,17 @@ func _load_data_from_target_node(target: Node):
 	var max_s = float(target.get("max_shield")) if "max_shield" in target else 0.0
 
 	var ship_name = "Nave #" + str(ship_id)
-	var slots_def = { "w": 1, "s": 1, "e": 1, "x": 1 }
+	var base_ship = GameConstants.get_base_ship()
+	var slots_def = base_ship.get("slots", { "w": 1, "s": 1, "e": 1, "x": 1 })
 	if GameConstants.SHIP_MODELS:
 		for sm in GameConstants.SHIP_MODELS:
 			if int(sm.get("id")) == ship_id:
 				ship_name = str(sm.get("name", ship_name))
-				slots_def = sm.get("slots", slots_def)
 				if max_h <= 0.0:
-					max_h = float(sm.get("hp", 1000.0))
+					max_h = float(sm.get("hp", base_ship.get("hp", 1000.0)))
 					hp = max_h
 				if max_s <= 0.0:
-					max_s = float(sm.get("shield", 500.0))
+					max_s = float(sm.get("shield", base_ship.get("shield", 500.0)))
 					sh = max_s
 				break
 

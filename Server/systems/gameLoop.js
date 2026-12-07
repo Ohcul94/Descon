@@ -14,6 +14,7 @@ const { tickPlayerCharges } = require('./comboSystem');
 
 const { normalizeZone } = require('../utils/zoneUtils');
 const { getCleanPlayerData } = require('../utils/entitySanitizer');
+const { resolveShipModel } = require('../utils/shipUtils');
 
 /** Evaluates whether a timed CC/debuff flag is active at `now`. */
 const isTimedEffectActive = (flag, endTime, now) => {
@@ -232,7 +233,7 @@ function startGameLoop(io, state, aiManager) {
                 
                 let playerVision = 1300;
                 if (state.SERVER_CONFIG && state.SERVER_CONFIG.shipModels) {
-                    const ship = state.SERVER_CONFIG.shipModels.find(s => s.id === p.currentShipId);
+                    const ship = resolveShipModel(p.currentShipId, state.SERVER_CONFIG);
                     if (ship && ship.vision !== undefined) {
                         playerVision = Number(ship.vision);
                     }
