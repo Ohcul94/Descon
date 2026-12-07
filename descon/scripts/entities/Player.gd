@@ -1743,17 +1743,12 @@ func take_damage(amt: float, attacker_pos: Vector2 = Vector2.ZERO, attacker_id: 
 	# y enviaba eventos "fantasma" que reiniciaban contadores de combate.
 
 func _is_safe_zone() -> bool:
-	var safe_z = 1
-	if NetworkManager and NetworkManager.server_config and NetworkManager.server_config.has("pilotConfig"):
-		var pc = NetworkManager.server_config.pilotConfig
-		if pc.has("startingMapId"):
-			safe_z = int(pc.startingMapId)
-	return current_zone == safe_z
+	return GameConstants.is_safe_zone(current_zone)
 
 func _notify_safe_zone_block():
 	var hud = get_tree().get_first_node_in_group("hud")
 	if hud and hud.has_method("notify"):
-		hud.notify("ZONA SEGURA: El combate esta deshabilitado en el Lobby", "warn")
+		hud.notify("ZONA SEGURA: El combate está deshabilitado en este sector", "warn")
 
 # v420: Cartel + log cuando un slot bloqueado/vacío intenta usarse
 func _notify_skill_block(msg: String):
@@ -2285,7 +2280,7 @@ func respawn():
 	_recalculate_stats()
 	current_hp = max_hp
 	current_shield = max_shield
-	if current_zone == 1:
+	if GameConstants.is_safe_zone(current_zone):
 		global_position = Vector2(1000, 1000)
 	else:
 		global_position = Vector2(randf_range(1500, 2500), randf_range(1500, 2500))

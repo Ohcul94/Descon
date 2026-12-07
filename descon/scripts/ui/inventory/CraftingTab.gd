@@ -10,6 +10,18 @@ var inv_main = null
 var _built = false
 var _scroll_container: ScrollContainer = null
 var _recipe_cards: Array = [] # [{recipe, qty_line_edit, btn, btn_plus, btn_minus, ing_labels, hubs_val_lbl, ohcu_val_lbl, current_qty, max_qty}]
+var _collapsed_sections: Dictionary = {} # { section_key: bool }
+var _sections_registry: Dictionary = { "recipe": [], "mat": [] } # [{key, grid, chev, header_panel}]
+var _prefs_loaded: bool = false
+var _safe_zone_banner: PanelContainer = null
+const CRAFT_PREFS_PATH = "user://crafting_ui_prefs.cfg"
+
+func _is_in_safe_zone() -> bool:
+	return GameConstants.is_safe_zone()
+
+func _update_safe_zone_banner():
+	if _safe_zone_banner and is_instance_valid(_safe_zone_banner):
+		_safe_zone_banner.visible = not _is_in_safe_zone()
 
 func setup(p_inv_main):
 	inv_main = p_inv_main
@@ -32,6 +44,8 @@ func _build_full_ui():
 		child.queue_free()
 	
 	_recipe_cards.clear()
+	_sections_registry = { "recipe": [], "mat": [] }
+	_load_collapse_prefs()
 	_built = false
 		
 	# Contenedor Principal
@@ -67,6 +81,24 @@ func _build_full_ui():
 	margin_top.custom_minimum_size = Vector2(0, 5)
 	main_v.add_child(margin_top)
 	
+	# Banner de aviso si el jugador no está en una Zona Segura
+	_safe_zone_banner = PanelContainer.new()
+	var sb_safe = StyleBoxFlat.new()
+	sb_safe.bg_color = Color(0.28, 0.07, 0.07, 0.9)
+	sb_safe.set_border_width_all(1)
+	sb_safe.border_color = Color(1.0, 0.35, 0.35, 0.75)
+	sb_safe.set_corner_radius_all(6)
+	sb_safe.set_content_margin_all(8)
+	_safe_zone_banner.add_theme_stylebox_override("panel", sb_safe)
+	var safe_lbl = Label.new()
+	safe_lbl.text = "🛡️ CRAFTEO BLOQUEADO: Solo puedes craftear dentro de una Zona Segura."
+	safe_lbl.add_theme_font_size_override("font_size", 11)
+	safe_lbl.modulate = Color(1.0, 0.75, 0.75)
+	safe_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_safe_zone_banner.add_child(safe_lbl)
+	_safe_zone_banner.visible = not _is_in_safe_zone()
+	main_v.add_child(_safe_zone_banner)
+	
 	# --- SUB TABS CONTAINER ---
 	var sub_tabs = TabContainer.new()
 	sub_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -97,6 +129,8 @@ func _build_full_ui():
 	_built = true
 
 func _refresh_values():
+	_update_safe_zone_banner()
+	var in_safe = _is_in_safe_zone()
 	for card in _recipe_cards:
 		var recipe = card["recipe"]
 		var current_qty = card["current_qty"]
@@ -159,10 +193,16 @@ func _refresh_values():
 			can_do = false
 		
 		if is_instance_valid(card["btn"]):
-			if can_do:
+			if can_do and in_safe:
+				card["btn"].text = "CRAFTEAR"
 				card["btn"].disabled = false
 				card["btn"].modulate = Color.WHITE
+			elif not in_safe:
+				card["btn"].text = "SOLO ZONA SEGURA"
+				card["btn"].disabled = true
+				card["btn"].modulate = Color(0.65, 0.35, 0.35, 0.75)
 			else:
+				card["btn"].text = "CRAFTEAR"
 				card["btn"].disabled = true
 				card["btn"].modulate = Color(0.4, 0.4, 0.4, 0.6)
 		
@@ -172,11 +212,81 @@ func _refresh_values():
 		if is_instance_valid(card["btn_minus"]):
 			card["btn_minus"].disabled = (current_qty <= 1)
 
+func _load_collapse_prefs():
+	if _prefs_loaded: return
+	_prefs_loaded = true
+	var cfg = ConfigFile.new()
+	if cfg.load(CRAFT_PREFS_PATH) == OK:
+		var saved = cfg.get_value("crafting", "collapsed", {})
+		if typeof(saved) == TYPE_DICTIONARY:
+			_collapsed_sections = saved.duplicate()
+
+func _save_collapse_prefs():
+	var cfg = ConfigFile.new()
+	cfg.set_value("crafting", "collapsed", _collapsed_sections)
+	cfg.save(CRAFT_PREFS_PATH)
+
+func _is_section_collapsed(section_key: String) -> bool:
+	return bool(_collapsed_sections.get(section_key, false))
+
+func _toggle_section(section_key: String, mode_key: String):
+	var next_state = not _is_section_collapsed(section_key)
+	_collapsed_sections[section_key] = next_state
+	_save_collapse_prefs()
+	for entry in _sections_registry.get(mode_key, []):
+		if entry["key"] == section_key:
+			if is_instance_valid(entry["grid"]):
+				entry["grid"].visible = not next_state
+			if is_instance_valid(entry["chev"]):
+				entry["chev"].text = "▶" if next_state else "▼"
+			break
+
+func _set_all_sections(mode_key: String, collapse: bool):
+	for entry in _sections_registry.get(mode_key, []):
+		var k = entry["key"]
+		_collapsed_sections[k] = collapse
+		if is_instance_valid(entry["grid"]):
+			entry["grid"].visible = not collapse
+		if is_instance_valid(entry["chev"]):
+			entry["chev"].text = "▶" if collapse else "▼"
+	_save_collapse_prefs()
+
 func _build_grouped_cards(parent: Control, items: Array, categories: Array, is_recipe: bool, columns: int):
+	var mode_key = "recipe" if is_recipe else "mat"
+
+	var root_v = VBoxContainer.new()
+	root_v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root_v.add_theme_constant_override("separation", 6)
+	parent.add_child(root_v)
+
+	# Barra superior: buscador rápido + Expandir todo / Colapsar todo
+	var top_bar = HBoxContainer.new()
+	top_bar.add_theme_constant_override("separation", 8)
+	root_v.add_child(top_bar)
+
+	var search_edit = LineEdit.new()
+	search_edit.placeholder_text = "🔍 Filtrar recetas por nombre..." if is_recipe else "🔍 Filtrar materiales..."
+	search_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	search_edit.custom_minimum_size = Vector2(180, 26)
+	search_edit.add_theme_font_size_override("font_size", 10)
+	top_bar.add_child(search_edit)
+
+	var btn_exp = Button.new()
+	btn_exp.text = "▼ Expandir todo"
+	btn_exp.add_theme_font_size_override("font_size", 9)
+	btn_exp.pressed.connect(func(): _set_all_sections(mode_key, false))
+	top_bar.add_child(btn_exp)
+
+	var btn_col = Button.new()
+	btn_col.text = "▶ Colapsar todo"
+	btn_col.add_theme_font_size_override("font_size", 9)
+	btn_col.pressed.connect(func(): _set_all_sections(mode_key, true))
+	top_bar.add_child(btn_col)
+
 	var scr = ScrollContainer.new()
-	scr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scr.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scr.mouse_filter = Control.MOUSE_FILTER_PASS
-	parent.add_child(scr)
+	root_v.add_child(scr)
 	
 	if is_recipe:
 		_scroll_container = scr
@@ -215,13 +325,37 @@ func _build_grouped_cards(parent: Control, items: Array, categories: Array, is_r
 		if g["items"].is_empty():
 			continue
 		any_section = true
-		_append_section_header(main_v, g["cat"], g["items"].size())
-		_append_item_grid(main_v, g["items"], is_recipe, columns)
+		var sec_key = mode_key + ":" + str(g["cat"].get("id", "unknown"))
+		var chev_lbl = _append_section_header(main_v, g["cat"], g["items"].size(), sec_key, mode_key)
+		var grid_node = _append_item_grid(main_v, g["items"], is_recipe, columns, sec_key)
+		_sections_registry[mode_key].append({"key": sec_key, "grid": grid_node, "chev": chev_lbl})
 	
 	if not untagged["items"].is_empty():
 		any_section = true
-		_append_section_header(main_v, null, untagged["items"].size())
-		_append_item_grid(main_v, untagged["items"], is_recipe, columns)
+		var sec_key_u = mode_key + ":__untagged__"
+		var chev_lbl_u = _append_section_header(main_v, null, untagged["items"].size(), sec_key_u, mode_key)
+		var grid_node_u = _append_item_grid(main_v, untagged["items"], is_recipe, columns, sec_key_u)
+		_sections_registry[mode_key].append({"key": sec_key_u, "grid": grid_node_u, "chev": chev_lbl_u})
+
+	search_edit.text_changed.connect(func(q: String):
+		var q_low = q.strip_edges().to_lower()
+		for entry in _sections_registry.get(mode_key, []):
+			var g_node: GridContainer = entry["grid"]
+			if not is_instance_valid(g_node): continue
+			var any_match = false
+			for card_node in g_node.get_children():
+				var card_name = str(card_node.get_meta("search_name", "")).to_lower()
+				var visible_card = (q_low == "" or q_low in card_name)
+				card_node.visible = visible_card
+				if visible_card: any_match = true
+			if q_low != "":
+				g_node.visible = any_match
+				if is_instance_valid(entry["chev"]): entry["chev"].text = "▼" if any_match else "▶"
+			else:
+				var col_state = _is_section_collapsed(entry["key"])
+				g_node.visible = not col_state
+				if is_instance_valid(entry["chev"]): entry["chev"].text = "▶" if col_state else "▼"
+	)
 	
 	if not any_section:
 		var empty_lbl = Label.new()
@@ -230,50 +364,85 @@ func _build_grouped_cards(parent: Control, items: Array, categories: Array, is_r
 		empty_lbl.add_theme_font_size_override("font_size", 11)
 		main_v.add_child(empty_lbl)
 
-func _append_item_grid(parent: Control, group_items: Array, is_recipe: bool, columns: int):
+func _append_item_grid(parent: Control, group_items: Array, is_recipe: bool, columns: int, section_key: String = "") -> GridContainer:
 	var grid = GridContainer.new()
 	grid.columns = columns
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 15)
 	grid.add_theme_constant_override("v_separation", 15)
+	if section_key != "":
+		grid.visible = not _is_section_collapsed(section_key)
 	parent.add_child(grid)
 	for item in group_items:
 		if is_recipe:
 			_create_recipe_card(item, grid)
 		else:
 			_create_material_card(item, grid)
+	return grid
 
-func _append_section_header(parent: Control, cat, count: int):
-	var sep = ColorRect.new()
-	sep.custom_minimum_size = Vector2(0, 2)
-	sep.color = Color(0, 0.8, 1, 0.25)
-	parent.add_child(sep)
-	
+func _append_section_header(parent: Control, cat, count: int, section_key: String = "", mode_key: String = "recipe") -> Label:
+	var col = Color.from_string(cat.get("color", "#00d2ff"), Color.CYAN) if cat else Color(0.65, 0.65, 0.65)
+	var is_col = _is_section_collapsed(section_key) if section_key != "" else false
+
+	var header_panel = PanelContainer.new()
+	header_panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var sb_h = StyleBoxFlat.new()
+	sb_h.bg_color = Color(col.r, col.g, col.b, 0.08)
+	sb_h.border_width_left = 3
+	sb_h.border_width_bottom = 1
+	sb_h.border_color = Color(col.r, col.g, col.b, 0.45)
+	sb_h.set_corner_radius_all(4)
+	sb_h.content_margin_left = 10
+	sb_h.content_margin_right = 10
+	sb_h.content_margin_top = 6
+	sb_h.content_margin_bottom = 6
+	header_panel.add_theme_stylebox_override("panel", sb_h)
+	parent.add_child(header_panel)
+
 	var hb = HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 8)
-	parent.add_child(hb)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header_panel.add_child(hb)
+
+	var chev_lbl = Label.new()
+	chev_lbl.text = "▶" if is_col else "▼"
+	chev_lbl.add_theme_font_size_override("font_size", 11)
+	chev_lbl.add_theme_color_override("font_color", col)
+	chev_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(chev_lbl)
 	
 	var icon_lbl = Label.new()
 	icon_lbl.text = cat.get("icon", "🏷️") if cat else "📦"
 	icon_lbl.add_theme_font_size_override("font_size", 13)
+	icon_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(icon_lbl)
 	
 	var name_lbl = Label.new()
 	name_lbl.text = str(cat.get("name", "Categoría")).to_upper() if cat else "SIN CATEGORÍA"
 	name_lbl.add_theme_font_size_override("font_size", 12)
-	var col = Color.from_string(cat.get("color", "#00d2ff"), Color.CYAN) if cat else Color(0.65, 0.65, 0.65)
 	name_lbl.add_theme_color_override("font_color", col)
+	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(name_lbl)
 	
 	var count_lbl = Label.new()
-	count_lbl.text = str(count)
-	count_lbl.add_theme_font_size_override("font_size", 9)
-	count_lbl.modulate = Color(0.6, 0.6, 0.7, 0.8)
+	count_lbl.text = "(%d)" % count
+	count_lbl.add_theme_font_size_override("font_size", 10)
+	count_lbl.modulate = Color(0.7, 0.75, 0.85, 0.85)
+	count_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(count_lbl)
 	
 	var spacer = Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(spacer)
+
+	if section_key != "":
+		header_panel.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				_toggle_section(section_key, mode_key)
+				get_viewport().set_input_as_handled()
+		)
+	return chev_lbl
 
 func _get_item_icon(category: String, item_id: String) -> String:
 	var shop = GameConstants.FULL_CONFIG.get("shopItems", {})
@@ -326,6 +495,7 @@ func _calculate_max_qty(recipe: Dictionary) -> int:
 func _create_recipe_card(recipe: Dictionary, parent: Control):
 	var p = PanelContainer.new()
 	p.custom_minimum_size = Vector2(290, 280)
+	p.set_meta("search_name", str(recipe.get("name", "")) + " " + str(recipe.get("desc", "")))
 	
 	var sb = StyleBoxFlat.new()
 	sb.bg_color = Color(0.01, 0.03, 0.08, 0.7)
@@ -556,11 +726,18 @@ func _create_recipe_card(recipe: Dictionary, parent: Control):
 		if can_do and ohcu_cost_base > 0 and inv_main.ohcu < ohcu_cost_base * qty:
 			can_do = false
 		
+		var in_safe_local = _is_in_safe_zone()
 		if is_instance_valid(btn):
-			if can_do:
+			if can_do and in_safe_local:
+				btn.text = "CRAFTEAR"
 				btn.disabled = false
 				btn.modulate = Color.WHITE
+			elif not in_safe_local:
+				btn.text = "SOLO ZONA SEGURA"
+				btn.disabled = true
+				btn.modulate = Color(0.65, 0.35, 0.35, 0.75)
 			else:
+				btn.text = "CRAFTEAR"
 				btn.disabled = true
 				btn.modulate = Color(0.4, 0.4, 0.4, 0.6)
 	
@@ -621,6 +798,10 @@ func _create_recipe_card(recipe: Dictionary, parent: Control):
 		qty_line_edit.editable = false
 		btn_plus.disabled = true
 		btn_minus.disabled = true
+	if not _is_in_safe_zone():
+		btn.text = "SOLO ZONA SEGURA"
+		btn.disabled = true
+		btn.modulate = Color(0.65, 0.35, 0.35, 0.75)
 	
 	btn.pressed.connect(func(): _on_craft_pressed(recipe, card_data["current_qty"]))
 	
@@ -629,6 +810,7 @@ func _create_recipe_card(recipe: Dictionary, parent: Control):
 func _create_material_card(res: Dictionary, parent: Control):
 	var p = PanelContainer.new()
 	p.custom_minimum_size = Vector2(210, 160)
+	p.set_meta("search_name", str(res.get("name", "")) + " " + str(res.get("desc", "")))
 	
 	var sb = StyleBoxFlat.new()
 	sb.bg_color = Color(0.01, 0.03, 0.08, 0.7)
@@ -708,6 +890,12 @@ func _get_resource_info(item_id: String) -> Dictionary:
 	return {}
 
 func _on_craft_pressed(recipe: Dictionary, quantity: int = 1):
+	if not _is_in_safe_zone():
+		if inv_main and inv_main.has_method("_show_message_modal"):
+			inv_main._show_message_modal("CRAFTEO BLOQUEADO", "Solo puedes craftear dentro de una Zona Segura.")
+		elif inv_main and inv_main.has_method("_show_modal"):
+			inv_main._show_modal("CRAFTEO BLOQUEADO", "Solo puedes craftear dentro de una Zona Segura.", func(): pass)
+		return
 	var recipe_id = recipe.get("id", "")
 	var recipe_name = recipe.get("name", "Objeto")
 	

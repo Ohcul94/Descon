@@ -847,6 +847,61 @@
                     <p style="font-size: 0.85rem; color: var(--text-dim); margin-bottom: 1.5rem;">
                         El chat global está <strong>siempre activo en entorno local</strong> para pruebas. En el servidor en la nube de Oracle Cloud, se puede activar/desactivar con este switch. Los pilotos de la nube solo podrán hablar en el chat global cuando esté encendido, o cuando vos te conectes al juego.
                     </p>
+
+                    <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1.25rem; display: flex; flex-direction: column; gap: 1.25rem;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; align-items: end;">
+                            <div class="field" style="margin: 0;">
+                                <label>📏 Caracteres máximos por mensaje</label>
+                                <input type="number" id="chat-max-length" min="10" max="500" value="70" onchange="updateChatConfigFromUI()">
+                            </div>
+                            <label style="cursor: pointer; font-size: 0.88rem; user-select: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; margin: 0;">
+                                <input type="checkbox" id="chat-antispam-enabled" onchange="updateChatConfigFromUI()" style="width: auto; cursor: pointer;">
+                                <span>🛡️ Activar protección Anti-Spam</span>
+                            </label>
+                            <label style="cursor: pointer; font-size: 0.88rem; user-select: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; margin: 0;">
+                                <input type="checkbox" id="chat-antispam-exempt-admins" onchange="updateChatConfigFromUI()" style="width: auto; cursor: pointer;">
+                                <span>👑 Eximir Administradores del Anti-Spam</span>
+                            </label>
+                        </div>
+
+                        <div id="chat-antispam-rules-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem;">
+                            <div style="background: rgba(0, 210, 255, 0.05); border: 1px solid rgba(0, 210, 255, 0.22); border-radius: 10px; padding: 1rem;">
+                                <div style="color: #38bdf8; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.75rem; letter-spacing: 0.5px;">💬 ANTI-SPAM CHAT LOCAL</div>
+                                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem;">
+                                    <div class="field" style="margin: 0;">
+                                        <label style="font-size: 0.72rem;">Máx. mensajes</label>
+                                        <input type="number" id="chat-spam-normal-max" min="1" max="100" value="5" onchange="updateChatConfigFromUI()">
+                                    </div>
+                                    <div class="field" style="margin: 0;">
+                                        <label style="font-size: 0.72rem;">Cada (segundos)</label>
+                                        <input type="number" id="chat-spam-normal-window" min="1" max="3600" value="10" onchange="updateChatConfigFromUI()">
+                                    </div>
+                                    <div class="field" style="margin: 0;">
+                                        <label style="font-size: 0.72rem;">Bloqueo (seg)</label>
+                                        <input type="number" id="chat-spam-normal-cooldown" min="0" max="3600" value="5" onchange="updateChatConfigFromUI()">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div style="background: rgba(245, 158, 11, 0.07); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 10px; padding: 1rem;">
+                                <div style="color: #fbbf24; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.75rem; letter-spacing: 0.5px;">🌐 ANTI-SPAM CHAT GLOBAL</div>
+                                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem;">
+                                    <div class="field" style="margin: 0;">
+                                        <label style="font-size: 0.72rem;">Máx. mensajes</label>
+                                        <input type="number" id="chat-spam-global-max" min="1" max="100" value="2" onchange="updateChatConfigFromUI()">
+                                    </div>
+                                    <div class="field" style="margin: 0;">
+                                        <label style="font-size: 0.72rem;">Cada (segundos)</label>
+                                        <input type="number" id="chat-spam-global-window" min="1" max="3600" value="15" onchange="updateChatConfigFromUI()">
+                                    </div>
+                                    <div class="field" style="margin: 0;">
+                                        <label style="font-size: 0.72rem;">Bloqueo (seg)</label>
+                                        <input type="number" id="chat-spam-global-cooldown" min="0" max="3600" value="15" onchange="updateChatConfigFromUI()">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="card" style="width: 100%; display: flex; flex-direction: column; height: 60vh; box-sizing: border-box; padding: 2rem;">

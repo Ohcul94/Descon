@@ -3,6 +3,7 @@ const { getPlayerRAMAdapter } = require('../utils/ramAdapter'); // v6.02
 const { sendInventoryData } = require('./inventoryHandlers');
 const { calculateFinalStats } = require('./statCalculator');
 const { resolveShipModel } = require('../utils/shipUtils');
+const { isSafeZone } = require('../utils/zoneUtils');
 
 /**
  * Procesa la pérdida de todos los ítems equipados e inventario si el mapa tiene activado 'full_drop',
@@ -319,9 +320,12 @@ function applyZoneRules(p, socket, io, state) {
     if (!p || !state.SERVER_CONFIG) return;
 
     const mapCfg = state.SERVER_CONFIG.mapsConfig?.[p.zone];
+    if (isSafeZone(p.zone, state.SERVER_CONFIG)) {
+        p.pvpEnabled = false;
+    }
     if (mapCfg) {
-        // A. Forzar PvP si es obligatorio
-        const isPvPMandatory = mapCfg.pvpMode === 'mandatory' || mapCfg.pvpMode === 'full_drop' || mapCfg.pvpMode === 'partial_drop' || mapCfg.pvpMode === 'inferno';
+        // A. Forzar PvP si es obligatorio (si no es zona segura)
+        const isPvPMandatory = !isSafeZone(p.zone, state.SERVER_CONFIG) && (mapCfg.pvpMode === 'mandatory' || mapCfg.pvpMode === 'full_drop' || mapCfg.pvpMode === 'partial_drop' || mapCfg.pvpMode === 'inferno');
         if (isPvPMandatory) {
             p.pvpEnabled = true;
             console.log(`[PVP-RULES] PvP forzado a ACTIVO para ${p.user} en zona ${p.zone}`);

@@ -3,6 +3,7 @@ const Logger = require('../utils/logger');
 const { handleEnemyDeath } = require('./enemyLogic');
 const { calculateFinalStats, applyHealTalentBonus } = require('./statCalculator');
 const { resolveShipModel } = require('../utils/shipUtils');
+const { isSafeZone } = require('../utils/zoneUtils');
 const { checkAndProcessDeathDrop } = require('./deathDropHelper');
 const SkillManager = require('./skills/SkillManager');
 const altarDefenseManager = require('./altarDefenseManager');
@@ -585,8 +586,7 @@ function registerCombatHandlers(socket, io, state) {
     socket.on('playerCastStart', (castData) => {
         const p = state.players[socket.id];
         if (!p || !state.SERVER_CONFIG || p.isDead) return;
-        const lobbyZoneId = Number(state.SERVER_CONFIG && state.SERVER_CONFIG.pilotConfig ? state.SERVER_CONFIG.pilotConfig.startingMapId : 1);
-        if (Number(p.zone) === lobbyZoneId) return;
+        if (isSafeZone(p.zone, state.SERVER_CONFIG)) return;
         if (p.isSilenced || p.silencedUntil > Date.now()) return;
         if (p.pendingCast) return;
         let required = 0;
@@ -734,8 +734,7 @@ socket.on('playerFire', (fireData) => {
         const p = state.players[socket.id];
         if (!p || !state.SERVER_CONFIG) return;
 
-        const lobbyZoneId = Number(state.SERVER_CONFIG?.pilotConfig?.startingMapId || 1);
-        if (Number(p.zone) === lobbyZoneId) return;
+        if (isSafeZone(p.zone, state.SERVER_CONFIG)) return;
 
         if (p.isSilenced || p.silencedUntil > Date.now()) return;
 
@@ -915,8 +914,7 @@ socket.on('playerFire', (fireData) => {
         const p = state.players[socket.id];
         if (!p || p.isDead || !state.SERVER_CONFIG) return;
 
-        const lobbyZoneId = Number(state.SERVER_CONFIG?.pilotConfig?.startingMapId || 1);
-        if (Number(p.zone) === lobbyZoneId) return;
+        if (isSafeZone(p.zone, state.SERVER_CONFIG)) return;
 
         const sphereIdx = (data.id !== undefined) ? data.id : data.sphereIdx;
         if (sphereIdx === undefined || sphereIdx < 0 || sphereIdx > 3) return;
@@ -997,8 +995,7 @@ socket.on('playerFire', (fireData) => {
         const p = state.players[socket.id];
         if (!p || p.isDead || !state.SERVER_CONFIG) return;
 
-        const lobbyZoneId = Number(state.SERVER_CONFIG?.pilotConfig?.startingMapId || 1);
-        if (Number(p.zone) === lobbyZoneId) return;
+        if (isSafeZone(p.zone, state.SERVER_CONFIG)) return;
         if (p.isSilenced || p.silencedUntil > Date.now()) return;
 
         const ultKey = p.equippedUltimate ? String(p.equippedUltimate) : '';
@@ -1043,8 +1040,7 @@ socket.on('playerFire', (fireData) => {
         const p = state.players[socket.id];
         if (!p || p.isDead || !state.SERVER_CONFIG) return;
         
-        const lobbyZoneId = Number(state.SERVER_CONFIG?.pilotConfig?.startingMapId || 1);
-        if (Number(p.zone) === lobbyZoneId) return;
+        if (isSafeZone(p.zone, state.SERVER_CONFIG)) return;
 
         const targetId = data.enemyId || data.victimId;
         const target = state.enemies[targetId] || state.players[targetId];
@@ -1102,8 +1098,7 @@ socket.on('playerFire', (fireData) => {
         }
         p.lastHitTimes[enemyId] = now;
 
-        const lobbyZoneId = Number(state.SERVER_CONFIG?.pilotConfig?.startingMapId || 1);
-        if (Number(p.zone) === lobbyZoneId) return;
+        if (isSafeZone(p.zone, state.SERVER_CONFIG)) return;
 
         // HOOKSHOT: El proyectil hook impactó al enemigo
         if (data.bulletType === "hook") {
@@ -1464,8 +1459,7 @@ socket.on('playerFire', (fireData) => {
         const p = state.players[socket.id];
         if (p && !p.isDead && state.SERVER_CONFIG) {
             if (p.isInvulnerable || p.inStrangeDimension) return;
-            const lobbyZoneId = Number(state.SERVER_CONFIG?.pilotConfig?.startingMapId || 1);
-            if (Number(p.zone) === lobbyZoneId) return;
+            if (isSafeZone(p.zone, state.SERVER_CONFIG)) return;
 
             const attackerType = data.attackerType || 'enemy';
             if (attackerType === 'remote' || attackerType === 'player') return;
@@ -1930,8 +1924,7 @@ socket.on('playerFire', (fireData) => {
         const attacker = state.players[socket.id];
         
         if (victim && attacker && !victim.isDead && !attacker.isDead) {
-            const lobbyZoneId = Number(state.SERVER_CONFIG?.pilotConfig?.startingMapId || 1);
-            if (Number(attacker.zone) === lobbyZoneId || Number(victim.zone) === lobbyZoneId) return;
+            if (isSafeZone(attacker.zone, state.SERVER_CONFIG) || isSafeZone(victim.zone, state.SERVER_CONFIG)) return;
 
             console.log(`[PVP-HIT-IN] ${attacker.user} (pvpEnabled: ${attacker.pvpEnabled}) atacó a ${victim.user} (pvpEnabled: ${victim.pvpEnabled}, isInvulnerable: ${victim.isInvulnerable}) | Daño: ${data.damage}`);
             if (victim.pvpEnabled && attacker.pvpEnabled) {

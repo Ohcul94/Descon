@@ -853,7 +853,22 @@
         }
     },
     "chatConfig": {
-        "globalChatEnabled": true
+        "globalChatEnabled": true,
+        "maxMessageLength": 70,
+        "antiSpam": {
+            "enabled": true,
+            "exemptAdmins": false,
+            "normal": {
+                "maxMessages": 3,
+                "windowSeconds": 10,
+                "cooldownSeconds": 5
+            },
+            "global": {
+                "maxMessages": 2,
+                "windowSeconds": 10,
+                "cooldownSeconds": 15
+            }
+        }
     },
     "craftingCategories": [
         {
@@ -7782,6 +7797,7 @@
                 "volumePercent": 50
             },
             "name": "Loby",
+            "pvpMode": "safe_zone",
             "objects": [
                 {
                     "assetPath": "res://assets/Mapas/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb",
@@ -7967,7 +7983,7 @@
             "spawnY": 1000,
             "spawns": [],
             "terrainImage": "assets/maps/terrain_zone_1.png",
-            "timeRestrictionsEnabled": true,
+            "timeRestrictionsEnabled": false,
             "visible": true,
             "warpCost": 0,
             "width": 22400
@@ -8304,7 +8320,8 @@
                     "stacksMode": "fixed",
                     "stacks": 3
                 }
-            ]
+            ],
+            "pvpMode": "tranquila"
         },
         "3": {
             "ambience": [],
@@ -14454,8 +14471,8 @@
             "mine": [
                 {
                     "bulletSpeed": 1200,
-                    "castTimeMs": 200,
-                    "cooldown": 4000,
+                    "castTimeMs": 100,
+                    "cooldown": 2500,
                     "deceleration": 2,
                     "explosionRadius": 150,
                     "id": "am_n1",
@@ -14466,7 +14483,7 @@
                         "hubs": 3000,
                         "ohcu": 30
                     },
-                    "range": 1100,
+                    "range": 100,
                     "sound": "",
                     "soundVolumePercent": 50,
                     "icon": "res://assets/Municiones/Iconos/mine/Mine.png"

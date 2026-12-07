@@ -20,8 +20,9 @@ const { getPlayerRAMAdapter } = require('./utils/ramAdapter'); // v6.02
 const { isAdmin, isAdminSocket, checkLoginLock, registerLoginFailure, registerLoginSuccess } = require('./utils/security'); // v6.03 - Centralización de Admin
 const bugReports = require('./systems/bugReportManager'); // v1.0: Reportes de Bugs
 
-const { normalizeZone, isSameZone } = require('./utils/zoneUtils');
+const { normalizeZone, isSameZone, isSafeZone } = require('./utils/zoneUtils');
 const { normalizeShipConfig, resolveShipModel, getBaseShip } = require('./utils/shipUtils');
+const { getChatConfig, checkChatAntiSpam } = require('./utils/chatUtils');
 
 // v1.0: Filtrar mensajes de soporte expirados de más de 72 horas
 const cleanExpiredSupportMail = (mailbox) => {
@@ -2139,16 +2140,65 @@ io.on('connection', (socket) => {
         return enabledInConfig || adminOnline;
     };
 
-    // SISTEMA DE CHAT v60.0
+    // SISTEMA DE CHAT v60.0 + Anti-Spam & Límite Dinámico
     socket.on('chatMessage', (data) => {
-        if (!players[socket.id]) return;
-        const sender = players[socket.id].user;
-        const msg = data.msg.substring(0, 50);
+        const p = players[socket.id];
+        if (!p) return;
+        const sender = p.user;
+        const channel = data?.channel || 'global';
+        const chatCfg = getChatConfig(state.SERVER_CONFIG);
+        const rawIncomingMsg = String(data?.msg || '');
+        const msg = rawIncomingMsg.substring(0, chatCfg.maxMessageLength);
+        if (!rawIncomingMsg.trim()) return;
 
-        if (data.channel === 'global') {
+        if (channel === 'global') {
             if (!isChatGlobalActive()) {
                 return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'El Chat Global está desactivado temporalmente.', channel: 'global' });
             }
+        }
+
+        // Susurro privado (/w Jugador mensaje)
+        const rawTrimmed = rawIncomingMsg.trim();
+        if (channel === 'whisper' || rawTrimmed.toLowerCase().startsWith('/w ') || rawTrimmed.toLowerCase() === '/w') {
+            const payload = rawTrimmed.toLowerCase().startsWith('/w ') ? rawTrimmed.substring(3).trim() : (rawTrimmed.toLowerCase() === '/w' ? '' : rawTrimmed);
+            const spaceIdx = payload.indexOf(' ');
+            if (!payload || spaceIdx === -1) {
+                return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'Uso: /w <Jugador> <mensaje>', channel: 'whisper' });
+            }
+            const targetName = payload.substring(0, spaceIdx).trim().substring(0, 40);
+            const whisperText = payload.substring(spaceIdx + 1).trim().substring(0, chatCfg.maxMessageLength);
+            if (!targetName || !whisperText) {
+                return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'Uso: /w <Jugador> <mensaje>', channel: 'whisper' });
+            }
+
+            const targetId = Object.keys(players).find(id => players[id]?.user && players[id].user.toLowerCase() === targetName.toLowerCase());
+            if (!targetId || !players[targetId]) {
+                return socket.emit('chatMessage', { sender: 'SYSTEM', msg: `El piloto '${targetName}' no está en línea.`, channel: 'whisper' });
+            }
+
+            const targetP = players[targetId];
+            io.to(targetId).emit('chatMessage', {
+                sender: sender,
+                senderId: '',
+                msg: whisperText,
+                channel: 'whisper',
+                whisperDirection: 'in'
+            });
+            if (targetId !== socket.id) {
+                socket.emit('chatMessage', {
+                    sender: targetP.user,
+                    senderId: '',
+                    msg: whisperText,
+                    channel: 'whisper',
+                    whisperDirection: 'out'
+                });
+            }
+            return;
+        }
+
+        const spamCheck = checkChatAntiSpam(p, channel, isAdmin(sender), state.SERVER_CONFIG);
+        if (!spamCheck.allowed) {
+            return socket.emit('chatMessage', { sender: 'SYSTEM', msg: spamCheck.msg, channel });
         }
 
         // v300.080: COMANDOS DE CHAT
@@ -2192,28 +2242,49 @@ io.on('connection', (socket) => {
             sender: sender,
             senderId: socket.id,
             msg: msg,
-            channel: data.channel || 'global'
+            channel: channel
         };
 
-        if (data.channel === 'global') {
+        if (channel === 'global') {
             io.emit('chatMessage', responseData);
-        } else if (data.channel === 'region') {
+        } else if (channel === 'region') {
             // Region is current zone
-            const zone = players[socket.id].zone || 1;
+            const zone = p.zone || 1;
             Object.keys(players).forEach(id => {
                 if (players[id].zone === zone) {
                     io.to(id).emit('chatMessage', responseData);
                 }
             });
-        } else if (data.channel === 'team') {
-            // v164.33: Quitar redundancia de [EQUIPO] (el cliente ya pone el tag)
-            socket.emit('chatMessage', { ...responseData, msg: `${msg} (Sin compañeros activos)` });
+        } else if (channel === 'team') {
+            const myUid = p.dbId ? String(p.dbId) : null;
+            const partyId = myUid ? playerParty[myUid] : null;
+            const party = (partyId && parties[partyId]) ? parties[partyId] : null;
+            const memberSet = new Set((party && Array.isArray(party.members) ? party.members : []).map(m => String(m)));
+            const targetSids = Object.keys(players).filter(id => players[id] && players[id].dbId && memberSet.has(String(players[id].dbId)));
+
+            if (targetSids.length > 1) {
+                targetSids.forEach(id => io.to(id).emit('chatMessage', responseData));
+            } else {
+                socket.emit('chatMessage', { ...responseData, msg: `${msg} (Sin compañeros activos)` });
+            }
+        } else if (channel === 'clan') {
+            const myClanId = p.clanId ? String(p.clanId) : '';
+            if (!myClanId) {
+                return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'No perteneces a ningún Clan.', channel: 'clan' });
+            }
+            Object.keys(players).forEach(id => {
+                const targetP = players[id];
+                if (targetP && targetP.clanId && String(targetP.clanId) === myClanId) {
+                    io.to(id).emit('chatMessage', responseData);
+                }
+            });
         }
     });
     // TRANSMISIÓN ADMINISTRATIVA DESDE EL PANEL DE CONTROL
     socket.on('adminGlobalMessage', (data) => {
         if (!socket.dbUser || !isAdmin(socket.dbUser.username)) return;
-        const msg = data.msg.substring(0, 100);
+        const maxAdminLen = Math.max(100, getChatConfig(state.SERVER_CONFIG).maxMessageLength);
+        const msg = String(data?.msg || '').substring(0, maxAdminLen);
         
         io.emit('chatMessage', {
             sender: socket.dbUser.username,
@@ -2549,9 +2620,16 @@ io.on('connection', (socket) => {
         const p = players[socket.id];
         if (!p) return;
         
-        // Bloquear desactivación o cambio manual en zonas con PvP obligatorio
+        // Bloquear desactivación o cambio manual en zonas seguras o con PvP obligatorio
         const cleanZone = normalizeZone(p.zone);
         const mapCfg = state.SERVER_CONFIG?.mapsConfig?.[cleanZone];
+        if (isSafeZone(cleanZone, state.SERVER_CONFIG)) {
+            p.pvpEnabled = false;
+            return socket.emit('gameNotification', {
+                msg: 'ZONA SEGURA: El PvP está deshabilitado en este sector.',
+                type: 'info'
+            });
+        }
         const isPvPMandatory = mapCfg?.pvpMode === 'mandatory' || mapCfg?.pvpMode === 'full_drop' || mapCfg?.pvpMode === 'partial_drop' || mapCfg?.pvpMode === 'inferno';
         if (isPvPMandatory) {
             return socket.emit('gameNotification', { 

@@ -293,8 +293,13 @@ func update_ui():
 
 		var pvp_lbl = Label.new()
 		pvp_lbl.add_theme_font_size_override("font_size", 8)
-		var pvp_mode = str(s.get("pvpMode", "tranquila"))
+		var pvp_mode = str(s.get("pvpMode", ""))
+		if pvp_mode == "":
+			pvp_mode = "safe_zone" if GameConstants.is_safe_zone(s.get("id", 0)) else "tranquila"
 		match pvp_mode:
+			"safe_zone":
+				pvp_lbl.text = "🛡️ Zona Segura (Crafteo · Sin Combate)"
+				pvp_lbl.modulate = Color(0.35, 0.85, 1.0)
 			"tranquila":
 				pvp_lbl.text = "🕊️ Zona Tranquila"
 				pvp_lbl.modulate = Color(0.2, 0.9, 0.4)

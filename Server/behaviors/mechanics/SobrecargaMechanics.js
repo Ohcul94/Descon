@@ -6,6 +6,8 @@
 // Manejo autoritativo de startDelay, activationMode ("time" u "hp"), castTimeMs,
 // interrupción por CC, cooldown y salida de combate.
 
+const { isSafeZone } = require('../../utils/zoneUtils');
+
 function _handleSobrecargaLogic(mech, mId, now, io, grid, players) {
     if (!io) return false;
     if (!this.enemy.mechState) this.enemy.mechState = {};
@@ -132,14 +134,13 @@ function _handleSobrecargaLogic(mech, mId, now, io, grid, players) {
         // 4) DAÑO opcional de la explosión a jugadores cercanos
         let damagedPlayers = 0;
         if (damageEnabled && explosionRadius > 0) {
-            const lobbyZoneId = Number(this.state?.SERVER_CONFIG?.pilotConfig?.startingMapId || 1);
             const { players: nearbyPlayers } = grid && typeof grid.getNearbyEntities === 'function'
                 ? grid.getNearbyEntities(this.enemy.x, this.enemy.y, this.enemy.zone)
                 : { players: Object.values(players || {}) };
             (nearbyPlayers || []).forEach(p => {
                 if (!p || p.isDead) return;
                 if (String(p.zone) !== String(this.enemy.zone)) return;
-                if (Number(p.zone) === lobbyZoneId) return;
+                if (isSafeZone(p.zone, this.state?.SERVER_CONFIG)) return;
                 if (p.isInvulnerable || p.inStrangeDimension || p.isInvisible) return;
                 const d = Math.hypot(p.x - this.enemy.x, p.y - this.enemy.y);
                 if (d > explosionRadius) return;

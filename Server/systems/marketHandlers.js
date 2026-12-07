@@ -5,6 +5,7 @@ const { getPlayerRAMAdapter } = require('../utils/ramAdapter');
 const { checkCombatLock, getMasterItemConfig, sendInventoryData } = require('./inventoryHandlers');
 const visibilityGuard = require('./visibilityGuard'); // v620.0: Ojito de visibilidad de ítems
 const security = require('../utils/security'); // v6.03 - Centralización de Admin
+const { isSafeZone } = require('../utils/zoneUtils');
 
 /**
  * v500.0: MERCADO / CASA DE SUBASTAS CENTRALIZADA
@@ -35,6 +36,7 @@ function isZoneAllowed(p, state) {
     const target = String(getAccessZoneId(state));
     const cur = String(p.zone !== undefined ? p.zone : 1);
     if (cur === target) return true;
+    if (isSafeZone(cur, state.SERVER_CONFIG)) return true;
 
     // Permitir mercado si la zona tiene configurada una terminal de mercado en sus objetos
     const mapCfg = state.SERVER_CONFIG?.mapsConfig?.[cur];

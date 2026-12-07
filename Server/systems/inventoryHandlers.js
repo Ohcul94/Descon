@@ -5,6 +5,7 @@ const { getMasterItemConfig: getMasterItemConfigFull, getSkillMasterConfig, chec
 const visibilityGuard = require('./visibilityGuard'); // v620.0: Ojito de visibilidad de ítems
 const security = require('../utils/security'); // v6.03 - Centralización de Admin
 const { resolveShipModel, getPlayerEffectiveSlots, canInstallSlotExpander, normalizeSlotLimits, getBaseShip } = require('../utils/shipUtils');
+const { isSafeZone } = require('../utils/zoneUtils');
 
 /**
  * v262.450: HELPER DE CATEGORIZACIÓN ESTÁNDAR (Minúsculas para Godot)
@@ -133,10 +134,13 @@ function getShipEquip(user, shipKey) {
     return data || { w: [], s: [], e: [], x: [] };
 }
 
+let latestServerConfig = null;
+
 // v262.700: Helper Global de Validación de Combate
-function checkCombatLock(p) {
+function checkCombatLock(p, serverConfig) {
     const now = Date.now();
-    const COMBAT_DELAY = (Number(p.zone) === 1) ? 10000 : 60000;
+    const cfg = serverConfig || latestServerConfig || global.__SERVER_CONFIG__;
+    const COMBAT_DELAY = isSafeZone(p.zone, cfg) ? 10000 : 60000;
     const lastCombat = p.lastCombatTime || 0;
     const diff = now - lastCombat;
     if (diff < COMBAT_DELAY) {
@@ -203,6 +207,7 @@ function sendInventoryData(socket, user, config) {
 
 function registerInventoryHandlers(socket, io, state) {
     global.__SERVER_CONFIG__ = state.SERVER_CONFIG; // v620.0: Config global para sanitización en sendInventoryData
+    if (state && state.SERVER_CONFIG) latestServerConfig = state.SERVER_CONFIG;
 
     // CONSULTA DE EQUIPAMIENTO COMPARTIDO (cualquier skin usa el equipamiento del piloto)
     socket.on('getShipEquip', async (shipId) => {
@@ -1343,7 +1348,10 @@ function registerInventoryHandlers(socket, io, state) {
         if (p.isExtracting) {
             return socket.emit('gameNotification', { msg: 'BODEGA BLOQUEADA: No puedes craftear durante una Raid de extracción.', type: 'error' });
         }
-        const lock = checkCombatLock(p);
+        if (!isSafeZone(p.zone, state.SERVER_CONFIG)) {
+            return socket.emit('gameNotification', { msg: 'CRAFTEO BLOQUEADO: Solo puedes craftear en una Zona Segura.', type: 'error' });
+        }
+        const lock = checkCombatLock(p, state.SERVER_CONFIG);
         if (lock.locked) {
             return socket.emit('gameNotification', { 
                 msg: `ERROR: Sistemas calientes. Espera ${lock.remaining}s fuera de combate para craftear.`, 

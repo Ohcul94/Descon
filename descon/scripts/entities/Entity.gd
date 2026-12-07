@@ -2960,56 +2960,88 @@ func _adjust_visuals(_type):
 		_setup_enemy_visuals()
 		queue_redraw()
 
-# v165.80: Sistema de Burbujas Apiladas (Frame Stacking)
+# v165.80: Sistema de Burbujas Apiladas (Frame Stacking) con contenedor adaptable desde la nave
 func show_bubble(p_text: String):
-	# Subir los mensajes anteriores para dejar espacio al nuevo
-	var bubble_container = _ui_wrapper if is_instance_valid(_ui_wrapper) else self
-	for child in bubble_container.get_children():
-		if child.has_meta("is_chat_bubble"):
-			var shift_tw = create_tween().set_parallel(true)
-			shift_tw.tween_property(child, "position:y", child.position.y - 35, 0.25)
-			# Los mensajes viejos duran menos conforme suben
-			shift_tw.tween_property(child, "modulate:a", child.modulate.a * 0.7, 0.25)
+	var use_body_origin := is_instance_valid(_combat_text_layer)
+	var bubble_container = _combat_text_layer if use_body_origin else (_ui_wrapper if is_instance_valid(_ui_wrapper) else self)
 
 	var bubble = Label.new()
 	bubble.text = p_text
 	bubble.set_meta("is_chat_bubble", true)
 	bubble.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bubble.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bubble.custom_minimum_size = Vector2(280, 20)
 	bubble.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	
-	var style = StyleBoxFlat.new()
+
+	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0, 0, 0, 0.7)
 	style.border_width_left = 1; style.border_width_top = 1
 	style.border_width_right = 1; style.border_width_bottom = 1
-	style.border_color = Color(0, 1, 1, 0.8) 
+	style.border_color = Color(0, 1, 1, 0.8)
 	style.set_corner_radius_all(4)
 	style.content_margin_left = 8; style.content_margin_right = 8
 	style.content_margin_top = 4; style.content_margin_bottom = 4
-	
+
 	bubble.add_theme_stylebox_override("normal", style)
-	bubble.add_theme_font_size_override("font_size", SettingsManager.font_size_chat_bubble)
+	var font_sz: int = SettingsManager.font_size_chat_bubble
+	bubble.add_theme_font_size_override("font_size", font_sz)
 	if SettingsManager.bold_chat_bubble:
 		bubble.add_theme_font_override("font", SettingsManager.get_bold_font())
 	bubble.add_theme_color_override("font_shadow_color", Color.BLACK)
-	
-	if is_instance_valid(_ui_wrapper):
-		_ui_wrapper.add_child(bubble)
+
+	const MAX_BUBBLE_WIDTH := 280.0
+	var padding_x: float = style.content_margin_left + style.content_margin_right
+	bubble_container.add_child(bubble)
+
+	var font_obj: Font = bubble.get_theme_font("font")
+	var natural_text_w: float = font_obj.get_string_size(p_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_sz).x if font_obj else float(p_text.length() * font_sz)
+
+	if natural_text_w + padding_x > MAX_BUBBLE_WIDTH:
+		bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bubble.custom_minimum_size = Vector2(MAX_BUBBLE_WIDTH, 0)
 	else:
-		add_child(bubble)
-		
+		bubble.autowrap_mode = TextServer.AUTOWRAP_OFF
+		bubble.custom_minimum_size = Vector2.ZERO
+
+	bubble.reset_size()
+
+	var bubble_w: float = maxf(bubble.size.x, bubble.get_combined_minimum_size().x)
+	var bubble_h: float = maxf(bubble.size.y, bubble.get_combined_minimum_size().y)
+
+	# Subir los mensajes anteriores usando el tamaño real de la nueva burbuja
+	var stack_step: float = maxf(26.0, bubble_h + 6.0)
+	for child in bubble_container.get_children():
+		if child != bubble and child.has_meta("is_chat_bubble"):
+			if child.has_meta("y_tween"):
+				var prev_ytw: Tween = child.get_meta("y_tween")
+				if is_instance_valid(prev_ytw):
+					prev_ytw.kill()
+			var base_target_y: float = float(child.get_meta("target_y", child.position.y))
+			var next_target_y: float = base_target_y - stack_step
+			child.set_meta("target_y", next_target_y)
+			var shift_tw = create_tween().set_parallel(true)
+			shift_tw.tween_property(child, "position:y", next_target_y, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			shift_tw.tween_property(child, "modulate:a", child.modulate.a * 0.75, 0.25)
+			child.set_meta("y_tween", shift_tw)
+
+	if use_body_origin:
+		_sync_combat_text_layer(true)
+
 	bubble.z_index = 10
-	# Posición base de inicio centrada usando el ancho de la burbuja
-	bubble.position = Vector2(-280.0 / 2.0, -110)
-	
-	# Animación y Autodestrucción Segura
-	var tw = create_tween()
-	tw.tween_property(bubble, "position:y", bubble.position.y - 20, 0.5) 
-	tw.tween_interval(3.5)
-	tw.tween_property(bubble, "modulate:a", 0.0, 1.0)
-	tw.finished.connect(bubble.queue_free)
+	# Nace desde la nave (como los números de cura) y centrado dinámicamente al ancho real del texto
+	var start_y := (-8.0 - bubble_h * 0.5) if use_body_origin else (-35.0 - bubble_h)
+	var rest_y := start_y - 48.0
+	bubble.position = Vector2(-bubble_w * 0.5, start_y)
+	bubble.set_meta("target_y", rest_y)
+
+	# Animación de subida desde la nave + autodestrucción segura
+	var y_tw = create_tween()
+	y_tw.tween_property(bubble, "position:y", rest_y, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	bubble.set_meta("y_tween", y_tw)
+
+	var fade_tw = create_tween()
+	fade_tw.tween_interval(4.0)
+	fade_tw.tween_property(bubble, "modulate:a", 0.0, 1.0)
+	fade_tw.finished.connect(bubble.queue_free)
 
 func _setup_ship_visuals():
 	# Limpieza de sprite anterior si existe para evitar duplicados

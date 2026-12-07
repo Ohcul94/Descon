@@ -2,6 +2,7 @@ const User = require('../models/User');
 const { getPlayerRAMAdapter } = require('../utils/ramAdapter'); // v6.02
 const visibilityGuard = require('./visibilityGuard'); // v620.0: Ojito de visibilidad de ítems
 const { isAdminSocket } = require('../utils/security'); // v6.03 - Centralización de Admin
+const { isSafeZone } = require('../utils/zoneUtils');
 
 function parsePrice(priceConfig) {
     if (priceConfig && typeof priceConfig === 'object') {
@@ -25,9 +26,9 @@ function registerVaultHandlers(socket, io, state) {
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
 
-            // Seguridad: El baúl solo está accesible físicamente en el Lobby (Zona 1)
-            if (parseInt(p.zone) !== 1) {
-                return socket.emit('gameNotification', { msg: 'ACCESO RESTRINGIDO: El baúl solo está disponible en el Lobby.', type: 'error' });
+            // Seguridad: El baúl solo está accesible físicamente en una Zona Segura (ej. Lobby)
+            if (!isSafeZone(p.zone, state.SERVER_CONFIG)) {
+                return socket.emit('gameNotification', { msg: 'ACCESO RESTRINGIDO: El baúl solo está disponible en una Zona Segura.', type: 'error' });
             }
 
             // Inicializar campos si no existen
@@ -81,8 +82,8 @@ function registerVaultHandlers(socket, io, state) {
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
 
-            if (parseInt(p.zone) !== 1) {
-                return socket.emit('gameNotification', { msg: 'ACCESO RESTRINGIDO: El baúl solo está disponible en el Lobby.', type: 'error' });
+            if (!isSafeZone(p.zone, state.SERVER_CONFIG)) {
+                return socket.emit('gameNotification', { msg: 'ACCESO RESTRINGIDO: El baúl solo está disponible en una Zona Segura.', type: 'error' });
             }
 
             // Validar que la pestaña esté desbloqueada
@@ -157,8 +158,8 @@ function registerVaultHandlers(socket, io, state) {
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
 
-            if (parseInt(p.zone) !== 1) {
-                return socket.emit('gameNotification', { msg: 'ACCESO RESTRINGIDO: El baúl solo está disponible en el Lobby.', type: 'error' });
+            if (!isSafeZone(p.zone, state.SERVER_CONFIG)) {
+                return socket.emit('gameNotification', { msg: 'ACCESO RESTRINGIDO: El baúl solo está disponible en una Zona Segura.', type: 'error' });
             }
 
             // Buscar en el baúl
@@ -224,8 +225,8 @@ function registerVaultHandlers(socket, io, state) {
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
 
-            if (parseInt(p.zone) !== 1) {
-                return socket.emit('gameNotification', { msg: 'ACCESO RESTRINGIDO: El baúl solo está disponible en el Lobby.', type: 'error' });
+            if (!isSafeZone(p.zone, state.SERVER_CONFIG)) {
+                return socket.emit('gameNotification', { msg: 'ACCESO RESTRINGIDO: El baúl solo está disponible en una Zona Segura.', type: 'error' });
             }
 
             if (user.gameData.vaultUnlockedTabs === undefined || user.gameData.vaultUnlockedTabs === null) user.gameData.vaultUnlockedTabs = 1;
@@ -301,8 +302,8 @@ function registerVaultHandlers(socket, io, state) {
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
  
-            if (parseInt(p.zone) !== 1) {
-                return socket.emit('gameNotification', { msg: 'ACCESO RESTRINGIDO: Solo puedes desbloquear slots en el Lobby.', type: 'error' });
+            if (!isSafeZone(p.zone, state.SERVER_CONFIG)) {
+                return socket.emit('gameNotification', { msg: 'ACCESO RESTRINGIDO: Solo puedes desbloquear slots en una Zona Segura.', type: 'error' });
             }
  
             if (user.gameData.inventoryMaxSlots === undefined || user.gameData.inventoryMaxSlots === null) {

@@ -45,7 +45,7 @@ var GAME_CONFIG = {
 }
 
 var MAPS_CONFIG = {
-	"1": { "name": "Loby", "desc": "Zona segura de reunión y comercio.", "color": "#ffffff", "warpCost": 0, "minLevel": 1, "minX": -9600.0, "minY": -6788.225, "width": 22400.0, "height": 15839.192, "music": { "enabled": true, "path": "res://assets/Musica/Descond.mp3", "volumePercent": 60 } },
+	"1": { "name": "Loby", "pvpMode": "safe_zone", "desc": "Zona segura de reunión y comercio.", "color": "#ffffff", "warpCost": 0, "minLevel": 1, "minX": -9600.0, "minY": -6788.225, "width": 22400.0, "height": 15839.192, "music": { "enabled": true, "path": "res://assets/Musica/Descond.mp3", "volumePercent": 60 } },
 	"2": { "name": "Mapa 2", "desc": "Zona de entrenamiento básico y recolección.", "color": "#00ff00", "warpCost": 0, "minLevel": 1, "minX": -12800.0, "minY": -4525.483, "width": 28800.0, "height": 18101.934 },
 	"3": { "name": "Mapa 3", "desc": "Sector hostil con recursos de nivel medio.", "color": "#ffff00", "warpCost": 10, "minLevel": 5, "minX": -6400.0, "minY": -6788.225, "width": 16000.0, "height": 15839.192 },
 	"4": { "name": "Mapa 4", "desc": "Nebulosa densa con piratas espaciales.", "color": "#ffaa00", "warpCost": 25, "minLevel": 10, "minX": -6400.0, "minY": -4525.483, "width": 16000.0, "height": 13576.45 },
@@ -274,4 +274,25 @@ var SKILLS_DATA = {
 	"HOOKSHOT": { "id": "SK-ATK-03", "type": "Ataque", "aimType": 0, "desc": "Dispara un gancho que viaja hacia el enemigo, dañándolo y arrastrándote hasta él.", "amount": 300, "cd": 12000.0, "range": 600, "speed": 2000, "pull_speed": 1500, "duration": 2000, "canTargetOthers": true, "targetFilters": { "allies": false, "enemies": true, "bosses": true, "players": false, "clan": false, "blockProjectiles": false }, "sound": "", "soundVolumePercent": 50, "soundMaxDist": 1400 },
 	"DIMENSIÓN EXTRAÑA": { "id": "SK-DEF-07", "type": "Defensa", "desc": "Te transporta a una dimensión paralela tenebrosa con estética violeta. Oculta aliados y entorno, permitiendo convocar enemigos desde esa realidad.", "power_value": 5.0, "cd": 30000.0, "range": 500, "duration": 5000.0, "activation": 1000, "targets": { "enemies": true, "bosses": true, "players": false, "allies": false }, "summonConfig": { "canSummon": true, "enemyTypes": [], "maxEnemies": 5 }, "canTargetOthers": false, "sound": "", "soundVolumePercent": 50, "soundMaxDist": 1400 }
 }
+
+func is_safe_zone(zone_id = null) -> bool:
+	var z_val = zone_id
+	if z_val == null:
+		var p_node = get_tree().get_first_node_in_group("player")
+		if is_instance_valid(p_node) and "current_zone" in p_node:
+			z_val = p_node.current_zone
+		else:
+			z_val = 1
+	if z_val is String:
+		if z_val.begins_with("extract_") or z_val.begins_with("dungeon"):
+			return false
+	var z_int = int(z_val)
+	var z_str = str(z_int)
+	var map_cfg = MAPS_CONFIG.get(z_str, {}) if (MAPS_CONFIG is Dictionary) else {}
+	if map_cfg is Dictionary and map_cfg.has("pvpMode") and str(map_cfg["pvpMode"]) != "":
+		return str(map_cfg["pvpMode"]) == "safe_zone"
+	var lobby_id = 1
+	if FULL_CONFIG is Dictionary and FULL_CONFIG.has("pilotConfig") and FULL_CONFIG.pilotConfig is Dictionary:
+		lobby_id = int(FULL_CONFIG.pilotConfig.get("startingMapId", 1))
+	return z_int == lobby_id
 

@@ -15,7 +15,7 @@ const clearPlayerStatusEffects = (p) => {
 
 const { getStatusEffects, getCleanPlayerData, getCleanEnemyData } = require('../utils/entitySanitizer');
 
-const { normalizeZone } = require('../utils/zoneUtils');
+const { normalizeZone, isSafeZone } = require('../utils/zoneUtils');
 
 function registerZoneHandlers(socket, io, state) {
     const { players, enemies } = state;
@@ -209,7 +209,7 @@ function registerZoneHandlers(socket, io, state) {
         if (Number(zoneId) === 100) {
             const config = state.SERVER_CONFIG?.housingConfig || {};
             const allowedZones = config.allowedZones || [1]; // Por defecto solo lobby (1)
-            if (!allowedZones.includes(Number(oldZone))) {
+            if (!allowedZones.includes(Number(oldZone)) && !isSafeZone(oldZone, state.SERVER_CONFIG)) {
                 socket.emit('authError', 'NO SE PERMITE EL ACCESO AL HANGAR PRIVADO DESDE ESTE SECTOR');
                 return;
             }

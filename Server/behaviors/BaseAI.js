@@ -3,7 +3,7 @@ const { checkAndProcessDeathDrop } = require('../systems/deathDropHelper');
 const altarDefenseManager = require('../systems/altarDefenseManager');
 const { recordPlayerCombat } = require('../utils/partyUtils');
 
-const { normalizeZone } = require('../utils/zoneUtils');
+const { normalizeZone, isSafeZone } = require('../utils/zoneUtils');
 const stealMechanics = require('./mechanics/BossStealMechanics');
 const meteorMechanics = require('./mechanics/BossMeteorMechanics');
 const offensiveMechanics = require('./mechanics/BossOffensiveMechanics');
@@ -1840,11 +1840,10 @@ module.exports = class BaseAI {
                         mId: mId + "_" + b.id
                     });
 
-                    // Calcular daño a jugadores dentro del radio
-                    const lobbyZoneId = Number(this.state?.SERVER_CONFIG?.pilotConfig?.startingMapId || 1);
+                    // Calcular daño a jugadores dentro del radio (excluyendo Zonas Seguras)
                     const zonePlayers = Object.values(players || {}).filter(p => 
                         String(p.zone) === String(this.enemy.zone) && 
-                        Number(p.zone) !== lobbyZoneId &&
+                        !isSafeZone(p.zone, this.state?.SERVER_CONFIG) &&
                         !p.isDead && 
                         !p.isInvisible && 
                         !p.isInvulnerable &&

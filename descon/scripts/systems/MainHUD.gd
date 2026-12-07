@@ -1061,6 +1061,7 @@ func notify(msg: String, type: String = "info"):
 		"warn", "error": sb.border_color = Color.YELLOW
 		"success": sb.border_color = Color.GREEN
 		"info": sb.border_color = Color.CYAN
+		"whisper": sb.border_color = Color.from_string("#c084fc", Color.VIOLET)
 		"admin_notification": sb.border_color = Color.from_string("#bc13fe", Color.PURPLE)
 		_: sb.border_color = Color.CYAN
 	

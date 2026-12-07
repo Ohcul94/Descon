@@ -450,12 +450,8 @@ function connect() {
                 };
             }
 
-            // Inicializar configuración de Chat Global
-            if (!config.chatConfig) {
-                config.chatConfig = {
-                    globalChatEnabled: true
-                };
-            }
+            // Inicializar configuración de Chat Global y Anti-Spam
+            ensureChatConfigDefaults();
 
             // Inicializar configuración de Misiones
             if (!config.questsConfig) {
@@ -2424,19 +2420,94 @@ function hideToast() {
     document.getElementById('toast-overlay').style.display = 'none';
 }
 
+function ensureChatConfigDefaults() {
+    if (!config.chatConfig || typeof config.chatConfig !== 'object') {
+        config.chatConfig = {};
+    }
+    if (config.chatConfig.globalChatEnabled === undefined) config.chatConfig.globalChatEnabled = true;
+    if (config.chatConfig.maxMessageLength === undefined) config.chatConfig.maxMessageLength = 70;
+    if (!config.chatConfig.antiSpam || typeof config.chatConfig.antiSpam !== 'object') {
+        config.chatConfig.antiSpam = {};
+    }
+    const spam = config.chatConfig.antiSpam;
+    if (spam.enabled === undefined) spam.enabled = true;
+    if (spam.exemptAdmins === undefined) spam.exemptAdmins = false;
+    if (!spam.normal || typeof spam.normal !== 'object') spam.normal = {};
+    if (spam.normal.maxMessages === undefined) spam.normal.maxMessages = 5;
+    if (spam.normal.windowSeconds === undefined) spam.normal.windowSeconds = 10;
+    if (spam.normal.cooldownSeconds === undefined) spam.normal.cooldownSeconds = 5;
+    if (!spam.global || typeof spam.global !== 'object') spam.global = {};
+    if (spam.global.maxMessages === undefined) spam.global.maxMessages = 2;
+    if (spam.global.windowSeconds === undefined) spam.global.windowSeconds = 15;
+    if (spam.global.cooldownSeconds === undefined) spam.global.cooldownSeconds = 15;
+}
+
 function syncChatGlobalToggle() {
+    ensureChatConfigDefaults();
+    const c = config.chatConfig;
     const cb = document.getElementById('chat-global-enabled-toggle');
-    if (cb) {
-        cb.checked = !!(config.chatConfig && config.chatConfig.globalChatEnabled);
+    if (cb) cb.checked = !!c.globalChatEnabled;
+
+    const maxLenEl = document.getElementById('chat-max-length');
+    if (maxLenEl) maxLenEl.value = c.maxMessageLength;
+
+    const spamEnabledEl = document.getElementById('chat-antispam-enabled');
+    if (spamEnabledEl) spamEnabledEl.checked = !!c.antiSpam.enabled;
+
+    const exemptEl = document.getElementById('chat-antispam-exempt-admins');
+    if (exemptEl) exemptEl.checked = !!c.antiSpam.exemptAdmins;
+
+    const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+    };
+    setVal('chat-spam-normal-max', c.antiSpam.normal.maxMessages);
+    setVal('chat-spam-normal-window', c.antiSpam.normal.windowSeconds);
+    setVal('chat-spam-normal-cooldown', c.antiSpam.normal.cooldownSeconds);
+    setVal('chat-spam-global-max', c.antiSpam.global.maxMessages);
+    setVal('chat-spam-global-window', c.antiSpam.global.windowSeconds);
+    setVal('chat-spam-global-cooldown', c.antiSpam.global.cooldownSeconds);
+
+    const gridEl = document.getElementById('chat-antispam-rules-grid');
+    if (gridEl) {
+        gridEl.style.opacity = c.antiSpam.enabled ? '1' : '0.45';
+        gridEl.style.pointerEvents = c.antiSpam.enabled ? 'auto' : 'none';
     }
 }
 
+function updateChatConfigFromUI() {
+    ensureChatConfigDefaults();
+    const clampInt = (id, def, min, max) => {
+        const el = document.getElementById(id);
+        if (!el) return def;
+        const parsed = parseInt(el.value, 10);
+        if (isNaN(parsed)) return def;
+        return Math.max(min, Math.min(max, parsed));
+    };
+
+    config.chatConfig.maxMessageLength = clampInt('chat-max-length', 70, 10, 500);
+    const spamEnabledEl = document.getElementById('chat-antispam-enabled');
+    if (spamEnabledEl) config.chatConfig.antiSpam.enabled = !!spamEnabledEl.checked;
+    const exemptEl = document.getElementById('chat-antispam-exempt-admins');
+    if (exemptEl) config.chatConfig.antiSpam.exemptAdmins = !!exemptEl.checked;
+
+    config.chatConfig.antiSpam.normal = {
+        maxMessages: clampInt('chat-spam-normal-max', 5, 1, 100),
+        windowSeconds: clampInt('chat-spam-normal-window', 10, 1, 3600),
+        cooldownSeconds: clampInt('chat-spam-normal-cooldown', 5, 0, 3600)
+    };
+    config.chatConfig.antiSpam.global = {
+        maxMessages: clampInt('chat-spam-global-max', 2, 1, 100),
+        windowSeconds: clampInt('chat-spam-global-window', 15, 1, 3600),
+        cooldownSeconds: clampInt('chat-spam-global-cooldown', 15, 0, 3600)
+    };
+
+    syncChatGlobalToggle();
+}
+
 function toggleChatGlobalStatus(checked) {
-    if (!config.chatConfig) {
-        config.chatConfig = {};
-    }
+    ensureChatConfigDefaults();
     config.chatConfig.globalChatEnabled = checked;
-    saveConfig();
 }
 
 function connectChatSocket(targetUrl) {
