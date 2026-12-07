@@ -11,6 +11,7 @@ const WeaponsTabScript = preload("res://scripts/ui/inventory/WeaponsTab.gd")
 const CraftingTabScript = preload("res://scripts/ui/inventory/CraftingTab.gd")
 const QuestsTabScript = preload("res://scripts/ui/inventory/QuestsTab.gd")
 const EstadisticasTabScript = preload("res://scripts/ui/inventory/EstadisticasTab.gd")
+const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
 
 # Inventory.gd (Omni-Control v164.1 - Phoenix Absolute)
 # Saneamiento total de diccionarios (Bracket Notation) + Exorcismo de Título.
@@ -52,6 +53,9 @@ var info_type: Label = null
 var info_stats: Label = null
 var info_target: Control = null
 
+var _header_hubs_badge: HBoxContainer = null
+var _header_ohcu_badge: HBoxContainer = null
+
 
 
 
@@ -61,7 +65,9 @@ func _ready():
 	mouse_filter = Control.MOUSE_FILTER_STOP # v305.65: Cambiado de IGNORE a STOP para bloqueo global
 	
 	var win = get_node_or_null("Window")
-	if win: win.mouse_filter = Control.MOUSE_FILTER_STOP # v244.71: Bloquear click-through
+	if win:
+		win.mouse_filter = Control.MOUSE_FILTER_STOP # v244.71: Bloquear click-through
+		_setup_header_currencies(win)
 	
 	# PROTOCOLO EXORCISMO (v164.1: Ocultar todo nodo Label externo que diga LOGISTICA o similar)
 	_aggressive_hide(self)
@@ -214,9 +220,10 @@ func _update_hangar_ui():
 	if h and h.has_method("update_ui"): h.update_ui()
 
 func _on_player_stats_changed(p_data: Dictionary):
-	# Actualizar saldos locales para que el dibujo de _draw() sea correcto
+	# Actualizar saldos locales y badges unificados de cabecera
 	if p_data.has("hubs"): hubs = int(p_data["hubs"])
 	if p_data.has("ohcu"): ohcu = int(p_data["ohcu"])
+	_update_header_currencies()
 	_update_estadisticas_ui()
 	queue_redraw()
 
@@ -244,6 +251,31 @@ func _draw():
 	
 	# Dibujar contenedor modal táctico AAA (Estética Aerospace Tactical Glass)
 	HUDFrame.draw_tactical_modal(self, r_pos, r_size, "CENTRO DE COMANDO Y FLOTA", true, _format_val(hubs), _format_val(ohcu))
+
+func _setup_header_currencies(win: Control) -> void:
+	if win.get_node_or_null("CurrencyHeaderBox"):
+		return
+	var hb := HBoxContainer.new()
+	hb.name = "CurrencyHeaderBox"
+	hb.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	hb.offset_left = -360.0
+	hb.offset_right = -70.0
+	hb.offset_top = 6.0
+	hb.offset_bottom = 32.0
+	hb.alignment = BoxContainer.ALIGNMENT_END
+	hb.add_theme_constant_override("separation", 14)
+	hb.mouse_filter = Control.MOUSE_FILTER_PASS
+	win.add_child(hb)
+
+	_header_hubs_badge = CurrencyUI.create_badge("hubs", hubs, 12)
+	hb.add_child(_header_hubs_badge)
+
+	_header_ohcu_badge = CurrencyUI.create_badge("ohcu", ohcu, 12)
+	hb.add_child(_header_ohcu_badge)
+
+func _update_header_currencies() -> void:
+	CurrencyUI.update_badge(_header_hubs_badge, hubs)
+	CurrencyUI.update_badge(_header_ohcu_badge, ohcu)
 
 func _format_val(v):
 	var s = str(int(v)); var r = ""; var c = 0
@@ -395,16 +427,13 @@ func _input(event):
 				get_viewport().set_input_as_handled()
 				return
 
-		if pending_skill_to_equip != null:
-			# v301.5: Cancelar equipamiento y volver a la biblioteca
+		if pending_skill_to_equip != null or selected_sphere_slot >= 0:
+			# Cancelar selección de slot / equipamiento de skill en la vista unificada
 			pending_skill_to_equip = null
+			selected_sphere_slot = -1
+			selected_sphere_type_filter = "ANY"
 			var st = get_node_or_null("Window/TabContainer/Esferas")
 			if st and st.has_method("update_ui"):
-				# Forzar el subtab de biblioteca (el tab 2 del TabContainer interno de SpheresTab)
-				for child in st.get_children():
-					if child is TabContainer:
-						child.current_tab = 2
-						break
 				st.update_ui()
 			get_viewport().set_input_as_handled()
 			return
@@ -507,6 +536,7 @@ func _on_inventory_received(data: Dictionary):
 		current_ship_id = int(data.currentShipId)
 	if (data.has("ohcu")): ohcu = int(data.ohcu)
 	if (data.has("hubs")): hubs = int(data.hubs)
+	_update_header_currencies()
 	
 	# v300.05: Sincronizar Gestor de Esferas (Esencial para la nueva arquitectura)
 	_ensure_spheres_manager()

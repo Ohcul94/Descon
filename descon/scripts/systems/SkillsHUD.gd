@@ -1038,9 +1038,24 @@ func _update_sphere_ui(id: int, ref, slot):
 	var skill = null
 	var max_cd = 1.0
 	var type_color = Color.WHITE
+	var installed_sphere_color = Color.TRANSPARENT
+	var has_installed_sphere = false
 	
 	if is_instance_valid(sm) and sm.spheres_data.size() > id:
-		skill = sm.spheres_data[id]["equipped"]
+		var slot_data = sm.spheres_data[id]
+		var sp_dict = slot_data.get("sphere") if typeof(slot_data) == TYPE_DICTIONARY else null
+		if sp_dict != null and typeof(sp_dict) == TYPE_DICTIONARY and not sp_dict.is_empty():
+			has_installed_sphere = true
+		var sp_cname = sm.installed_color_name(slot_data) if sm.has_method("installed_color_name") else ""
+		match sp_cname.to_lower():
+			"roja": installed_sphere_color = Color(0.95, 0.35, 0.32)
+			"azul": installed_sphere_color = Color(0.32, 0.72, 0.98)
+			"verde": installed_sphere_color = Color(0.35, 0.9, 0.45)
+			"amarilla": installed_sphere_color = Color(0.98, 0.9, 0.35)
+		if installed_sphere_color != Color.TRANSPARENT:
+			has_installed_sphere = true
+
+		skill = slot_data["equipped"]
 		if skill:
 			var s_name = ""
 			if typeof(skill) == TYPE_DICTIONARY: s_name = skill.get("skill_name", "")
@@ -1104,13 +1119,44 @@ func _update_sphere_ui(id: int, ref, slot):
 		slot.modulate = Color(1, 1, 1, slot.modulate.a) 
 	
 	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0, 0, 0, 0.6) if skill else Color(0, 0, 0, 0.2)
+	sb.bg_color = Color(0, 0, 0, 0.6) if skill else Color(0, 0, 0, 0.25)
 	sb.draw_center = true
 	sb.border_width_left = 2; sb.border_width_right = 2; sb.border_width_top = 2; sb.border_width_bottom = 2
-	sb.border_color = type_color if skill else Color(0.2, 0.2, 0.2, 0.5)
+	if skill:
+		sb.border_color = type_color
+	elif has_installed_sphere and installed_sphere_color != Color.TRANSPARENT:
+		sb.border_color = Color(installed_sphere_color.r, installed_sphere_color.g, installed_sphere_color.b, 0.65)
+	else:
+		sb.border_color = Color(0.2, 0.2, 0.2, 0.5)
 	sb.set_corner_radius_all(10)
 	sb.set_content_margin_all(2)
 	sb.anti_aliasing = true
+
+	# Indicador discreto de color de esfera instalada en la esquina superior derecha
+	var sp_dot = slot.get_node_or_null("SphereDot") as Panel
+	if has_installed_sphere and installed_sphere_color != Color.TRANSPARENT:
+		if not is_instance_valid(sp_dot):
+			sp_dot = Panel.new()
+			sp_dot.name = "SphereDot"
+			sp_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			sp_dot.z_index = 15
+			sp_dot.anchor_left = 1.0; sp_dot.anchor_right = 1.0
+			sp_dot.anchor_top = 0.0; sp_dot.anchor_bottom = 0.0
+			sp_dot.offset_left = -13; sp_dot.offset_right = -4
+			sp_dot.offset_top = 4; sp_dot.offset_bottom = 13
+			slot.add_child(sp_dot)
+		sp_dot.visible = true
+		if not sp_dot.has_meta("sphere_col") or sp_dot.get_meta("sphere_col") != installed_sphere_color:
+			var dot_sb = StyleBoxFlat.new()
+			dot_sb.bg_color = installed_sphere_color
+			dot_sb.border_width_left = 1; dot_sb.border_width_right = 1
+			dot_sb.border_width_top = 1; dot_sb.border_width_bottom = 1
+			dot_sb.border_color = Color(0.05, 0.05, 0.08, 0.9)
+			dot_sb.set_corner_radius_all(5)
+			sp_dot.add_theme_stylebox_override("panel", dot_sb)
+			sp_dot.set_meta("sphere_col", installed_sphere_color)
+	elif is_instance_valid(sp_dot):
+		sp_dot.visible = false
 	
 	if slot.has_method("add_theme_stylebox_override"):
 		slot.add_theme_stylebox_override("normal", sb)
@@ -1595,23 +1641,23 @@ func _update_all_slot_combo_badges(p_node):
 			if ammo1 != "": eq_ammos[_norm_combo_key(ammo1)] = true
 
 	var ult_key = str(p_node.get("equipped_ultimate")) if p_node.get("equipped_ultimate") != null else ""
-	var s0 = _get_equipped_sphere_skill_name(p_node, 0)
-	var s1 = _get_equipped_sphere_skill_name(p_node, 1)
-	var s2 = _get_equipped_sphere_skill_name(p_node, 2)
-	var s3 = _get_equipped_sphere_skill_name(p_node, 3)
+	var sk0 = _get_equipped_sphere_skill_name(p_node, 0)
+	var sk1 = _get_equipped_sphere_skill_name(p_node, 1)
+	var sk2 = _get_equipped_sphere_skill_name(p_node, 2)
+	var sk3 = _get_equipped_sphere_skill_name(p_node, 3)
 
 	var eq_skills := {}
-	for sk in [ult_key, s0, s1, s2, s3]:
+	for sk in [ult_key, sk0, sk1, sk2, sk3]:
 		var nsk = _norm_combo_key(sk)
 		if nsk != "": eq_skills[nsk] = true
 
 	_update_slot_combo_badges(get_node_or_null("LaserSlot"), "ammo", ammo0, p_node, pools_cfg, eq_ammos, eq_skills)
 	_update_slot_combo_badges(get_node_or_null("MissileSlot"), "ammo", ammo1, p_node, pools_cfg, eq_ammos, eq_skills)
 	_update_slot_combo_badges(get_node_or_null("MineSlot"), "skill", ult_key, p_node, pools_cfg, eq_ammos, eq_skills)
-	_update_slot_combo_badges(get_node_or_null("Sphere1Slot"), "skill", s0, p_node, pools_cfg, eq_ammos, eq_skills)
-	_update_slot_combo_badges(get_node_or_null("Sphere2Slot"), "skill", s1, p_node, pools_cfg, eq_ammos, eq_skills)
-	_update_slot_combo_badges(get_node_or_null("Sphere3Slot"), "skill", s2, p_node, pools_cfg, eq_ammos, eq_skills)
-	_update_slot_combo_badges(get_node_or_null("Sphere4Slot"), "skill", s3, p_node, pools_cfg, eq_ammos, eq_skills)
+	_update_slot_combo_badges(get_node_or_null("Sphere1Slot"), "skill", sk0, p_node, pools_cfg, eq_ammos, eq_skills)
+	_update_slot_combo_badges(get_node_or_null("Sphere2Slot"), "skill", sk1, p_node, pools_cfg, eq_ammos, eq_skills)
+	_update_slot_combo_badges(get_node_or_null("Sphere3Slot"), "skill", sk2, p_node, pools_cfg, eq_ammos, eq_skills)
+	_update_slot_combo_badges(get_node_or_null("Sphere4Slot"), "skill", sk3, p_node, pools_cfg, eq_ammos, eq_skills)
 
 func _update_slot_combo_badges(slot: Control, action_kind: String, action_key: String, p_node, pools_cfg: Dictionary, eq_ammos: Dictionary, eq_skills: Dictionary):
 	if not is_instance_valid(slot):

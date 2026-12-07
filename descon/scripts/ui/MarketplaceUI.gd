@@ -3,6 +3,8 @@ extends CanvasLayer
 # MarketplaceUI.gd (v1.0 - Interfaz AAA de la Casa de Subastas Galáctica)
 # Mercado centralizado del Lobby: Comprar / Vender / Mis Publicaciones / Buzón.
 
+const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
+
 var is_open: bool = false
 var market_config: Dictionary = {}
 var listings: Array = []
@@ -30,9 +32,12 @@ var buy_grid: GridContainer = null
 var sell_grid: GridContainer = null
 var my_list_container: VBoxContainer = null
 var mailbox_container: VBoxContainer = null
-var lbl_hubs: Label = null
-var lbl_ohcu: Label = null
+var hubs_badge: HBoxContainer = null
+var ohcu_badge: HBoxContainer = null
 var lbl_footer: Label = null
+var lbl_footer_dur: Label = null
+var footer_hubs_badge: HBoxContainer = null
+var footer_ohcu_badge: HBoxContainer = null
 var search_edit: LineEdit = null
 var modal_root: Control = null
 
@@ -131,15 +136,11 @@ func _build_ui():
 	lbl_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(lbl_title)
 	
-	lbl_hubs = Label.new()
-	lbl_hubs.add_theme_font_size_override("font_size", 13)
-	lbl_hubs.add_theme_color_override("font_color", Color(0.4, 0.9, 1.0))
-	header.add_child(lbl_hubs)
+	hubs_badge = CurrencyUI.create_badge("hubs", hubs, 13)
+	header.add_child(hubs_badge)
 	
-	lbl_ohcu = Label.new()
-	lbl_ohcu.add_theme_font_size_override("font_size", 13)
-	lbl_ohcu.add_theme_color_override("font_color", Color(1.0, 0.4, 0.9))
-	header.add_child(lbl_ohcu)
+	ohcu_badge = CurrencyUI.create_badge("ohcu", ohcu, 13)
+	header.add_child(ohcu_badge)
 	
 	var btn_close = Button.new()
 	btn_close.text = "X"
@@ -223,11 +224,37 @@ func _build_ui():
 	content_stack.add_child(mailbox_container)
 	
 	# FOOTER
+	var footer_hb = HBoxContainer.new()
+	footer_hb.add_theme_constant_override("separation", 6)
+	vbox.add_child(footer_hb)
+
 	lbl_footer = Label.new()
 	lbl_footer.text = "Impuesto de venta aplicado al vendedor."
 	lbl_footer.add_theme_font_size_override("font_size", 11)
 	lbl_footer.add_theme_color_override("font_color", Color(0.6, 0.6, 0.65))
-	vbox.add_child(lbl_footer)
+	footer_hb.add_child(lbl_footer)
+
+	footer_hubs_badge = CurrencyUI.create_badge("hubs", 0, 11)
+	footer_hubs_badge.visible = false
+	footer_hb.add_child(footer_hubs_badge)
+
+	var footer_sep = Label.new()
+	footer_sep.name = "FooterSep"
+	footer_sep.text = "/"
+	footer_sep.add_theme_font_size_override("font_size", 11)
+	footer_sep.add_theme_color_override("font_color", Color(0.6, 0.6, 0.65))
+	footer_sep.visible = false
+	footer_hb.add_child(footer_sep)
+
+	footer_ohcu_badge = CurrencyUI.create_badge("ohcu", 0, 11)
+	footer_ohcu_badge.visible = false
+	footer_hb.add_child(footer_ohcu_badge)
+
+	lbl_footer_dur = Label.new()
+	lbl_footer_dur.add_theme_font_size_override("font_size", 11)
+	lbl_footer_dur.add_theme_color_override("font_color", Color(0.6, 0.6, 0.65))
+	lbl_footer_dur.visible = false
+	footer_hb.add_child(lbl_footer_dur)
 	
 	_update_balances()
 
@@ -515,14 +542,26 @@ func _render_mailbox():
 		mailbox_container.add_child(_create_mailbox_row(entry))
 
 func _update_balances():
-	if lbl_hubs: lbl_hubs.text = "HUBS: " + _format_number(hubs)
-	if lbl_ohcu: lbl_ohcu.text = "OHCU: " + _format_number(ohcu)
+	CurrencyUI.update_badge(hubs_badge, hubs)
+	CurrencyUI.update_badge(ohcu_badge, ohcu)
 	if lbl_footer:
 		var tax = int(market_config.get("sellTaxPercent", 0))
 		var fee_h = int(market_config.get("listingFeeHubs", 0))
 		var fee_o = int(market_config.get("listingFeeOhcu", 0))
 		var dur = int(market_config.get("listingDurationHours", 48))
-		lbl_footer.text = "Impuesto de venta: %d%% | Tasa de publicación: %d HUBS / %d OHCU | Duración: %d h" % [tax, fee_h, fee_o, dur]
+		lbl_footer.text = "Impuesto de venta: %d%% | Tasa de publicación:" % tax
+		if is_instance_valid(footer_hubs_badge):
+			footer_hubs_badge.visible = true
+			CurrencyUI.update_badge(footer_hubs_badge, fee_h)
+		if is_instance_valid(footer_ohcu_badge):
+			footer_ohcu_badge.visible = true
+			CurrencyUI.update_badge(footer_ohcu_badge, fee_o)
+		var sep = footer_hubs_badge.get_parent().get_node_or_null("FooterSep") if is_instance_valid(footer_hubs_badge) and footer_hubs_badge.get_parent() else null
+		if is_instance_valid(sep):
+			sep.visible = true
+		if is_instance_valid(lbl_footer_dur):
+			lbl_footer_dur.visible = true
+			lbl_footer_dur.text = "| Duración: %d h" % dur
 
 # ---------------------------------------------------------------------------
 # TARJETAS
@@ -575,11 +614,9 @@ func _create_listing_card(l: Dictionary) -> PanelContainer:
 	time_lbl.add_theme_color_override("font_color", Color(0.85, 0.6, 0.2))
 	vbox.add_child(time_lbl)
 	
-	var price_lbl = Label.new()
-	price_lbl.text = _format_number(int(l.get("price", 0))) + " " + str(l.get("currency", "hubs")).to_upper()
-	price_lbl.add_theme_font_size_override("font_size", 15)
-	price_lbl.add_theme_color_override("font_color", Color(0.4, 0.9, 1.0) if str(l.get("currency", "")) == "hubs" else Color(1.0, 0.4, 0.9))
-	vbox.add_child(price_lbl)
+	var price_badge = CurrencyUI.create_badge(str(l.get("currency", "hubs")), int(l.get("price", 0)), 15)
+	price_badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	vbox.add_child(price_badge)
 	
 	var is_mine = false
 	if NetworkManager and NetworkManager.login_name != "":
@@ -669,10 +706,13 @@ func _create_my_listing_row(l: Dictionary) -> PanelContainer:
 	hbox.add_child(icon)
 	
 	var info = Label.new()
-	info.text = str(l.get("item", {}).get("name", "?")).to_upper() + " x" + str(l.get("amount", 1)) + " — " + _format_number(int(l.get("price", 0))) + " " + str(l.get("currency", "hubs")).to_upper()
+	info.text = str(l.get("item", {}).get("name", "?")).to_upper() + " x" + str(l.get("amount", 1))
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_font_size_override("font_size", 12)
 	hbox.add_child(info)
+
+	var price_badge = CurrencyUI.create_badge(str(l.get("currency", "hubs")), int(l.get("price", 0)), 12)
+	hbox.add_child(price_badge)
 	
 	var status = str(l.get("status", "active"))
 	var status_lbl = Label.new()
@@ -718,11 +758,15 @@ func _create_mailbox_row(entry: Dictionary) -> PanelContainer:
 		var it = entry.get("item", {})
 		info.text = "📦 " + str(entry.get("reason", "")) + " — " + str(it.get("name", "?")).to_upper() + " x" + str(int(entry.get("amount", 1)))
 	else:
-		info.text = "💰 " + str(entry.get("reason", "")) + " — +" + _format_number(int(entry.get("amount", 0))) + " " + str(entry.get("currency", "hubs")).to_upper()
+		info.text = str(entry.get("reason", ""))
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_font_size_override("font_size", 12)
 	info.add_theme_color_override("font_color", Color(0.9, 0.85, 0.7))
 	hbox.add_child(info)
+
+	if str(entry.get("type", "")) != "item":
+		var rew_badge = CurrencyUI.create_badge(str(entry.get("currency", "hubs")), int(entry.get("amount", 0)), 12, "+")
+		hbox.add_child(rew_badge)
 	
 	var btn = Button.new()
 	btn.text = "RECLAMAR"
@@ -842,8 +886,8 @@ func _open_sell_modal(item: Dictionary):
 	cur_lbl.text = "Moneda"
 	vbox.add_child(cur_lbl)
 	opt_currency = OptionButton.new()
-	opt_currency.add_item("HUBS (moneda común)")
-	opt_currency.add_item("OHCU (mineral raro)")
+	opt_currency.add_item("🟡 HUBS (moneda común)")
+	opt_currency.add_item("💎 OHCU (mineral raro)")
 	opt_currency.select(0)
 	opt_currency.item_selected.connect(func(_i): _update_fee_preview())
 	vbox.add_child(opt_currency)

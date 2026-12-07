@@ -13,6 +13,7 @@ extends Control
 # ==============================================================================
 
 const ItemInfoHelper = preload("res://scripts/ui/inventory/ItemInfoHelper.gd")
+const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
 
 enum Mode { NONE, HINT, PLAYER, ENEMY }
 
@@ -1711,9 +1712,9 @@ func _render_enemy_rewards(cfg: Dictionary):
 	if re_exp > 0:
 		_create_param_pill(enemy_rewards_flow, "⭐", "EXP +%s" % _format_number(re_exp), Color(0.5, 0.95, 0.75))
 	if re_hubs > 0:
-		_create_param_pill(enemy_rewards_flow, "💰", "Hubs +%s" % _format_number(re_hubs), Color(0.98, 0.85, 0.2))
+		_create_currency_reward_pill(enemy_rewards_flow, "hubs", re_hubs)
 	if re_ohcu > 0:
-		_create_param_pill(enemy_rewards_flow, "🔮", "Ohcu +%s" % _format_number(re_ohcu), Color(0.85, 0.55, 1.0))
+		_create_currency_reward_pill(enemy_rewards_flow, "ohcu", re_ohcu)
 	if chest_pct > 0:
 		_create_param_pill(enemy_rewards_flow, "📦", "Drop Cofre: %d%%" % chest_pct, Color(0.4, 0.85, 1.0))
 	if pts > 0:
@@ -2073,6 +2074,33 @@ func _create_param_pill(parent: Control, icon_str: String, text_str: String, col
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	m.add_child(lbl)
 
+	parent.add_child(p)
+
+
+func _create_currency_reward_pill(parent: Control, currency_id: String, amount: int):
+	var col := CurrencyUI.get_currency_color(currency_id)
+	var p = PanelContainer.new()
+	var sb = StyleBoxFlat.new()
+	sb.bg_color = Color(col.r * 0.15, col.g * 0.15, col.b * 0.15, 0.85)
+	sb.border_width_left = 1; sb.border_width_top = 1
+	sb.border_width_right = 1; sb.border_width_bottom = 1
+	sb.border_color = Color(col.r, col.g, col.b, 0.55)
+	sb.set_corner_radius_all(4)
+	p.add_theme_stylebox_override("panel", sb)
+
+	var m = MarginContainer.new()
+	m.add_theme_constant_override("margin_left", 6)
+	m.add_theme_constant_override("margin_right", 6)
+	m.add_theme_constant_override("margin_top", 2)
+	m.add_theme_constant_override("margin_bottom", 2)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(m)
+
+	var badge = CurrencyUI.create_badge(currency_id, amount, 9, "+", false)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_child(badge)
+
+	CurrencyUI.attach_tooltip(p, currency_id, true)
 	parent.add_child(p)
 
 

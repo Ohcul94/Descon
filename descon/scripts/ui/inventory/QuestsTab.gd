@@ -3,6 +3,8 @@ extends VBoxContainer
 # QuestsTab.gd - DIARIO DE MISIONES GALÁCTICAS (v380)
 # Módulo visual e interactivo para visualizar, aceptar y reclamar recompensas de misiones.
 
+const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
+
 var inv_main = null
 var active_quests = []
 var completed_quests = []
@@ -335,18 +337,12 @@ func update_ui():
 			rew_hb.add_child(exp_lbl)
 			
 		if int(reward.get("hubs", 0)) > 0:
-			var hubs_lbl = Label.new()
-			hubs_lbl.text = "HUBS: +" + str(int(reward.get("hubs", 0)))
-			hubs_lbl.modulate = Color(0.2, 1.0, 0.8)
-			hubs_lbl.add_theme_font_size_override("font_size", 9)
-			rew_hb.add_child(hubs_lbl)
+			var hubs_badge = CurrencyUI.create_badge("hubs", int(reward.get("hubs", 0)), 9, "+")
+			rew_hb.add_child(hubs_badge)
 			
 		if int(reward.get("ohcu", 0)) > 0:
-			var ohcu_lbl = Label.new()
-			ohcu_lbl.text = "OHCU: +" + str(int(reward.get("ohcu", 0)))
-			ohcu_lbl.modulate = Color(0.85, 0.55, 1.0)
-			ohcu_lbl.add_theme_font_size_override("font_size", 9)
-			rew_hb.add_child(ohcu_lbl)
+			var ohcu_badge = CurrencyUI.create_badge("ohcu", int(reward.get("ohcu", 0)), 9, "+")
+			rew_hb.add_child(ohcu_badge)
 			
 		# Ítems extras en recompensas
 		var items_reward = reward.get("items", [])

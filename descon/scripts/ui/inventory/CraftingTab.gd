@@ -2,6 +2,8 @@ extends Control
 
 # CraftingTab.gd - MÓDULO DE CRAFTEO GALÁCTICO (v3.1)
 
+const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
+
 var inv_main = null
 
 # Referencias a nodos dinámicos para actualización parcial (sin reconstruir)
@@ -130,19 +132,13 @@ func _refresh_values():
 		
 		if card["hubs_val_lbl"] and is_instance_valid(card["hubs_val_lbl"]):
 			var total_hubs = hubs_cost_base * current_qty
-			card["hubs_val_lbl"].text = inv_main._format_val(total_hubs) + " HUBS"
-			if inv_main.hubs >= total_hubs:
-				card["hubs_val_lbl"].modulate = Color.CYAN
-			else:
-				card["hubs_val_lbl"].modulate = Color.RED
+			var col_h := Color(-1, -1, -1) if inv_main.hubs >= total_hubs else Color.RED
+			CurrencyUI.update_badge(card["hubs_val_lbl"], total_hubs, "", null, col_h)
 		
 		if card["ohcu_val_lbl"] and is_instance_valid(card["ohcu_val_lbl"]):
 			var total_ohcu = ohcu_cost_base * current_qty
-			card["ohcu_val_lbl"].text = inv_main._format_val(total_ohcu) + " OHCU"
-			if inv_main.ohcu >= total_ohcu:
-				card["ohcu_val_lbl"].modulate = Color.MAGENTA
-			else:
-				card["ohcu_val_lbl"].modulate = Color.RED
+			var col_o := Color(-1, -1, -1) if inv_main.ohcu >= total_ohcu else Color.RED
+			CurrencyUI.update_badge(card["ohcu_val_lbl"], total_ohcu, "", null, col_o)
 		
 		# Ajustar qty si max_qty cambió
 		if current_qty > max_qty:
@@ -405,8 +401,8 @@ func _create_recipe_card(recipe: Dictionary, parent: Control):
 	var current_qty = 1
 	
 	var ing_labels: Array = []
-	var hubs_val_lbl: Label = null
-	var ohcu_val_lbl: Label = null
+	var hubs_val_lbl: Control = null
+	var ohcu_val_lbl: Control = null
 	
 	var ingredients = recipe.get("ingredients", [])
 	for ing in ingredients:
@@ -460,49 +456,28 @@ func _create_recipe_card(recipe: Dictionary, parent: Control):
 	var ohcu_cost_base = int(recipe.get("costOhcu", 0))
 	
 	if hubs_cost_base > 0 or ohcu_cost_base > 0:
-		var coin_v = VBoxContainer.new()
-		coin_v.add_theme_constant_override("separation", 2)
-		v.add_child(coin_v)
-		
+		var cost_row = HBoxContainer.new()
+		cost_row.add_theme_constant_override("separation", 8)
+		v.add_child(cost_row)
+
+		var lbl = Label.new()
+		lbl.text = "Costo:"
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.add_theme_font_size_override("font_size", 9)
+		lbl.modulate = Color(0.8, 0.8, 0.8)
+		cost_row.add_child(lbl)
+
 		if hubs_cost_base > 0:
-			var row = HBoxContainer.new()
-			coin_v.add_child(row)
-			
-			var lbl = Label.new()
-			lbl.text = "Costo Hubs:"
-			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			lbl.add_theme_font_size_override("font_size", 9)
-			lbl.modulate = Color(0.8, 0.8, 0.8)
-			row.add_child(lbl)
-			
-			hubs_val_lbl = Label.new()
-			hubs_val_lbl.text = inv_main._format_val(hubs_cost_base) + " HUBS"
-			hubs_val_lbl.add_theme_font_size_override("font_size", 9)
-			if inv_main.hubs >= hubs_cost_base:
-				hubs_val_lbl.modulate = Color.CYAN
-			else:
-				hubs_val_lbl.modulate = Color.RED
-			row.add_child(hubs_val_lbl)
-			
+			hubs_val_lbl = CurrencyUI.create_badge("hubs", hubs_cost_base, 9)
+			if inv_main.hubs < hubs_cost_base:
+				CurrencyUI.update_badge(hubs_val_lbl, hubs_cost_base, "", null, Color.RED)
+			cost_row.add_child(hubs_val_lbl)
+
 		if ohcu_cost_base > 0:
-			var row = HBoxContainer.new()
-			coin_v.add_child(row)
-			
-			var lbl = Label.new()
-			lbl.text = "Costo Ohcu:"
-			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			lbl.add_theme_font_size_override("font_size", 9)
-			lbl.modulate = Color(0.8, 0.8, 0.8)
-			row.add_child(lbl)
-			
-			ohcu_val_lbl = Label.new()
-			ohcu_val_lbl.text = inv_main._format_val(ohcu_cost_base) + " OHCU"
-			ohcu_val_lbl.add_theme_font_size_override("font_size", 9)
-			if inv_main.ohcu >= ohcu_cost_base:
-				ohcu_val_lbl.modulate = Color.MAGENTA
-			else:
-				ohcu_val_lbl.modulate = Color.RED
-			row.add_child(ohcu_val_lbl)
+			ohcu_val_lbl = CurrencyUI.create_badge("ohcu", ohcu_cost_base, 9)
+			if inv_main.ohcu < ohcu_cost_base:
+				CurrencyUI.update_badge(ohcu_val_lbl, ohcu_cost_base, "", null, Color.RED)
+			cost_row.add_child(ohcu_val_lbl)
 
 	# SELECTOR DE CANTIDAD + BOTÓN DE FABRICAR
 	var craft_row = HBoxContainer.new()
@@ -563,19 +538,13 @@ func _create_recipe_card(recipe: Dictionary, parent: Control):
 		
 		if hubs_val_lbl and is_instance_valid(hubs_val_lbl):
 			var total_hubs = hubs_cost_base * qty
-			hubs_val_lbl.text = inv_main._format_val(total_hubs) + " HUBS"
-			if inv_main.hubs >= total_hubs:
-				hubs_val_lbl.modulate = Color.CYAN
-			else:
-				hubs_val_lbl.modulate = Color.RED
+			var col_h := Color(-1, -1, -1) if inv_main.hubs >= total_hubs else Color.RED
+			CurrencyUI.update_badge(hubs_val_lbl, total_hubs, "", null, col_h)
 		
 		if ohcu_val_lbl and is_instance_valid(ohcu_val_lbl):
 			var total_ohcu = ohcu_cost_base * qty
-			ohcu_val_lbl.text = inv_main._format_val(total_ohcu) + " OHCU"
-			if inv_main.ohcu >= total_ohcu:
-				ohcu_val_lbl.modulate = Color.MAGENTA
-			else:
-				ohcu_val_lbl.modulate = Color.RED
+			var col_o := Color(-1, -1, -1) if inv_main.ohcu >= total_ohcu else Color.RED
+			CurrencyUI.update_badge(ohcu_val_lbl, total_ohcu, "", null, col_o)
 		
 		var can_do = true
 		for ref in ing_labels:

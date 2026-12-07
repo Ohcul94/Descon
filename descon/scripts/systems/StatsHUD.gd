@@ -2,6 +2,8 @@ extends Control
 
 # StatsHUD.gd (v1.0 - Componente de Estadísticas del Jugador)
 
+const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
+
 var hubs_label = null
 var ohcu_label = null
 var lvl_label = null
@@ -11,6 +13,12 @@ func _ready():
 	print("[StatsHUD] Inicializando estadísticas centrales.")
 	hubs_label = get_node_or_null("VBox/Currency/HUBS")
 	ohcu_label = get_node_or_null("VBox/Currency/OHCU")
+	if is_instance_valid(hubs_label):
+		hubs_label.add_theme_color_override("font_color", CurrencyUI.get_currency_color("hubs"))
+		CurrencyUI.attach_tooltip(hubs_label, "hubs", true)
+	if is_instance_valid(ohcu_label):
+		ohcu_label.add_theme_color_override("font_color", CurrencyUI.get_currency_color("ohcu"))
+		CurrencyUI.attach_tooltip(ohcu_label, "ohcu", true)
 	lvl_label = get_node_or_null("VBox/LevelInfo/LVL")
 	var vbox = get_node_or_null("VBox")
 	if vbox:
@@ -47,11 +55,11 @@ func _process(_delta):
 		
 	if is_instance_valid(hubs_label): 
 		var val = p_node.get("hubs")
-		hubs_label.text = "HUBS: " + _format_val(val if val != null else 0)
+		hubs_label.text = CurrencyUI.get_currency_icon("hubs") + " " + _format_val(val if val != null else 0)
 		
 	if is_instance_valid(ohcu_label): 
 		var val = p_node.get("ohculianos")
-		ohcu_label.text = "OHCU: " + _format_val(val if val != null else 0)
+		ohcu_label.text = CurrencyUI.get_currency_icon("ohcu") + " " + _format_val(val if val != null else 0)
 
 	if is_instance_valid(speed_label):
 		var val = p_node.get("speed")

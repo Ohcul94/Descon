@@ -292,7 +292,7 @@ func _draw_machined_rivets(rect: Rect2, c: float):
 # ==============================================================================
 # 5. MÉTODO ESTÁTICO MAESTRO PARA MENÚS MODALES (F1 Inventario y F2 Eventos)
 # ==============================================================================
-static func draw_tactical_modal(canvas: CanvasItem, r_pos: Vector2, r_size: Vector2, title_text: String, is_f1: bool = false, hubs_str: String = "", ohcu_str: String = ""):
+static func draw_tactical_modal(canvas: CanvasItem, r_pos: Vector2, r_size: Vector2, title_text: String, _is_f1: bool = false, _hubs_str: String = "", _ohcu_str: String = ""):
 	var r = Rect2(r_pos, r_size)
 	var c = 16.0
 	
@@ -397,24 +397,6 @@ static func draw_tactical_modal(canvas: CanvasItem, r_pos: Vector2, r_size: Vect
 		
 		# Título principal
 		canvas.draw_string(f, Vector2(icon_x + 16, r.position.y + 23), title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.0, 0.9, 1.0))
-		
-		# Si es F1, dibujar balances HUBS y OHCU con estilo avionics
-		if is_f1:
-			var hubs_x = r.position.x + 360.0
-			var ohcu_x = r.position.x + 520.0
-			if r.size.x < 900: # En pantallas más estrechas, ajustar posición
-				hubs_x = r.position.x + 300.0
-				ohcu_x = r.position.x + 440.0
-				
-			# HUBS (Cian)
-			canvas.draw_rect(Rect2(hubs_x - 6, r.position.y + 8, 110, 20), Color(0.0, 0.15, 0.22, 0.6))
-			canvas.draw_rect(Rect2(hubs_x - 6, r.position.y + 8, 110, 20), Color(0.0, 0.8, 1.0, 0.5), false, 1.0)
-			canvas.draw_string(f, Vector2(hubs_x, r.position.y + 22), "HUBS: " + hubs_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.0, 1.0, 0.9))
-			
-			# OHCU (Púrpura / Magenta)
-			canvas.draw_rect(Rect2(ohcu_x - 6, r.position.y + 8, 110, 20), Color(0.2, 0.0, 0.25, 0.6))
-			canvas.draw_rect(Rect2(ohcu_x - 6, r.position.y + 8, 110, 20), Color(1.0, 0.2, 0.8, 0.5), false, 1.0)
-			canvas.draw_string(f, Vector2(ohcu_x, r.position.y + 22), "OHCU: " + ohcu_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.4, 0.9))
 		
 		# 8. Botón X de Cerrar de Alta Tecnología
 		var btn_w = 44.0

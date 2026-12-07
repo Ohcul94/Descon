@@ -1360,14 +1360,14 @@ func _process(delta):
 		for i in range(4):
 			var s_node = _3d_spheres[i]
 			if is_instance_valid(s_node):
-				var pulse = 1.0 + sin(Time.get_ticks_msec() * 0.005 + i) * 0.1
-				s_node.scale = Vector3(0.6, 0.6, 0.6) * pulse
+				var pulse = 1.0 + sin(Time.get_ticks_msec() * 0.004 + i) * 0.04
+				s_node.scale = Vector3(0.42, 0.42, 0.42) * pulse
 				
 				# LÓGICA DE EQUIPAMIENTO:
 				var is_equipped = true # Por defecto visible (enemigos/NPCs)
 				if manager and "spheres_data" in manager:
 					if i < manager.spheres_data.size():
-						is_equipped = manager.spheres_data[i]["equipped"] != null
+						is_equipped = manager.has_installed_sphere(i) if manager.has_method("has_installed_sphere") else (manager.spheres_data[i]["equipped"] != null)
 					else:
 						is_equipped = false # Si no existe la configuración para esta esfera, no se muestra
 				

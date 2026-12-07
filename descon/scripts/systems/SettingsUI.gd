@@ -896,7 +896,7 @@ func _setup_ui():
 	row_spheres_own.add_child(own_spheres_check)
 
 	var own_spheres_lbl = Label.new()
-	own_spheres_lbl.text = "VER ESFERAS PROPIAS"
+	own_spheres_lbl.text = "VER ESFERAS 3D PROPIAS"
 	row_spheres_own.add_child(own_spheres_lbl)
 
 	var row_spheres_other = HBoxContainer.new()
@@ -918,7 +918,7 @@ func _setup_ui():
 	row_spheres_other.add_child(other_spheres_check)
 
 	var other_spheres_lbl = Label.new()
-	other_spheres_lbl.text = "VER ESFERAS DE OTROS JUGADORES"
+	other_spheres_lbl.text = "VER ESFERAS 3D DE OTROS JUGADORES"
 	row_spheres_other.add_child(other_spheres_lbl)
 	# Bottom spacer para forzar scroll en cualquier pantalla
 	var bot_spacer = Control.new()

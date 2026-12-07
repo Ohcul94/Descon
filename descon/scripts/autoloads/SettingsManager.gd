@@ -94,9 +94,9 @@ var show_enemy_bars: bool = true
 var show_player_stats: bool = true
 var show_enemy_stats: bool = true
 
-# Visibilidad de esferas orbitales
-var show_own_spheres: bool = true
-var show_other_spheres: bool = true
+# Visibilidad de esferas orbitales (desactivadas por defecto para menor ruido visual)
+var show_own_spheres: bool = false
+var show_other_spheres: bool = false
 
 var bold_font: SystemFont = null
 
@@ -195,8 +195,8 @@ func reset_to_factory():
 	show_enemy_bars = true
 	show_player_stats = true
 	show_enemy_stats = true
-	show_own_spheres = true
-	show_other_spheres = true
+	show_own_spheres = false
+	show_other_spheres = false
 	window_mode = 0
 	screen_resolution = "1280x720"
 	render_scale_3d = 0.75 if is_mobile_platform() else 1.0
@@ -381,8 +381,8 @@ func load_settings():
 		show_enemy_bars = config_file.get_value("interface", "show_enemy_bars", true)
 		show_player_stats = config_file.get_value("interface", "show_player_stats", true)
 		show_enemy_stats = config_file.get_value("interface", "show_enemy_stats", true)
-		show_own_spheres = config_file.get_value("interface", "show_own_spheres", true)
-		show_other_spheres = config_file.get_value("interface", "show_other_spheres", true)
+		show_own_spheres = config_file.get_value("interface", "show_own_spheres", false)
+		show_other_spheres = config_file.get_value("interface", "show_other_spheres", false)
 		
 		control_move_btn = config_file.get_value("controls_mapping", "move_btn", "RMB")
 		control_cam_rotate_btn = config_file.get_value("controls_mapping", "cam_rotate_btn", "LMB")
@@ -433,8 +433,8 @@ func load_settings():
 		show_enemy_bars = true
 		show_player_stats = true
 		show_enemy_stats = true
-		show_own_spheres = true
-		show_other_spheres = true
+		show_own_spheres = false
+		show_other_spheres = false
 		
 		control_move_btn = "RMB"
 		control_cam_rotate_btn = "LMB"

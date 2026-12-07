@@ -3,6 +3,8 @@ extends Control
 # HousingPanel.gd - Panel de Control del Hangar Privado (F3)
 # Sincronizado con la estética cian y metalizada del juego, con previsualización 3D rotativa.
 
+const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
+
 var is_open = false
 var unlocked = false
 
@@ -10,6 +12,7 @@ var title_label: Label
 var status_label: Label
 var req_label: Label
 var price_label: Label
+var price_badge: HBoxContainer
 var action_btn: Button
 
 func _ready():
@@ -129,11 +132,18 @@ func _setup_ui():
 		req_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		body_vbox.add_child(req_label)
 		
+		var price_hb = HBoxContainer.new()
+		price_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+		price_hb.add_theme_constant_override("separation", 6)
+		body_vbox.add_child(price_hb)
+
 		price_label = Label.new()
-		price_label.text = "Costo: 10000 HUBS"
-		price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		price_label.text = "Costo de Adquisición:"
 		price_label.add_theme_color_override("font_color", Color.YELLOW)
-		body_vbox.add_child(price_label)
+		price_hb.add_child(price_label)
+
+		price_badge = CurrencyUI.create_badge("hubs", 10000, 13)
+		price_hb.add_child(price_badge)
 		
 		action_btn = Button.new()
 		action_btn.custom_minimum_size = Vector2(250, 50)
@@ -284,8 +294,7 @@ func _setup_ui():
 			
 			# Botón Comprar con Confirmación (Valores sin decimales)
 			var btn_buy = Button.new()
-			btn_buy.text = "ADQUIRIR (" + str(int(item.cost)) + " " + item.currency.to_upper() + ")"
-			btn_buy.add_theme_font_size_override("font_size", 10)
+			CurrencyUI.setup_currency_button(btn_buy, str(item.currency), int(item.cost), 10, "ADQUIRIR")
 			btn_buy.pressed.connect(func():
 				var currency_lbl = item.currency.to_upper()
 				var msg = "@Deseas adquirir [color=cyan]" + item.name + "[/color] por [color=yellow]" + str(int(item.cost)) + " " + currency_lbl + "[/color]?"
@@ -536,7 +545,8 @@ func _update_ui():
 		currency = str(hc.get("currency", "hubs")).to_upper()
 		
 	if req_label: req_label.text = "Requisito de Nivel: Nivel " + str(req_lvl)
-	if price_label: price_label.text = "Costo de Adquisición: " + str(int(cost)) + " " + currency
+	if price_label: price_label.text = "Costo de Adquisición:"
+	CurrencyUI.update_badge(price_badge, int(cost), currency)
 	
 	if unlocked:
 		if status_label: 

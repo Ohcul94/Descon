@@ -5,6 +5,7 @@ extends CanvasLayer
 # v761.0: Estética igualada al Inventario F1 (marco táctico HUDFrame) + tooltip con stats compartidas (ItemInfoHelper).
 
 const ItemInfoHelper = preload("res://scripts/ui/inventory/ItemInfoHelper.gd")
+const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
 
 var is_open: bool = false
 var vault_items: Array = []
@@ -23,8 +24,8 @@ var tab_bar: TabBar = null
 var vault_grid: GridContainer = null
 var inv_container: GridContainer = null
 var btn_unlock: Button = null
-var lbl_hubs: Label = null
-var lbl_ohcu: Label = null
+var hubs_badge: HBoxContainer = null
+var ohcu_badge: HBoxContainer = null
 var lbl_slots_info: Label = null
 var lbl_inv_slots: Label = null
 var btn_expand_inv: Button = null
@@ -204,25 +205,20 @@ func _ready():
 	# Info de saldo / hubs y ohcu
 	var hbox_balances = HBoxContainer.new()
 	hbox_balances.alignment = BoxContainer.ALIGNMENT_CENTER
+	hbox_balances.add_theme_constant_override("separation", 10)
 	vbox_inv.add_child(hbox_balances)
 
-	lbl_hubs = Label.new()
-	lbl_hubs.text = "Hubs: 0"
-	lbl_hubs.add_theme_font_size_override("font_size", 11)
-	lbl_hubs.add_theme_color_override("font_color", Color(0.0, 1.0, 1.0)) # Cian/Celeste
-	hbox_balances.add_child(lbl_hubs)
+	hubs_badge = CurrencyUI.create_badge("hubs", player_hubs, 11)
+	hbox_balances.add_child(hubs_badge)
 
 	var lbl_sep_balances = Label.new()
-	lbl_sep_balances.text = "  |  "
+	lbl_sep_balances.text = "|"
 	lbl_sep_balances.add_theme_font_size_override("font_size", 11)
 	lbl_sep_balances.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
 	hbox_balances.add_child(lbl_sep_balances)
 
-	lbl_ohcu = Label.new()
-	lbl_ohcu.text = "Ohcu: 0"
-	lbl_ohcu.add_theme_font_size_override("font_size", 11)
-	lbl_ohcu.add_theme_color_override("font_color", Color(1.0, 0.0, 1.0)) # Magenta/Violeta/Rosa
-	hbox_balances.add_child(lbl_ohcu)
+	ohcu_badge = CurrencyUI.create_badge("ohcu", player_ohcu, 11)
+	hbox_balances.add_child(ohcu_badge)
 	
 	# Scroll para lista de ítems de inventario
 	var scroll_inv = ScrollContainer.new()
@@ -450,10 +446,8 @@ func _on_inventory_received(data: Dictionary):
 	if is_open:
 		_refresh_inventory()
 		_update_unlock_tab_button()
-		if lbl_hubs:
-			lbl_hubs.text = "Hubs: " + _format_number(player_hubs)
-		if lbl_ohcu:
-			lbl_ohcu.text = "Ohcu: " + _format_number(player_ohcu)
+		CurrencyUI.update_badge(hubs_badge, player_hubs)
+		CurrencyUI.update_badge(ohcu_badge, player_ohcu)
 
 func open_vault():
 	visible = true
@@ -482,10 +476,8 @@ func open_vault():
 		player_ohcu = player.ohculianos
 		player_inventory = player.inventory
 		
-	if lbl_hubs:
-		lbl_hubs.text = "Hubs: " + _format_number(player_hubs)
-	if lbl_ohcu:
-		lbl_ohcu.text = "Ohcu: " + _format_number(player_ohcu)
+	CurrencyUI.update_badge(hubs_badge, player_hubs)
+	CurrencyUI.update_badge(ohcu_badge, player_ohcu)
 		
 	_refresh_vault()
 	_refresh_inventory()
@@ -804,6 +796,10 @@ func _update_unlock_tab_button():
 	if not btn_unlock: return
 	var prices = vault_config.get("unlockPrices", [0, 5000, 15000, 45000, 100000])
 	if unlocked_tabs >= prices.size():
+		for child in btn_unlock.get_children():
+			if child.has_meta("currency_btn_content"):
+				btn_unlock.remove_child(child)
+				child.queue_free()
 		btn_unlock.text = "LÍMITE MÁXIMO"
 		btn_unlock.disabled = true
 		return
@@ -814,16 +810,24 @@ func _update_unlock_tab_button():
 	var o_cost = price_dict["ohcu"]
 
 	if h_cost == 0 and o_cost == 0:
+		for child in btn_unlock.get_children():
+			if child.has_meta("currency_btn_content"):
+				btn_unlock.remove_child(child)
+				child.queue_free()
 		btn_unlock.text = "BLOQUEADO"
 		btn_unlock.disabled = true
 	else:
-		var label_parts = []
+		var entries: Array = []
 		if h_cost > 0:
-			label_parts.append(_format_number(h_cost) + " Hubs")
+			entries.append({"currency": "hubs", "amount": h_cost})
 		if o_cost > 0:
-			label_parts.append(_format_number(o_cost) + " Ohcu")
-		
-		btn_unlock.text = "[+] ABRIR PESTAÑA " + str(unlocked_tabs + 1) + " (" + " + ".join(label_parts) + ")"
+			entries.append({"currency": "ohcu", "amount": o_cost})
+		CurrencyUI.setup_multi_currency_button(
+			btn_unlock,
+			entries,
+			10,
+			"[+] ABRIR PESTAÑA " + str(unlocked_tabs + 1)
+		)
 		
 		# Validación de fondos
 		var can_afford = true
@@ -841,16 +845,24 @@ func _update_expand_inventory_button():
 	var o_cost = price_dict["ohcu"]
 
 	if h_cost == 0 and o_cost == 0:
+		for child in btn_expand_inv.get_children():
+			if child.has_meta("currency_btn_content"):
+				btn_expand_inv.remove_child(child)
+				child.queue_free()
 		btn_expand_inv.text = "BLOQUEADO"
 		btn_expand_inv.disabled = true
 	else:
-		var label_parts = []
+		var entries: Array = []
 		if h_cost > 0:
-			label_parts.append(_format_number(h_cost) + " Hubs")
+			entries.append({"currency": "hubs", "amount": h_cost})
 		if o_cost > 0:
-			label_parts.append(_format_number(o_cost) + " Ohcu")
-		
-		btn_expand_inv.text = "[+] AÑADIR SLOT (" + " + ".join(label_parts) + ")"
+			entries.append({"currency": "ohcu", "amount": o_cost})
+		CurrencyUI.setup_multi_currency_button(
+			btn_expand_inv,
+			entries,
+			10,
+			"[+] AÑADIR SLOT"
+		)
 		
 		# Validación de fondos
 		var can_afford = true

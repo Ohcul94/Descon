@@ -12,6 +12,7 @@ extends Control
 # ==============================================================================
 
 const ItemInfoHelper = preload("res://scripts/ui/inventory/ItemInfoHelper.gd")
+const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
 
 # Estado de datos del inventario y la flota
 var inventory_items: Array = []
@@ -60,8 +61,8 @@ var bag_capacity_label: Label = null
 var filter_btns: Dictionary = {}
 
 # Balances
-var hubs_label: Label = null
-var ohcu_label: Label = null
+var hubs_badge: HBoxContainer = null
+var ohcu_badge: HBoxContainer = null
 
 # Visor 3D de la nave
 var vp_container: SubViewportContainer = null
@@ -527,25 +528,11 @@ func _build_ui_structure():
 	footer_hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	main_vbox.add_child(footer_hb)
 
-	var hubs_box = HBoxContainer.new()
-	hubs_box.add_theme_constant_override("separation", 3)
-	var hubs_icon = Label.new(); hubs_icon.text = "🟡"; hubs_icon.add_theme_font_size_override("font_size", 10); hubs_box.add_child(hubs_icon)
-	hubs_label = Label.new()
-	hubs_label.text = "0 HUBS"
-	hubs_label.add_theme_font_size_override("font_size", 10)
-	hubs_label.add_theme_color_override("font_color", Color(0.0, 1.0, 0.85))
-	hubs_box.add_child(hubs_label)
-	footer_hb.add_child(hubs_box)
+	hubs_badge = CurrencyUI.create_badge("hubs", hubs, 10)
+	footer_hb.add_child(hubs_badge)
 
-	var ohcu_box = HBoxContainer.new()
-	ohcu_box.add_theme_constant_override("separation", 3)
-	var ohcu_icon = Label.new(); ohcu_icon.text = "💎"; ohcu_icon.add_theme_font_size_override("font_size", 10); ohcu_box.add_child(ohcu_icon)
-	ohcu_label = Label.new()
-	ohcu_label.text = "0 OHC"
-	ohcu_label.add_theme_font_size_override("font_size", 10)
-	ohcu_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.9))
-	ohcu_box.add_child(ohcu_label)
-	footer_hb.add_child(ohcu_box)
+	ohcu_badge = CurrencyUI.create_badge("ohcu", ohcu, 10)
+	footer_hb.add_child(ohcu_badge)
 
 	var foot_sp = Control.new()
 	foot_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1483,10 +1470,8 @@ func _create_empty_bag_cell() -> PanelContainer:
 
 
 func _update_currencies_ui():
-	if is_instance_valid(hubs_label):
-		hubs_label.text = _format_thousands(hubs) + " HUBS"
-	if is_instance_valid(ohcu_label):
-		ohcu_label.text = _format_thousands(ohcu) + " OHC"
+	CurrencyUI.update_badge(hubs_badge, hubs)
+	CurrencyUI.update_badge(ohcu_badge, ohcu)
 
 
 func _format_thousands(v: int) -> String:
@@ -1672,18 +1657,23 @@ func _open_sell_modal(item: Dictionary):
 		edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		hb.add_child(edit)
 
-		var ref_lbl = Label.new(); ref_lbl.text = "Reembolso: " + str(single_refund * amount) + " HUBS"
-		ref_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(ref_lbl)
+		var ref_hb = HBoxContainer.new()
+		ref_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+		ref_hb.add_theme_constant_override("separation", 6)
+		var ref_lbl = Label.new(); ref_lbl.text = "Reembolso:"
+		ref_hb.add_child(ref_lbl)
+		var ref_badge = CurrencyUI.create_badge("hubs", single_refund * amount, 12)
+		ref_hb.add_child(ref_badge)
+		v.add_child(ref_hb)
 
 		slider.value_changed.connect(func(val):
 			edit.text = str(int(val))
-			ref_lbl.text = "Reembolso: " + str(single_refund * int(val)) + " HUBS"
+			CurrencyUI.update_badge(ref_badge, single_refund * int(val))
 		)
 		edit.text_changed.connect(func(txt):
 			var v_int = clamp(int(txt), 1, amount)
 			slider.value = v_int
-			ref_lbl.text = "Reembolso: " + str(single_refund * v_int) + " HUBS"
+			CurrencyUI.update_badge(ref_badge, single_refund * v_int)
 		)
 
 		var msg = "¿Confirmas la venta de [color=yellow]" + it_name + "[/color]?"

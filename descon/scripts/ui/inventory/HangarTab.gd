@@ -4,6 +4,8 @@ extends Control
 # Corregido: Doble click, desequipado, limpieza de iconos y visor 3D central.
 # v761.0: Click-simple = tooltip de stats (paridad Baúl)
 
+const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
+
 var inv_main = null
 var preview_mesh: Node3D = null
 var _model_cache: Dictionary = {}
@@ -699,14 +701,19 @@ func _create_item_row(it, parent):
 				input_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 				input_hb.add_child(input_edit)
 
+				var refund_hb = HBoxContainer.new()
+				refund_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+				refund_hb.add_theme_constant_override("separation", 6)
 				var refund_lbl = Label.new()
-				refund_lbl.text = "(Reembolso: " + str(single_refund * amount) + " HUBS)"
-				refund_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				slider_container.add_child(refund_lbl)
+				refund_lbl.text = "Reembolso:"
+				refund_hb.add_child(refund_lbl)
+				var refund_badge = CurrencyUI.create_badge("hubs", single_refund * amount, 11)
+				refund_hb.add_child(refund_badge)
+				slider_container.add_child(refund_hb)
 				
 				slider.value_changed.connect(func(val):
 					input_edit.text = str(int(val))
-					refund_lbl.text = "(Reembolso: " + str(single_refund * int(val)) + " HUBS)"
+					CurrencyUI.update_badge(refund_badge, single_refund * int(val))
 				)
 				
 				input_edit.text_changed.connect(func(new_text):
@@ -714,7 +721,7 @@ func _create_item_row(it, parent):
 					if val < 1: val = 1
 					elif val > amount: val = amount
 					slider.value = val
-					refund_lbl.text = "(Reembolso: " + str(single_refund * val) + " HUBS)"
+					CurrencyUI.update_badge(refund_badge, single_refund * val)
 				)
 				
 				input_edit.text_submitted.connect(func(_new_text):

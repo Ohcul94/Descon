@@ -1,11 +1,15 @@
 extends Control
 
+const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
+
 var is_open = false
 var battle_pass_data = null
 var bp_config = null
 var modal_active = false
 var active_modales = []
 var scroll_offset = 0
+var _currency_hit_rects: Array = [] # [{rect: Rect2, currency: String}]
+var _hovered_currency_idx: int = -1
 
 func _ready():
 	add_to_group("battlepass_ui")
@@ -98,7 +102,31 @@ func _input(event):
 	if not is_open:
 		return
 
+	if event is InputEventMouseMotion and is_open:
+		var hit_idx := _find_currency_hit(event.position)
+		if hit_idx != _hovered_currency_idx:
+			_hovered_currency_idx = hit_idx
+			if hit_idx >= 0:
+				var entry = _currency_hit_rects[hit_idx]
+				var cid := str(entry["currency"])
+				var r: Rect2 = entry["rect"]
+				var global_r := Rect2(global_position + r.position, r.size)
+				tooltip_text = CurrencyUI.get_currency_name(cid)
+				CurrencyUI.show_tooltip_at_rect(self, global_r, CurrencyUI.get_currency_name(cid), CurrencyUI.get_currency_color(cid), false)
+			else:
+				tooltip_text = ""
+				CurrencyUI.hide_tooltip_if_target(self, false)
+
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var hit_idx := _find_currency_hit(event.position)
+		if hit_idx >= 0:
+			var entry = _currency_hit_rects[hit_idx]
+			var cid := str(entry["currency"])
+			var r: Rect2 = entry["rect"]
+			var global_r := Rect2(global_position + r.position, r.size)
+			CurrencyUI.toggle_tooltip_at_rect(self, global_r, CurrencyUI.get_currency_name(cid), CurrencyUI.get_currency_color(cid))
+			get_viewport().set_input_as_handled()
+			return
 		var screen_size = get_viewport_rect().size
 		var r_size = Vector2(screen_size.x * 0.85, screen_size.y * 0.85)
 		var r_pos = (screen_size - r_size) / 2
@@ -147,6 +175,7 @@ func _draw():
 	draw_rect(Rect2(r_pos, r_size), Color(0.02, 0.02, 0.05, 0.98))
 	draw_rect(Rect2(r_pos, r_size), Color(0, 0.8, 1, 0.5), false, 1.5)
 
+	_currency_hit_rects.clear()
 	if not battle_pass_data or not bp_config:
 		draw_rect(Rect2(r_pos, Vector2(r_size.x, header_h)), Color(0, 0.08, 0.12, 1.0))
 		var msg = "Cargando..." if not battle_pass_data else "Cargando configuracion..."
@@ -219,6 +248,9 @@ func _draw():
 
 		var free_label = _format_short_reward(free_reward) if free_reward else "-"
 		var free_color = Color(0.5, 1, 0.5)
+		var free_cur = _get_reward_currency(free_reward)
+		if free_cur != "":
+			free_color = CurrencyUI.get_currency_color(free_cur)
 		if claimed_free:
 			free_label = "RECLAMADO"
 			free_color = Color(0.4, 0.4, 0.4)
@@ -228,9 +260,14 @@ func _draw():
 		var reward_y = y_pos + 58
 		if reward_y >= content_top and reward_y < content_bottom:
 			draw_string(f, Vector2(lx, reward_y), free_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, free_color)
+			if free_cur != "" and not claimed_free:
+				_currency_hit_rects.append({"rect": Rect2(lx, reward_y - 12, 110, 16), "currency": free_cur})
 
 		var vip_label = _format_short_reward(vip_reward) if vip_reward else "-"
 		var vip_color = Color(1, 0.9, 0.3)
+		var vip_cur = _get_reward_currency(vip_reward)
+		if vip_cur != "":
+			vip_color = CurrencyUI.get_currency_color(vip_cur)
 		if claimed_vip:
 			vip_label = "RECLAMADO"
 			vip_color = Color(0.4, 0.4, 0.4)
@@ -241,6 +278,8 @@ func _draw():
 			vip_color = Color(0.3, 0.3, 0.3)
 		if reward_y >= content_top and reward_y < content_bottom:
 			draw_string(f, Vector2(rx, reward_y), vip_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, vip_color)
+			if vip_cur != "" and not claimed_vip and has_vip:
+				_currency_hit_rects.append({"rect": Rect2(rx, reward_y - 12, 110, 16), "currency": vip_cur})
 
 		var lock_y = y_pos + 68
 		var lock_clip_top = max(lock_y, content_top)
@@ -311,6 +350,21 @@ func _draw():
 		grabber_sb.set_corner_radius_all(4)
 		draw_style_box(grabber_sb, Rect2(sb_x, thumb_y, sb_w, thumb_h))
 
+func _get_reward_currency(reward) -> String:
+	if not reward:
+		return ""
+	if reward.get("hubs", 0) > 0:
+		return "hubs"
+	if reward.get("ohcu", 0) > 0:
+		return "ohcu"
+	return ""
+
+func _find_currency_hit(pos: Vector2) -> int:
+	for i in range(_currency_hit_rects.size()):
+		if _currency_hit_rects[i]["rect"].has_point(pos):
+			return i
+	return -1
+
 func _format_short_reward(reward):
 	if not reward:
 		return "-"
@@ -320,9 +374,9 @@ func _format_short_reward(reward):
 		var amt = int(reward.get("itemAmount", 1))
 		return (reward.itemName + " x" + str(amt)) if amt > 1 else reward.itemName
 	if reward.get("hubs", 0) > 0:
-		return str(int(reward.hubs)) + " Hubs"
+		return CurrencyUI.get_currency_icon("hubs") + " " + CurrencyUI.format_number(int(reward.hubs))
 	if reward.get("ohcu", 0) > 0:
-		return str(int(reward.ohcu)) + " Ohcu"
+		return CurrencyUI.get_currency_icon("ohcu") + " " + CurrencyUI.format_number(int(reward.ohcu))
 	if reward.get("exp", 0) > 0:
 		return str(int(reward.exp)) + " EXP"
 	if reward.get("shipId", 0) > 0:

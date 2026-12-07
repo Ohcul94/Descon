@@ -4,6 +4,7 @@ extends Control
 # Corregido: Detección de naves adquiridas, limpieza de UI y previsualización 3D en modal centrado.
 
 const ItemInfoHelper = preload("res://scripts/ui/inventory/ItemInfoHelper.gd")
+const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
 
 var inv_main = null
 var shop_tab = "ships"
@@ -123,10 +124,14 @@ func _create_shop_card(it, cat, parent):
 	else:
 		var pr = it["prices"]
 		if pr.get("hubs", 0) > 0:
-			var b1 = Button.new(); b1.text = inv_main._format_val(pr["hubs"]) + " HUBS"; v.add_child(b1)
+			var b1 = Button.new()
+			CurrencyUI.setup_currency_button(b1, "hubs", int(pr["hubs"]), 11)
+			v.add_child(b1)
 			b1.pressed.connect(func(): _buy_request(cat, it, "hubs"))
 		if pr.get("ohcu", 0) > 0:
-			var b2 = Button.new(); b2.text = inv_main._format_val(pr["ohcu"]) + " OHCU"; v.add_child(b2)
+			var b2 = Button.new()
+			CurrencyUI.setup_currency_button(b2, "ohcu", int(pr["ohcu"]), 11)
+			v.add_child(b2)
 			b2.pressed.connect(func(): _buy_request(cat, it, "ohcu"))
 			
 	# Botón de detalles exclusivo para naves
@@ -582,8 +587,8 @@ func _open_detail_modal(it):
 		
 		if pr.get("hubs", 0) > 0:
 			var b1 = Button.new()
-			b1.text = "ADQUIRIR POR " + inv_main._format_val(pr["hubs"]) + " HUBS"
 			b1.custom_minimum_size = Vector2(0, 36)
+			CurrencyUI.setup_currency_button(b1, "hubs", int(pr["hubs"]), 12, "ADQUIRIR")
 			b1.pressed.connect(func():
 				_buy_request("ships", it, "hubs")
 				close_detail_modal.call()
@@ -592,8 +597,8 @@ func _open_detail_modal(it):
 			
 		if pr.get("ohcu", 0) > 0:
 			var b2 = Button.new()
-			b2.text = "ADQUIRIR POR " + inv_main._format_val(pr["ohcu"]) + " OHCU"
 			b2.custom_minimum_size = Vector2(0, 36)
+			CurrencyUI.setup_currency_button(b2, "ohcu", int(pr["ohcu"]), 12, "ADQUIRIR")
 			b2.pressed.connect(func():
 				_buy_request("ships", it, "ohcu")
 				close_detail_modal.call()
