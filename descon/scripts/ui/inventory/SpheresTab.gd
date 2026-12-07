@@ -1032,9 +1032,12 @@ func _show_slot_picker(title: String, item_or_skill, is_sphere: bool, on_slot_ch
 
 	var target_name = ""
 	if typeof(item_or_skill) == TYPE_DICTIONARY:
-		target_name = str(item_or_skill.get("name", item_or_skill.get("skill_name", "")))
+		if item_or_skill.has("skill_name") and str(item_or_skill.get("skill_name", "")) != "":
+			target_name = _get_skill_display_name(str(item_or_skill.get("skill_name", "")))
+		else:
+			target_name = str(item_or_skill.get("name", ""))
 	elif "skill_name" in item_or_skill:
-		target_name = str(item_or_skill.skill_name)
+		target_name = _get_skill_display_name(str(item_or_skill.skill_name))
 
 	var title_lbl = Label.new()
 	title_lbl.text = title + ": " + target_name.to_upper()
@@ -1095,10 +1098,12 @@ func _show_slot_picker(title: String, item_or_skill, is_sphere: bool, on_slot_ch
 			var sk_txt = "Sin Skill"
 			var sk_col = Color(1, 1, 1, 0.4)
 			if cur_sk:
+				var raw_sk_name := ""
 				if typeof(cur_sk) == TYPE_DICTIONARY:
-					sk_txt = str(cur_sk.get("skill_name", "Skill"))
+					raw_sk_name = str(cur_sk.get("skill_name", "Skill"))
 				elif "skill_name" in cur_sk:
-					sk_txt = str(cur_sk.skill_name)
+					raw_sk_name = str(cur_sk.skill_name)
+				sk_txt = _get_skill_display_name(raw_sk_name) if raw_sk_name != "" and raw_sk_name != "Skill" else "Skill"
 				sk_col = Color(0.6, 1, 0.8)
 
 			var sp_lbl = Label.new()

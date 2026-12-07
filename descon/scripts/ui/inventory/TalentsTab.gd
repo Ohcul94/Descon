@@ -446,14 +446,21 @@ func _format_dynamic_id(de_type: String, de_id: String) -> String:
 				"las2": return "Láser 2"
 				_: return de_id.capitalize()
 		"skill":
+			if NetworkManager and NetworkManager.server_config:
+				var sdata = NetworkManager.server_config.get("skillsData", {})
+				if typeof(sdata) == TYPE_DICTIONARY:
+					for sk_key in sdata:
+						var sitem = sdata[sk_key]
+						if typeof(sitem) == TYPE_DICTIONARY and str(sitem.get("id", "")) == de_id:
+							return str(sitem.get("name", sitem.get("label", str(sk_key)))).capitalize()
 			var skill_names = {
-				"SK-ATK-01": "Reflect-Omega", "SK-ATK-02": "Esfera de Terror", "SK-ATK-03": "Hookshot",
-				"SK-DEF-01": "Escudo Celular", "SK-DEF-03": "Smoke-Bomb", "SK-DEF-04": "Frost-Trail",
+				"SK-ATK-01": "Reflejo Omega", "SK-ATK-02": "Esfera de Terror", "SK-ATK-03": "Gancho Abisal",
+				"SK-DEF-01": "Escudo Celular", "SK-DEF-03": "Bomba de Humo", "SK-DEF-04": "Camino de Hielo",
 				"SK-DEF-05": "Barrera de Viento", "SK-DEF-06": "Provocación",
 				"SK-HEAL-01": "Auto-Reparación", "SK-HEAL-02": "Nano-Regeneración", "SK-HEAL-03": "Regeneración Alfa",
 				"SK-HEAL-04": "Vínculo Vital", "SK-HEAL-05": "Baliza de Curación",
-				"SK-UTIL-01": "Turbo-Impulso", "SK-UTIL-02": "Hyper-Dash", "SK-UTIL-03": "Invulnerabilidad",
-				"SK-UTIL-04": "Blink", "SK-UTIL-05": "Invisibilidad", "SK-UTIL-06": "Resurrección"
+				"SK-UTIL-01": "Turbo-Impulso", "SK-UTIL-02": "Hiper-Impulso", "SK-UTIL-03": "Invulnerabilidad",
+				"SK-UTIL-04": "Destello", "SK-UTIL-05": "Invisibilidad", "SK-UTIL-06": "Resurrección"
 			}
 			return skill_names.get(de_id, de_id)
 	return de_id.capitalize()

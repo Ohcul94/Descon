@@ -148,6 +148,7 @@ const BUFF_MAP = {
 	"invul": {"icon": "✨", "color": Color(1.0, 0.85, 0.2), "name": "Invulnerable"},
 	"stealth": {"icon": "👻", "color": Color(0.55, 0.65, 0.85), "name": "Sigilo"},
 	"turbo": {"icon": "🚀", "color": Color(1.0, 0.78, 0.2), "name": "Turbo"},
+	"hyper_dash": {"icon": "💨", "color": Color(0.35, 0.9, 1.0), "name": "Hiper-Impulso"},
 }
 
 # Nuevos VFX de escudos
@@ -398,6 +399,13 @@ var hp_regen: float = 5.0; var sh_regen: float = 15.0
 var current_ship_id: int = 1
 @export var speed: float = 300.0
 var _temp_speed_bonus: float = 0.0
+var _dash_speed_bonus: float = 0.0
+var _dash_timer: float = 0.0
+var _turbo_active: bool = false
+var _turbo_elapsed: float = 0.0
+var _turbo_cfg: Dictionary = {}
+var _turbo_speed_bonus: float = 0.0
+var _turbo_vfx_node: GPUParticles3D = null
 var _last_prop_pos: Vector2 = Vector2.ZERO
 var _last_debuff_popup_time: int = 0
 var target_position: Vector2 = Vector2.ZERO
@@ -755,6 +763,26 @@ func _process(delta):
 	
 	if sync_lock_timer > 0:
 		sync_lock_timer -= delta
+
+	if _dash_timer > 0.0:
+		_dash_timer -= delta
+		if _dash_timer <= 0.0:
+			_dash_timer = 0.0
+			_dash_speed_bonus = 0.0
+			_reapply_temp_speed_bonus()
+
+	if _turbo_active:
+		_turbo_elapsed += delta
+		var total_turbo_sec = float(_turbo_cfg.get("totalSec", 4.0))
+		if _turbo_elapsed >= total_turbo_sec or is_dead:
+			_turbo_active = false
+			_turbo_elapsed = 0.0
+			_turbo_speed_bonus = 0.0
+			_reapply_temp_speed_bonus()
+			_clear_turbo_vfx()
+		else:
+			_turbo_speed_bonus = _eval_progressive_turbo_bonus(_turbo_cfg, _turbo_elapsed)
+			_reapply_temp_speed_bonus()
 	
 	# v311.2: Calcular visibilidad en pantalla antes de procesar visuales costosos
 	var screen_visible = true
@@ -2218,6 +2246,7 @@ func _on_status_effects_sync(_data: Dictionary):
 
 func _resurrect(data: Dictionary):
 	# v306.5: Lógica de Resurrección Centralizada (Soluciona Invisibilidad por Culling)
+	_clear_temp_speed_buffs()
 	is_dead = false
 	is_teleporting = true 
 	_clear_wreckage_marker()
@@ -3508,87 +3537,213 @@ func _clear_all_equipment_visuals():
 	if is_instance_valid(_ui_wrapper):
 		_ui_wrapper.queue_redraw()
 
-func _apply_dash(power_value: float):
-	var dash_duration = 0.5
-	if GameConstants.SKILLS_DATA.has("HYPER-DASH"):
+func _apply_temp_speed_delta(prev_bonus: float, new_bonus: float):
+	if "speed" in self:
+		self.speed = maxf(10.0, self.speed - prev_bonus + new_bonus)
+
+func _reapply_temp_speed_bonus():
+	var prev_bonus = _temp_speed_bonus
+	_temp_speed_bonus = maxf(0.0, _dash_speed_bonus + _turbo_speed_bonus)
+	_apply_temp_speed_delta(prev_bonus, _temp_speed_bonus)
+
+func _clear_turbo_vfx():
+	if is_instance_valid(_turbo_vfx_node):
+		_turbo_vfx_node.queue_free()
+	_turbo_vfx_node = null
+
+func _clear_temp_speed_buffs():
+	_dash_timer = 0.0
+	_dash_speed_bonus = 0.0
+	_turbo_active = false
+	_turbo_elapsed = 0.0
+	_turbo_speed_bonus = 0.0
+	_turbo_cfg.clear()
+	_clear_turbo_vfx()
+	_reapply_temp_speed_bonus()
+
+func _apply_speed_curve_ratio(ratio: float, curve: String) -> float:
+	var r = clampf(ratio, 0.0, 1.0)
+	if curve == "smooth":
+		return r * r * (3.0 - 2.0 * r)
+	return r
+
+func _eval_progressive_turbo_bonus(cfg: Dictionary, elapsed_s: float) -> float:
+	if elapsed_s < 0.0:
+		return 0.0
+	var elapsed_ms = elapsed_s * 1000.0
+	var start_spd = maxf(0.0, float(cfg.get("startSpeed", 0.0)))
+	var max_spd = maxf(0.0, float(cfg.get("maxSpeed", cfg.get("speed", 280.0))))
+	var ramp_up_ms = maxf(0.0, float(cfg.get("rampUpMs", 1500.0)))
+	var hold_max_ms = maxf(0.0, float(cfg.get("holdMaxMs", 500.0)))
+	var ramp_down_ms = maxf(0.0, float(cfg.get("rampDownMs", 2000.0)))
+	var curve = str(cfg.get("speedCurve", "linear"))
+
+	if elapsed_ms < ramp_up_ms and ramp_up_ms > 0.0:
+		var r = _apply_speed_curve_ratio(elapsed_ms / ramp_up_ms, curve)
+		return start_spd + (max_spd - start_spd) * r
+	var after_hold = ramp_up_ms + hold_max_ms
+	if elapsed_ms < after_hold:
+		return max_spd
+	var total_ms = after_hold + ramp_down_ms
+	if elapsed_ms < total_ms and ramp_down_ms > 0.0:
+		var down_elapsed = elapsed_ms - after_hold
+		var r = _apply_speed_curve_ratio(down_elapsed / ramp_down_ms, curve)
+		return max_spd * (1.0 - r)
+	return 0.0
+
+func _resolve_turbo_config(cfg_in: Dictionary = {}) -> Dictionary:
+	var base_cfg = {}
+	if GameConstants and "SKILLS_DATA" in GameConstants and GameConstants.SKILLS_DATA.has("TURBO-IMPULSO"):
+		base_cfg = GameConstants.SKILLS_DATA["TURBO-IMPULSO"]
+	var merged = {}
+	if typeof(base_cfg) == TYPE_DICTIONARY:
+		merged = base_cfg.duplicate()
+	if typeof(cfg_in) == TYPE_DICTIONARY:
+		for k in cfg_in.keys():
+			merged[k] = cfg_in[k]
+
+	var max_spd = maxf(0.0, float(merged.get("maxSpeed", merged.get("speed", 280.0))))
+	var start_spd = maxf(0.0, float(merged.get("startSpeed", 0.0)))
+	var ramp_up_ms = maxf(0.0, float(merged.get("rampUpMs", 1500.0)))
+	var hold_max_ms = maxf(0.0, float(merged.get("holdMaxMs", 500.0)))
+	var ramp_down_ms = maxf(0.0, float(merged.get("rampDownMs", 2000.0)))
+	var curve = str(merged.get("speedCurve", "smooth"))
+	if curve != "linear":
+		curve = "smooth"
+
+	var total_ms = ramp_up_ms + hold_max_ms + ramp_down_ms
+	if total_ms <= 0.0:
+		var fallback_dur = float(merged.get("duration", 3000.0))
+		if fallback_dur > 0.0 and fallback_dur < 50.0:
+			fallback_dur *= 1000.0
+		total_ms = maxf(200.0, fallback_dur)
+		ramp_down_ms = total_ms
+
+	return {
+		"startSpeed": start_spd,
+		"maxSpeed": max_spd,
+		"rampUpMs": ramp_up_ms,
+		"holdMaxMs": hold_max_ms,
+		"rampDownMs": ramp_down_ms,
+		"speedCurve": curve,
+		"totalSec": total_ms / 1000.0
+	}
+
+func _spawn_turbo_particles(duration_sec: float):
+	_clear_turbo_vfx()
+	if is_instance_valid(_3d_model):
+		_ensure_entity_vfx_static_cache()
+		var parts = GPUParticles3D.new()
+		parts.amount = 40
+		parts.lifetime = 0.5
+		parts.one_shot = false
+		parts.explosiveness = 0.0
+		parts.position = Vector3(-0.5, 0.1, 0.0)
+		parts.draw_pass_1 = _turbo_mesh
+		parts.process_material = _turbo_pm
+
+		_3d_model.add_child(parts)
+		parts.emitting = true
+		_turbo_vfx_node = parts
+
+		var tw_pulse = create_tween().set_loops()
+		tw_pulse.bind_node(parts)
+		tw_pulse.tween_property(parts, "scale", Vector3(1.3, 0.7, 1.0), 0.1)
+		tw_pulse.tween_property(parts, "scale", Vector3(0.7, 1.3, 1.0), 0.1)
+
+		var tw_free = create_tween()
+		tw_free.bind_node(parts)
+		tw_free.tween_interval(maxf(0.1, duration_sec))
+		tw_free.tween_callback(func():
+			if _turbo_vfx_node == parts:
+				_turbo_vfx_node = null
+			if is_instance_valid(parts):
+				parts.queue_free()
+		)
+
+func _spawn_hyper_dash_particles():
+	if is_instance_valid(_3d_model):
+		_ensure_entity_vfx_static_cache()
+		var parts = GPUParticles3D.new()
+		parts.amount = 30
+		parts.lifetime = 0.4
+		parts.one_shot = true
+		parts.explosiveness = 0.8
+		parts.position = Vector3(-0.5, 0.0, 0.0)
+		parts.process_material = _hyper_pm
+		parts.draw_pass_1 = _hyper_mesh
+		_3d_model.add_child(parts)
+		parts.emitting = true
+		var tw = create_tween()
+		tw.bind_node(parts)
+		tw.tween_interval(parts.lifetime + 0.5)
+		tw.tween_callback(parts.queue_free)
+
+func _apply_progressive_turbo(cfg_in: Dictionary = {}):
+	var resolved = _resolve_turbo_config(cfg_in)
+	_turbo_cfg = resolved
+	_turbo_elapsed = 0.0
+	_turbo_active = true
+	_turbo_speed_bonus = _eval_progressive_turbo_bonus(_turbo_cfg, 0.0)
+	_reapply_temp_speed_bonus()
+	var total_sec = float(_turbo_cfg.get("totalSec", 4.0))
+	set_debuff_timer("turbo", total_sec)
+	if has_method("_spawn_damage_text"):
+		var spd_icon = get_action_icon_texture("TURBO-IMPULSO")
+		_spawn_damage_text("+VEL PROGRESIVA", Color(1.0, 0.86, 0.22), spd_icon, true, _norm_action_key("TURBO-IMPULSO"))
+	_spawn_turbo_particles(total_sec)
+
+func _apply_dash(power_value: float, duration_override: float = -1.0):
+	var dash_duration = 0.6
+	var bonus = maxf(0.0, power_value)
+	if duration_override > 0.0:
+		dash_duration = duration_override
+	elif GameConstants and "SKILLS_DATA" in GameConstants and GameConstants.SKILLS_DATA.has("HYPER-DASH"):
 		var s_data = GameConstants.SKILLS_DATA["HYPER-DASH"]
 		if s_data.has("duration"):
 			dash_duration = float(s_data["duration"])
+		if s_data.has("speed") and bonus <= 0.0:
+			bonus = float(s_data["speed"])
 	if dash_duration > 50.0:
 		dash_duration = dash_duration / 1000.0
-	if "speed" in self:
-		var bonus = power_value
-		self._temp_speed_bonus += bonus
-		self.speed += bonus
-		var tw = create_tween()
-		tw.tween_interval(dash_duration)
-		tw.tween_callback(func():
-			self._temp_speed_bonus = maxf(0.0, self._temp_speed_bonus - bonus)
-			self.speed -= bonus
-		)
-	play_skill_vfx("HYPER-DASH", power_value)
+	dash_duration = maxf(0.05, dash_duration)
 
-func play_skill_vfx(skill_name: String, amount: float = 0.0):
+	_dash_speed_bonus = bonus
+	_dash_timer = dash_duration
+	_reapply_temp_speed_bonus()
+	set_debuff_timer("hyper_dash", dash_duration)
+	if has_method("_spawn_damage_text"):
+		var spd_icon = get_action_icon_texture("HYPER-DASH")
+		_spawn_damage_text("+VEL", Color(0.35, 0.9, 1.0), spd_icon, true, _norm_action_key("HYPER-DASH"))
+	_spawn_hyper_dash_particles()
+
+func play_skill_vfx(skill_name: String, amount: float = 0.0, skill_params: Dictionary = {}):
 	# Mostrar siempre los números de retroalimentación
 	if has_method("_spawn_damage_text"):
 		var disp_amt = roundi(amount)
 		if skill_name == "ESCUDO CELULAR": _spawn_damage_text("+" + str(disp_amt), Color.AQUA)
 		elif (skill_name == "AUTO-REPARACIÓN" or skill_name == "NANO-REGENERACIÓN") and is_in_group("player"): _spawn_damage_text("+" + str(disp_amt), Color.GREEN)
 		elif (skill_name == "BALIZA DE CURACION" or skill_name == "VÍNCULO VITAL") and is_in_group("enemies"): _spawn_damage_text("+" + str(disp_amt), Color.GREEN)
-		elif skill_name == "TURBO-IMPULSO" or skill_name == "HYPER-DASH":
-			var spd_icon = get_action_icon_texture(skill_name)
-			_spawn_damage_text("+VEL", Color(1.0, 0.86, 0.22), spd_icon, true, _norm_action_key(skill_name))
+		elif skill_name == "TURBO-IMPULSO":
+			var spd_icon_t = get_action_icon_texture(skill_name)
+			_spawn_damage_text("+VEL PROGRESIVA", Color(1.0, 0.86, 0.22), spd_icon_t, true, _norm_action_key(skill_name))
+		elif skill_name == "HYPER-DASH":
+			var spd_icon_h = get_action_icon_texture(skill_name)
+			_spawn_damage_text("+VEL", Color(0.35, 0.9, 1.0), spd_icon_h, true, _norm_action_key(skill_name))
 	match skill_name:
 		"TURBO-IMPULSO":
-			if "speed" in self:
-				var bonus = amount
-				self._temp_speed_bonus += bonus
-				self.speed += bonus
-				var tw_speed = create_tween()
-				tw_speed.tween_interval(2.0)
-				var cb_speed = func():
-					self._temp_speed_bonus = maxf(0.0, self._temp_speed_bonus - bonus)
-					self.speed -= bonus
-				tw_speed.tween_callback(cb_speed)
-
-			if is_instance_valid(_3d_model):
-				_ensure_entity_vfx_static_cache()
-				var parts = GPUParticles3D.new()
-				parts.amount = 40
-				parts.lifetime = 0.5
-				parts.one_shot = false
-				parts.explosiveness = 0.0
-				parts.position = Vector3(-0.5, 0.1, 0.0)
-				parts.draw_pass_1 = _turbo_mesh
-				parts.process_material = _turbo_pm
-
-				_3d_model.add_child(parts)
-				parts.emitting = true
-
-				var tw_pulse = create_tween().set_loops()
-				tw_pulse.bind_node(parts)
-				tw_pulse.tween_property(parts, "scale", Vector3(1.3, 0.7, 1.0), 0.1)
-				tw_pulse.tween_property(parts, "scale", Vector3(0.7, 1.3, 1.0), 0.1)
-
-				var tw_free = create_tween()
-				tw_free.tween_interval(2.0)
-				tw_free.tween_callback(parts.queue_free)
+			if is_in_group("player"):
+				_apply_progressive_turbo(skill_params)
+			else:
+				var resolved = _resolve_turbo_config(skill_params)
+				_spawn_turbo_particles(float(resolved.get("totalSec", 4.0)))
 		"HYPER-DASH":
-			if is_instance_valid(_3d_model):
-				_ensure_entity_vfx_static_cache()
-				var parts = GPUParticles3D.new()
-				parts.amount = 30
-				parts.lifetime = 0.4
-				parts.one_shot = true
-				parts.explosiveness = 0.8
-				parts.position = Vector3(-0.5, 0.0, 0.0)
-				parts.process_material = _hyper_pm
-				parts.draw_pass_1 = _hyper_mesh
-				_3d_model.add_child(parts)
-				parts.emitting = true
-				var tw = create_tween()
-				tw.tween_interval(parts.lifetime + 0.5)
-				tw.tween_callback(parts.queue_free)
+			if is_in_group("player"):
+				var dur_ms = float(skill_params.get("duration", -1.0))
+				var dur_sec = (dur_ms / 1000.0) if dur_ms > 50.0 else dur_ms
+				_apply_dash(float(skill_params.get("speed", amount)), dur_sec)
+			else:
+				_spawn_hyper_dash_particles()
 		"ESCUDO CELULAR":
 			shield_visual_timer = _get_skill_duration("ESCUDO CELULAR", {}, 2.0) # Activar visual 3D pro
 			# v260.20: Se eliminó el Sprite2D viejo para limpiar la visual 3D
@@ -5583,6 +5738,7 @@ func deactivate_for_pooling():
 	_is_currently_invisible = false
 	_is_currently_camouflaged = false
 	_is_ally = false
+	_clear_temp_speed_buffs()
 	is_dead = false
 	is_rage = false
 	pvp_status = false
@@ -5619,6 +5775,7 @@ func deactivate_for_pooling():
 func activate_from_pool():
 	invalidate_map_cache()
 	set_meta("is_pooled", false)
+	_clear_temp_speed_buffs()
 	is_dead = false
 	visible = false # Comienza invisible hasta recibir coordenadas válidas y update_stats
 	set_process(true)

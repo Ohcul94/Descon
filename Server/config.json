@@ -15601,7 +15601,8 @@
                 "enemies": false,
                 "players": true
             },
-            "type": "Curación"
+            "type": "Curación",
+            "name": "AUTO-REPARACIÓN"
         },
         "BALIZA DE CURACION": {
             "aimType": 2,
@@ -15613,7 +15614,7 @@
             "heal_amount": 250,
             "icon": "res://assets/Skills/Iconos/Cura/Baliza Curativa/Baliza Curativa.png",
             "id": "SK-HEAL-05",
-            "name": "BALIZA DE CURACION",
+            "name": "BALIZA DE CURACIÓN",
             "pulse_interval": 1500,
             "radius": 200,
             "range": 500,
@@ -15715,7 +15716,8 @@
                 "enemies": false,
                 "players": true
             },
-            "type": "Utilidad"
+            "type": "Utilidad",
+            "name": "DESTELLO"
         },
         "ESCUDO CELULAR": {
             "aimType": 1,
@@ -15754,7 +15756,8 @@
                 "enemies": false,
                 "players": true
             },
-            "type": "Defensa"
+            "type": "Defensa",
+            "name": "ESCUDO CELULAR"
         },
         "ESFERA DE TERROR": {
             "amount": 1,
@@ -15831,7 +15834,8 @@
                 "enemies": true,
                 "players": true
             },
-            "type": "Defensa"
+            "type": "Defensa",
+            "name": "CAMINO DE HIELO"
         },
         "HOOKSHOT": {
             "aimType": 0,
@@ -15843,7 +15847,7 @@
             "duration": 2000,
             "icon": "res://assets/Skills/Iconos/Ataque/Hookshot/Hookshot.png",
             "id": "SK-ATK-03",
-            "name": "HOOKSHOT",
+            "name": "GANCHO ABISAL",
             "pull_speed": 1500,
             "range": 1000,
             "requirements": [],
@@ -15865,8 +15869,9 @@
         "HYPER-DASH": {
             "canTargetOthers": false,
             "castTimeMs": 0,
-            "cd": 12000,
-            "desc": "Propulsión instantánea hacia adelante para evasión rápida.",
+            "cd": 15000,
+            "desc": "Propulsión instantánea que otorga un aumento de velocidad constante durante un breve instante.",
+            "duration": 4000,
             "icon": "res://assets/Skills/Iconos/Utilidad/HyperDash/HyperDash.png",
             "id": "SK-UTIL-02",
             "range": 500,
@@ -15884,7 +15889,8 @@
                 "enemies": false,
                 "players": true
             },
-            "type": "Utilidad"
+            "type": "Utilidad",
+            "name": "HIPER-IMPULSO"
         },
         "INVULNERABILIDAD": {
             "canTargetOthers": false,
@@ -15930,7 +15936,8 @@
                 "enemies": false,
                 "players": true
             },
-            "type": "Utilidad"
+            "type": "Utilidad",
+            "name": "INVULNERABILIDAD"
         },
         "NANO-REGENERACIÓN": {
             "amount": 300,
@@ -15958,7 +15965,8 @@
                 "enemies": false,
                 "players": true
             },
-            "type": "Curación"
+            "type": "Curación",
+            "name": "NANO-REGENERACIÓN"
         },
         "PROVOCACION": {
             "canTargetOthers": false,
@@ -15967,7 +15975,7 @@
             "desc": "Provoca a todos los enemigos en el área elegida, forzándolos a atacarte por un tiempo determinado.",
             "icon": "res://assets/Skills/Iconos/Ataque/Provocacion/Provocacion.png",
             "id": "SK-DEF-06",
-            "name": "PROVOCACION",
+            "name": "PROVOCACIÓN",
             "radius": 220,
             "range": 450,
             "requirements": [
@@ -16034,7 +16042,8 @@
                 "enemies": false,
                 "players": true
             },
-            "type": "Ataque"
+            "type": "Ataque",
+            "name": "REFLEJO OMEGA"
         },
         "REGENERACIÓN ALFA": {
             "amount": 2,
@@ -16074,7 +16083,8 @@
                 "enemies": false,
                 "players": true
             },
-            "type": "Curación"
+            "type": "Curación",
+            "name": "REGENERACIÓN ALFA"
         },
         "RESURRECCIÓN": {
             "canTargetOthers": true,
@@ -16175,7 +16185,8 @@
                 "enemies": false,
                 "players": true
             },
-            "type": "Defensa"
+            "type": "Defensa",
+            "name": "BOMBA DE HUMO"
         },
         "STEALTH": {
             "canTargetOthers": false,
@@ -16217,22 +16228,29 @@
                 "enemies": false,
                 "players": true
             },
-            "type": "Utilidad"
+            "type": "Utilidad",
+            "name": "INVISIBILIDAD"
         },
         "TURBO-IMPULSO": {
             "canTargetOthers": true,
-            "castTimeMs": 0,
-            "cd": 12000,
-            "desc": "Aumenta la velocidad de los motores temporalmente.",
+            "castTimeMs": 100,
+            "cd": 15000,
+            "desc": "Acelera progresivamente los motores hasta alcanzar una velocidad extra máxima y luego desciende de forma gradual.",
+            "duration": 8000,
+            "holdMaxMs": 4000,
             "icon": "res://assets/Skills/Iconos/Utilidad/Turbo Impulso/Turbo Impulso.png",
             "id": "SK-UTIL-01",
+            "rampDownMs": 1000,
+            "rampUpMs": 3000,
             "range": 0,
             "requirements": [],
             "sound": "",
             "soundMaxDist": 1400,
             "soundVolumeDb": 0,
             "soundVolumePercent": 50,
-            "speed": 150,
+            "speed": 250,
+            "speedCurve": "smooth",
+            "startSpeed": 0,
             "targetFilters": {
                 "allies": true,
                 "blockProjectiles": false,
@@ -16241,7 +16259,8 @@
                 "enemies": false,
                 "players": true
             },
-            "type": "Utilidad"
+            "type": "Utilidad",
+            "name": "TURBO-IMPULSO"
         },
         "VÍNCULO VITAL": {
             "amount": 250,
@@ -16290,7 +16309,8 @@
                 "players": true
             },
             "tickInterval": 1000,
-            "type": "Curación"
+            "type": "Curación",
+            "name": "VÍNCULO VITAL"
         },
         "ULT_SOBRECARGA": {
             "id": "ULT-ATK-01",
@@ -18520,8 +18540,8 @@
             },
             {
                 "id": "attack_sk1",
-                "name": "REFLECT-OMEGA",
-                "desc": "Maestría de REFLECT-OMEGA. -3% Enfriamiento por nivel.",
+                "name": "REFLEJO OMEGA",
+                "desc": "Maestría de REFLEJO OMEGA. -3% Enfriamiento por nivel.",
                 "icon": "res://assets/Skills/Iconos/Ataque/Reflect/Reflect.png",
                 "maxLevel": 3,
                 "effects": {
@@ -18532,7 +18552,7 @@
             {
                 "id": "attack_sk1_s1",
                 "name": "AFINADO",
-                "desc": "-4% Enfriamiento de REFLECT-OMEGA por nivel.",
+                "desc": "-4% Enfriamiento de REFLEJO OMEGA por nivel.",
                 "icon": "⏱️",
                 "maxLevel": 2,
                 "effects": {
@@ -18543,7 +18563,7 @@
             {
                 "id": "attack_sk1_s2",
                 "name": "POTENCIADOR",
-                "desc": "+5% Potencia de Reflejo de REFLECT-OMEGA por nivel.",
+                "desc": "+5% Potencia de Reflejo de REFLEJO OMEGA por nivel.",
                 "icon": "⚡",
                 "maxLevel": 2,
                 "effects": {
@@ -18762,8 +18782,8 @@
             },
             {
                 "id": "fender_sk3",
-                "name": "FROST-TRAIL",
-                "desc": "Maestría de FROST-TRAIL. -3% Enfriamiento por nivel.",
+                "name": "CAMINO DE HIELO",
+                "desc": "Maestría de CAMINO DE HIELO. -3% Enfriamiento por nivel.",
                 "icon": "res://assets/Skills/Iconos/Defensa/Camino de Hielo/Camino de Hielo.png",
                 "maxLevel": 3,
                 "effects": {
@@ -18774,7 +18794,7 @@
             {
                 "id": "fender_sk3_s1",
                 "name": "AFINADO",
-                "desc": "-4% Enfriamiento de FROST-TRAIL por nivel.",
+                "desc": "-4% Enfriamiento de CAMINO DE HIELO por nivel.",
                 "icon": "⏱️",
                 "maxLevel": 2,
                 "effects": {
@@ -18785,7 +18805,7 @@
             {
                 "id": "fender_sk3_s2",
                 "name": "POTENCIADOR",
-                "desc": "+5% Duración de FROST-TRAIL por nivel.",
+                "desc": "+5% Duración de CAMINO DE HIELO por nivel.",
                 "icon": "⚡",
                 "maxLevel": 2,
                 "effects": {
@@ -18795,8 +18815,8 @@
             },
             {
                 "id": "fender_sk4",
-                "name": "SMOKE-BOMB",
-                "desc": "Maestría de SMOKE-BOMB. -3% Enfriamiento por nivel.",
+                "name": "BOMBA DE HUMO",
+                "desc": "Maestría de BOMBA DE HUMO. -3% Enfriamiento por nivel.",
                 "icon": "res://assets/Skills/Iconos/Defensa/Bomba de Humo/Bomba de Humo.png",
                 "maxLevel": 3,
                 "effects": {
@@ -18807,7 +18827,7 @@
             {
                 "id": "fender_sk4_s1",
                 "name": "AFINADO",
-                "desc": "-4% Enfriamiento de SMOKE-BOMB por nivel.",
+                "desc": "-4% Enfriamiento de BOMBA DE HUMO por nivel.",
                 "icon": "⏱️",
                 "maxLevel": 2,
                 "effects": {
@@ -18818,7 +18838,7 @@
             {
                 "id": "fender_sk4_s2",
                 "name": "POTENCIADOR",
-                "desc": "+5% Duración de SMOKE-BOMB por nivel.",
+                "desc": "+5% Duración de BOMBA DE HUMO por nivel.",
                 "icon": "⚡",
                 "maxLevel": 2,
                 "effects": {
@@ -19176,8 +19196,8 @@
             },
             {
                 "id": "utility_sk2",
-                "name": "HYPER-DASH",
-                "desc": "Maestría de HYPER-DASH. -3% Enfriamiento por nivel.",
+                "name": "HIPER-IMPULSO",
+                "desc": "Maestría de HIPER-IMPULSO. -3% Enfriamiento por nivel.",
                 "icon": "res://assets/Skills/Iconos/Utilidad/HyperDash/HyperDash.png",
                 "maxLevel": 3,
                 "effects": {
@@ -19188,7 +19208,7 @@
             {
                 "id": "utility_sk2_s1",
                 "name": "AFINADO",
-                "desc": "-4% Enfriamiento de HYPER-DASH por nivel.",
+                "desc": "-4% Enfriamiento de HIPER-IMPULSO por nivel.",
                 "icon": "⏱️",
                 "maxLevel": 2,
                 "effects": {
@@ -19199,7 +19219,7 @@
             {
                 "id": "utility_sk2_s2",
                 "name": "POTENCIADOR",
-                "desc": "+5% Rango de HYPER-DASH por nivel.",
+                "desc": "+5% Rango de HIPER-IMPULSO por nivel.",
                 "icon": "⚡",
                 "maxLevel": 2,
                 "effects": {
@@ -19242,8 +19262,8 @@
             },
             {
                 "id": "utility_sk4",
-                "name": "BLINK",
-                "desc": "Maestría de BLINK. -3% Enfriamiento por nivel.",
+                "name": "DESTELLO",
+                "desc": "Maestría de DESTELLO. -3% Enfriamiento por nivel.",
                 "icon": "res://assets/Skills/Iconos/Utilidad/Destello/Destello.png",
                 "maxLevel": 3,
                 "effects": {
@@ -19254,7 +19274,7 @@
             {
                 "id": "utility_sk4_s1",
                 "name": "AFINADO",
-                "desc": "-4% Enfriamiento de BLINK por nivel.",
+                "desc": "-4% Enfriamiento de DESTELLO por nivel.",
                 "icon": "⏱️",
                 "maxLevel": 2,
                 "effects": {
@@ -19265,7 +19285,7 @@
             {
                 "id": "utility_sk4_s2",
                 "name": "POTENCIADOR",
-                "desc": "+5% Rango de BLINK por nivel.",
+                "desc": "+5% Rango de DESTELLO por nivel.",
                 "icon": "⚡",
                 "maxLevel": 2,
                 "effects": {
@@ -19275,8 +19295,8 @@
             },
             {
                 "id": "utility_sk5",
-                "name": "STEALTH",
-                "desc": "Maestría de STEALTH. -3% Enfriamiento por nivel.",
+                "name": "INVISIBILIDAD",
+                "desc": "Maestría de INVISIBILIDAD. -3% Enfriamiento por nivel.",
                 "icon": "res://assets/Skills/Iconos/Utilidad/Invisibilidad/Invisibilidad.png",
                 "maxLevel": 3,
                 "effects": {
@@ -19287,7 +19307,7 @@
             {
                 "id": "utility_sk5_s1",
                 "name": "AFINADO",
-                "desc": "-4% Enfriamiento de STEALTH por nivel.",
+                "desc": "-4% Enfriamiento de INVISIBILIDAD por nivel.",
                 "icon": "⏱️",
                 "maxLevel": 2,
                 "effects": {
@@ -19298,7 +19318,7 @@
             {
                 "id": "utility_sk5_s2",
                 "name": "POTENCIADOR",
-                "desc": "+5% Duración de STEALTH por nivel.",
+                "desc": "+5% Duración de INVISIBILIDAD por nivel.",
                 "icon": "⚡",
                 "maxLevel": 2,
                 "effects": {
@@ -19574,7 +19594,7 @@
                 "id": "sobrecarga",
                 "enabled": true,
                 "name": "Sobrecarga Cinética",
-                "desc": "Acumula cargas con Láser, Electrón o Melee. Elegí detonar con Misil/Melee para daño explosivo, o impactá con Hookshot / Esfera de Terror / Provocación para aturdir.",
+                "desc": "Acumula cargas con Láser, Electrón o Melee. Elegí detonar con Misil/Melee para daño explosivo, o impactá con Gancho Abisal / Esfera de Terror / Provocación para aturdir.",
                 "icon": "⚡",
                 "color": "#ffd166",
                 "maxStacks": 4,

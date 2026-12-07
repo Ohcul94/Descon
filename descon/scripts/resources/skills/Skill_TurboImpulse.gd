@@ -4,12 +4,9 @@ class_name Skill_TurboImpulse
 func _init():
 	skill_id = "SK-UTIL-01"
 	skill_name = "TURBO-IMPULSO"
-	description = "Aumenta la velocidad de los motores temporalmente."
+	description = "Acelera progresivamente los motores hasta alcanzar una velocidad extra máxima y luego desciende de forma gradual."
 	type = "Utilidad"
-	power_value = 150.0
+	power_value = 280.0
 
 func activate(player: CharacterBody2D):
 	super.activate(player)
-	# Lógica extra si fuera necesaria (ej: partículas)
-	if player.has_method("activate_sync_lock"):
-		player.activate_sync_lock(2.0)

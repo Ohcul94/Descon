@@ -9,7 +9,7 @@ const { checkAndProcessDeathDrop } = require('./deathDropHelper');
 const combatTracker = require('./combatTracker');
 const altarDefenseManager = require('./altarDefenseManager');
 const { updatePartyCombatLoop, recordPlayerCombat } = require('../utils/partyUtils');
-const { calculateFinalStats, applyHealTalentBonus } = require('./statCalculator');
+const { calculateFinalStats, applyHealTalentBonus, getSkillSpeedBonus } = require('./statCalculator');
 const { tickPlayerCharges } = require('./comboSystem');
 
 const { normalizeZone } = require('../utils/zoneUtils');
@@ -66,7 +66,7 @@ const getPlayerRealSpeedPxPerSec = (p, now) => {
         (isTimedEffectActive(p.isPolymorphed, p.polyEndTime, now) && p.polyCanMove === false)
     );
     if (locked) return 0;
-    let spd = Number(p.speed) || 300;
+    let spd = (Number(p.speed) || 300) + getSkillSpeedBonus(p, now);
     if (isTimedEffectActive(p.isSlowed, p.slowEndTime, now) && p.slowPoints) {
         const slowAmt = p.slowIsPercentage ? (spd * (Number(p.slowPoints) / 100)) : Number(p.slowPoints);
         spd = Math.max(10, spd - slowAmt);
@@ -783,6 +783,10 @@ function startGameLoop(io, state, aiManager) {
             const activeReflect = p.reflectEndTime ? Math.max(0, p.reflectEndTime - now) : 0;
             const activeInvul = p.invulnerableUntil ? Math.max(0, p.invulnerableUntil - now) : 0;
             const activeStealth = p.invisibleUntil ? Math.max(0, p.invisibleUntil - now) : 0;
+            const activeTurbo = (p.turboSpeedBuff && p.turboSpeedBuff.endTime) ? Math.max(0, p.turboSpeedBuff.endTime - now) : 0;
+            const activeHyperDash = (p.dashSpeedBuff && p.dashSpeedBuff.endTime) ? Math.max(0, p.dashSpeedBuff.endTime - now) : 0;
+            if (p.turboSpeedBuff && activeTurbo <= 0) p.turboSpeedBuff = null;
+            if (p.dashSpeedBuff && activeHyperDash <= 0) p.dashSpeedBuff = null;
             
             // v410.7: Expirar flags booleanas en el servidor cuando sus timers terminen
             if (activeSlow <= 0 && p.isSlowed && (!p.lastSlowTime || now - p.lastSlowTime > 400)) {
@@ -895,7 +899,7 @@ function startGameLoop(io, state, aiManager) {
 
             // v2.5: Delta Compression — Solo emitir statusEffectsSync si algún estado cambió
             // Evita enviar 75+ paquetes/segundo de ceros cuando los jugadores no tienen debuffs activos
-            const newStatusSnapshot = `${activeSlow}|${activeStun}|${activeHeal}|${p.healStacks||0}|${activeBleed}|${activePoison}|${activePoly}|${activeRoot}|${activeSilence}|${activeUltDmg > 0 ? 1 : 0}|${activeUltDr > 0 ? 1 : 0}|${activeUltCast > 0 ? 1 : 0}|${activeUltSpeed > 0 ? 1 : 0}|${activeAmbush > 0 ? 1 : 0}|${activeReflect > 0 ? 1 : 0}|${activeInvul > 0 ? 1 : 0}|${activeStealth > 0 ? 1 : 0}`;
+            const newStatusSnapshot = `${activeSlow}|${activeStun}|${activeHeal}|${p.healStacks||0}|${activeBleed}|${activePoison}|${activePoly}|${activeRoot}|${activeSilence}|${activeUltDmg > 0 ? 1 : 0}|${activeUltDr > 0 ? 1 : 0}|${activeUltCast > 0 ? 1 : 0}|${activeUltSpeed > 0 ? 1 : 0}|${activeAmbush > 0 ? 1 : 0}|${activeReflect > 0 ? 1 : 0}|${activeInvul > 0 ? 1 : 0}|${activeStealth > 0 ? 1 : 0}|${activeTurbo > 0 ? 1 : 0}|${activeHyperDash > 0 ? 1 : 0}`;
             if (newStatusSnapshot !== p._lastStatusSnapshot) {
                 p._lastStatusSnapshot = newStatusSnapshot;
                 io.to(p.socketId).emit('statusEffectsSync', {
@@ -917,6 +921,8 @@ function startGameLoop(io, state, aiManager) {
                     reflect: activeReflect,
                     invul: activeInvul,
                     stealth: activeStealth,
+                    turbo: activeTurbo,
+                    hyper_dash: activeHyperDash,
                     polyCanUseSkills: activePoly > 0 ? (p.polyCanUseSkills !== undefined ? p.polyCanUseSkills : true) : true,
                     polyCanMove: activePoly > 0 ? (p.polyCanMove !== undefined ? p.polyCanMove : true) : true
                 });

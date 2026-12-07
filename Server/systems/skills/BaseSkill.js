@@ -121,7 +121,7 @@ class BaseSkill {
     /**
      * Sincronización visual para otros jugadores.
      */
-    broadcastUsage(p, data, { io, socket }, powerValue = 0) {
+    broadcastUsage(p, data, { io, socket }, powerValue = 0, extraPayload = null) {
         const payload = {
             id: socket.id,
             skillName: this.name,
@@ -138,6 +138,9 @@ class BaseSkill {
         if (data.angle !== undefined) payload.angle = data.angle;
         if (data.posX !== undefined) payload.posX = data.posX;
         if (data.posY !== undefined) payload.posY = data.posY;
+        if (extraPayload && typeof extraPayload === 'object') {
+            Object.assign(payload, extraPayload);
+        }
 
         io.to(`zone_${p.zone}`).emit('remotePlayerUsedSkill', payload);
     }

@@ -6,6 +6,7 @@ const { clearAllDebuffs } = require('../utils/debuffUtils');
 const { normalizeZone } = require('../utils/zoneUtils');
 const { resolveShipModel } = require('../utils/shipUtils');
 const { getPlayerRAMAdapter } = require('../utils/ramAdapter');
+const { getSkillSpeedBonus } = require('../systems/statCalculator');
 
 const getStatusEffects = (ent) => {
     const now = Date.now();
@@ -81,7 +82,7 @@ function registerMovementHandlers(socket, io, state) {
         sh: Math.ceil(p.shield || 0),
         maxHp: p.maxHp || 0,
         maxShield: p.maxShield || 0,
-        speed: p.speed || 300,
+        speed: Math.round((p.speed || 300) + getSkillSpeedBonus(p, Date.now())),
         zone: p.zone,
         clanTag: p.clanTag || "",
         currentShipId: p.currentShipId || 1,
@@ -104,7 +105,7 @@ function registerMovementHandlers(socket, io, state) {
         sh: Math.ceil(p.shield || 0),
         maxHp: p.maxHp || 2000,
         maxShield: p.maxShield || 1000,
-        speed: p.speed || 300,
+        speed: Math.round((p.speed || 300) + getSkillSpeedBonus(p, Date.now())),
         zone: p.zone,
         clanTag: p.clanTag || "",
         currentShipId: p.currentShipId || 1,
@@ -256,7 +257,9 @@ function registerMovementHandlers(socket, io, state) {
         const dy = movementData.y - p.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
         
-        const shipSpeed = p.speed || 500;
+        const skillBonusNow = getSkillSpeedBonus(p, now);
+        const skillBonusRecent = getSkillSpeedBonus(p, now - 250);
+        const shipSpeed = (p.speed || 500) + Math.max(skillBonusNow, skillBonusRecent);
         const effectiveSpeed = isHookPulling ? Math.max(shipSpeed, hookPullSpeed * 1.5) : shipSpeed;
         const speedTol = isHookPulling ? 300 : 100;
         // Limitamos dt a 0.25s para evitar exploits de lag-switch

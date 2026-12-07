@@ -22,6 +22,8 @@ var power_value: float:
 		if GameConstants and "SKILLS_DATA" in GameConstants and GameConstants.SKILLS_DATA.has(skill_name):
 			var data = GameConstants.SKILLS_DATA[skill_name]
 			if typeof(data) == TYPE_DICTIONARY:
+				if skill_name in ["TURBO-IMPULSO", "HYPER-DASH"] and data.has("speed") and data["speed"] != null:
+					return float(data["speed"])
 				for k in ["amount", "heal_amount", "speed", "range", "duration", "slow_amount", "reflect_mult", "revive_hp_pct", "taunt_duration"]:
 					if data.has(k) and data[k] != null:
 						return float(data[k])
@@ -45,11 +47,23 @@ func activate(player: CharacterBody2D):
 			_apply_healing(player)
 
 func _apply_utility(player):
-	if skill_name == "TURBO-IMPULSO" or skill_name == "HYPER-DASH":
-		if player.has_method("_apply_dash") and skill_name == "HYPER-DASH":
-			player._apply_dash(power_value)
+	var skills_cfg = GameConstants.SKILLS_DATA if (GameConstants and "SKILLS_DATA" in GameConstants) else {}
+	if skill_name == "HYPER-DASH":
+		var s_data = skills_cfg.get("HYPER-DASH", {})
+		var spd = float(s_data.get("speed", power_value))
+		var dur_ms = float(s_data.get("duration", 600.0))
+		if dur_ms > 0.0 and dur_ms < 50.0:
+			dur_ms *= 1000.0
+		if player.has_method("_apply_dash"):
+			player._apply_dash(spd, dur_ms / 1000.0)
 		elif player.has_method("play_skill_vfx"):
-			player.play_skill_vfx(skill_name, power_value)
+			player.play_skill_vfx("HYPER-DASH", spd, s_data)
+	elif skill_name == "TURBO-IMPULSO":
+		var s_data = skills_cfg.get("TURBO-IMPULSO", {})
+		if player.has_method("_apply_progressive_turbo"):
+			player._apply_progressive_turbo(s_data)
+		elif player.has_method("play_skill_vfx"):
+			player.play_skill_vfx("TURBO-IMPULSO", power_value, s_data)
 	elif skill_name == "INVULNERABILIDAD":
 		if player.has_method("play_skill_vfx"):
 			player.play_skill_vfx("INVULNERABILIDAD", 2.0)

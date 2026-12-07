@@ -49,7 +49,94 @@ class BuffSkill extends BaseSkill {
             return;
         }
 
-        // TURBO-IMPULSO, HYPER-DASH y otros buffs: solo broadcast visual
+        if (this.name === "HYPER-DASH") {
+            const res = this.getTarget(p, data, state, socket);
+            if (!res) return;
+            const { target } = res;
+            const skillConfig = (state.SERVER_CONFIG && state.SERVER_CONFIG.skillsData)
+                ? state.SERVER_CONFIG.skillsData[this.name]
+                : {};
+            let durationMs = this.getEffectiveAttr(p, skillConfig, 'duration', 600);
+            if (durationMs > 0 && durationMs < 50) durationMs = durationMs * 1000;
+            durationMs = Math.max(50, Math.round(durationMs));
+            const speedBonus = Math.max(0, Math.round(this.getEffectiveAttr(p, skillConfig, 'speed', 500)));
+
+            const now = Date.now();
+            target.dashSpeedBuff = {
+                speedBonus,
+                startTime: now,
+                endTime: now + durationMs
+            };
+            if (target.socketId) {
+                io.to(target.socketId).emit('statusEffectsSync', { hyper_dash: durationMs });
+            }
+
+            const resolvedTargetId = (target === p)
+                ? socket.id
+                : (target.socketId || target.id || data.targetId || socket.id);
+            this.broadcastUsage(p, { ...data, targetId: resolvedTargetId }, { io, socket }, speedBonus, {
+                skillParams: { speed: speedBonus, duration: durationMs }
+            });
+            return;
+        }
+
+        if (this.name === "TURBO-IMPULSO") {
+            const res = this.getTarget(p, data, state, socket);
+            if (!res) return;
+            const { target } = res;
+            const skillConfig = (state.SERVER_CONFIG && state.SERVER_CONFIG.skillsData)
+                ? state.SERVER_CONFIG.skillsData[this.name]
+                : {};
+
+            const maxSpeed = Math.max(0, Math.round(this.getEffectiveAttr(p, skillConfig, 'speed', 280)));
+            const startSpeed = Math.max(0, Math.round(Number(skillConfig.startSpeed !== undefined ? skillConfig.startSpeed : 0)));
+            let rampUpMs = Math.max(0, Math.round(this.getEffectiveAttr(p, skillConfig, 'rampUpMs', 1500)));
+            let holdMaxMs = Math.max(0, Math.round(this.getEffectiveAttr(p, skillConfig, 'holdMaxMs', 500)));
+            let rampDownMs = Math.max(0, Math.round(this.getEffectiveAttr(p, skillConfig, 'rampDownMs', 2000)));
+            const speedCurve = (skillConfig.speedCurve === 'smooth') ? 'smooth' : 'linear';
+
+            let totalDurationMs = rampUpMs + holdMaxMs + rampDownMs;
+            if (totalDurationMs <= 0) {
+                let fallbackDur = Number(skillConfig.duration) || 3000;
+                if (fallbackDur < 50) fallbackDur *= 1000;
+                totalDurationMs = Math.max(200, Math.round(fallbackDur));
+                rampDownMs = totalDurationMs;
+            }
+
+            const now = Date.now();
+            target.turboSpeedBuff = {
+                startSpeed,
+                maxSpeed,
+                rampUpMs,
+                holdMaxMs,
+                rampDownMs,
+                speedCurve,
+                startTime: now,
+                endTime: now + totalDurationMs
+            };
+            if (target.socketId) {
+                io.to(target.socketId).emit('statusEffectsSync', { turbo: totalDurationMs });
+            }
+
+            const resolvedTargetId = (target === p)
+                ? socket.id
+                : (target.socketId || target.id || data.targetId || socket.id);
+            this.broadcastUsage(p, { ...data, targetId: resolvedTargetId }, { io, socket }, maxSpeed, {
+                skillParams: {
+                    startSpeed,
+                    maxSpeed,
+                    speed: maxSpeed,
+                    rampUpMs,
+                    holdMaxMs,
+                    rampDownMs,
+                    speedCurve,
+                    duration: totalDurationMs
+                }
+            });
+            return;
+        }
+
+        // Otros buffs: solo broadcast visual
         this.broadcastUsage(p, data, { io, socket });
     }
 }

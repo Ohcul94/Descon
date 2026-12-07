@@ -25,6 +25,7 @@ const UI_PANEL_ITEMS: Array = [
 const UI_PANEL_IDS: Array = ["RadarWindow", "ChatUI", "PartyHUD", "CombatMeter", "TopLeft", "TargetFrame", "StatusEffects", "PortalBtnContainer"]
 
 var ui_list_btn: Button = null
+var ui_list_layer: CanvasLayer = null
 var ui_list_panel: PanelContainer = null
 var ui_list_checks: Dictionary = {}
 
@@ -489,6 +490,12 @@ func _ensure_ui_list_panel():
 	var main_hud = get_parent()
 	if not is_instance_valid(main_hud): return
 
+	ui_list_layer = CanvasLayer.new()
+	ui_list_layer.name = "UIListCanvasLayer"
+	ui_list_layer.layer = 135
+	ui_list_layer.visible = false
+	main_hud.add_child(ui_list_layer)
+
 	# Estética táctil cian coherente con los marcos Sci-Fi del HUD
 	ui_list_panel = PanelContainer.new()
 	ui_list_panel.name = "UIListPanel"
@@ -510,7 +517,7 @@ func _ensure_ui_list_panel():
 	psb.content_margin_bottom = 10
 	ui_list_panel.add_theme_stylebox_override("panel", psb)
 
-	main_hud.add_child(ui_list_panel)
+	ui_list_layer.add_child(ui_list_panel)
 	ui_list_panel.custom_minimum_size = Vector2(230, 0)
 
 	var vbox = VBoxContainer.new()
@@ -603,10 +610,13 @@ func _toggle_ui_list():
 
 	if ui_list_panel.visible:
 		ui_list_panel.visible = false
+		if is_instance_valid(ui_list_layer): ui_list_layer.visible = false
 		return
 
 	_refresh_ui_list_state()
+	if is_instance_valid(ui_list_layer): ui_list_layer.visible = true
 	ui_list_panel.visible = true
+	ui_list_panel.move_to_front()
 	_position_ui_list_panel()
 
 func _refresh_ui_list_state():
@@ -681,3 +691,4 @@ func _input(event):
 		if ui_list_panel.get_global_rect().has_point(event.position): return
 		if is_instance_valid(ui_list_btn) and ui_list_btn.get_global_rect().has_point(event.position): return
 		ui_list_panel.visible = false
+		if is_instance_valid(ui_list_layer): ui_list_layer.visible = false

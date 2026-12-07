@@ -155,6 +155,7 @@ var active_combo_charges: Dictionary = {}
 var electron_speed_buff_timer: float = 0.0
 var electron_speed_buff_pct: float = 0.0
 var electron_speed_buff_stacks: int = 0
+var _base_calculated_speed: float = 0.0
 
 # v410: Polimorfia (Cubito)
 var is_polymorphed: bool = false
@@ -271,8 +272,9 @@ func _validate_skill_slot_requirements():
 			print("[PLAYER] Habilidad desequipada del slot ", i + 1, " (", sk_name, "): ", req_check.get("msg", ""))
 			NetworkManager.send_event("unequipSphere", {"sphereId": i})
 			slot_data["equipped"] = null
+			var disp_sk: String = GameConstants.get_skill_display_name(sk_name)
 			NetworkManager.game_notification.emit({
-				"msg": "⚠️ HABILIDAD DESEQUIPADA DEL SLOT " + str(i + 1) + ": " + sk_name + " (" + str(req_check.get("msg", "requisitos no cumplidos")) + ")",
+				"msg": "⚠️ HABILIDAD DESEQUIPADA DEL SLOT " + str(i + 1) + ": " + disp_sk + " (" + str(req_check.get("msg", "requisitos no cumplidos")) + ")",
 				"type": "warning"
 			})
 			var hud = get_tree().get_first_node_in_group("hud")
@@ -506,7 +508,7 @@ func _on_status_effects_sync(data: Dictionary):
 	_apply_synced_buffs(data)
 
 func _apply_synced_buffs(data: Dictionary):
-	for buff_key in ["ult_dmg", "ult_dr", "ult_cast", "ult_speed", "ambush", "reflect", "invul", "stealth", "turbo"]:
+	for buff_key in ["ult_dmg", "ult_dr", "ult_cast", "ult_speed", "ambush", "reflect", "invul", "stealth", "turbo", "hyper_dash"]:
 		if data.has(buff_key):
 			set_debuff_timer(buff_key, float(data[buff_key]) / 1000.0)
 	if data.has("ult_dmg"):
@@ -1721,6 +1723,7 @@ func _recalculate_stats():
 	
 	if electron_speed_buff_timer > 0.0:
 		speed = round(speed * (1.0 + (electron_speed_buff_pct * electron_speed_buff_stacks) / 100.0))
+	_base_calculated_speed = speed
 	if _temp_speed_bonus > 0.0:
 		speed += _temp_speed_bonus
 	
@@ -1730,6 +1733,12 @@ func _recalculate_stats():
 	if is_instance_valid(_ui_wrapper):
 		_ui_wrapper.queue_redraw()
 	_update_hud_offsets()
+
+func _apply_temp_speed_delta(prev_bonus: float, new_bonus: float):
+	if _base_calculated_speed > 0.0:
+		speed = _base_calculated_speed + new_bonus
+	else:
+		speed = maxf(10.0, speed - prev_bonus + new_bonus)
 
 func take_damage(amt: float, attacker_pos: Vector2 = Vector2.ZERO, attacker_id: String = ""):
 	if is_in_strange_dimension or in_strange_dimension:

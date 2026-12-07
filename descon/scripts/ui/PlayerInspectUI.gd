@@ -1230,14 +1230,15 @@ func _render_skills(skills_list: Array):
 		if sk_texture: tex_rect.texture = sk_texture
 		v.add_child(tex_rect)
 
+		var disp_sk_name: String = GameConstants.get_skill_display_name(sk_name)
 		var lbl = Label.new()
-		lbl.text = sk_name.substr(0, 9)
+		lbl.text = disp_sk_name.substr(0, 9)
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.add_theme_font_size_override("font_size", 8)
 		lbl.modulate = type_color
 		v.add_child(lbl)
 
-		p.tooltip_text = "%s\nTipo: %s" % [sk_name, sk_type]
+		p.tooltip_text = "%s\nTipo: %s" % [disp_sk_name, sk_type]
 		skills_container.add_child(p)
 
 

@@ -1007,12 +1007,12 @@ func _format_dynamic_bonus_name(key: String) -> String:
 								break
 		"skill":
 			var skill_names = {
-				"SK-ATK-01": "Reflect-Omega",
+				"SK-ATK-01": "Reflejo Omega",
 				"SK-ATK-02": "Esfera de Terror",
-				"SK-ATK-03": "Hookshot",
+				"SK-ATK-03": "Gancho Abisal",
 				"SK-DEF-01": "Escudo Celular",
-				"SK-DEF-03": "Smoke-Bomb",
-				"SK-DEF-04": "Frost-Trail",
+				"SK-DEF-03": "Bomba de Humo",
+				"SK-DEF-04": "Camino de Hielo",
 				"SK-DEF-05": "Barrera de Viento",
 				"SK-DEF-06": "Provocación",
 				"SK-HEAL-01": "Auto-Reparación",
@@ -1021,9 +1021,9 @@ func _format_dynamic_bonus_name(key: String) -> String:
 				"SK-HEAL-04": "Vínculo Vital",
 				"SK-HEAL-05": "Baliza de Curación",
 				"SK-UTIL-01": "Turbo-Impulso",
-				"SK-UTIL-02": "Hyper-Dash",
+				"SK-UTIL-02": "Hiper-Impulso",
 				"SK-UTIL-03": "Invulnerabilidad",
-				"SK-UTIL-04": "Blink",
+				"SK-UTIL-04": "Destello",
 				"SK-UTIL-05": "Invisibilidad",
 				"SK-UTIL-06": "Resurrección"
 			}

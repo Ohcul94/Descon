@@ -2404,6 +2404,23 @@ function patchMechanicsLib() {
         if (s.breakRange === undefined) s.breakRange = 500;
         if (s.tickInterval === undefined) s.tickInterval = 1000;
     }
+    if (config.skillsData && config.skillsData["HYPER-DASH"]) {
+        const hd = config.skillsData["HYPER-DASH"];
+        if (hd.duration === undefined) hd.duration = 600;
+        if (hd.speed === undefined) hd.speed = 500;
+        if (hd.amount !== undefined) delete hd.amount;
+    }
+    if (config.skillsData && config.skillsData["TURBO-IMPULSO"]) {
+        const tb = config.skillsData["TURBO-IMPULSO"];
+        if (tb.speed === undefined) tb.speed = 280;
+        if (tb.startSpeed === undefined) tb.startSpeed = 0;
+        if (tb.rampUpMs === undefined) tb.rampUpMs = 1500;
+        if (tb.holdMaxMs === undefined) tb.holdMaxMs = 500;
+        if (tb.rampDownMs === undefined) tb.rampDownMs = 2000;
+        if (tb.speedCurve === undefined) tb.speedCurve = "smooth";
+        if (tb.amount !== undefined) delete tb.amount;
+        tb.duration = (parseInt(tb.rampUpMs) || 0) + (parseInt(tb.holdMaxMs) || 0) + (parseInt(tb.rampDownMs) || 0);
+    }
     renderAll();
 }
 

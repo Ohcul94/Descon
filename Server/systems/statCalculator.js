@@ -276,7 +276,65 @@ function calculateFinalStats(player, config) {
     player.baseShield = baseShield;
 }
 
-module.exports = { calculateFinalStats, getTalentBonuses, applyHealTalentBonus };
+module.exports = {
+    calculateFinalStats,
+    getTalentBonuses,
+    applyHealTalentBonus,
+    evaluateProgressiveSpeedBonus,
+    getSkillSpeedBonus
+};
+
+function applySpeedCurveRatio(ratio, curve) {
+    const r = Math.max(0, Math.min(1, ratio));
+    if (curve === 'smooth') {
+        return r * r * (3 - 2 * r);
+    }
+    return r;
+}
+
+/**
+ * Evalúa el bono de velocidad extra (px/s) de una curva progresiva en el instante elapsedMs.
+ */
+function evaluateProgressiveSpeedBonus(cfg, elapsedMs) {
+    if (!cfg || elapsedMs < 0) return 0;
+    const startSpeed = Math.max(0, Number(cfg.startSpeed) || 0);
+    const maxSpeed = Math.max(0, Number(cfg.maxSpeed) || 0);
+    const rampUpMs = Math.max(0, Number(cfg.rampUpMs) || 0);
+    const holdMaxMs = Math.max(0, Number(cfg.holdMaxMs) || 0);
+    const rampDownMs = Math.max(0, Number(cfg.rampDownMs) || 0);
+    const curve = cfg.speedCurve === 'smooth' ? 'smooth' : 'linear';
+
+    if (elapsedMs < rampUpMs && rampUpMs > 0) {
+        const r = applySpeedCurveRatio(elapsedMs / rampUpMs, curve);
+        return startSpeed + (maxSpeed - startSpeed) * r;
+    }
+    const afterHold = rampUpMs + holdMaxMs;
+    if (elapsedMs < afterHold) {
+        return maxSpeed;
+    }
+    const totalMs = afterHold + rampDownMs;
+    if (elapsedMs < totalMs && rampDownMs > 0) {
+        const downElapsed = elapsedMs - afterHold;
+        const r = applySpeedCurveRatio(downElapsed / rampDownMs, curve);
+        return maxSpeed * (1 - r);
+    }
+    return 0;
+}
+
+/**
+ * Devuelve la velocidad extra (px/s) activa de Hyper-Dash y Turbo-Impulso en el instante `now`.
+ */
+function getSkillSpeedBonus(player, now = Date.now()) {
+    if (!player) return 0;
+    let bonus = 0;
+    if (player.dashSpeedBuff && now >= player.dashSpeedBuff.startTime && now < player.dashSpeedBuff.endTime) {
+        bonus += Math.max(0, Number(player.dashSpeedBuff.speedBonus) || 0);
+    }
+    if (player.turboSpeedBuff && now >= player.turboSpeedBuff.startTime && now < player.turboSpeedBuff.endTime) {
+        bonus += evaluateProgressiveSpeedBonus(player.turboSpeedBuff, now - player.turboSpeedBuff.startTime);
+    }
+    return bonus;
+}
 
 /**
  * Aplica el bonus de talentos de Curación (heal_pct / heal_pct_flat) a una cantidad de curación.

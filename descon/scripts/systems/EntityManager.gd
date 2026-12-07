@@ -4705,7 +4705,10 @@ func _on_remote_skill_used(data):
 			var new_pos = Vector2(data.pos.x, data.pos.y)
 			target_node.teleport_to(new_pos)
 		elif target_node.has_method("play_skill_vfx"):
-			target_node.play_skill_vfx(skill_name, float(data.get("powerValue", 0.0)))
+			var sp = data.get("skillParams", {})
+			if typeof(sp) != TYPE_DICTIONARY:
+				sp = {}
+			target_node.play_skill_vfx(skill_name, float(data.get("powerValue", 0.0)), sp)
 
 func _spawn_ultimate_shockwave_3d(emisor_node, range_px: float, ult_effect: String):
 	if not is_instance_valid(emisor_node) or not is_instance_valid(emisor_node.get("world_root_3d")):

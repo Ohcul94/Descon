@@ -673,12 +673,34 @@ func _populate_skill_popup(title_str: String, accent_color: Color, cfg: Dictiona
 		add_line.call("🕊️ Revive: %s%% HP / %s%% Esc." % [_fmt_num(cfg.revive_hp_pct), _fmt_num(cfg.get("revive_shield_pct", 0))], Color(0.4, 1.0, 0.65))
 	if cfg.has("range") and float(cfg.range) > 0:
 		add_line.call("🎯 Alcance: " + _fmt_num(cfg.range), Color(0.35, 0.9, 1.0))
-	if cfg.has("duration") and float(cfg.duration) > 0:
-		var dur_ms = float(cfg.duration)
-		if dur_ms < 100.0: dur_ms *= 1000.0
-		add_line.call("⏳ Duración: " + _fmt_time_ms(dur_ms), Color(0.85, 0.85, 1.0))
-	if cfg.has("speed") and float(cfg.speed) > 0:
-		add_line.call("⚡ Velocidad: " + _fmt_num(cfg.speed), Color(1.0, 0.9, 0.35))
+	if cfg.has("rampUpMs") or cfg.has("rampDownMs"):
+		var max_spd = float(cfg.get("speed", 0))
+		var start_spd = float(cfg.get("startSpeed", 0))
+		var up_ms = float(cfg.get("rampUpMs", 0))
+		var hold_ms = float(cfg.get("holdMaxMs", 0))
+		var down_ms = float(cfg.get("rampDownMs", 0))
+		var total_ms = up_ms + hold_ms + down_ms
+		if total_ms <= 0.0 and cfg.has("duration"):
+			total_ms = float(cfg.duration)
+			if total_ms < 100.0: total_ms *= 1000.0
+		if start_spd > 0:
+			add_line.call("🛫 Vel. Inicial: +" + _fmt_num(start_spd) + " px/s", Color(1.0, 0.9, 0.35))
+		add_line.call("🚀 Vel. Extra Máx.: +" + _fmt_num(max_spd) + " px/s", Color(1.0, 0.9, 0.35))
+		if up_ms > 0:
+			add_line.call("📈 Subida Progresiva: " + _fmt_time_ms(up_ms), Color(0.7, 0.95, 1.0))
+		if hold_ms > 0:
+			add_line.call("⏸️ Tiempo en Máx.: " + _fmt_time_ms(hold_ms), Color(0.85, 0.85, 1.0))
+		if down_ms > 0:
+			add_line.call("📉 Descenso Progresivo: " + _fmt_time_ms(down_ms), Color(1.0, 0.78, 0.45))
+		if total_ms > 0:
+			add_line.call("⏳ Duración Total: " + _fmt_time_ms(total_ms), Color(0.85, 0.85, 1.0))
+	else:
+		if cfg.has("duration") and float(cfg.duration) > 0:
+			var dur_ms = float(cfg.duration)
+			if dur_ms < 100.0: dur_ms *= 1000.0
+			add_line.call("⏳ Duración: " + _fmt_time_ms(dur_ms), Color(0.85, 0.85, 1.0))
+		if cfg.has("speed") and float(cfg.speed) > 0:
+			add_line.call("⚡ Velocidad Constante: +" + _fmt_num(cfg.speed) + " px/s", Color(1.0, 0.9, 0.35))
 
 	var base_cd_ms = float(cfg.get("cd", 10000.0))
 	if base_cd_ms < 100.0: base_cd_ms *= 1000.0

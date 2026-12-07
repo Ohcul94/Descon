@@ -12,6 +12,18 @@ function renderCombosSection(grid) {
         const c = config.combatCombosConfig[key];
         const card = document.createElement('div');
         card.className = 'card';
+        const isProgressiveSpeed = (name === 'TURBO-IMPULSO' || s.rampUpMs !== undefined);
+        if (isProgressiveSpeed) {
+            if (s.speed === undefined) s.speed = 280;
+            if (s.startSpeed === undefined) s.startSpeed = 0;
+            if (s.rampUpMs === undefined) s.rampUpMs = 1500;
+            if (s.holdMaxMs === undefined) s.holdMaxMs = 500;
+            if (s.rampDownMs === undefined) s.rampDownMs = 2000;
+            if (s.speedCurve === undefined) s.speedCurve = 'smooth';
+            s.duration = (parseInt(s.rampUpMs) || 0) + (parseInt(s.holdMaxMs) || 0) + (parseInt(s.rampDownMs) || 0);
+        }
+        const safeJsKey = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
         card.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.8rem;">
                 <div>
@@ -164,6 +176,67 @@ function createNewUltimatePrompt() {
     renderSkills();
 }
 
+function _renderProgressiveSpeedSvg(s) {
+    const startSpd = Math.max(0, Number(s.startSpeed !== undefined ? s.startSpeed : 0));
+    const maxSpd = Math.max(1, Number(s.speed !== undefined ? s.speed : 280));
+    const up = Math.max(0, Number(s.rampUpMs !== undefined ? s.rampUpMs : 1500));
+    const hold = Math.max(0, Number(s.holdMaxMs !== undefined ? s.holdMaxMs : 500));
+    const down = Math.max(0, Number(s.rampDownMs !== undefined ? s.rampDownMs : 2000));
+    const curve = s.speedCurve === 'smooth' ? 'smooth' : 'linear';
+    const total = Math.max(1, up + hold + down);
+    const w = 260, h = 64, padX = 6, padY = 8;
+    const innerW = w - padX * 2, innerH = h - padY * 2;
+    const maxYVal = Math.max(maxSpd, startSpd, 1);
+
+    const ease = (r) => {
+        const c = Math.max(0, Math.min(1, r));
+        return curve === 'smooth' ? c * c * (3 - 2 * c) : c;
+    };
+    const evalSpd = (ms) => {
+        if (ms < up && up > 0) return startSpd + (maxSpd - startSpd) * ease(ms / up);
+        if (ms < up + hold) return maxSpd;
+        if (down > 0) return maxSpd * (1 - ease((ms - up - hold) / down));
+        return 0;
+    };
+
+    const pts = [];
+    const steps = 40;
+    for (let i = 0; i <= steps; i++) {
+        const t = (i / steps) * total;
+        const v = evalSpd(t);
+        const x = padX + (t / total) * innerW;
+        const y = padY + innerH - (v / maxYVal) * innerH;
+        pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+    const areaPts = `${padX},${padY + innerH} ${pts.join(' ')} ${padX + innerW},${padY + innerH}`;
+    return `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:64px; background:rgba(0,0,0,0.28); border-radius:6px; border:1px solid rgba(250,204,21,0.18); display:block;">
+        <polygon points="${areaPts}" fill="rgba(250,204,21,0.16)"></polygon>
+        <polyline points="${pts.join(' ')}" fill="none" stroke="#facc15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></polyline>
+    </svg>`;
+}
+
+window.updateProgressiveSpeedField = function(skillKey, field, rawVal) {
+    if (!config || !config.skillsData || !config.skillsData[skillKey]) return;
+    const s = config.skillsData[skillKey];
+    if (field === 'speedCurve') {
+        s.speedCurve = rawVal === 'smooth' ? 'smooth' : 'linear';
+    } else {
+        s[field] = Math.max(0, parseInt(rawVal) || 0);
+    }
+    const up = Math.max(0, parseInt(s.rampUpMs) || 0);
+    const hold = Math.max(0, parseInt(s.holdMaxMs) || 0);
+    const down = Math.max(0, parseInt(s.rampDownMs) || 0);
+    s.duration = up + hold + down;
+
+    const domId = typeof reqSectionIdSanitize === 'function'
+        ? reqSectionIdSanitize(skillKey)
+        : String(skillKey).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const durEl = document.getElementById(`prog-total-dur-${domId}`);
+    if (durEl) durEl.value = s.duration;
+    const svgEl = document.getElementById(`prog-curve-preview-${domId}`);
+    if (svgEl) svgEl.innerHTML = _renderProgressiveSpeedSvg(s);
+};
+
 function renderSkills() {
     const grid = document.getElementById('skills-grid'); grid.innerHTML = '';
     if (currentSkillTab === 'Combos') {
@@ -223,6 +296,18 @@ function renderSkills() {
             emptyHtml: `<div style="width:72px; height:72px; border:1px dashed rgba(255,255,255,0.15); border-radius:10px; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.8); font-size:${s.emojiIcon ? '2rem' : '0.7rem'}; text-align:center; padding:4px; box-sizing:border-box;">${s.emojiIcon || 'Sin Ícono'}</div>`
         });
 
+        const isProgressiveSpeed = (name === 'TURBO-IMPULSO' || s.rampUpMs !== undefined);
+        if (isProgressiveSpeed) {
+            if (s.speed === undefined) s.speed = 280;
+            if (s.startSpeed === undefined) s.startSpeed = 0;
+            if (s.rampUpMs === undefined) s.rampUpMs = 1500;
+            if (s.holdMaxMs === undefined) s.holdMaxMs = 500;
+            if (s.rampDownMs === undefined) s.rampDownMs = 2000;
+            if (s.speedCurve === undefined) s.speedCurve = 'smooth';
+            s.duration = (parseInt(s.rampUpMs) || 0) + (parseInt(s.holdMaxMs) || 0) + (parseInt(s.rampDownMs) || 0);
+        }
+        const safeJsKey = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
         card.innerHTML = `
             <div class="mech-card-header" onclick="toggleSkillCard('${safeAttrKey}')" style="gap:12px;">
                 <span id="skill-chevron-${domId}" class="mech-card-chevron ${isCollapsed ? 'collapsed' : ''}" style="font-size:0.75rem; color:${accentCol};">▶</span>
@@ -253,12 +338,12 @@ function renderSkills() {
                 <div class="field"><label>Es Definitiva (Slot 3)</label><input type="checkbox" ${s.isUltimate ? 'checked' : ''} onchange="config.skillsData['${name}'].isUltimate = this.checked; if(this.checked && !config.skillsData['${name}'].passive) config.skillsData['${name}'].passive = { requirements: [], stats: {} }; renderSkills();"></div>
                 <div class="field"><label>Cooldown (ms)</label><input type="number" value="${s.cd}" onchange="config.skillsData['${name}'].cd = parseInt(this.value)"></div>
                 <div class="field"><label>Casteo (ms)</label><input type="number" min="0" max="5000" step="50" value="${s.castTimeMs || 0}" onchange="config.skillsData['${name}'].castTimeMs = parseInt(this.value) || 0"></div>
-                <div class="field"><label>${s.type === 'Ataque' ? 'Daño (pts)' : s.type === 'Curación' ? 'Sanación (pts)' : s.type === 'Defensa' ? 'Escudo (pts)' : 'Puntos (pts)'}</label><input type="number" value="${s.amount || 0}" onchange="config.skillsData['${name}'].amount = parseInt(this.value)"></div>
+                ${(s.type !== 'Utilidad' || s.isUltimate || (s.amount !== undefined && !isProgressiveSpeed && name !== 'HYPER-DASH')) ? `<div class="field"><label>${s.type === 'Ataque' ? 'Daño (pts)' : s.type === 'Curación' ? 'Sanación (pts)' : s.type === 'Defensa' ? 'Escudo (pts)' : 'Puntos (pts)'}</label><input type="number" value="${s.amount || 0}" onchange="config.skillsData['${name}'].amount = parseInt(this.value)"></div>` : ''}
                 <div class="field"><label>Rango (px)</label><input type="number" value="${s.range || 0}" onchange="config.skillsData['${name}'].range = parseInt(this.value)"></div>
                 <div class="field"><label>Apuntar a otros</label><input type="checkbox" ${s.canTargetOthers ? 'checked' : ''} onchange="config.skillsData['${name}'].canTargetOthers = this.checked"></div>
                 <div class="field"><label>Modo de apunte</label><select onchange="config.skillsData['${name}'].aimType = parseInt(this.value)"><option value="-1" ${s.aimType === undefined || s.aimType === -1 ? 'selected' : ''}>Auto</option><option value="0" ${s.aimType === 0 ? 'selected' : ''}>Direccional</option><option value="1" ${s.aimType === 1 ? 'selected' : ''}>Punto (click)</option><option value="2" ${s.aimType === 2 ? 'selected' : ''}>Área</option><option value="3" ${s.aimType === 3 ? 'selected' : ''}>Instantáneo (self)</option></select></div>
-                ${s.duration !== undefined ? `<div class="field"><label>Duración (ms)</label><input type="number" value="${s.duration}" onchange="config.skillsData['${name}'].duration = parseInt(this.value)"></div>` : ''}
-                ${s.speed !== undefined ? `<div class="field"><label>Velocidad (px/s)</label><input type="number" value="${s.speed}" onchange="config.skillsData['${name}'].speed = parseInt(this.value)"></div>` : ''}
+                ${!isProgressiveSpeed && s.duration !== undefined ? `<div class="field"><label>Duración (ms)</label><input type="number" value="${s.duration}" onchange="config.skillsData['${name}'].duration = parseInt(this.value)"></div>` : ''}
+                ${!isProgressiveSpeed && s.speed !== undefined ? `<div class="field"><label>Velocidad Extra (px/s)</label><input type="number" value="${s.speed}" onchange="config.skillsData['${name}'].speed = parseInt(this.value)"></div>` : ''}
                 ${s.pull_speed !== undefined ? `<div class="field"><label>Vel. Arrastre (px/s)</label><input type="number" value="${s.pull_speed}" onchange="config.skillsData['${name}'].pull_speed = parseInt(this.value)"></div>` : ''}
                 ${s.slow_amount !== undefined ? `<div class="field"><label>Slow (0-1)</label><input type="number" step="0.05" min="0" max="0.95" value="${s.slow_amount}" onchange="config.skillsData['${name}'].slow_amount = parseFloat(this.value)"></div>` : ''}
                 ${s.width !== undefined ? `<div class="field"><label>Ancho (px)</label><input type="number" value="${s.width}" onchange="config.skillsData['${name}'].width = parseInt(this.value)"></div>` : ''}
@@ -270,6 +355,25 @@ function renderSkills() {
                 ${s.revive_hp_pct !== undefined ? `<div class="field"><label>Vida al Revivir (%)</label><input type="number" value="${s.revive_hp_pct}" onchange="config.skillsData['${name}'].revive_hp_pct = parseInt(this.value)"></div>` : ''}
                 ${s.revive_shield_pct !== undefined ? `<div class="field"><label>Escudo al Revivir (%)</label><input type="number" value="${s.revive_shield_pct}" onchange="config.skillsData['${name}'].revive_shield_pct = parseInt(this.value)"></div>` : ''}
             </div>
+            ${isProgressiveSpeed ? `
+            <div style="margin-top:1rem; padding:1rem; background:rgba(250,204,21,0.06); border:1px solid rgba(250,204,21,0.28); border-radius:8px;">
+                <label style="color:#facc15; font-size:0.65rem; font-weight:bold; letter-spacing:1px; display:flex; align-items:center; gap:6px; margin-bottom:0.75rem;">
+                    🚀 CURVA DE VELOCIDAD PROGRESIVA (ACELERA HASTA MÁXIMO Y DESCIENDE)
+                </label>
+                <div class="form-grid">
+                    <div class="field"><label>Velocidad Extra Máx. (px/s)</label><input type="number" min="0" step="10" value="${s.speed ?? 280}" oninput="updateProgressiveSpeedField('${safeJsKey}', 'speed', this.value)" onchange="updateProgressiveSpeedField('${safeJsKey}', 'speed', this.value)"></div>
+                    <div class="field"><label>Velocidad Inicial Extra (px/s)</label><input type="number" min="0" step="10" value="${s.startSpeed ?? 0}" oninput="updateProgressiveSpeedField('${safeJsKey}', 'startSpeed', this.value)" onchange="updateProgressiveSpeedField('${safeJsKey}', 'startSpeed', this.value)"></div>
+                    <div class="field"><label>Tiempo de Subida (ms)</label><input type="number" min="0" step="100" value="${s.rampUpMs ?? 1500}" oninput="updateProgressiveSpeedField('${safeJsKey}', 'rampUpMs', this.value)" onchange="updateProgressiveSpeedField('${safeJsKey}', 'rampUpMs', this.value)"></div>
+                    <div class="field"><label>Tiempo en Máximo (ms)</label><input type="number" min="0" step="100" value="${s.holdMaxMs ?? 500}" oninput="updateProgressiveSpeedField('${safeJsKey}', 'holdMaxMs', this.value)" onchange="updateProgressiveSpeedField('${safeJsKey}', 'holdMaxMs', this.value)"></div>
+                    <div class="field"><label>Tiempo de Descenso (ms)</label><input type="number" min="0" step="100" value="${s.rampDownMs ?? 2000}" oninput="updateProgressiveSpeedField('${safeJsKey}', 'rampDownMs', this.value)" onchange="updateProgressiveSpeedField('${safeJsKey}', 'rampDownMs', this.value)"></div>
+                    <div class="field"><label>Curva de Progresión</label><select onchange="updateProgressiveSpeedField('${safeJsKey}', 'speedCurve', this.value)"><option value="linear" ${s.speedCurve === 'linear' ? 'selected' : ''}>Lineal (constante)</option><option value="smooth" ${s.speedCurve !== 'linear' ? 'selected' : ''}>Suave (acelera/desacelera gradual)</option></select></div>
+                    <div class="field"><label>Duración Total (ms)</label><input id="prog-total-dur-${domId}" type="number" value="${s.duration ?? 4000}" readonly style="opacity:0.75; cursor:default;"></div>
+                </div>
+                <div style="margin-top:0.65rem;">
+                    <div style="font-size:0.62rem; color:rgba(255,255,255,0.6); margin-bottom:4px;">Vista previa de velocidad extra en el tiempo:</div>
+                    <div id="prog-curve-preview-${domId}">${_renderProgressiveSpeedSvg(s)}</div>
+                </div>
+            </div>` : ''}
             <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.05); background: rgba(0,0,0,0.1); border-radius: 8px; padding: 12px;">
                 <label style="color:var(--accent); font-size: 0.6rem; font-weight:bold; display:flex; align-items:center; gap:5px; margin-bottom:1rem; letter-spacing: 1px; opacity: 0.8;">
                     <span style="font-size:10px;">🎯</span> PROTOCOLOS DE FILTRADO

@@ -72,7 +72,7 @@ const _DEFAULT_CHARGE_POOLS = {
         id: 'sobrecarga',
         enabled: true,
         name: 'Sobrecarga Cinética',
-        desc: 'Acumula cargas con Láser, Electrón o Melee. Elegí detonar con Misil/Melee para daño explosivo, o impactá con Hookshot / Esfera de Terror / Provocación para aturdir.',
+        desc: 'Acumula cargas con Láser, Electrón o Melee. Elegí detonar con Misil/Melee para daño explosivo, o impactá con Gancho Abisal / Esfera de Terror / Provocación para aturdir.',
         icon: '⚡',
         color: '#ffd166',
         maxStacks: 4,
