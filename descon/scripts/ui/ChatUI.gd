@@ -320,7 +320,7 @@ func _build_whisper_chime_stream() -> AudioStreamWAV:
 	var mix_rate: int = 22050
 	var dur: float = 0.22
 	var total_samples: int = int(mix_rate * dur)
-	var half_samples: int = total_samples / 2
+	var half_samples: int = total_samples >> 1
 	var pcm := PackedByteArray()
 	pcm.resize(total_samples * 2)
 

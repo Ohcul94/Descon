@@ -489,7 +489,9 @@ func _process(_delta):
 					map_offset_3d.y + map_size_3d.y * 0.5
 				)
 		
-		var expected_parent = parent_map.sub_viewport if _is_lite_mode else parent_map.camera_3d
+		var expected_parent: Node = parent_map.sub_viewport
+		if not _is_lite_mode:
+			expected_parent = parent_map.camera_3d
 		if is_instance_valid(expected_parent) and (not is_instance_valid(post_process_quad) or post_process_quad.get_parent() != expected_parent):
 			_setup_post_process_quad()
 	
