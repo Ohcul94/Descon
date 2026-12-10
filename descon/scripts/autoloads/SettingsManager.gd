@@ -23,7 +23,7 @@ var default_keys = {
 	"stay_still": KEY_S # Atajo para quedarse quieto (detener navegación)
 }
 var cast_mode_cache: int = 1 # v267.10: Cache local del modo de casteo
-var graphics_quality: int = 1 # 0: Baja, 1: Media, 2: Alta
+var graphics_quality: int = 0 # 0: Baja, 1: Media, 2: Alta
 var hit_flash_enabled: bool = true
 var camera_shake_enabled: bool = true
 var camera_shake_intensity: float = 1.0
@@ -53,7 +53,7 @@ var show_sky_effects: bool = true       # Activar efectos avanzados del cielo (n
 var minimap_rotate: bool = false        # Minimapa rotatorio (gira con la nave)
 var window_mode: int = 0                 # 0: Ventana, 1: Pantalla Completa, 2: Ventana sin Bordes
 var screen_resolution: String = "1280x720"
-var render_scale_3d: float = 1.0          # Escala interna 3D (0.3 a 1.0)
+var render_scale_3d: float = 0.75          # Escala interna 3D (0.3 a 1.0)
 
 # Mapeo de clicks configurables (PC)
 var control_move_btn: String = "RMB" # "RMB" o "LMB"
@@ -161,7 +161,7 @@ func reset_to_factory():
 	if player and player.get("_skill_controller"):
 		player._skill_controller.config.cast_mode = 1 # ON_RELEASE
 	
-	graphics_quality = 1 # Restaurar a Media
+	graphics_quality = 0 # Restaurar a Baja (prioriza fluidez en cualquier PC)
 	control_move_btn = "RMB"
 	control_cam_rotate_btn = "LMB"
 	control_target_btn = "LMB"
@@ -181,7 +181,7 @@ func reset_to_factory():
 	fps_limit = 60
 	camera_use_orthogonal = false
 	cam_use_orthogonal = false
-	show_stars = false
+	show_stars = true
 	show_sky_effects = true
 	minimap_rotate = false
 	music_volume = 60.0
@@ -199,7 +199,7 @@ func reset_to_factory():
 	show_other_spheres = false
 	window_mode = 0
 	screen_resolution = "1280x720"
-	render_scale_3d = 0.75 if is_mobile_platform() else 1.0
+	render_scale_3d = 0.60 if is_mobile_platform() else 0.75
 	apply_window_mode(0)
 	apply_resolution("1280x720")
 	apply_fps_limit(60)
@@ -324,7 +324,7 @@ func load_settings():
 	
 	if err == OK:
 		cast_mode_cache = config_file.get_value("combat", "cast_mode", 1)
-		graphics_quality = config_file.get_value("graphics", "quality", 1)
+		graphics_quality = config_file.get_value("graphics", "quality", 0)
 		fps_limit = config_file.get_value("graphics", "fps_limit", 60)
 		camera_use_orthogonal = config_file.get_value("graphics", "camera_use_orthogonal", false)
 		show_stars = config_file.get_value("graphics", "show_stars", true)
@@ -335,7 +335,7 @@ func load_settings():
 		if screen_resolution == "1280x800":
 			screen_resolution = "1280x720"
 		var is_mob = is_mobile_platform()
-		var default_scale = 0.75 if is_mob else 1.0
+		var default_scale = 0.60 if is_mob else 0.75
 		render_scale_3d = config_file.get_value("graphics", "render_scale_3d", default_scale)
 		# v905.2: En móviles, si viene de una versión anterior con render_scale_3d en 1.0 (que provoca calentamiento en QHD+),
 		# inicializarlo inteligentemente en 0.75 una sola vez, permitiendo luego al usuario mover el slider libremente.
@@ -391,15 +391,15 @@ func load_settings():
 		print("[SETTINGS] Configuración cargada.")
 	else:
 		cast_mode_cache = 1
-		graphics_quality = 1
+		graphics_quality = 0
 		fps_limit = 60
 		camera_use_orthogonal = false
-		show_stars = false
+		show_stars = true
 		show_sky_effects = true
 		minimap_rotate = false
 		window_mode = 0
-		screen_resolution = "1280x800"
-		render_scale_3d = 0.75 if is_mobile_platform() else 1.0
+		screen_resolution = "1280x720"
+		render_scale_3d = 0.60 if is_mobile_platform() else 0.75
 		sfx_volume = 50.0
 		sfx_muted = false
 		hit_flash_enabled = true

@@ -9,8 +9,13 @@ extends Control
 @onready var status_lbl = get_node_or_null("Panel/VBoxContainer/ErrorLabel")
 @onready var login_btn = get_node_or_null("Panel/VBoxContainer/HBoxContainer/LoginBtn")
 @onready var register_btn = get_node_or_null("Panel/VBoxContainer/HBoxContainer/RegisterBtn")
+@onready var config_btn = get_node_or_null("Panel/VBoxContainer/ConfigBtn")
 
 const CONFIG_PATH = "user://descon_config.cfg"
+const SettingsUIScript = preload("res://scripts/systems/SettingsUI.gd")
+
+var _settings_layer: CanvasLayer = null
+var _settings_ui: Control = null
 
 func _ready():
 	visible = true
@@ -24,6 +29,8 @@ func _ready():
 		login_btn.pressed.connect(_on_login_btn_pressed)
 	if register_btn and not register_btn.pressed.is_connected(_on_register_btn_pressed):
 		register_btn.pressed.connect(_on_register_btn_pressed)
+	if config_btn and not config_btn.pressed.is_connected(_on_config_btn_pressed):
+		config_btn.pressed.connect(_on_config_btn_pressed)
 	
 	_setup_ui_polish()
 	
@@ -50,11 +57,29 @@ func _ready():
 			pass_input.text_submitted.connect(_on_submit_login)
 
 func _input(event):
+	if is_instance_valid(_settings_ui) and _settings_ui.visible:
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			_settings_ui.close()
+			get_viewport().set_input_as_handled()
+		return
 	# Soporte universal para Enter (Failsafe)
 	if event is InputEventKey and event.pressed and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER):
 		if (user_input and user_input.has_focus()) or (pass_input and pass_input.has_focus()):
 			_on_login_btn_pressed()
 			get_viewport().set_input_as_handled()
+
+func _on_config_btn_pressed():
+	if not is_instance_valid(_settings_layer):
+		_settings_layer = CanvasLayer.new()
+		_settings_layer.name = "LoginSettingsLayer"
+		_settings_layer.layer = 100
+		get_tree().root.add_child(_settings_layer)
+	if not is_instance_valid(_settings_ui):
+		_settings_ui = SettingsUIScript.new()
+		_settings_ui.name = "LoginSettingsUI"
+		_settings_layer.add_child(_settings_ui)
+	_settings_layer.visible = true
+	_settings_ui.open(2) # Abre directo en la pestaña GRÁFICOS (al lado de SONIDO)
 
 func _on_submit_login(_text):
 	_on_login_btn_pressed()
@@ -137,6 +162,8 @@ func _on_register_btn_pressed():
 	NetworkManager.connect_to_server(target_ip, target_port, u, p, true)
 
 func _on_auth_success(_data):
+	if is_instance_valid(_settings_ui) and _settings_ui.visible:
+		_settings_ui.close()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_show_status("Bienvenido!", Color.GREEN)
 	var bg = get_node_or_null("FondoNegro")
@@ -193,7 +220,7 @@ func _setup_ui_polish():
 		tw_in.tween_property(panel, "position:x", panel.position.x + 30.0, 0.45)
 	
 	# Micro-interacción reactiva en botones (escala suave al hover)
-	for btn in [login_btn, register_btn]:
+	for btn in [login_btn, register_btn, config_btn]:
 		if btn:
 			btn.pivot_offset = btn.custom_minimum_size * 0.5
 			btn.mouse_entered.connect(func():

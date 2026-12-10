@@ -134,6 +134,8 @@ func _on_fog_data(data: Variant):
 	# Forzar redibujado de historial para pintar celdas guardadas
 	if is_instance_valid(history_drawer):
 		history_drawer.queue_redraw()
+	if is_instance_valid(history_viewport):
+		history_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	print("[FogOfWar] Niebla restaurada zona ", zid, ": ", cells.size(), " celdas (grid ", GRID_RES, ")")
 
 func request_fog_data():
@@ -165,7 +167,7 @@ func _create_viewports():
 	vision_viewport.size = Vector2i(GRID_TEX_SIZE, GRID_TEX_SIZE)
 	vision_viewport.own_world_3d = false
 	vision_viewport.transparent_bg = false
-	vision_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vision_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	vision_viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
 	add_child(vision_viewport)
 	
@@ -179,7 +181,7 @@ func _create_viewports():
 	history_viewport.size = Vector2i(GRID_TEX_SIZE, GRID_TEX_SIZE)
 	history_viewport.own_world_3d = false
 	history_viewport.transparent_bg = false
-	history_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	history_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	history_viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
 	add_child(history_viewport)
 	
@@ -446,6 +448,8 @@ func _process(_delta):
 				_pending_sync_cells.append(c)
 			if is_instance_valid(history_drawer):
 				history_drawer.queue_redraw()
+			if is_instance_valid(history_viewport):
+				history_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	
 	# Sincronizacion periodica de exploracion al servidor (batch cada 2s para red)
 	_sync_timer += _delta
@@ -465,8 +469,12 @@ func _process(_delta):
 		if _vision_dirty or _restoration_pending:
 			if is_instance_valid(vision_drawer):
 				vision_drawer.queue_redraw()
+			if is_instance_valid(vision_viewport):
+				vision_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 			if is_instance_valid(history_drawer) and _restoration_pending:
 				history_drawer.queue_redraw()
+			if is_instance_valid(history_viewport) and _restoration_pending:
+				history_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 			_vision_dirty = false
 			_restoration_pending = false
 

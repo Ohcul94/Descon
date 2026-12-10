@@ -255,24 +255,32 @@ func _add_loading_ship(parent: Node3D, path: String, pos: Vector3, s: float, shi
 	return ship_container
 
 func _create_starfield_3d(parent: Node3D):
+	# MultiMesh = 1 draw call y ~3,200 triángulos totales (antes 320 nodos x 4,000 tris = 1.28M tris)
+	var num_stars := 200
 	var sm = SphereMesh.new()
-	sm.radius = 0.015
-	sm.height = 0.03
-	for i in range(320): # Campo estelar en 360 grados
-		var star = MeshInstance3D.new()
-		star.mesh = sm
-		
-		# Dirección esférica aleatoria
+	sm.radius = 0.02
+	sm.height = 0.04
+	sm.radial_segments = 4
+	sm.rings = 2
+
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.instance_count = num_stars
+	mm.visible_instance_count = num_stars
+	mm.mesh = sm
+
+	for i in range(num_stars):
 		var dir = Vector3(
 			randf_range(-1.0, 1.0),
 			randf_range(-1.0, 1.0),
 			randf_range(-1.0, 1.0)
 		).normalized()
-		
-		# Radio exterior aleatorio (entre 12 y 26 unidades)
 		var dist = randf_range(12.0, 26.0)
-		star.position = dir * dist
-		
+		var pos = dir * dist
+		var s = randf_range(0.7, 1.4)
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * s), pos))
+
 		var b = randf_range(0.6, 1.0)
 		var tint = randf()
 		var col: Color
@@ -280,17 +288,20 @@ func _create_starfield_3d(parent: Node3D):
 		elif tint < 0.3: col = Color(b, b * 0.85, b * 0.7)
 		elif tint < 0.45: col = Color(b * 0.7, b * 0.8, b)
 		else: col = Color(b, b, b * (0.9 + randf() * 0.1))
-		
-		var mat = StandardMaterial3D.new()
-		mat.albedo_color = col
-		mat.emission_enabled = true
-		mat.emission = col
-		mat.emission_energy_multiplier = randf_range(0.8, 3.5)
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		star.material_override = mat
-		star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		star.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		parent.add_child(star)
+		mm.set_instance_color(i, col)
+
+	var mat = StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = Color.WHITE
+
+	var mmi = MultiMeshInstance3D.new()
+	mmi.name = "StarfieldMultiMesh"
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	parent.add_child(mmi)
 
 func _create_nebula_clouds(parent: Node3D):
 	var cols = [
@@ -563,6 +574,8 @@ func _setup_cinematic_3d():
 	var sub_vp = SubViewport.new()
 	sub_vp.name = "LoadingSubViewport"
 	sub_vp.transparent_bg = false
+	sub_vp.positional_shadow_atlas_size = 0
+	sub_vp.msaa_3d = Viewport.MSAA_DISABLED
 	sub_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp_container.add_child(sub_vp)
 	_loading_refs["sub_viewport"] = sub_vp
@@ -591,7 +604,11 @@ func _setup_cinematic_3d():
 
 	# Generar el campo estelar y nebulosas en 360 grados
 	_create_starfield_3d(scene_3d)
-	_create_nebula_clouds(scene_3d)
+	var nebula_root = Node3D.new()
+	nebula_root.name = "NebulaClouds"
+	scene_3d.add_child(nebula_root)
+	_create_nebula_clouds(nebula_root)
+	_loading_refs["nebula_root"] = nebula_root
 
 	# Instanciar las naves de combate (respetando rotaciones configuradas en AdminDash)
 	var ship1 = _add_loading_ship(scene_3d, "res://assets/Personajes/3D/Nave11/Nave11.glb", Vector3(-2.8, -0.3, -0.5), 0.65, 11)
@@ -604,6 +621,33 @@ func _setup_cinematic_3d():
 	combat_controller.ship1 = ship1
 	combat_controller.ship2 = ship2
 	combat_controller.camera = cam
+
+	update_login_cinematic_quality()
+
+
+func update_login_cinematic_quality() -> void:
+	var sub_vp = _loading_refs.get("sub_viewport")
+	var sm = get_node_or_null("/root/SettingsManager")
+	var quality := 1
+	var r_scale := 0.75
+	var show_sky := true
+	if sm:
+		if sm.has_method("get_graphics_quality"):
+			quality = sm.get_graphics_quality()
+		if "render_scale_3d" in sm:
+			r_scale = float(sm.render_scale_3d)
+		if "show_sky_effects" in sm:
+			show_sky = bool(sm.show_sky_effects)
+
+	if is_instance_valid(sub_vp) and sub_vp is SubViewport:
+		sub_vp.scaling_3d_scale = clampf(r_scale, 0.3, 1.0)
+		sub_vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		sub_vp.msaa_3d = Viewport.MSAA_DISABLED
+		sub_vp.mesh_lod_threshold = 8.0 if quality == 0 else (2.0 if quality == 1 else 1.5)
+
+	var nebula_root = _loading_refs.get("nebula_root")
+	if is_instance_valid(nebula_root):
+		nebula_root.visible = (quality > 0 and show_sky)
 
 func cleanup_cinematic():
 	for key in _loading_refs.keys():
@@ -789,39 +833,45 @@ func _run_shader_warmup():
 	# 3. Precargar caché centralizado de inventario, equipamiento, habilidades y municiones (v1.0)
 	InventoryCache.preload_all()
 
-	# Unificar cola de recursos para la carga en segundo plano multihilo (v313.8)
-	var queue = []
-	for p in static_textures_to_cache:
-		if not queue.has(p): queue.append(p)
-	for p in static_models_to_cache:
-		if not queue.has(p): queue.append(p)
+	var sm_warm = get_node_or_null("/root/SettingsManager")
+	var warm_quality: int = 1
+	if sm_warm and sm_warm.has_method("get_graphics_quality"):
+		warm_quality = int(sm_warm.get_graphics_quality())
 
-	# v906.0: Precarga de MAPAS GRANDES en pantalla de carga (misma cola que VFX).
-	# - PlayerMapUI.tscn: mapa galáctico (M), antes se hacía load() a demanda.
-	# - MapEditor3D_*.tscn: escenas de terreno por sector que WorldMapDialog instancia
-	#   al ver zonas remotas (get_or_create_terrain_texture/get_zone_rect).
-	# Solo se parsean en background; NO se añaden a `scenes` para no instanciarlos en
-	# la fase GPU de compilación de shaders.
-	var map_assets = ["res://scenes/ui/PlayerMapUI.tscn"]
-	var tools_dir = DirAccess.open("res://tools")
-	if tools_dir:
-		for f in tools_dir.get_files():
-			if f.begins_with("MapEditor3D_") and f.ends_with(".tscn"):
-				map_assets.append("res://tools/" + f)
-	for p in map_assets:
-		if not queue.has(p): queue.append(p)
-	
-	# Compilar shaders gráficos instanciando efectos fuera de cámara
-	# Descubrimiento 100% dinámico de escenas de VFX, proyectiles, municiones y habilidades
-	var scenes: Array = discover_combat_scenes()
-	
-	# v500.5: Agregar todos los modelos estáticos (enemigos, naves, jefes) a las escenas para instanciar en warmup
-	for p in static_models_to_cache:
-		if not scenes.has(p):
-			scenes.append(p)
-			
-	for p in scenes:
-		if not queue.has(p): queue.append(p)
+	# En calidad Baja o Media no precargamos los 12 MapEditor3D_*.tscn completos al abrir el juego
+	# (ahorra cientos de MB de RAM/VRAM y evita que PCs sin placa de video se congelen antes del Login).
+	var queue = []
+	var scenes: Array = []
+	if warm_quality == 0:
+		# Carga mínima previa al Login: solo lo indispensable; el mapa y combat VFX cargan al entrar a la zona.
+		for p in [
+			"res://assets/Personajes/3D/Nave11/Nave11.glb",
+			"res://assets/Personajes/3D/Nave12/Nave12.glb"
+		]:
+			if not queue.has(p): queue.append(p)
+	else:
+		for p in static_textures_to_cache:
+			if not queue.has(p): queue.append(p)
+		for p in static_models_to_cache:
+			if not queue.has(p): queue.append(p)
+
+		var map_assets = ["res://scenes/ui/PlayerMapUI.tscn"]
+		if warm_quality == 2:
+			var tools_dir = DirAccess.open("res://tools")
+			if tools_dir:
+				for f in tools_dir.get_files():
+					if f.begins_with("MapEditor3D_") and f.ends_with(".tscn"):
+						map_assets.append("res://tools/" + f)
+		for p in map_assets:
+			if not queue.has(p): queue.append(p)
+
+		# Compilar shaders gráficos instanciando efectos fuera de cámara
+		scenes = discover_combat_scenes()
+		for p in static_models_to_cache:
+			if not scenes.has(p):
+				scenes.append(p)
+		for p in scenes:
+			if not queue.has(p): queue.append(p)
 
 	# Iniciar solicitudes de carga multihilo en segundo plano
 	var pending = []
@@ -1299,6 +1349,7 @@ func get_vfx_from_pool(scene_source) -> Node:
 		var inst = pool.pop_back()
 		if is_instance_valid(inst) and not inst.is_queued_for_deletion():
 			_reset_vfx_node(inst)
+			_apply_vfx_quality(inst)
 			return inst
 			
 	# Si no hay en el pool, instanciar
@@ -1308,6 +1359,7 @@ func get_vfx_from_pool(scene_source) -> Node:
 	if scene:
 		var inst = scene.instantiate()
 		inst.set_meta("pool_scene_path", path)
+		_apply_vfx_quality(inst)
 		return inst
 		
 	return null
@@ -1382,6 +1434,25 @@ func _reset_vfx_node(node: Node):
 
 	for child in node.get_children():
 		_reset_vfx_node(child)
+
+
+# Ajustar luces dinámicas y densidad de partículas de VFX según calidad gráfica
+func _apply_vfx_quality(node: Node) -> void:
+	var quality := 1
+	var sm = get_node_or_null("/root/SettingsManager")
+	if sm and sm.has_method("get_graphics_quality"):
+		quality = sm.get_graphics_quality()
+	var low_q := (quality == 0)
+	_apply_vfx_quality_recursive(node, low_q)
+
+
+func _apply_vfx_quality_recursive(node: Node, low_q: bool) -> void:
+	if node is Light3D and "light_cull_mask" in node:
+		node.light_cull_mask = 0 if low_q else 0xFFFFFFFF
+	elif (node is GPUParticles3D or node is CPUParticles3D) and "amount_ratio" in node:
+		node.amount_ratio = 0.5 if low_q else 1.0
+	for child in node.get_children():
+		_apply_vfx_quality_recursive(child, low_q)
 
 # Extraer y retener fuerte referencia de materiales para evitar que la GPU descarte shaders compilados (v313.8)
 func _cache_materials_recursive(node: Node):

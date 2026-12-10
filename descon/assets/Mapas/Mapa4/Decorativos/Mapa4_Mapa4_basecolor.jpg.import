@@ -3,22 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ghnyteqyad30"
-path="res://.godot/imported/Mapa4_Mapa4_basecolor.jpg-be32bfe3e82483b0ba6c128e342dffaf.ctex"
+path.s3tc="res://.godot/imported/Mapa4_Mapa4_basecolor.jpg-be32bfe3e82483b0ba6c128e342dffaf.s3tc.ctex"
+path.etc2="res://.godot/imported/Mapa4_Mapa4_basecolor.jpg-be32bfe3e82483b0ba6c128e342dffaf.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "373cfef1fc03cd2d1279f08cac56b5bc"
+"md5": "aa529e84293abf1526c4a1c2cae1aef6"
 }
 
 [deps]
 
 source_file="res://assets/Mapas/Mapa4/Decorativos/Mapa4_Mapa4_basecolor.jpg"
-dest_files=["res://.godot/imported/Mapa4_Mapa4_basecolor.jpg-be32bfe3e82483b0ba6c128e342dffaf.ctex"]
+dest_files=["res://.godot/imported/Mapa4_Mapa4_basecolor.jpg-be32bfe3e82483b0ba6c128e342dffaf.s3tc.ctex", "res://.godot/imported/Mapa4_Mapa4_basecolor.jpg-be32bfe3e82483b0ba6c128e342dffaf.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

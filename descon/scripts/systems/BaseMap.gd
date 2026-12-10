@@ -261,7 +261,9 @@ func _force_altar_lighting_to_map2():
 			light.light_color = Color(1.0, 0.95, 0.9, 1.0)
 			light.light_energy = 1.6
 			light.light_specular = 0.3
-			light.shadow_enabled = true
+			var sm_altar = get_node_or_null("/root/SettingsManager")
+			var q_altar = sm_altar.get_graphics_quality() if sm_altar else 1
+			light.shadow_enabled = (q_altar > 0)
 			light.shadow_bias = 0.02
 			light.shadow_normal_bias = 0.5
 			light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -369,8 +371,8 @@ func _create_sky_dome():
 	var mesh = SphereMesh.new()
 	mesh.radius = 250.0
 	mesh.height = 500.0
-	mesh.radial_segments = 48
-	mesh.rings = 32
+	mesh.radial_segments = 24
+	mesh.rings = 16
 	mesh.flip_faces = true
 	var mat = ShaderMaterial.new()
 	mat.shader = SHADER_DOME_STARFIELD
@@ -393,6 +395,8 @@ func _update_dome_stars_parameter(dome: MeshInstance3D):
 			show_s = sm.show_stars
 		if "show_sky_effects" in sm:
 			show_fx = sm.show_sky_effects
+		if sm.get_graphics_quality() == 0:
+			show_fx = false
 	var mat = dome.material_override
 	if mat is ShaderMaterial:
 		mat.set_shader_parameter("u_show_stars", 1.0 if show_s else 0.0)
@@ -425,8 +429,8 @@ func _create_celestial_planet():
 	var sphere = SphereMesh.new()
 	sphere.radius = 14.0
 	sphere.height = 28.0
-	sphere.radial_segments = 64
-	sphere.rings = 32
+	sphere.radial_segments = 32
+	sphere.rings = 16
 	planet_mesh.mesh = sphere
 	var mat_planet = ShaderMaterial.new()
 	mat_planet.shader = SHADER_CELESTIAL_PLANET
@@ -434,59 +438,48 @@ func _create_celestial_planet():
 	planet_mesh.material_override = mat_planet
 	celestial_planet.add_child(planet_mesh)
 
-	# 2. Cinturón de rocas volumétrico (MultiMesh = 1 draw call, sin pérdida de FPS)
-	var rock_asset = load("res://assets/Asteroides/3D/Asteroides.glb")
-	if not rock_asset:
-		rock_asset = load("res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedra_Mediana.glb")
-	if rock_asset:
-		var rock_orbit = Node3D.new()
-		rock_orbit.name = "RockOrbit"
-		rock_orbit.rotation_degrees = Vector3(65.0, 25.0, 0.0)
+	# 2. Cinturón de rocas low-poly (MultiMesh = 1 draw call y ~4,800 triángulos totales)
+	var rock_orbit = Node3D.new()
+	rock_orbit.name = "RockOrbit"
+	rock_orbit.rotation_degrees = Vector3(65.0, 25.0, 0.0)
 
-		var num_rocks = 350
-		var rock_mm = MultiMeshInstance3D.new()
-		rock_mm.name = "RockMultiMesh"
+	var num_rocks = 160
+	var rock_mm = MultiMeshInstance3D.new()
+	rock_mm.name = "RockMultiMesh"
+	rock_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-		var mm = MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.instance_count = num_rocks
-		mm.visible_instance_count = num_rocks
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = num_rocks
+	mm.visible_instance_count = num_rocks
 
-		var rock_mesh = null
-		if rock_asset is PackedScene:
-			for child in rock_asset.instantiate().get_children():
-				if child is MeshInstance3D:
-					rock_mesh = child.mesh
-					break
-		elif rock_asset is Mesh:
-			rock_mesh = rock_asset
+	var rock_mesh = SphereMesh.new()
+	rock_mesh.radius = 0.5
+	rock_mesh.height = 0.85
+	rock_mesh.radial_segments = 5
+	rock_mesh.rings = 3
+	mm.mesh = rock_mesh
 
-		if rock_mesh:
-			mm.mesh = rock_mesh
-			var rock_mat = StandardMaterial3D.new()
-			rock_mat.albedo_color = Color(0.55, 0.42, 0.35)
-			rock_mat.disable_fog = true
-			rock_mat.render_priority = -118
-			rock_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-			rock_mat.emission_enabled = true
-			rock_mat.emission = Color(0.24, 0.16, 0.12)
-			rock_mat.emission_energy_multiplier = 0.6
-			rock_mm.material_override = rock_mat
+	var rock_mat = StandardMaterial3D.new()
+	rock_mat.albedo_color = Color(0.45, 0.32, 0.25)
+	rock_mat.disable_fog = true
+	rock_mat.render_priority = -118
+	rock_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rock_mm.material_override = rock_mat
 
-			for i in range(num_rocks):
-				var a = randf() * TAU
-				var d = pow(randf(), 0.6) * 17.0 + 17.0
-				var s = randf_range(0.2, 0.85)
-				var pos = Vector3(cos(a) * d, sin(a) * d, randf_range(-1.8, 1.8) * (1.0 - (d - 17.0) / 34.0))
-				var rot = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
-				var t = Transform3D(Basis.from_euler(rot), pos)
-				t = t.scaled(Vector3.ONE * s)
-				mm.set_instance_transform(i, t)
+	for i in range(num_rocks):
+		var a = randf() * TAU
+		var d = pow(randf(), 0.6) * 17.0 + 17.0
+		var s = randf_range(0.25, 0.9)
+		var pos = Vector3(cos(a) * d, sin(a) * d, randf_range(-1.8, 1.8) * (1.0 - (d - 17.0) / 34.0))
+		var rot = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
+		var t = Transform3D(Basis.from_euler(rot), pos)
+		t = t.scaled(Vector3(s * randf_range(0.8, 1.3), s * randf_range(0.6, 1.1), s * randf_range(0.8, 1.3)))
+		mm.set_instance_transform(i, t)
 
-			rock_mm.multimesh = mm
-			rock_orbit.add_child(rock_mm)
-
-		celestial_planet.add_child(rock_orbit)
+	rock_mm.multimesh = mm
+	rock_orbit.add_child(rock_mm)
+	celestial_planet.add_child(rock_orbit)
 
 	sub_viewport.add_child(celestial_planet)
 	_update_celestial_planet_visibility()
@@ -546,8 +539,11 @@ func _update_celestial_planet_visibility():
 		return
 	var show_fx = true
 	var sm = get_node_or_null("/root/SettingsManager")
-	if sm and "show_sky_effects" in sm:
-		show_fx = sm.show_sky_effects
+	if sm:
+		if "show_sky_effects" in sm:
+			show_fx = sm.show_sky_effects
+		if sm.get_graphics_quality() == 0:
+			show_fx = false
 	celestial_planet.visible = show_fx
 
 func _process_sky_atmosphere_cycle(delta: float, dome: MeshInstance3D):
@@ -1038,11 +1034,13 @@ func _fix_scene_floor_to_black(root: Node):
 					print("[BaseMap] Web: GridVisual/GroundPlane configurado con textura de terreno (zona ", z_id, "): ", m.get_path())
 				else:
 					var black = StandardMaterial3D.new()
+					black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 					black.albedo_color = Color(0.0, 0.0, 0.0, 1.0)
 					black.roughness = 1.0
 					black.metallic = 0.0
 					black.emission_enabled = false
 					black.cull_mode = BaseMaterial3D.CULL_DISABLED
+					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					m.material_override = black
 					# Quitar subdivisión aparente: si es PlaneMesh, reducir a 1x1 para que sea perfectamente plano
 					if m.mesh is PlaneMesh:
@@ -1445,9 +1443,21 @@ func _apply_ambient_and_zenith_lights(sub_vp: SubViewport):
 				env.ssil_intensity = 1.0
 	else:
 		# Si la escena personalizada ya tiene WorldEnvironment, nos aseguramos de que el por defecto no interfiera
+		# y aplicamos los recortes de calidad gráfica (glow/ssao/volumetric_fog) sobre el personalizado.
 		var env_node = sub_vp.get_node_or_null("WorldEnvironment")
 		if is_instance_valid(env_node):
 			env_node.queue_free()
+		for custom_env_node in sub_vp.find_children("*", "WorldEnvironment", true, false):
+			if custom_env_node is WorldEnvironment and custom_env_node != env_node and is_instance_valid(custom_env_node.environment):
+				var c_env = custom_env_node.environment
+				c_env.volumetric_fog_enabled = false
+				if current_renderer == "gl_compatibility":
+					c_env.ssao_enabled = false
+					c_env.ssil_enabled = false
+				if quality == 0:
+					c_env.glow_enabled = false
+					c_env.ssao_enabled = false
+					c_env.ssil_enabled = false
 
 	# Configuración de Render Scale y Calidad 3D en el Viewport (se aplica independientemente del Env)
 	# Para dispositivos de gama baja (calidad = 0), bajamos la resolución de renderizado 3D al 30% (muy liviano, se ve pixelado pero corre fluido)
@@ -1491,9 +1501,9 @@ func _apply_ambient_and_zenith_lights(sub_vp: SubViewport):
 			lod_threshold = 2.0
 		elif quality == 2:
 			scale_mode = Viewport.SCALING_3D_MODE_FSR if current_renderer == "forward_plus" else Viewport.SCALING_3D_MODE_BILINEAR
-			msaa_mode = Viewport.MSAA_2X
+			msaa_mode = Viewport.MSAA_DISABLED if current_renderer == "gl_compatibility" else Viewport.MSAA_2X
 			screen_aa = Viewport.SCREEN_SPACE_AA_FXAA if current_renderer != "gl_compatibility" else Viewport.SCREEN_SPACE_AA_DISABLED
-			lod_threshold = 1.0
+			lod_threshold = 1.5
 
 	sub_vp.scaling_3d_scale = render_scale
 	sub_vp.scaling_3d_mode = scale_mode
@@ -1540,18 +1550,29 @@ func _apply_ambient_and_zenith_lights(sub_vp: SubViewport):
 			if is_mobile_device:
 				sub_vp.positional_shadow_atlas_size = 1024 if quality == 2 else 512
 			else:
-				sub_vp.positional_shadow_atlas_size = 2048
+				sub_vp.positional_shadow_atlas_size = 2048 if quality == 2 else 1024
 			sub_vp.positional_shadow_atlas_16_bits = true
+		else:
+			sub_vp.positional_shadow_atlas_size = 0
 	else:
 		# Si la escena ya tiene su luz, nos aseguramos de que la por defecto no interfiera
 		var main_light = sub_vp.get_node_or_null("DirectionalLight3D")
 		if is_instance_valid(main_light):
 			main_light.queue_free()
-		# Optimizar distancia de sombras en la DirectionalLight3D personalizada
+		# Optimizar sombras según calidad gráfica en la DirectionalLight3D personalizada
+		var custom_shadows_enabled = (quality > 0)
 		for custom_l in sub_vp.find_children("*", "DirectionalLight3D", true, false):
 			if custom_l is DirectionalLight3D:
+				custom_l.shadow_enabled = custom_shadows_enabled
 				custom_l.directional_shadow_max_distance = 50.0 if is_mobile_device else 65.0
 				custom_l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		if quality == 0:
+			sub_vp.positional_shadow_atlas_size = 0
+		elif is_mobile_device:
+			sub_vp.positional_shadow_atlas_size = 1024 if quality == 2 else 512
+		else:
+			sub_vp.positional_shadow_atlas_size = 2048 if quality == 2 else 1024
+		sub_vp.positional_shadow_atlas_16_bits = true
 
 	# 3. Limpieza de luces secundarias (GL Compatibility solo soporta 1-2 luces direccionales de forma estable)
 	# El relleno ahora se maneja 100% por la luz ambiental del WorldEnvironment
@@ -1566,6 +1587,7 @@ func _apply_ambient_and_zenith_lights(sub_vp: SubViewport):
 func update_graphics_quality():
 	if is_instance_valid(sub_viewport):
 		_apply_ambient_and_zenith_lights(sub_viewport)
+		update_sky_dome_visibility()
 
 func _apply_camera_headlight(cam: Camera3D):
 	if not is_instance_valid(cam):
@@ -2977,7 +2999,7 @@ func _get_or_create_interact_button(key: String) -> Dictionary:
 	icon_viewport.size = Vector2(64, 64)
 	icon_viewport.transparent_bg = true
 	icon_viewport.own_world_3d = true
-	icon_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	icon_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	icon_viewport.handle_input_locally = false
 	icon_viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
 	interact_canvas.add_child(icon_viewport)
@@ -3156,6 +3178,7 @@ func _set_portal_icon(type: String):
 		model.position = -aabb.get_center() * scale_ui
 		model.rotation_degrees = Vector3(0, -90, 0)
 		holder.add_child(model)
+		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _on_map_portal_jump_pressed(target_zone: String, _tx: float, _ty: float, _portal_label: String = ""):
 	print("[BaseMap] Warp interactivo presionado -> Zona ", target_zone, " coord: ", _tx, ", ", _ty, " portal: ", _portal_label)

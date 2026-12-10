@@ -143,15 +143,15 @@ mouse_filter = 0
 color = Color(0, 0, 0, 0.2)
 
 [node name="Panel" type="Panel" parent="."]
-custom_minimum_size = Vector2(250, 320)
+custom_minimum_size = Vector2(260, 368)
 layout_mode = 1
 anchors_preset = 4
 anchor_top = 0.5
 anchor_bottom = 0.5
 offset_left = 75.0
-offset_top = -160.0
-offset_right = 325.0
-offset_bottom = 160.0
+offset_top = -184.0
+offset_right = 335.0
+offset_bottom = 184.0
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -241,6 +241,18 @@ theme_override_styles/normal = SubResource("StyleBoxFlat_btn_reg_normal")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_reg_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_reg_pressed")
 text = "Registrarse"
+
+[node name="ConfigBtn" type="Button" parent="Panel/VBoxContainer"]
+custom_minimum_size = Vector2(212, 32)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.6, 0.92, 1, 0.95)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_reg_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_reg_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_reg_pressed")
+text = "⚙ Gráficos y Sonido"
 
 [node name="ErrorLabel" type="Label" parent="Panel/VBoxContainer"]
 layout_mode = 2

@@ -21,8 +21,8 @@ roughness = 0.8
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_1"]
 size = Vector2(20000, 20000)
-subdivide_width = 200
-subdivide_depth = 200
+subdivide_width = 1
+subdivide_depth = 1
 
 [sub_resource type="Environment" id="Environment_1"]
 background_mode = 1
@@ -494,7 +494,7 @@ light_specular = 0.3
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 0.5
-directional_shadow_mode = 1
+directional_shadow_mode = 0
 directional_shadow_max_distance = 200.0
 
 

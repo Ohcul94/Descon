@@ -573,10 +573,13 @@ func _setup_ui():
 		if get_node_or_null("/root/SettingsManager"):
 			SettingsManager.render_scale_3d = val
 			SettingsManager.save_settings()
-			# Forzar actualización en vivo de la escala de renderizado en el mapa actual
+			# Forzar actualización en vivo de la escala de renderizado en el mapa actual o cinemática de Login
 			var current_map = get_tree().get_first_node_in_group("map")
 			if is_instance_valid(current_map) and current_map.has_method("update_graphics_quality"):
 				current_map.update_graphics_quality()
+			var vfx_sys = get_node_or_null("/root/VFXSystem")
+			if is_instance_valid(vfx_sys) and vfx_sys.has_method("update_login_cinematic_quality"):
+				vfx_sys.update_login_cinematic_quality()
 	)
 	
 	scale3d_hbox.add_child(scale3d_slider)
@@ -774,6 +777,9 @@ func _setup_ui():
 		var map_node = get_tree().get_first_node_in_group("map")
 		if map_node and map_node.has_method("update_sky_dome_visibility"):
 			map_node.update_sky_dome_visibility()
+		var vfx_sys = get_node_or_null("/root/VFXSystem")
+		if is_instance_valid(vfx_sys) and vfx_sys.has_method("update_login_cinematic_quality"):
+			vfx_sys.update_login_cinematic_quality()
 		var world_node = get_tree().get_first_node_in_group("world_node")
 		if world_node and world_node.has_method("update_stars_visibility"):
 			world_node.update_stars_visibility()
@@ -805,6 +811,9 @@ func _setup_ui():
 		var map_node = get_tree().get_first_node_in_group("map")
 		if map_node and map_node.has_method("update_sky_dome_visibility"):
 			map_node.update_sky_dome_visibility()
+		var vfx_sys = get_node_or_null("/root/VFXSystem")
+		if is_instance_valid(vfx_sys) and vfx_sys.has_method("update_login_cinematic_quality"):
+			vfx_sys.update_login_cinematic_quality()
 	)
 	row_sky_fx.add_child(sky_fx_check)
 
@@ -1111,6 +1120,11 @@ func _setup_ui():
 	hud_vbox.add_child(layout_lbl)
 	
 	var hud_ref = get_tree().get_first_node_in_group("hud")
+	if not is_instance_valid(hud_ref):
+		var no_hud_lbl = Label.new()
+		no_hud_lbl.text = "Disponible una vez que ingreses a una partida."
+		no_hud_lbl.add_theme_color_override("font_color", Color(0.8, 0.8, 0.5))
+		hud_vbox.add_child(no_hud_lbl)
 	var layouts_data = []
 	if hud_ref and hud_ref.get("_hud_layouts"):
 		layouts_data = hud_ref._hud_layouts
@@ -1137,6 +1151,7 @@ func _setup_ui():
 		name_edit.text = slot_data.name
 		name_edit.placeholder_text = "Nombre del Layout"
 		name_edit.custom_minimum_size.x = 130
+		name_edit.editable = is_instance_valid(hud_ref)
 		if i == active_idx: name_edit.add_theme_color_override("font_color", Color.YELLOW)
 		row.add_child(name_edit)
 		
@@ -1155,6 +1170,7 @@ func _setup_ui():
 		apply_btn.text = "USAR"
 		apply_btn.custom_minimum_size.x = 60
 		apply_btn.modulate = Color.GREEN
+		apply_btn.disabled = not is_instance_valid(hud_ref)
 		apply_btn.pressed.connect(func():
 			if hud_ref: hud_ref.apply_layout_slot(i)
 			refresh_ui() # Refrescar para ver el indicador sin perder el tab
@@ -1164,6 +1180,7 @@ func _setup_ui():
 		var edit_btn = Button.new()
 		edit_btn.text = "EDITAR"
 		edit_btn.modulate = Color.CYAN
+		edit_btn.disabled = not is_instance_valid(hud_ref)
 		edit_btn.pressed.connect(func():
 			if hud_ref: hud_ref.toggle_hud_editing(i)
 		)
@@ -1514,10 +1531,13 @@ func _on_graphics_quality_changed(idx: int):
 		# Refrescar la UI para reflejar el cambio en los sliders/opciones
 		refresh_ui()
 		
-		# Forzar actualización de luces y viewport del mapa activo
+		# Forzar actualización de luces y viewport del mapa activo o cinemática de Login
 		var map_node = get_tree().get_first_node_in_group("map")
 		if map_node and map_node.has_method("update_graphics_quality"):
 			map_node.update_graphics_quality()
+		var vfx_sys = get_node_or_null("/root/VFXSystem")
+		if is_instance_valid(vfx_sys) and vfx_sys.has_method("update_login_cinematic_quality"):
+			vfx_sys.update_login_cinematic_quality()
 		
 		# Forzar actualización en vivo de las naves y enemigos existentes
 		for ent in get_tree().get_nodes_in_group("entities"):
@@ -1547,8 +1567,12 @@ func close():
 		get_parent().visible = false
 	closed.emit()
 
-func open():
+func open(initial_tab: int = -1):
 	_setup_ui()
+	if initial_tab >= 0:
+		var tabs = find_child("*TabContainer*", true, false)
+		if tabs and initial_tab < tabs.get_tab_count():
+			tabs.current_tab = initial_tab
 	visible = true
 	if get_parent() is CanvasLayer:
 		get_parent().visible = true
