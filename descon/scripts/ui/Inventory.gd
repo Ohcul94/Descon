@@ -79,8 +79,8 @@ func _ready():
 	
 	if NetworkManager:
 		NetworkManager.inventory_data.connect(_on_inventory_received)
-		NetworkManager.login_success.connect(func(d): _on_inventory_received(d))
-		NetworkManager.auth_success.connect(func(d): _on_inventory_received(d))
+		NetworkManager.login_success.connect(_on_inventory_received)
+		NetworkManager.auth_success.connect(_on_inventory_received)
 		
 		# v302.7: Si ya estamos logueados cuando este nodo entra al árbol, hidratar inmediatamente
 		if NetworkManager.is_logged_in and NetworkManager.current_user_data:
@@ -97,14 +97,10 @@ func _ready():
 		NetworkManager.game_notification.connect(_on_game_notification)
 	
 	# v190.62: Sincronía Responsive
-	get_viewport().size_changed.connect(func(): queue_redraw())
+	get_viewport().size_changed.connect(queue_redraw)
 	
 	if PartyManager:
-		PartyManager.party_updated.connect(func(_d): 
-			var pt = get_node_or_null("Window/TabContainer/Equipo")
-			if pt and pt.has_method("update_ui"): pt.update_ui()
-			if is_open: _update_clan_ui()
-		)
+		PartyManager.party_updated.connect(_on_party_updated_ui)
 	
 	var tabs = get_node_or_null("Window/TabContainer")
 	if tabs:
@@ -807,3 +803,29 @@ func _update_estadisticas_ui():
 	var et = get_node_or_null("Window/TabContainer/Estadisticas")
 	if et:
 		et.queue_free()
+
+func _on_party_updated_ui(_d) -> void:
+	var pt = get_node_or_null("Window/TabContainer/Equipo")
+	if pt and pt.has_method("update_ui"):
+		pt.update_ui()
+	if is_open:
+		_update_clan_ui()
+
+func _exit_tree() -> void:
+	var vp := get_viewport()
+	if is_instance_valid(vp) and vp.size_changed.is_connected(queue_redraw):
+		vp.size_changed.disconnect(queue_redraw)
+	if NetworkManager:
+		for sig in ["inventory_data", "login_success", "auth_success"]:
+			if NetworkManager.is_connected(sig, _on_inventory_received):
+				NetworkManager.disconnect(sig, _on_inventory_received)
+		if NetworkManager.has_signal("ship_equip_data") and NetworkManager.ship_equip_data.is_connected(_on_ship_equip_data):
+			NetworkManager.ship_equip_data.disconnect(_on_ship_equip_data)
+		if NetworkManager.clan_data.is_connected(_on_clan_data_received):
+			NetworkManager.clan_data.disconnect(_on_clan_data_received)
+		if NetworkManager.clan_member_status.is_connected(_on_clan_member_status):
+			NetworkManager.clan_member_status.disconnect(_on_clan_member_status)
+		if NetworkManager.game_notification.is_connected(_on_game_notification):
+			NetworkManager.game_notification.disconnect(_on_game_notification)
+	if PartyManager and PartyManager.party_updated.is_connected(_on_party_updated_ui):
+		PartyManager.party_updated.disconnect(_on_party_updated_ui)

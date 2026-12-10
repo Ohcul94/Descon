@@ -84,10 +84,9 @@ func activate(player: CharacterBody2D):
 	
 	# 3. VFX Reaparecer (Delay de ~4 frames para transicionar limpiamente el warp)
 	if player.has_method("play_skill_vfx"):
-		player.get_tree().create_timer(0.07).timeout.connect(func():
-			if is_instance_valid(player):
-				player.play_skill_vfx("BLINK_IN", 0.0)
-		)
+		var tw_blink := player.create_tween()
+		tw_blink.tween_interval(0.07)
+		tw_blink.tween_callback(player.play_skill_vfx.bind("BLINK_IN", 0.0))
 	
 	# 4. Sincronía con servidor
 	if player.has_method("activate_sync_lock"):

@@ -89,11 +89,8 @@ func _defer_move_existing_children():
 	
 	# v238.20: Sincronía Táctil Autorizativa (Esperar al Login)
 	if NetworkManager:
-		if not NetworkManager.login_success.is_connected(_setup_touch_buttons):
-			NetworkManager.login_success.connect(func(_d): 
-				_setup_touch_buttons()
-				_reorder_icons_by_category()
-			)
+		if not NetworkManager.login_success.is_connected(_on_login_success_touch):
+			NetworkManager.login_success.connect(_on_login_success_touch)
 			
 	# También correr la configuración inicial de botones si ya estamos logueados
 	if NetworkManager and NetworkManager.is_logged_in:
@@ -692,3 +689,11 @@ func _input(event):
 		if is_instance_valid(ui_list_btn) and ui_list_btn.get_global_rect().has_point(event.position): return
 		ui_list_panel.visible = false
 		if is_instance_valid(ui_list_layer): ui_list_layer.visible = false
+
+func _on_login_success_touch(_d = null) -> void:
+	_setup_touch_buttons()
+	_reorder_icons_by_category()
+
+func _exit_tree() -> void:
+	if NetworkManager and NetworkManager.login_success.is_connected(_on_login_success_touch):
+		NetworkManager.login_success.disconnect(_on_login_success_touch)

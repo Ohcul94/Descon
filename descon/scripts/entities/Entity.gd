@@ -1121,13 +1121,15 @@ func _process(delta):
 					var tw_exit = poly_cube.create_tween()
 					tw_exit.tween_interval(exit_delay)
 					tw_exit.tween_property(poly_cube, "scale", Vector3.ZERO, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+					var self_ref: WeakRef = weakref(self)
 					tw_exit.tween_callback(func():
 						if is_instance_valid(poly_cube):
 							poly_cube.remove_meta("_exit_tween_running")
 							poly_cube.queue_free()
 						# Restaurar visibilidad de los hijos originales
-						if is_instance_valid(_3d_model):
-							for child in _3d_model.get_children():
+						var ent = self_ref.get_ref()
+						if is_instance_valid(ent) and is_instance_valid(ent._3d_model):
+							for child in ent._3d_model.get_children():
 								if child.name != "PolymorphCube":
 									child.visible = true
 					)
@@ -3654,9 +3656,11 @@ func _spawn_turbo_particles(duration_sec: float):
 		var tw_free = create_tween()
 		tw_free.bind_node(parts)
 		tw_free.tween_interval(maxf(0.1, duration_sec))
+		var self_ref: WeakRef = weakref(self)
 		tw_free.tween_callback(func():
-			if _turbo_vfx_node == parts:
-				_turbo_vfx_node = null
+			var ent = self_ref.get_ref()
+			if is_instance_valid(ent) and ent._turbo_vfx_node == parts:
+				ent._turbo_vfx_node = null
 			if is_instance_valid(parts):
 				parts.queue_free()
 		)
@@ -4742,9 +4746,11 @@ func _update_3d_shield(delta: float):
 				anim.play("end_animation")
 				var tw_shield = temp_vfx.create_tween()
 				tw_shield.tween_interval(0.4)
+				var self_ref: WeakRef = weakref(self)
 				tw_shield.tween_callback(func():
-					if _dying_shield_vfx == temp_vfx:
-						_dying_shield_vfx = null
+					var ent = self_ref.get_ref()
+					if is_instance_valid(ent) and ent._dying_shield_vfx == temp_vfx:
+						ent._dying_shield_vfx = null
 					if is_instance_valid(temp_vfx):
 						VFXSystem.recycle_vfx_to_pool(temp_vfx)
 				)
@@ -5922,27 +5928,34 @@ func _spawn_wreckage_marker():
 	if is_in_group("enemies"):
 		var tw = marker.create_tween()
 		tw.tween_property(marker, "modulate:a", 0.0, 0.2).set_delay(9.8)
+		var self_ref: WeakRef = weakref(self)
 		tw.finished.connect(func():
 			# Limpiar el wreckage 3D también
 			if marker.has_meta("wreckage_3d"):
 				var w3d = marker.get_meta("wreckage_3d")
-				if is_instance_valid(w3d): _safe_free_3d_node(w3d)
+				if is_instance_valid(w3d):
+					var ent_w = self_ref.get_ref()
+					if is_instance_valid(ent_w):
+						ent_w._safe_free_3d_node(w3d)
+					else:
+						w3d.queue_free()
 			marker.queue_free()
 			# v416.1: Liberar el asset del cuerpo junto con el marcador para que no
 			# quede invisible ocupando el mundo 3D. Solo si el enemigo sigue muerto
 			# (pooled); si ya respawnó, no tocar el body que está en uso.
-			if is_instance_valid(self) and is_in_group("enemies") and get_meta("is_pooled", false):
-				_safe_free_world_root_3d()
-				_3d_model = null
-				_3d_propulsion = null
-				_3d_propulsion_extra = []
-				_prop_mesh_mat = null
-				_prop_proc_mat = null
-				_prop_sparks = null
-				_prop_sparks_extra = []
-				_prop_spark_mat = null
-				_prop_color_tier = -1
-				_prop_ignition = 0.0
+			var ent = self_ref.get_ref()
+			if is_instance_valid(ent) and ent.is_in_group("enemies") and ent.get_meta("is_pooled", false):
+				ent._safe_free_world_root_3d()
+				ent._3d_model = null
+				ent._3d_propulsion = null
+				ent._3d_propulsion_extra = []
+				ent._prop_mesh_mat = null
+				ent._prop_proc_mat = null
+				ent._prop_sparks = null
+				ent._prop_sparks_extra = []
+				ent._prop_spark_mat = null
+				ent._prop_color_tier = -1
+				ent._prop_ignition = 0.0
 				accessory_pivot_3d = null
 		)
 
@@ -6298,10 +6311,9 @@ func _spawn_strange_dimension_vfx() -> void:
 		
 		# Auto-destruir el portal después de la duración
 		var duration = get_meta("strange_dimension_duration", 5.0)
-		get_tree().create_timer(duration + 1.0).timeout.connect(func():
-			if is_instance_valid(portal_3d):
-				portal_3d.queue_free()
-		)
+		var tw_portal := portal_3d.create_tween()
+		tw_portal.tween_interval(duration + 1.0)
+		tw_portal.tween_callback(portal_3d.queue_free)
 
 # ==============================================================================
 

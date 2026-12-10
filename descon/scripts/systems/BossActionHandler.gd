@@ -732,10 +732,15 @@ func _activate_marker(target_id: String, enemy_id: String, duration: float) -> v
 		if attack_type == "dodgeable":
 			tween = target_node.create_tween()
 			tween.tween_interval(duration)
+			var self_ref: WeakRef = weakref(self)
+			var target_ref: WeakRef = weakref(target_node)
 			tween.tween_callback(func():
-				if is_instance_valid(target_node) and target_node.has_method("set_execution_marker"):
-					target_node.set_execution_marker(false)
-				execution_markers.erase(target_id)
+				var tn = target_ref.get_ref()
+				if is_instance_valid(tn) and tn.has_method("set_execution_marker"):
+					tn.set_execution_marker(false)
+				var h = self_ref.get_ref()
+				if is_instance_valid(h):
+					h.execution_markers.erase(target_id)
 			)
 
 	execution_markers[target_id] = {
@@ -1424,11 +1429,7 @@ func handle_enraizada_action(data: Dictionary) -> void:
 			vfx.setup(data, map_node)
 		em.active_areas[key] = vfx
 		# Auto-limpieza de la referencia al morir el VFX
-		if vfx.has_signal("tree_exiting"):
-			vfx.tree_exiting.connect(func():
-				if em.active_areas.get(key) == vfx:
-					em.active_areas.erase(key)
-			)
+		_bind_active_area_cleanup(vfx, key)
 		return
 
 	if action == "enraizada_end":
@@ -1482,11 +1483,7 @@ func handle_tank_judgment_action(data: Dictionary) -> void:
 		if vfx.has_method("setup"):
 			vfx.setup(data, map_node)
 		em.active_areas[key] = vfx
-		if vfx.has_signal("tree_exiting"):
-			vfx.tree_exiting.connect(func():
-				if em.active_areas.get(key) == vfx:
-					em.active_areas.erase(key)
-			)
+		_bind_active_area_cleanup(vfx, key)
 		return
 
 	if action == "tank_judgment_success" or action == "tank_judgment_fail":
@@ -1591,11 +1588,7 @@ func handle_healer_totems_action(data: Dictionary) -> void:
 		if vfx.has_method("setup"):
 			vfx.setup(data, map_node)
 		em.active_areas[key] = vfx
-		if vfx.has_signal("tree_exiting"):
-			vfx.tree_exiting.connect(func():
-				if em.active_areas.get(key) == vfx:
-					em.active_areas.erase(key)
-			)
+		_bind_active_area_cleanup(vfx, key)
 		return
 
 	if action == "healer_totems_success" or action == "healer_totems_fail":
@@ -1656,3 +1649,15 @@ func _clear_all_markers() -> void:
 	for target_id in execution_markers.keys():
 		_hide_marker(target_id)
 	execution_markers.clear()
+
+func _bind_active_area_cleanup(vfx: Node, key: String) -> void:
+	if not is_instance_valid(vfx) or not vfx.has_signal("tree_exiting"):
+		return
+	var em_ref: WeakRef = weakref(em)
+	var vfx_ref: WeakRef = weakref(vfx)
+	vfx.tree_exiting.connect(func():
+		var em_node = em_ref.get_ref()
+		var vfx_node = vfx_ref.get_ref()
+		if is_instance_valid(em_node) and is_instance_valid(vfx_node) and em_node.active_areas.get(key) == vfx_node:
+			em_node.active_areas.erase(key)
+	, CONNECT_ONE_SHOT)

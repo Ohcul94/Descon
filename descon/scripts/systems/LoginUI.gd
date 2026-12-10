@@ -36,14 +36,14 @@ func _ready():
 	
 	if NetworkManager:
 		NetworkManager.auth_success.connect(_on_auth_success)
-		NetworkManager.auth_error.connect(func(msg): _show_status("ERROR: " + str(msg), Color.RED))
+		NetworkManager.auth_error.connect(_on_login_auth_error)
 		NetworkManager.login_success.connect(_on_auth_success)
 		if not NetworkManager.connection_lost.is_connected(_on_connection_lost):
 			NetworkManager.connection_lost.connect(_on_connection_lost)
 		
 		# v146.0: Capturar error de socket inicial (Si el server no responde)
 		if NetworkManager.has_signal("connection_failed"):
-			NetworkManager.connection_failed.connect(func(): _show_status("SERVIDOR NO RESPONDE", Color.ORANGE))
+			NetworkManager.connection_failed.connect(_on_login_connection_failed)
 
 	# v214.200: FIX TÁCTIL PARA TABLETS + ENTER
 	if user_input: 
@@ -248,3 +248,22 @@ func _setup_ui_polish():
 		var tw_glow = create_tween().set_loops()
 		tw_glow.tween_property(title_lbl, "modulate", Color(1.15, 1.15, 1.25, 1.0), 1.8).set_trans(Tween.TRANS_SINE)
 		tw_glow.tween_property(title_lbl, "modulate", Color(0.9, 0.95, 1.0, 0.92), 1.8).set_trans(Tween.TRANS_SINE)
+
+func _on_login_auth_error(msg) -> void:
+	_show_status("ERROR: " + str(msg), Color.RED)
+
+func _on_login_connection_failed() -> void:
+	_show_status("SERVIDOR NO RESPONDE", Color.ORANGE)
+
+func _exit_tree() -> void:
+	if NetworkManager:
+		if NetworkManager.auth_success.is_connected(_on_auth_success):
+			NetworkManager.auth_success.disconnect(_on_auth_success)
+		if NetworkManager.auth_error.is_connected(_on_login_auth_error):
+			NetworkManager.auth_error.disconnect(_on_login_auth_error)
+		if NetworkManager.login_success.is_connected(_on_auth_success):
+			NetworkManager.login_success.disconnect(_on_auth_success)
+		if NetworkManager.connection_lost.is_connected(_on_connection_lost):
+			NetworkManager.connection_lost.disconnect(_on_connection_lost)
+		if NetworkManager.has_signal("connection_failed") and NetworkManager.connection_failed.is_connected(_on_login_connection_failed):
+			NetworkManager.connection_failed.disconnect(_on_login_connection_failed)

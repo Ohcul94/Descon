@@ -818,8 +818,9 @@ func _show_status(p_text: String, p_color := Color(1.0, 0.35, 0.35)):
 		status_lbl.modulate = p_color
 		if p_text != "":
 			var lbl = status_lbl
-			var timer = get_tree().create_timer(5.0)
-			timer.timeout.connect(func():
+			var tw_status = lbl.create_tween()
+			tw_status.tween_interval(5.0)
+			tw_status.tween_callback(func():
 				if is_instance_valid(lbl):
 					lbl.text = ""
 			)

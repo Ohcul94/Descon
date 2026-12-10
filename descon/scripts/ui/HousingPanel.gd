@@ -26,7 +26,7 @@ func _ready():
 		NetworkManager.inventory_data.connect(_on_inventory_data)
 		
 	# Redibujar/ajustar al cambiar de tamaño la pantalla
-	get_viewport().size_changed.connect(func(): _setup_ui())
+	get_viewport().size_changed.connect(_setup_ui)
 
 func _process(delta):
 	if not visible or not is_open: return
@@ -562,3 +562,13 @@ func _update_ui():
 		if action_btn:
 			action_btn.text = "COMPRAR HANGAR PRIVADO"
 			action_btn.modulate = Color.WHITE
+
+func _exit_tree() -> void:
+	var vp := get_viewport()
+	if is_instance_valid(vp) and vp.size_changed.is_connected(_setup_ui):
+		vp.size_changed.disconnect(_setup_ui)
+	if NetworkManager:
+		if NetworkManager.socket_event_received.is_connected(_on_socket_event_received):
+			NetworkManager.socket_event_received.disconnect(_on_socket_event_received)
+		if NetworkManager.inventory_data.is_connected(_on_inventory_data):
+			NetworkManager.inventory_data.disconnect(_on_inventory_data)

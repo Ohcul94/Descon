@@ -425,12 +425,16 @@ func handle_enemy_action(data: Dictionary) -> void:
 					entity._active_survival_dome["s_factor"] = s_factor
 					entity._active_survival_dome["correction_z"] = correction_z
 					entity._active_survival_dome["fire_r3d"] = fire_r3d
+					var dome_ref: WeakRef = weakref(dome_3d)
+					var disc_ref: WeakRef = weakref(danger_disc)
 					entity.tree_exiting.connect(func():
-						if is_instance_valid(dome_3d):
-							dome_3d.queue_free()
-						if is_instance_valid(danger_disc):
-							danger_disc.queue_free()
-					)
+						var d3d = dome_ref.get_ref()
+						if is_instance_valid(d3d):
+							d3d.queue_free()
+						var dd = disc_ref.get_ref()
+						if is_instance_valid(dd):
+							dd.queue_free()
+					, CONNECT_ONE_SHOT)
 		"survival_dome_fire":
 			var dome_3d_ref = entity._active_survival_dome.get("dome_3d")
 			var s_factor_f = float(entity._active_survival_dome.get("s_factor", 0.02))
@@ -846,11 +850,15 @@ func _spawn_choque_marker(data: Dictionary) -> void:
 
 	# Auto-destroy después de telegraph + charge + margen
 	var total_ms = telegraph_ms + charge_ms + 500.0
-	get_tree().create_timer(total_ms / 1000.0).timeout.connect(func():
+	var tw_marker = marker_3d.create_tween()
+	tw_marker.tween_interval(total_ms / 1000.0)
+	var marker_entity_ref: WeakRef = weakref(entity)
+	tw_marker.tween_callback(func():
 		if is_instance_valid(marker_3d):
 			marker_3d.queue_free()
-			if entity.has_meta("choque_marker_3d"):
-				entity.remove_meta("choque_marker_3d")
+		var ent = marker_entity_ref.get_ref()
+		if is_instance_valid(ent) and ent.has_meta("choque_marker_3d"):
+			ent.remove_meta("choque_marker_3d")
 	)
 
 func _spawn_choque_charge_trail(data: Dictionary) -> void:
@@ -911,24 +919,26 @@ func _spawn_choque_charge_trail(data: Dictionary) -> void:
 	)
 
 	# Seguir al enemigo cada frame
+	var trail_entity_ref: WeakRef = weakref(entity)
 	var follow_tween = trail.create_tween().set_loops()
 	follow_tween.tween_method(func(_delta):
-		if is_instance_valid(trail) and is_instance_valid(entity):
-			trail.position.x = entity.global_position.x * s_factor
-			trail.position.z = entity.global_position.y * s_factor * correction_z
+		var ent = trail_entity_ref.get_ref()
+		if is_instance_valid(trail) and is_instance_valid(ent):
+			trail.position.x = ent.global_position.x * s_factor
+			trail.position.z = ent.global_position.y * s_factor * correction_z
 			trail.position.y = 0.3
 	, 0.0, 1.0, 0.033)
 
 	# Auto-destroy al terminar la carga
 	var charge_ms = float(data.get("duration", 1200.0))
-	get_tree().create_timer(charge_ms / 1000.0 + 0.3).timeout.connect(func():
+	var tw_trail = trail.create_tween()
+	tw_trail.tween_interval(charge_ms / 1000.0 + 0.3)
+	tw_trail.tween_callback(func():
 		if is_instance_valid(trail):
 			trail.emitting = false
-			get_tree().create_timer(trail.lifetime + 0.1).timeout.connect(func():
-				if is_instance_valid(trail):
-					trail.queue_free()
-			)
 	)
+	tw_trail.tween_interval(trail.lifetime + 0.1)
+	tw_trail.tween_callback(trail.queue_free)
 
 func _spawn_choque_impact_vfx(data: Dictionary) -> void:
 	if not is_instance_valid(entity): return
@@ -1020,9 +1030,9 @@ func _spawn_choque_impact_vfx(data: Dictionary) -> void:
 	particles.draw_pass_1 = p_mesh
 	particles.position = pos_3d
 	vp.add_child(particles)
-	get_tree().create_timer(0.6).timeout.connect(func():
-		if is_instance_valid(particles): particles.queue_free()
-	)
+	var tw_pt = particles.create_tween()
+	tw_pt.tween_interval(0.6)
+	tw_pt.tween_callback(particles.queue_free)
 
 	# Luz de impacto
 	var light = OmniLight3D.new()

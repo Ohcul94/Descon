@@ -421,20 +421,22 @@ func _create_projectile(parent: Node3D, from_pos: Vector3, to_pos: Vector3, colo
 		flash.position = from_pos
 		parent.add_child(flash)
 		all_nodes.append(flash)
-		var fl = create_tween().set_loops()
+		var fl = flash.create_tween().set_loops()
 		fl.tween_property(flash, "scale", Vector3(2.0, 2.0, 2.0), 0.3).set_trans(Tween.TRANS_SINE)
 		fl.tween_property(flash, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_SINE)
 
-	var travel = create_tween().set_loops()
+	var travel = parent.create_tween().set_loops()
 	travel.tween_method(func(t):
 		var p = from_pos.lerp(to_pos, t)
 		for n in all_nodes:
-			n.position = p
+			if is_instance_valid(n):
+				n.position = p
 	, 0.0, 1.0, 1.8).set_trans(Tween.TRANS_LINEAR)
 	travel.tween_method(func(_unused):
 		var p = from_pos
 		for n in all_nodes:
-			n.position = p
+			if is_instance_valid(n):
+				n.position = p
 	, 0.0, 1.0, 0.0)
 
 func _on_login_done(_data = null):
@@ -1113,19 +1115,21 @@ func _create_leech_ray_vfx(from_pos: Vector2, to_pos: Vector2, target_node: Node
 	else: get_tree().root.add_child(rayo)
 	
 	var duration = 0.8
-	var tween = create_tween().set_parallel(true)
+	var tween = rayo.create_tween().set_parallel(true)
 	
 	# Desvanecer ancho y color
 	tween.tween_property(rayo, "width", 0.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(rayo, "modulate:a", 0.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	
 	if is_instance_valid(target_node):
+		var target_ref: WeakRef = weakref(target_node)
 		var steps = 15
 		for i in range(steps):
 			var t = (i / float(steps)) * duration
 			tween.tween_callback(func():
-				if is_instance_valid(rayo) and is_instance_valid(target_node):
-					rayo.points = PackedVector2Array([from_pos, target_node.global_position])
+				var tn = target_ref.get_ref()
+				if is_instance_valid(rayo) and is_instance_valid(tn):
+					rayo.points = PackedVector2Array([from_pos, tn.global_position])
 			).set_delay(t)
 			
 	tween.chain().tween_callback(rayo.queue_free)

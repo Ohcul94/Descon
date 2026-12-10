@@ -108,19 +108,19 @@ func _ready():
 		NetworkManager.extraction_queue_joined.connect(_on_queue_joined)
 		NetworkManager.extraction_match_found.connect(_on_match_found)
 		NetworkManager.extraction_match_countdown.connect(_on_match_countdown)
-		NetworkManager.extraction_match_cancelled.connect(func(_d): is_in_queue = false; _update_ui())
+		NetworkManager.extraction_match_cancelled.connect(_on_extraction_cancelled)
 		
-		NetworkManager.altar_defense_cancelled.connect(func(_d): is_in_ad_queue = false; _update_ui())
-		NetworkManager.altar_defense_success.connect(func(_d): is_in_ad_queue = false; is_open = false; visible = false; _update_ui())
+		NetworkManager.altar_defense_cancelled.connect(_on_ad_cancelled)
+		NetworkManager.altar_defense_success.connect(_on_ad_success)
 		
 		NetworkManager.arena_queue_joined.connect(_on_arena_queue_joined)
-		NetworkManager.arena_queue_left.connect(func(): is_in_arena_queue = false; _update_ui())
+		NetworkManager.arena_queue_left.connect(_on_arena_left)
 		NetworkManager.arena_queue_update.connect(_on_arena_queue_update)
 		NetworkManager.arena_match_started.connect(_on_arena_match_started)
-		NetworkManager.arena_finished.connect(func(_d): is_in_arena_queue = false; _update_ui())
+		NetworkManager.arena_finished.connect(_on_arena_finished)
 		
 	# Sincronía Responsive
-	get_viewport().size_changed.connect(func(): queue_redraw())
+	get_viewport().size_changed.connect(queue_redraw)
 
 func toggle():
 	is_open = !is_open
@@ -314,3 +314,46 @@ func _on_arena_match_started(_data):
 	visible = false
 	notify("¡PARTIDA DE ARENA ENCONTRADA! PREPARANDO COMBATE...", "success")
 	_update_ui()
+
+func _on_extraction_cancelled(_d) -> void:
+	is_in_queue = false
+	_update_ui()
+
+func _on_ad_cancelled(_d) -> void:
+	is_in_ad_queue = false
+	_update_ui()
+
+func _on_ad_success(_d) -> void:
+	is_in_ad_queue = false
+	is_open = false
+	visible = false
+	_update_ui()
+
+func _on_arena_left() -> void:
+	is_in_arena_queue = false
+	_update_ui()
+
+func _on_arena_finished(_d) -> void:
+	is_in_arena_queue = false
+	_update_ui()
+
+func _exit_tree() -> void:
+	var vp := get_viewport()
+	if is_instance_valid(vp) and vp.size_changed.is_connected(queue_redraw):
+		vp.size_changed.disconnect(queue_redraw)
+	if NetworkManager:
+		for pair in [
+			["extraction_queue_joined", _on_queue_joined],
+			["extraction_match_found", _on_match_found],
+			["extraction_match_countdown", _on_match_countdown],
+			["extraction_match_cancelled", _on_extraction_cancelled],
+			["altar_defense_cancelled", _on_ad_cancelled],
+			["altar_defense_success", _on_ad_success],
+			["arena_queue_joined", _on_arena_queue_joined],
+			["arena_queue_left", _on_arena_left],
+			["arena_queue_update", _on_arena_queue_update],
+			["arena_match_started", _on_arena_match_started],
+			["arena_finished", _on_arena_finished],
+		]:
+			if NetworkManager.is_connected(pair[0], pair[1]):
+				NetworkManager.disconnect(pair[0], pair[1])

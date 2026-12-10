@@ -21,7 +21,7 @@ func _ready():
 		if NetworkManager.is_logged_in:
 			_request_state()
 		else:
-			NetworkManager.login_success.connect(func(_d): _request_state())
+			NetworkManager.login_success.connect(_on_login_success_bp)
 
 	visible = false
 
@@ -438,3 +438,13 @@ func _show_result_modal(title, msg):
 			modal_active = active_modales.size() > 0
 	)
 	v.add_child(b)
+
+func _on_login_success_bp(_d = null) -> void:
+	_request_state()
+
+func _exit_tree() -> void:
+	if NetworkManager:
+		if NetworkManager.battle_pass_state.is_connected(_on_battle_pass_state):
+			NetworkManager.battle_pass_state.disconnect(_on_battle_pass_state)
+		if NetworkManager.login_success.is_connected(_on_login_success_bp):
+			NetworkManager.login_success.disconnect(_on_login_success_bp)

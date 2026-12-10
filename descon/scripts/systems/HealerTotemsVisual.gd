@@ -201,7 +201,9 @@ func _spawn_heal_pulse(pos_3d: Vector3) -> void:
 	p.spread = 22.0
 	p.position = pos_3d + Vector3(0, 0.8, 0)
 	_fx_root.add_child(p)
-	get_tree().create_timer(1.2).timeout.connect(func(): if is_instance_valid(p): p.queue_free())
+	var tw_p := p.create_tween()
+	tw_p.tween_interval(1.2)
+	tw_p.tween_callback(p.queue_free)
 
 func _check_3d() -> void:
 	var map: Node = map_node if is_instance_valid(map_node) else get_tree().get_first_node_in_group("map")
@@ -543,7 +545,9 @@ func _spawn_oracle_punish_rays() -> void:
 		p.spread = 35.0
 		p.position = pos3d + Vector3(0, 3.8, 0)
 		_fx_root.add_child(p)
-		get_tree().create_timer(1.0).timeout.connect(func(): if is_instance_valid(p): p.queue_free())
+		var tw_p := p.create_tween()
+		tw_p.tween_interval(1.0)
+		tw_p.tween_callback(p.queue_free)
 
 		# Onda de impacto en el suelo
 		var ring := MeshInstance3D.new()

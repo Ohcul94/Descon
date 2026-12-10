@@ -146,8 +146,8 @@ func _ready():
 		NetworkManager.enemy_kill_session.connect(_on_enemy_kill_reward)
 		
 		# v240.50: Sincronizar Errores de Autorización (Bloqueo de Cambio de Nave, etc)
-		if not NetworkManager.auth_error.is_connected(notify):
-			NetworkManager.auth_error.connect(func(msg): notify(str(msg), "warn"))
+		if not NetworkManager.auth_error.is_connected(_on_auth_error_notify):
+			NetworkManager.auth_error.connect(_on_auth_error_notify)
 		
 		# v240.90: Sincronía de Mensajes del Servidor (Combat Logs, Info de Juego)
 		if not NetworkManager.game_notification.is_connected(_on_game_notification):
@@ -4261,3 +4261,10 @@ func _perf_toggle_viewport():
 		if is_instance_valid(_perf_btn_viewport):
 			_perf_btn_viewport.text = "Lienzo 3D: " + ("ON" if is_on else "OFF")
 			_perf_btn_viewport.modulate = Color.WHITE if is_on else Color.RED
+
+func _on_auth_error_notify(msg) -> void:
+	notify(str(msg), "warn")
+
+func _exit_tree() -> void:
+	if NetworkManager and NetworkManager.auth_error.is_connected(_on_auth_error_notify):
+		NetworkManager.auth_error.disconnect(_on_auth_error_notify)

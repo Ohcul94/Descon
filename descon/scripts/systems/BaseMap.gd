@@ -1292,12 +1292,9 @@ func _setup_3d_dynamic():
 	_create_world_cursor()
 		
 	# Manejar redimensionamiento de pantalla de forma reactiva
-	get_tree().get_root().size_changed.connect(func():
-		if is_instance_valid(viewport_container) and viewport_container.stretch:
-			return
-		if is_instance_valid(sub_viewport):
-			sub_viewport.size = get_viewport().size
-	)
+	var root_vp := get_tree().get_root()
+	if is_instance_valid(root_vp) and not root_vp.size_changed.is_connected(_on_root_viewport_size_changed):
+		root_vp.size_changed.connect(_on_root_viewport_size_changed)
  
 
 # v500.8: Obtiene la altura real del Terrain3D en un punto lógico 2D
@@ -4188,3 +4185,16 @@ func _spawn_objects_from_custom_scene():
 
 	# Aves ambientales (siluetas voladoras que se asustan y cruzan el cielo)
 	_spawn_ambient_birds(target_root)
+
+func _on_root_viewport_size_changed() -> void:
+	if is_instance_valid(viewport_container) and viewport_container.stretch:
+		return
+	if is_instance_valid(sub_viewport):
+		var vp := get_viewport()
+		if is_instance_valid(vp):
+			sub_viewport.size = vp.size
+
+func _exit_tree() -> void:
+	var tree := get_tree()
+	if tree and is_instance_valid(tree.get_root()) and tree.get_root().size_changed.is_connected(_on_root_viewport_size_changed):
+		tree.get_root().size_changed.disconnect(_on_root_viewport_size_changed)

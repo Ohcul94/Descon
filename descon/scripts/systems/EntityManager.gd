@@ -3760,14 +3760,24 @@ func _spawn_heal_zone_vfx(id, pos, radius, data = {}):
 		tw.tween_property(proj, "scale", Vector2(0.24, 0.24), travel_time / 2.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.chain().tween_property(proj, "scale", Vector2(0.12, 0.12), travel_time / 2.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		
+		var container_ref: WeakRef = weakref(container)
+		var poly_ref: WeakRef = weakref(poly)
+		var line_ref: WeakRef = weakref(line)
+		var sprite_ref: WeakRef = weakref(item_sprite)
+		var particles_ref: WeakRef = weakref(particles)
 		tw.finished.connect(func():
 			if is_instance_valid(proj):
 				proj.queue_free()
-			if is_instance_valid(container):
-				poly.visible = true
-				line.visible = true
-				item_sprite.visible = true
-				particles.emitting = true
+			var cont = container_ref.get_ref()
+			if is_instance_valid(cont):
+				var p_node = poly_ref.get_ref()
+				if is_instance_valid(p_node): p_node.visible = true
+				var l_node = line_ref.get_ref()
+				if is_instance_valid(l_node): l_node.visible = true
+				var s_node = sprite_ref.get_ref()
+				if is_instance_valid(s_node): s_node.visible = true
+				var pt_node = particles_ref.get_ref()
+				if is_instance_valid(pt_node): pt_node.emitting = true
 				
 				# Destello de impacto verde brillante
 				var flash = Sprite2D.new()
@@ -3777,7 +3787,7 @@ func _spawn_heal_zone_vfx(id, pos, radius, data = {}):
 				flash.material = flash_mat
 				flash.modulate = Color(0.4, 1.0, 0.6, 1.0)
 				flash.scale = Vector2(0.05, 0.05)
-				container.add_child(flash)
+				cont.add_child(flash)
 				
 				var tw_flash = flash.create_tween()
 				tw_flash.tween_property(flash, "scale", Vector2(0.55, 0.55), 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -3785,12 +3795,13 @@ func _spawn_heal_zone_vfx(id, pos, radius, data = {}):
 				tw_flash.finished.connect(flash.queue_free)
 				
 				# Iniciar oscilación e rotación infinitas
-				var tw_float = container.create_tween().set_loops()
-				tw_float.tween_property(item_sprite, "position:y", -8.0, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-				tw_float.tween_property(item_sprite, "position:y", 8.0, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-				
-				var tw_rot = container.create_tween().set_loops()
-				tw_rot.tween_property(item_sprite, "rotation_degrees", 360.0, 4.0)
+				if is_instance_valid(s_node):
+					var tw_float = cont.create_tween().set_loops()
+					tw_float.tween_property(s_node, "position:y", -8.0, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+					tw_float.tween_property(s_node, "position:y", 8.0, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+					
+					var tw_rot = cont.create_tween().set_loops()
+					tw_rot.tween_property(s_node, "rotation_degrees", 360.0, 4.0)
 		)
 	else:
 		particles.emitting = true
