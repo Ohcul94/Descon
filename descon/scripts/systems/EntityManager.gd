@@ -577,8 +577,10 @@ func setup(world_ref):
 
 func _process(delta):
 	_update_enemy_cast_visuals(delta)
-	# Instanciar nodos de recursos que llegaron antes de que el mundo esté listo
-	if _pending_resource_nodes.size() > 0 and is_instance_valid(world) and is_instance_valid(world.entities_node):
+	# Instanciar nodos de recursos que llegaron antes de que el mapa y su SubViewport estén listos
+	var active_map := get_tree().get_first_node_in_group("map")
+	var map_ready := is_instance_valid(active_map) and is_instance_valid(active_map.get("sub_viewport"))
+	if _pending_resource_nodes.size() > 0 and map_ready and is_instance_valid(world) and is_instance_valid(world.entities_node):
 		var pending = _pending_resource_nodes.duplicate()
 		_pending_resource_nodes.clear()
 		for pd in pending:
@@ -5162,7 +5164,9 @@ func _spawn_resource_node(data: Dictionary, zone: int = -1) -> void:
 	var id = str(data["id"])
 	if id == "" or resource_nodes.has(id):
 		return
-	if not is_instance_valid(world) or not is_instance_valid(world.entities_node):
+	var active_map := get_tree().get_first_node_in_group("map")
+	var map_ready := is_instance_valid(active_map) and is_instance_valid(active_map.get("sub_viewport"))
+	if not map_ready or not is_instance_valid(world) or not is_instance_valid(world.entities_node):
 		for pd in _pending_resource_nodes:
 			if str(pd["data"].get("id", "")) == id:
 				return

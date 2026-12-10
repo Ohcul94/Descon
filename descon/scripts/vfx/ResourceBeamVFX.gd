@@ -160,13 +160,7 @@ func _process(delta: float) -> void:
 
 	elapsed += delta
 
-	# Apuntar la nave hacia el recurso en coordenadas 2D suavemente
-	var diff_2d = resource_node.global_position - player_node.global_position
-	if diff_2d.length_squared() > 1.0:
-		var target_ang = diff_2d.angle()
-		player_node.rotation = lerp_angle(player_node.rotation, target_ang, 12.0 * delta)
-
-	# Obtener posiciones 3D exactas
+	# Obtener posiciones 3D exactas (sin forzar rotación de la nave para que el jugador se mueva libre)
 	var map = get_tree().get_first_node_in_group("map")
 	var s_factor: float = map.scale_factor if (is_instance_valid(map) and "scale_factor" in map) else 0.02
 	var c_z: float = map.correction_z if (is_instance_valid(map) and "correction_z" in map) else 1.41421356

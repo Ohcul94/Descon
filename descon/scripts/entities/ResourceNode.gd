@@ -6,7 +6,26 @@ extends Area2D
 # abre el canal de recolección con rayo 3D y maneja stacks individuales.
 
 const BEAM_VFX_SCRIPT = preload("res://scripts/vfx/ResourceBeamVFX.gd")
-const COLLECT_RANGE: float = 460.0 # margen por encima del interactRange del servidor (400)
+const DEFAULT_INTERACT_RANGE: float = 200.0
+const RANGE_TOLERANCE: float = 10.0
+
+func _get_interact_range() -> float:
+	var gc = get_node_or_null("/root/GameConstants")
+	if is_instance_valid(gc):
+		var fc = gc.get("FULL_CONFIG")
+		if typeof(fc) == TYPE_DICTIONARY:
+			var lc = fc.get("lootConfig", {})
+			if typeof(lc) == TYPE_DICTIONARY and lc.has("interactRange"):
+				var r = float(lc["interactRange"])
+				if r > 0.0:
+					return r
+	if NetworkManager and "server_config" in NetworkManager and typeof(NetworkManager.server_config) == TYPE_DICTIONARY:
+		var lc_sc = NetworkManager.server_config.get("lootConfig", {})
+		if typeof(lc_sc) == TYPE_DICTIONARY and lc_sc.has("interactRange"):
+			var r_sc = float(lc_sc["interactRange"])
+			if r_sc > 0.0:
+				return r_sc
+	return DEFAULT_INTERACT_RANGE
 
 # Propiedades y señales para compatibilidad total con sistema de Target HUD v350
 var is_resource_node: bool = true
@@ -130,23 +149,13 @@ func _ready():
 
 	collision = CollisionShape2D.new()
 	var circle = CircleShape2D.new()
-	circle.radius = 170.0
+	circle.radius = _get_interact_range()
 	collision.shape = circle
 	add_child(collision)
 
 	username = get_target_name()
 
-	var current_map = get_tree().get_first_node_in_group("map")
-	if is_instance_valid(current_map) and is_instance_valid(current_map.get("sub_viewport")):
-		is_single_world = true
-		map_scale = current_map.scale_factor if "scale_factor" in current_map else 0.02
-		world_root_3d = Node3D.new()
-		world_root_3d.name = "ResourceNode3D_" + node_id
-		current_map.sub_viewport.add_child(world_root_3d)
-		_cached_camera_3d = current_map.camera_3d if "camera_3d" in current_map else null
-		_cached_sub_viewport = current_map.sub_viewport
-		_build_model()
-		_update_3d_position()
+	rebuild_3d_layout()
 
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
@@ -159,7 +168,7 @@ func _ready():
 		if not NetworkManager.config_updated.is_connected(_on_admin_config_updated):
 			NetworkManager.config_updated.connect(_on_admin_config_updated)
 
-	input_pickable = true
+	input_pickable = false
 
 	scale = Vector2.ZERO
 	modulate.a = 0.0
@@ -167,7 +176,34 @@ func _ready():
 	tw_in.tween_property(self, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw_in.tween_property(self, "modulate:a", 1.0, 0.3)
 
+func rebuild_3d_layout() -> void:
+	var current_map = get_tree().get_first_node_in_group("map")
+	if not is_instance_valid(current_map):
+		return
+	var target_vp = current_map.get("sub_viewport")
+	if not is_instance_valid(target_vp):
+		return
+	is_single_world = true
+	map_scale = current_map.scale_factor if "scale_factor" in current_map else 0.02
+	_cached_camera_3d = current_map.camera_3d if "camera_3d" in current_map else null
+	_cached_sub_viewport = target_vp
+
+	if not is_instance_valid(world_root_3d) or world_root_3d.get_parent() != target_vp:
+		_safe_free_world_root_3d()
+		world_root_3d = Node3D.new()
+		world_root_3d.name = "ResourceNode3D_" + node_id
+		target_vp.add_child(world_root_3d)
+		_build_model()
+	elif not is_instance_valid(model_node):
+		_build_model()
+
+	world_root_3d.visible = is_active
+	world_root_3d.scale = Vector3.ONE
+	_update_3d_position()
+
 func _on_admin_config_updated(_cfg = null) -> void:
+	if is_instance_valid(collision) and collision.shape is CircleShape2D:
+		(collision.shape as CircleShape2D).radius = _get_interact_range()
 	node_scale = _material_scale()
 	can_float = _material_can_float()
 	if is_instance_valid(model_node):
@@ -213,8 +249,9 @@ func _build_model() -> void:
 	if not is_instance_valid(world_root_3d):
 		return
 
-	# Limpiar hijos previos si los hubiera
+	# Limpiar hijos previos de forma inmediata para evitar superposición con el fallback
 	for child in world_root_3d.get_children():
+		world_root_3d.remove_child(child)
 		child.queue_free()
 
 	# Determinar escala efectiva configurada en el material
@@ -232,14 +269,18 @@ func _build_model() -> void:
 		asset_path = model_path
 		set_meta("current_glb", model_path)
 		if ResourceLoader.exists(model_path):
-			var res = load(model_path)
+			var vfx_sys = get_node_or_null("/root/VFXSystem")
+			var res = vfx_sys.get_cached_resource(model_path) if (is_instance_valid(vfx_sys) and vfx_sys.has_method("get_cached_resource")) else load(model_path)
+			if res == null:
+				res = load(model_path)
 			if res is PackedScene:
 				icon_scene = res
 				model_node = res.instantiate()
 				if model_node is Node3D:
-					# Limpiar cualquier luz interna quemada del asset 3D
+					# Limpiar cualquier luz interna quemada del asset 3D y normalizar materiales Tripo PBR
 					for child_light in model_node.find_children("*", "Light3D", true):
 						child_light.queue_free()
+					_fix_resource_materials(model_node)
 					model_node.scale = Vector3.ONE * node_scale
 					model_node.rotation_degrees = Vector3(0.0, rot_y, 0.0)
 					world_root_3d.add_child(model_node)
@@ -269,19 +310,48 @@ func _build_model() -> void:
 	_3d_model = model_node
 	username = get_target_name()
 
+func _fix_resource_materials(node: Node) -> void:
+	if not is_instance_valid(node):
+		return
+	if node is GeometryInstance3D:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		var scount := mi.mesh.get_surface_count() if mi.mesh else 0
+		for i in range(scount):
+			var mat = mi.get_active_material(i)
+			if mat is StandardMaterial3D:
+				var m_clone := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+				m_clone.metallic = 0.1
+				m_clone.roughness = 0.8
+				m_clone.metallic_texture = null
+				m_clone.roughness_texture = null
+				m_clone.cull_mode = BaseMaterial3D.CULL_BACK
+				mi.set_surface_override_material(i, m_clone)
+			elif mat is ORMMaterial3D:
+				var o_clone := (mat as ORMMaterial3D).duplicate() as ORMMaterial3D
+				o_clone.roughness = 0.8
+				o_clone.metallic = 0.1
+				o_clone.orm_texture = null
+				o_clone.cull_mode = BaseMaterial3D.CULL_BACK
+				mi.set_surface_override_material(i, o_clone)
+	for child in node.get_children():
+		_fix_resource_materials(child)
+
 func _material_scale() -> float:
 	var res_id = resource_id
 	if res_id == "" or res_id == "null":
 		res_id = str(data.get("resourceId", ""))
 
-	# 1. Buscar en Constants.SHOP_ITEMS (autoload principal sincronizado en caliente)
-	var consts = get_node_or_null("/root/Constants")
-	if is_instance_valid(consts):
-		var shop = consts.get("SHOP_ITEMS")
-		if typeof(shop) == TYPE_DICTIONARY:
-			var res_list = shop.get("resources", [])
-			if typeof(res_list) == TYPE_ARRAY:
-				for r in res_list:
+	# 1. Buscar en GameConstants.SHOP_ITEMS (autoload sincronizado en caliente)
+	var gc = get_node_or_null("/root/GameConstants")
+	if is_instance_valid(gc):
+		var shop_gc = gc.get("SHOP_ITEMS")
+		if typeof(shop_gc) == TYPE_DICTIONARY:
+			var res_list_gc = shop_gc.get("resources", [])
+			if typeof(res_list_gc) == TYPE_ARRAY:
+				for r in res_list_gc:
 					if typeof(r) == TYPE_DICTIONARY and str(r.get("id", "")) == res_id:
 						var s = _extract_scale_from_dict(r)
 						if s > 0.0:
@@ -300,20 +370,7 @@ func _material_scale() -> float:
 						if s > 0.0:
 							return s
 
-	# 3. Buscar en GameConstants
-	var gc = get_node_or_null("/root/GameConstants")
-	if is_instance_valid(gc):
-		var shop_gc = gc.get("SHOP_ITEMS")
-		if typeof(shop_gc) == TYPE_DICTIONARY:
-			var res_list_gc = shop_gc.get("resources", [])
-			if typeof(res_list_gc) == TYPE_ARRAY:
-				for r in res_list_gc:
-					if typeof(r) == TYPE_DICTIONARY and str(r.get("id", "")) == res_id:
-						var s = _extract_scale_from_dict(r)
-						if s > 0.0:
-							return s
-
-	# 4. Fallback a lo recibido en data del servidor
+	# 3. Fallback a lo recibido en data del servidor
 	var s_data = _extract_scale_from_dict(data)
 	if s_data > 0.0:
 		return s_data
@@ -332,14 +389,14 @@ func _material_asset_path() -> String:
 	if res_id == "" or res_id == "null":
 		res_id = str(data.get("resourceId", ""))
 
-	# 1. Buscar en Constants.SHOP_ITEMS
-	var consts = get_node_or_null("/root/Constants")
-	if is_instance_valid(consts):
-		var shop = consts.get("SHOP_ITEMS")
-		if typeof(shop) == TYPE_DICTIONARY:
-			var res_list = shop.get("resources", [])
-			if typeof(res_list) == TYPE_ARRAY:
-				for r in res_list:
+	# 1. Buscar en GameConstants.SHOP_ITEMS
+	var gc = get_node_or_null("/root/GameConstants")
+	if is_instance_valid(gc):
+		var shop_gc = gc.get("SHOP_ITEMS")
+		if typeof(shop_gc) == TYPE_DICTIONARY:
+			var res_list_gc = shop_gc.get("resources", [])
+			if typeof(res_list_gc) == TYPE_ARRAY:
+				for r in res_list_gc:
 					if typeof(r) == TYPE_DICTIONARY and str(r.get("id", "")) == res_id:
 						var ap = str(r.get("assetPath", ""))
 						if ap != "" and ap != "null":
@@ -358,20 +415,7 @@ func _material_asset_path() -> String:
 						if ap != "" and ap != "null":
 							return ap
 
-	# 3. Buscar en GameConstants
-	var gc = get_node_or_null("/root/GameConstants")
-	if is_instance_valid(gc):
-		var shop_gc = gc.get("SHOP_ITEMS")
-		if typeof(shop_gc) == TYPE_DICTIONARY:
-			var res_list_gc = shop_gc.get("resources", [])
-			if typeof(res_list_gc) == TYPE_ARRAY:
-				for r in res_list_gc:
-					if typeof(r) == TYPE_DICTIONARY and str(r.get("id", "")) == res_id:
-						var ap = str(r.get("assetPath", ""))
-						if ap != "" and ap != "null":
-							return ap
-
-	# 4. Fallback data
+	# 3. Fallback data
 	if data.has("assetPath"):
 		var ap = str(data["assetPath"])
 		if ap != "" and ap != "null":
@@ -384,14 +428,14 @@ func _material_can_float() -> bool:
 	if res_id == "" or res_id == "null":
 		res_id = str(data.get("resourceId", ""))
 
-	# 1. Constants
-	var consts = get_node_or_null("/root/Constants")
-	if is_instance_valid(consts):
-		var shop = consts.get("SHOP_ITEMS")
-		if typeof(shop) == TYPE_DICTIONARY:
-			var res_list = shop.get("resources", [])
-			if typeof(res_list) == TYPE_ARRAY:
-				for r in res_list:
+	# 1. GameConstants
+	var gc = get_node_or_null("/root/GameConstants")
+	if is_instance_valid(gc):
+		var shop_gc = gc.get("SHOP_ITEMS")
+		if typeof(shop_gc) == TYPE_DICTIONARY:
+			var res_list_gc = shop_gc.get("resources", [])
+			if typeof(res_list_gc) == TYPE_ARRAY:
+				for r in res_list_gc:
 					if typeof(r) == TYPE_DICTIONARY and str(r.get("id", "")) == res_id:
 						if r.has("canFloat"):
 							return bool(r["canFloat"])
@@ -404,18 +448,6 @@ func _material_can_float() -> bool:
 			var res_list_sc = shop_sc.get("resources", [])
 			if typeof(res_list_sc) == TYPE_ARRAY:
 				for r in res_list_sc:
-					if typeof(r) == TYPE_DICTIONARY and str(r.get("id", "")) == res_id:
-						if r.has("canFloat"):
-							return bool(r["canFloat"])
-
-	# 3. GameConstants
-	var gc = get_node_or_null("/root/GameConstants")
-	if is_instance_valid(gc):
-		var shop_gc = gc.get("SHOP_ITEMS")
-		if typeof(shop_gc) == TYPE_DICTIONARY:
-			var res_list_gc = shop_gc.get("resources", [])
-			if typeof(res_list_gc) == TYPE_ARRAY:
-				for r in res_list_gc:
 					if typeof(r) == TYPE_DICTIONARY and str(r.get("id", "")) == res_id:
 						if r.has("canFloat"):
 							return bool(r["canFloat"])
@@ -447,9 +479,11 @@ func _process(delta: float):
 	if screen_visible:
 		var cam = get_viewport().get_camera_2d()
 		if is_instance_valid(cam):
-			var screen_size = get_viewport_rect().size
+			var z_x = maxf(cam.zoom.x, 0.1)
+			var z_y = maxf(cam.zoom.y, 0.1)
+			var screen_size = Vector2(get_viewport_rect().size.x / z_x, get_viewport_rect().size.y / z_y)
 			var cam_pos = cam.global_position
-			var margin = 600.0
+			var margin = 700.0
 			var diff = global_position - cam_pos
 			if abs(diff.x) > (screen_size.x / 2.0 + margin) or abs(diff.y) > (screen_size.y / 2.0 + margin):
 				screen_visible = false
@@ -483,7 +517,7 @@ func _process(delta: float):
 		if not is_instance_valid(player):
 			_cancel_channel("interrupted")
 			return
-		if global_position.distance_to(player.global_position) > COLLECT_RANGE:
+		if global_position.distance_to(player.global_position) > (_get_interact_range() + RANGE_TOLERANCE):
 			_send_cancel()
 			_cancel_channel("too_far")
 			return
@@ -532,7 +566,7 @@ func _check_initial_overlap():
 			break
 	if not found_player:
 		var p = _get_player()
-		if is_instance_valid(p) and global_position.distance_to(p.global_position) <= 170.0:
+		if is_instance_valid(p) and global_position.distance_to(p.global_position) <= _get_interact_range():
 			_on_body_entered(p)
 
 func _on_body_entered(body):
@@ -558,16 +592,18 @@ func _on_body_exited(body):
 			map._hide_resource_button()
 
 func _on_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if is_hovered and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_select_as_target()
 		if is_interactable and not collecting and remaining_stacks > 0:
 			_interact()
+		get_viewport().set_input_as_handled()
 
 func _unhandled_input(event):
 	if is_hovered and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_select_as_target()
 		if is_interactable and not collecting and remaining_stacks > 0:
 			_interact()
+		get_viewport().set_input_as_handled()
 
 func _select_as_target() -> void:
 	var main_hud = get_tree().get_first_node_in_group("hud")

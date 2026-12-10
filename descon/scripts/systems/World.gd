@@ -1043,8 +1043,9 @@ func _update_background(zone_id, auto_hide_warp: bool = true, force_reload: bool
 			
 		# v400.1: Se eliminó el baúl hardcodeado de escena. Ahora se carga dinámicamente desde Cartografía en config.json
 		
-		# v306.4: Reconstruir visuales 3D en todas las entidades activas para el nuevo mapa
+		# v306.4: Reconstruir visuales 3D en todas las entidades y nodos de recursos activos para el nuevo mapa
 		get_tree().call_group("entities", "rebuild_3d_layout")
+		get_tree().call_group("resource_nodes", "rebuild_3d_layout")
 		update_stars_visibility()
 		
 		# Esperar un frame para que los shaders 3D y la iluminación se rendericen limpios fuera de la vista
