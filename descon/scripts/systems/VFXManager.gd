@@ -1429,7 +1429,7 @@ func _reset_vfx_node(node: Node):
 		if node.mesh:
 			for i in range(node.mesh.get_surface_count()):
 				var smat = node.mesh.surface_get_material(i)
-				if smat and smat is StandardMaterial3D and smat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and smat.albedo_color == Color.WHITE and not smat.emission_enabled:
+				if smat and smat is StandardMaterial3D and smat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and smat.albedo_color == Color.WHITE and smat.albedo_texture == null and not smat.emission_enabled:
 					node.mesh.surface_set_material(i, null)
 
 	for child in node.get_children():
@@ -1705,6 +1705,8 @@ func rewarm_shaders_for_quality_change(sub_vp: SubViewport) -> void:
 	warmup_container.scale = Vector3(0.005, 0.005, 0.005)
 
 	for path in _warmup_cache.keys():
+		if not (str(path).begins_with("res://VFX/scenes/") or str(path).begins_with("res://scenes/entities/projectiles/")):
+			continue
 		var res = _warmup_cache[path]
 		if res is PackedScene:
 			var sample = res.instantiate()

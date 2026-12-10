@@ -178,7 +178,7 @@ func reset_to_factory():
 	mobile_camera_edit_enabled = 0
 	mobile_camera_sensitivity = 1.0
 	pc_camera_sensitivity = 1.0
-	fps_limit = 60
+	fps_limit = 30 if is_mobile_platform() else 60
 	camera_use_orthogonal = false
 	cam_use_orthogonal = false
 	show_stars = true
@@ -202,7 +202,7 @@ func reset_to_factory():
 	render_scale_3d = 0.60 if is_mobile_platform() else 0.75
 	apply_window_mode(0)
 	apply_resolution("1280x720")
-	apply_fps_limit(60)
+	apply_fps_limit(fps_limit)
 	
 	font_size_player_name = 13
 	font_size_player_stats = 10
@@ -325,7 +325,8 @@ func load_settings():
 	if err == OK:
 		cast_mode_cache = config_file.get_value("combat", "cast_mode", 1)
 		graphics_quality = config_file.get_value("graphics", "quality", 0)
-		fps_limit = config_file.get_value("graphics", "fps_limit", 60)
+		var is_mob = is_mobile_platform()
+		fps_limit = config_file.get_value("graphics", "fps_limit", 30 if is_mob else 60)
 		camera_use_orthogonal = config_file.get_value("graphics", "camera_use_orthogonal", false)
 		show_stars = config_file.get_value("graphics", "show_stars", true)
 		show_sky_effects = config_file.get_value("graphics", "show_sky_effects", true)
@@ -334,7 +335,6 @@ func load_settings():
 		screen_resolution = config_file.get_value("graphics", "screen_resolution", "1280x720")
 		if screen_resolution == "1280x800":
 			screen_resolution = "1280x720"
-		var is_mob = is_mobile_platform()
 		var default_scale = 0.60 if is_mob else 0.75
 		render_scale_3d = config_file.get_value("graphics", "render_scale_3d", default_scale)
 		# v905.2: En móviles, si viene de una versión anterior con render_scale_3d en 1.0 (que provoca calentamiento en QHD+),
@@ -392,7 +392,7 @@ func load_settings():
 	else:
 		cast_mode_cache = 1
 		graphics_quality = 0
-		fps_limit = 60
+		fps_limit = 30 if is_mobile_platform() else 60
 		camera_use_orthogonal = false
 		show_stars = true
 		show_sky_effects = true

@@ -49,7 +49,10 @@ var _last_player_pos: Vector2 = Vector2(-9999.0, -9999.0)
 const MOVE_THRESHOLD: float = 12.0 # unidades 2D minimas para marcar dirty
 
 const FOG_SHADER = preload("res://resources/shaders/fog_of_war.gdshader")
+const FOG_LITE_SHADER = preload("res://resources/shaders/fog_of_war_lite.gdshader")
 const TEXTURE_NOISE_21D = preload("res://VFX/textures/T_VFX_Noise21d_tiled.png")
+
+var _is_lite_mode: bool = false
 
 class VisionDrawer extends Node2D:
 	var parent_fow: FogOfWarManager = null
@@ -190,13 +193,26 @@ func _create_viewports():
 	history_drawer.parent_fow = self
 	history_viewport.add_child(history_drawer)
 
+func _should_use_lite_mode() -> bool:
+	var sm = get_node_or_null("/root/SettingsManager")
+	if sm:
+		if sm.has_method("is_mobile_platform") and sm.is_mobile_platform():
+			return true
+		if sm.has_method("get_graphics_quality") and sm.get_graphics_quality() == 0:
+			return true
+	return OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
+
+func refresh_quality_mode():
+	if _should_use_lite_mode() != _is_lite_mode:
+		_setup_post_process_quad()
+
 func _setup_post_process_quad():
 	if not is_instance_valid(parent_map) or not is_instance_valid(parent_map.camera_3d):
 		return
 	
 	var camera = parent_map.camera_3d
 	
-	# Limpiar quad anterior si existe
+	# Limpiar quad/plane anterior si existe
 	if is_instance_valid(post_process_quad):
 		post_process_quad.queue_free()
 		post_process_quad = null
@@ -209,6 +225,57 @@ func _setup_post_process_quad():
 		var old_vol = parent_map.sub_viewport.get_node_or_null("FogOfWarVolume3D")
 		if is_instance_valid(old_vol):
 			old_vol.queue_free()
+		var old_plane = parent_map.sub_viewport.get_node_or_null("FogOfWarPlane")
+		if is_instance_valid(old_plane):
+			old_plane.queue_free()
+
+	var map_size_3d = Vector2(
+		parent_map.world_size * parent_map.scale_factor,
+		parent_map.map_height * parent_map.scale_factor * parent_map.correction_z
+	)
+	var map_offset_3d = Vector2(
+		(parent_map.map_min_x if "map_min_x" in parent_map else 0.0) * parent_map.scale_factor,
+		(parent_map.map_min_y if "map_min_y" in parent_map else 0.0) * parent_map.scale_factor * parent_map.correction_z
+	)
+
+	_is_lite_mode = _should_use_lite_mode() and is_instance_valid(parent_map.sub_viewport)
+	if _is_lite_mode:
+		post_process_quad = MeshInstance3D.new()
+		post_process_quad.name = "FogOfWarPlane"
+		post_process_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		post_process_quad.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+
+		var plane_mesh = PlaneMesh.new()
+		plane_mesh.size = map_size_3d
+		plane_mesh.subdivide_width = 1
+		plane_mesh.subdivide_depth = 1
+		post_process_quad.mesh = plane_mesh
+		post_process_quad.position = Vector3(
+			map_offset_3d.x + map_size_3d.x * 0.5,
+			0.5,
+			map_offset_3d.y + map_size_3d.y * 0.5
+		)
+		post_process_quad.extra_cull_margin = 16384.0
+
+		shader_mat = ShaderMaterial.new()
+		shader_mat.shader = FOG_LITE_SHADER
+		shader_mat.render_priority = 40
+		shader_mat.set_shader_parameter("map_offset_3d", map_offset_3d)
+		shader_mat.set_shader_parameter("map_size_3d", map_size_3d)
+		shader_mat.set_shader_parameter("vision_texture", vision_viewport.get_texture())
+		shader_mat.set_shader_parameter("history_texture", history_viewport.get_texture())
+		shader_mat.set_shader_parameter("noise_texture", TEXTURE_NOISE_21D)
+		shader_mat.set_shader_parameter("flip_y", false)
+		shader_mat.set_shader_parameter("fog_opacity", 0.96)
+		shader_mat.set_shader_parameter("shroud_opacity", 0.44)
+		shader_mat.set_shader_parameter("fog_color_dark", Vector3(0.09, 0.10, 0.12))
+		shader_mat.set_shader_parameter("fog_color_mid", Vector3(0.13, 0.145, 0.17))
+		shader_mat.set_shader_parameter("cloud_scale1", 0.0075)
+		shader_mat.set_shader_parameter("cloud_speed1", 0.012)
+		shader_mat.set_shader_parameter("elevation_speed", 0.006)
+		post_process_quad.material_override = shader_mat
+		parent_map.sub_viewport.add_child(post_process_quad)
+		return
 	
 	post_process_quad = MeshInstance3D.new()
 	post_process_quad.name = "FogOfWarQuad"
@@ -222,15 +289,6 @@ func _setup_post_process_quad():
 	shader_mat = ShaderMaterial.new()
 	shader_mat.shader = FOG_SHADER
 	shader_mat.render_priority = -128
-	
-	var map_size_3d = Vector2(
-		parent_map.world_size * parent_map.scale_factor,
-		parent_map.map_height * parent_map.scale_factor * parent_map.correction_z
-	)
-	var map_offset_3d = Vector2(
-		(parent_map.map_min_x if "map_min_x" in parent_map else 0.0) * parent_map.scale_factor,
-		(parent_map.map_min_y if "map_min_y" in parent_map else 0.0) * parent_map.scale_factor * parent_map.correction_z
-	)
 
 	shader_mat.set_shader_parameter("map_offset_3d", map_offset_3d)
 	shader_mat.set_shader_parameter("map_size_3d", map_size_3d)
@@ -423,8 +481,16 @@ func _process(_delta):
 			if is_instance_valid(shader_mat):
 				shader_mat.set_shader_parameter("map_offset_3d", map_offset_3d)
 				shader_mat.set_shader_parameter("map_size_3d", map_size_3d)
+			if _is_lite_mode and is_instance_valid(post_process_quad) and post_process_quad.mesh is PlaneMesh:
+				post_process_quad.mesh.size = map_size_3d
+				post_process_quad.position = Vector3(
+					map_offset_3d.x + map_size_3d.x * 0.5,
+					0.5,
+					map_offset_3d.y + map_size_3d.y * 0.5
+				)
 		
-		if is_instance_valid(parent_map.camera_3d) and (not is_instance_valid(post_process_quad) or post_process_quad.get_parent() != parent_map.camera_3d):
+		var expected_parent = parent_map.sub_viewport if _is_lite_mode else parent_map.camera_3d
+		if is_instance_valid(expected_parent) and (not is_instance_valid(post_process_quad) or post_process_quad.get_parent() != expected_parent):
 			_setup_post_process_quad()
 	
 	if _initial_draw_frames > 0:

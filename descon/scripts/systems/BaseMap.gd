@@ -212,6 +212,9 @@ func _ready():
 			var fv = sub_viewport.get_node_or_null("FogOfWarVolume3D")
 			if is_instance_valid(fv):
 				fv.queue_free()
+			var fp = sub_viewport.get_node_or_null("FogOfWarPlane")
+			if is_instance_valid(fp):
+				fp.queue_free()
 	
 	# v600.0: Inicializar sistema de oclusión (A+B dither) - sin romper nada, solo overlay
 	_setup_occluder_fader()
@@ -1596,6 +1599,8 @@ func update_graphics_quality():
 		var quality_changed := (_last_applied_quality != -1 and q != _last_applied_quality)
 		_apply_ambient_and_zenith_lights(sub_viewport)
 		update_sky_dome_visibility()
+		if is_instance_valid(fog_of_war) and fog_of_war.has_method("refresh_quality_mode"):
+			fog_of_war.refresh_quality_mode()
 		_last_applied_quality = q
 		if quality_changed and VFXSystem and VFXSystem.has_method("rewarm_shaders_for_quality_change"):
 			VFXSystem.rewarm_shaders_for_quality_change(sub_viewport)
