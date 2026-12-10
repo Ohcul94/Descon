@@ -1594,6 +1594,8 @@ func prewarm_vfx_pool_for_subviewport(sub_vp: SubViewport):
 			var sample_inst = scene.instantiate()
 			if sample_inst is Node3D:
 				warmup_container.add_child(sample_inst)
+				_reset_vfx_node(sample_inst)
+				_apply_vfx_quality(sample_inst)
 				_cache_materials_recursive(sample_inst)
 			elif sample_inst is CanvasItem:
 				sample_inst.visible = false
@@ -1680,6 +1682,46 @@ func prewarm_vfx_pool_for_subviewport(sub_vp: SubViewport):
 	tw.tween_callback(warmup_container.queue_free)
 
 	print("[VFXManager] Pool precalentado en SubViewport con éxito (38 escenas VFX + auras + Blink + Projectiles + Mecánicas + Enemigos del mapa).")
+
+
+# Recompila variantes de shader cuando el jugador cambia la Calidad Gráfica en vivo (sombras/glow/luces)
+func rewarm_shaders_for_quality_change(sub_vp: SubViewport) -> void:
+	if not is_instance_valid(sub_vp):
+		return
+	var active_cam: Camera3D = sub_vp.get_camera_3d()
+	if not is_instance_valid(active_cam):
+		return
+
+	# Actualizar calidad en instancias ya existentes en el pool
+	for path in _vfx_pools.keys():
+		for inst in _vfx_pools[path]:
+			if is_instance_valid(inst):
+				_apply_vfx_quality(inst)
+
+	var warmup_container = Node3D.new()
+	warmup_container.name = "QualityRewarmContainer"
+	active_cam.add_child(warmup_container)
+	warmup_container.position = Vector3(0.0, 0.0, -2.0)
+	warmup_container.scale = Vector3(0.005, 0.005, 0.005)
+
+	for path in _warmup_cache.keys():
+		var res = _warmup_cache[path]
+		if res is PackedScene:
+			var sample = res.instantiate()
+			if sample is Node3D:
+				warmup_container.add_child(sample)
+				_reset_vfx_node(sample)
+				_apply_vfx_quality(sample)
+			else:
+				sample.queue_free()
+
+	var p_warm = _create_projectiles_warmup_node()
+	if p_warm:
+		warmup_container.add_child(p_warm)
+
+	var tw = warmup_container.create_tween()
+	tw.tween_interval(0.25)
+	tw.tween_callback(warmup_container.queue_free)
 
 func _create_meteor_warmup_node() -> Node3D:
 	var root = Node3D.new()
@@ -2114,6 +2156,11 @@ func _create_projectiles_warmup_node() -> Node3D:
 
 	# Recoger todos los materiales de municiones cacheados en Projectile.gd
 	var mats = [
+		proj_script.get("_ml_glow_mat"),
+		proj_script.get("_ml_beam_mat"),
+		proj_script.get("_ml_core_mat"),
+		proj_script.get("_ml_flare_mat"),
+		proj_script.get("_ml_flare_core_mat"),
 		proj_script.get("_cached_mine_core_mat"),
 		proj_script.get("_cached_mine_ring_mat"),
 		proj_script.get("_cached_orb_mine_core_mat"),

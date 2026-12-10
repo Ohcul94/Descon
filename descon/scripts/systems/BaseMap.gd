@@ -1584,10 +1584,21 @@ func _apply_ambient_and_zenith_lights(sub_vp: SubViewport):
 	if is_instance_valid(zenith):
 		zenith.queue_free()
 
+	if _last_applied_quality == -1:
+		_last_applied_quality = quality
+
+var _last_applied_quality: int = -1
+
 func update_graphics_quality():
 	if is_instance_valid(sub_viewport):
+		var sm = get_node_or_null("/root/SettingsManager")
+		var q: int = sm.get_graphics_quality() if (sm and sm.has_method("get_graphics_quality")) else 1
+		var quality_changed := (_last_applied_quality != -1 and q != _last_applied_quality)
 		_apply_ambient_and_zenith_lights(sub_viewport)
 		update_sky_dome_visibility()
+		_last_applied_quality = q
+		if quality_changed and VFXSystem and VFXSystem.has_method("rewarm_shaders_for_quality_change"):
+			VFXSystem.rewarm_shaders_for_quality_change(sub_viewport)
 
 func _apply_camera_headlight(cam: Camera3D):
 	if not is_instance_valid(cam):
