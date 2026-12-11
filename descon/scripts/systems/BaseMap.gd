@@ -1110,6 +1110,12 @@ func _resolve_map_editor_path(z_id: String) -> String:
 				if is_ar:
 					candidates.push_front("res://tools/MapEditor3D_Evento_3_PVP.tscn")
 		# Fallbacks estáticos por si FULL_CONFIG aún no llegó (carga inicial)
+		if z_id == "13":
+			if not "res://tools/MapEditor3D_13_Dungeon_2.tscn" in candidates:
+				candidates.push_front("res://tools/MapEditor3D_13_Dungeon_2.tscn")
+		if z_id == "12":
+			if not "res://tools/MapEditor3D_12_Dungeon_1.tscn" in candidates:
+				candidates.push_front("res://tools/MapEditor3D_12_Dungeon_1.tscn")
 		if z_id == "11":
 			if not "res://tools/MapEditor3D_Evento_2_Defensa_Altar.tscn" in candidates:
 				candidates.push_front("res://tools/MapEditor3D_Evento_2_Defensa_Altar.tscn")
@@ -2715,8 +2721,56 @@ func _collect_animation_players(node: Node, out: Array[AnimationPlayer]) -> void
 
 
 # Buscar instancias de modelos animados (arbol/planta) dentro de la escena del mapa
+func _batch_flora_to_multimesh(flora_root: Node) -> void:
+	var groups: Dictionary = {}
+	var nodes_to_remove: Array[Node] = []
+	for item in flora_root.get_children():
+		if not (item is Node3D):
+			continue
+		var item_3d: Node3D = item as Node3D
+		var meshes: Array = item_3d.find_children("*", "MeshInstance3D", true, false)
+		for m_node in meshes:
+			if m_node is MeshInstance3D:
+				var mi: MeshInstance3D = m_node as MeshInstance3D
+				if mi.mesh == null:
+					continue
+				var key_mesh: Mesh = mi.mesh
+				if not groups.has(key_mesh):
+					groups[key_mesh] = []
+				var rel_xform: Transform3D = (flora_root as Node3D).global_transform.affine_inverse() * mi.global_transform
+				var arr_xforms: Array = groups[key_mesh]
+				arr_xforms.append(rel_xform)
+		nodes_to_remove.append(item)
+
+	for r_node in nodes_to_remove:
+		r_node.queue_free()
+
+	var batch_idx: int = 0
+	for m_key in groups.keys():
+		var mesh_res: Mesh = m_key as Mesh
+		var xforms: Array = groups[m_key]
+		if xforms.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh_res
+		mm.instance_count = xforms.size()
+		for i in range(xforms.size()):
+			var xf: Transform3D = xforms[i]
+			mm.set_instance_transform(i, xf)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "FloraBatch_%d" % batch_idx
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		flora_root.add_child(mmi)
+		batch_idx += 1
+	print("[BaseMap] ForestFlora batched en %d MultiMeshInstance3D (%d nodos originales)." % [batch_idx, nodes_to_remove.size()])
+
 func _start_scene_loop_animations(node: Node) -> void:
 	if not is_instance_valid(node):
+		return
+	var n_low: String = node.name.to_lower()
+	if n_low == "caveoccluders" or n_low == "foresttrees" or n_low == "forestflora":
 		return
 	var src := String(node.scene_file_path)
 	if src == "" and node.has_meta("asset_path"):
@@ -3762,6 +3816,23 @@ func _spawn_objects_from_custom_scene():
 		if child is Light3D or "light" in name_lower or child.name == "Luces":
 			continue
 		if name_lower == "groundplane" or name_lower == "gridvisual" or name_lower == "mapboundaryvisual" or name_lower == "eventmarkers":
+			if name_lower == "mapboundaryvisual":
+				var flora_grp: Node = child.get_node_or_null("ForestFlora")
+				if is_instance_valid(flora_grp):
+					_batch_flora_to_multimesh(flora_grp)
+			continue
+		if name_lower == "caveoccluders":
+			for sub_occ in child.get_children():
+				if is_instance_valid(sub_occ):
+					for occ_part in sub_occ.get_children():
+						if occ_part is Node3D and is_instance_valid(_occluder_fader):
+							occ_part.set_meta("use_aabb_occlusion", true)
+							occ_part.set_meta("custom_faded_alpha", 0.12)
+							_occluder_fader.register_occluder(occ_part)
+							for ap in occ_part.find_children("*", "AnimationPlayer", true, false):
+								if ap is AnimationPlayer:
+									(ap as AnimationPlayer).stop()
+									(ap as AnimationPlayer).active = false
 			continue
 
 			

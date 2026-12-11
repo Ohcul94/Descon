@@ -472,6 +472,10 @@ static func _get_scene_candidates(z_key: String) -> Array[String]:
 					if str(m) == z_key:
 						candidates.push_front("res://tools/MapEditor3D_Evento_3_PVP.tscn")
 						break
+		if z_key == "13" and not "res://tools/MapEditor3D_13_Dungeon_2.tscn" in candidates:
+			candidates.push_front("res://tools/MapEditor3D_13_Dungeon_2.tscn")
+		if z_key == "12" and not "res://tools/MapEditor3D_12_Dungeon_1.tscn" in candidates:
+			candidates.push_front("res://tools/MapEditor3D_12_Dungeon_1.tscn")
 		if z_key == "11" and not "res://tools/MapEditor3D_Evento_2_Defensa_Altar.tscn" in candidates:
 			candidates.push_front("res://tools/MapEditor3D_Evento_2_Defensa_Altar.tscn")
 		if z_key == "10" and not "res://tools/MapEditor3D_Evento_1_Extraccion.tscn" in candidates:

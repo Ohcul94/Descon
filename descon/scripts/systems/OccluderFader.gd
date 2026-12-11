@@ -78,16 +78,35 @@ func update_occlusion(camera_pos: Vector3, target_pos: Vector3, delta: float) ->
 	if max_dist < 0.1:
 		return
 
+	var right_vec := dir.cross(Vector3.UP)
+	if right_vec.length_squared() < 0.001:
+		right_vec = Vector3.RIGHT
+	else:
+		right_vec = right_vec.normalized()
+	var seg_dist := maxf(0.1, max_dist - 0.65)
+	var end_center := camera_pos + dir * seg_dist
+	var end_left := end_center - right_vec * 0.9
+	var end_right := end_center + right_vec * 0.9
+
 	var to_fade: Dictionary = {}
 	for occ in _occluders:
 		if not is_instance_valid(occ):
 			continue
+		var occ_data: Dictionary = _cache.get(occ, {})
+		if occ.has_meta("use_aabb_occlusion"):
+			if occ.global_position.distance_squared_to(camera_pos) > 3600.0:
+				continue
+			var occ_aabb: AABB = occ_data.get("aabb", AABB())
+			if occ_aabb.size.length_squared() > 0.01:
+				var tight_aabb := occ_aabb.grow(0.30)
+				if tight_aabb.has_point(camera_pos) or tight_aabb.intersects_segment(camera_pos, end_center) or tight_aabb.intersects_segment(camera_pos, end_left) or tight_aabb.intersects_segment(camera_pos, end_right):
+					to_fade[occ] = true
+				continue
 		var to_occ: Vector3 = occ.global_position - camera_pos
 		var proj: float = to_occ.dot(dir)
 		if proj < min_proj_dist or proj > max_dist - occlusion_end_margin:
 			continue
 		var closest: Vector3 = camera_pos + dir * proj
-		var occ_data: Dictionary = _cache.get(occ, {})
 		var radius: float = occ_data.get("radius", 1.5) + occlusion_extra_radius
 		if occ.global_position.distance_to(closest) > radius:
 			continue
@@ -109,68 +128,85 @@ func update_occlusion(camera_pos: Vector3, target_pos: Vector3, delta: float) ->
 
 func _setup_materials_for(node: Node3D, meshes: Array[MeshInstance3D]) -> void:
 	var mats: Array = []
+	var mat_owners: Array = []
 	var orig_alphas: Array[float] = []
 	var dither_mats: Array[ShaderMaterial] = []
 	
 	for mi in meshes:
-		var cur_mat: Material = mi.material_override
-		if cur_mat == null:
-			cur_mat = mi.get_active_material(0)
-		if cur_mat == null and mi.mesh != null and mi.mesh.get_surface_count() > 0:
-			cur_mat = mi.mesh.surface_get_material(0)
-			
-		# Si ya preparamos este mesh, reutilizar
-		if mi.has_meta("_occluder_prepared") and is_instance_valid(cur_mat):
-			mats.append(cur_mat)
-			var a_val: float = mi.get_meta("_orig_alpha") if mi.has_meta("_orig_alpha") else 1.0
-			orig_alphas.append(a_val)
+		if mi.has_meta("_occluder_prepared") and mi.has_meta("_prep_mats"):
+			var prev_mats: Array = mi.get_meta("_prep_mats")
+			var prev_alphas: Array = mi.get_meta("_prep_alphas")
 			var dm = mi.get_meta("_dither_mat") if mi.has_meta("_dither_mat") else null
-			dither_mats.append(dm)
+			for idx_m in range(prev_mats.size()):
+				mats.append(prev_mats[idx_m])
+				mat_owners.append(mi)
+				orig_alphas.append(float(prev_alphas[idx_m]) if idx_m < prev_alphas.size() else 1.0)
+				dither_mats.append(dm if idx_m == 0 else null)
 			continue
 
-		var work_mat: Material = null
-		var orig_a: float = 1.0
-		
-		if cur_mat is BaseMaterial3D:
-			# Duplicar de forma segura para no alterar el original en el disco
-			var bm: BaseMaterial3D = cur_mat.duplicate() as BaseMaterial3D
-			orig_a = bm.albedo_color.a
-			# Por defecto, el objeto debe ser 100% opaco para que el Z-buffer funcione correctamente
-			# y no se vean piezas faltantes ni caras invertidas en modelos 3D complejos.
-			bm.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			bm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
-			bm.albedo_color.a = orig_a
-			mi.material_override = bm
-			work_mat = bm
-		elif cur_mat is ShaderMaterial:
-			var shm: ShaderMaterial = (cur_mat as ShaderMaterial).duplicate() as ShaderMaterial
-			mi.material_override = shm
-			work_mat = shm
-			orig_a = 1.0
-		elif cur_mat != null:
-			work_mat = cur_mat
-		else:
-			work_mat = null
+		var surf_count: int = mi.mesh.get_surface_count() if mi.mesh != null else 1
+		if surf_count <= 0:
+			surf_count = 1
+		var use_global_override: bool = (mi.material_override != null)
+		var mi_prep_mats: Array = []
+		var mi_prep_alphas: Array = []
+
+		for s in range(surf_count):
+			var cur_mat: Material = mi.material_override if use_global_override else mi.get_active_material(s)
+			if cur_mat == null and mi.mesh != null and s < mi.mesh.get_surface_count():
+				cur_mat = mi.mesh.surface_get_material(s)
+
+			var work_mat: Material = null
+			var orig_a: float = 1.0
+			if cur_mat is BaseMaterial3D:
+				var bm: BaseMaterial3D = cur_mat.duplicate() as BaseMaterial3D
+				orig_a = bm.albedo_color.a
+				bm.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+				bm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+				bm.albedo_color.a = orig_a
+				if use_global_override:
+					mi.material_override = bm
+				else:
+					mi.set_surface_override_material(s, bm)
+				work_mat = bm
+			elif cur_mat is ShaderMaterial:
+				var shm: ShaderMaterial = (cur_mat as ShaderMaterial).duplicate() as ShaderMaterial
+				if use_global_override:
+					mi.material_override = shm
+				else:
+					mi.set_surface_override_material(s, shm)
+				work_mat = shm
+				orig_a = 1.0
+			elif cur_mat != null:
+				work_mat = cur_mat
+
+			mats.append(work_mat)
+			mat_owners.append(mi)
+			orig_alphas.append(orig_a)
+			mi_prep_mats.append(work_mat)
+			mi_prep_alphas.append(orig_a)
+			dither_mats.append(null)
+			if use_global_override:
+				break
 
 		mi.set_meta("_occluder_prepared", true)
-		mi.set_meta("_orig_alpha", orig_a)
-		mats.append(work_mat)
-		orig_alphas.append(orig_a)
-
+		mi.set_meta("_prep_mats", mi_prep_mats)
+		mi.set_meta("_prep_alphas", mi_prep_alphas)
 		if use_dither:
 			var dmat: ShaderMaterial = ShaderMaterial.new()
 			dmat.shader = DITHER_SHADER
 			dmat.set_shader_parameter("dither_fade", 1.0)
 			mi.material_overlay = dmat
 			mi.set_meta("_dither_mat", dmat)
-			dither_mats.append(dmat)
+			if dither_mats.size() > 0:
+				dither_mats[dither_mats.size() - mi_prep_mats.size()] = dmat
 		else:
 			mi.set_meta("_dither_mat", null)
-			dither_mats.append(null)
 
+	var est_aabb := _calculate_aabb(node)
 	var est_rad = _estimate_radius(node)
 	var est_top = _estimate_top_y(node)
-	_cache[node] = { "meshes": meshes, "mats": mats, "orig_alphas": orig_alphas, "dither_mats": dither_mats, "tween": null, "radius": est_rad, "top_y": est_top }
+	_cache[node] = { "meshes": meshes, "mat_owners": mat_owners, "mats": mats, "orig_alphas": orig_alphas, "dither_mats": dither_mats, "tween": null, "radius": est_rad, "top_y": est_top, "aabb": est_aabb }
 
 func _cleanup_materials(node: Node3D) -> void:
 	var data = _cache.get(node, null)
@@ -190,8 +226,15 @@ func _cleanup_materials(node: Node3D) -> void:
 				mi.remove_meta("_orig_alpha")
 			if mi.has_meta("_dither_mat"):
 				mi.remove_meta("_dither_mat")
+			if mi.has_meta("_prep_mats"):
+				mi.remove_meta("_prep_mats")
+			if mi.has_meta("_prep_alphas"):
+				mi.remove_meta("_prep_alphas")
 			mi.transparency = 0.0
 			mi.material_override = null
+			if mi.mesh != null:
+				for s in range(mi.mesh.get_surface_count()):
+					mi.set_surface_override_material(s, null)
 	_cache.erase(node)
 
 func _set_faded(node: Node3D, faded: bool) -> void:
@@ -207,6 +250,7 @@ func _set_faded(node: Node3D, faded: bool) -> void:
 		data = _cache[node]
 		
 	var meshes: Array = data.get("meshes", [])
+	var mat_owners: Array = data.get("mat_owners", meshes)
 	var mats: Array = data.get("mats", [])
 	var orig_alphas: Array = data.get("orig_alphas", [])
 	var dither_mats: Array = data.get("dither_mats", [])
@@ -216,7 +260,7 @@ func _set_faded(node: Node3D, faded: bool) -> void:
 	if is_instance_valid(active_tw) and active_tw.is_running():
 		active_tw.kill()
 
-	var effective_fade_alpha: float = faded_alpha
+	var effective_fade_alpha: float = float(node.get_meta("custom_faded_alpha")) if node.has_meta("custom_faded_alpha") else faded_alpha
 	var effective_dither: float = dither_fade_target
 
 	var target_a: float = effective_fade_alpha if faded else 1.0
@@ -235,7 +279,7 @@ func _set_faded(node: Node3D, faded: bool) -> void:
 	var has_tweeners: bool = false
 
 	for i in range(mats.size()):
-		var mi = meshes[i] if i < meshes.size() else null
+		var mi = mat_owners[i] if i < mat_owners.size() else null
 		if not is_instance_valid(mi):
 			continue
 		var m = mats[i]

@@ -45,12 +45,16 @@ function registerZoneHandlers(socket, io, state) {
         }
         state.playersByZone[newZone][socket.id] = p;
 
+        const destMapCfg = state.SERVER_CONFIG && state.SERVER_CONFIG.mapsConfig ? state.SERVER_CONFIG.mapsConfig[String(newZone)] : null;
+        const warpX = (destMapCfg && destMapCfg.spawnX !== undefined) ? Number(destMapCfg.spawnX) : 2000;
+        const warpY = (destMapCfg && destMapCfg.spawnY !== undefined) ? Number(destMapCfg.spawnY) : 2000;
+
         p.zone = newZone;
-        p.x = 2000;
-        p.y = 2000;
-        p.lastPos = { x: 2000, y: 2000 };
+        p.x = warpX;
+        p.y = warpY;
+        p.lastPos = { x: warpX, y: warpY };
         p.lastMoveTime = Date.now();
-        p.authorizedTeleport = { x: 2000, y: 2000, zone: newZone, timestamp: Date.now() };
+        p.authorizedTeleport = { x: warpX, y: warpY, zone: newZone, timestamp: Date.now() };
         onZoneChanged(socket.id, newZone, state, io);
         applyZoneRules(p, socket, io, state);
         socket.emit('playerStatSync', {

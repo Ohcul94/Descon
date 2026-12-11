@@ -12235,6 +12235,86 @@
             "visible": false,
             "warpCost": 100,
             "width": 9600
+        },
+        "12": {
+            "name": "Dungeon 1",
+            "desc": "Dungeon 1 - Cueva Laberinto",
+            "minX": 0,
+            "minY": 0,
+            "width": 9000,
+            "height": 9000,
+            "spawnX": 1500,
+            "spawnY": 7800,
+            "pvpMode": "mandatory",
+            "minLevel": 1,
+            "warpCost": 0,
+            "visible": true,
+            "color": "#2b3b6e",
+            "friendlyFire": false,
+            "ambience": [],
+            "spawns": [],
+            "resources": [],
+            "objects": [
+                {
+                    "label": "Salida Dungeon",
+                    "type": "door",
+                    "assetPath": "res://assets/Puertas/3D/Puerta2/Puerta2.glb",
+                    "x": 1500,
+                    "y": 8100,
+                    "yOffset": 2.5,
+                    "scale": 5,
+                    "rotY": 0,
+                    "targetZoneId": "1",
+                    "targetX": 5000,
+                    "targetY": 5000
+                }
+            ],
+            "music": {
+                "enabled": false,
+                "path": "",
+                "volumePercent": 60
+            },
+            "terrainImage": "assets/maps/terrain_zone_12.png"
+        },
+        "13": {
+            "name": "Dungeon 2",
+            "desc": "Dungeon 2 - Bosque Antiguo y Tuneles de Raices",
+            "minX": 0,
+            "minY": 0,
+            "width": 9000,
+            "height": 9000,
+            "spawnX": 7600,
+            "spawnY": 7700,
+            "pvpMode": "mandatory",
+            "minLevel": 1,
+            "warpCost": 0,
+            "visible": true,
+            "color": "#2d6e3a",
+            "friendlyFire": false,
+            "ambience": [],
+            "spawns": [],
+            "resources": [],
+            "objects": [
+                {
+                    "label": "Salida Dungeon 2",
+                    "type": "door",
+                    "assetPath": "res://assets/Puertas/3D/Puerta2/Puerta2.glb",
+                    "x": 7600,
+                    "y": 8050,
+                    "yOffset": 2.5,
+                    "scale": 5,
+                    "rotY": 0,
+                    "targetZoneId": "1",
+                    "targetX": 5000,
+                    "targetY": 5000
+                }
+            ],
+            "music": {
+                "enabled": false,
+                "path": "",
+                "volumePercent": 60
+            },
+            "terrainImage": "assets/maps/terrain_zone_13.png"
         }
     },
     "marketConfig": {
