@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://da2h6a8gjm4fk"
+path="res://.godot/imported/Pared1.obj-a37d2e41f038ac61fdd26ca40a71048c.mesh"
+
+[deps]
+
+files=["res://.godot/imported/Pared1.obj-a37d2e41f038ac61fdd26ca40a71048c.mesh"]
+
+source_file="res://Mapas/assets/Mapa1/Paredes/Pared1/Pared1.obj"
+dest_files=["res://.godot/imported/Pared1.obj-a37d2e41f038ac61fdd26ca40a71048c.mesh", "res://.godot/imported/Pared1.obj-a37d2e41f038ac61fdd26ca40a71048c.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

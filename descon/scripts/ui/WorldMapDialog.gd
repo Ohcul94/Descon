@@ -441,15 +441,15 @@ static func _get_scene_candidates(z_key: String) -> Array[String]:
 	var candidates: Array[String] = []
 	if z_key == "1":
 		candidates = [
-			"res://tools/MapEditor3D_1_Loby.tscn",
-			"res://tools/MapEditor3D_1_Lobby.tscn",
-			"res://tools/MapEditor3D_1_Mapa_1.tscn"
+			"res://Mapas/editor_3d/MapEditor3D_1_Loby.tscn",
+			"res://Mapas/editor_3d/MapEditor3D_1_Lobby.tscn",
+			"res://Mapas/editor_3d/MapEditor3D_1_Mapa_1.tscn"
 		]
 	else:
 		candidates = [
-			"res://tools/MapEditor3D_" + z_key + "_Mapa_" + z_key + ".tscn",
-			"res://tools/MapEditor3D_" + z_key + "_Loby.tscn",
-			"res://tools/MapEditor3D_" + z_key + "_Lobby.tscn"
+			"res://Mapas/editor_3d/MapEditor3D_" + z_key + "_Mapa_" + z_key + ".tscn",
+			"res://Mapas/editor_3d/MapEditor3D_" + z_key + "_Loby.tscn",
+			"res://Mapas/editor_3d/MapEditor3D_" + z_key + "_Lobby.tscn"
 		]
 		var full_cfg = GameConstants.get("FULL_CONFIG")
 		if full_cfg and full_cfg.has("gameModes"):
@@ -457,31 +457,31 @@ static func _get_scene_candidates(z_key: String) -> Array[String]:
 				var ad_maps = full_cfg.gameModes.altar_defense.get("maps", [])
 				for m in ad_maps:
 					if str(m) == z_key:
-						candidates.push_front("res://tools/MapEditor3D_Evento_2_Defensa_Altar.tscn")
+						candidates.push_front("res://Mapas/editor_3d/MapEditor3D_Evento_2_Defensa_Altar.tscn")
 						break
 			if full_cfg.gameModes.has("extraction"):
 				var ext_maps = full_cfg.gameModes.extraction.get("maps", [])
 				if typeof(ext_maps) == TYPE_ARRAY:
 					for m in ext_maps:
 						if str(m) == z_key:
-							candidates.push_front("res://tools/MapEditor3D_Evento_1_Extraccion.tscn")
+							candidates.push_front("res://Mapas/editor_3d/MapEditor3D_Evento_1_Extraccion.tscn")
 							break
 			if full_cfg.gameModes.has("arenas"):
 				var am = full_cfg.gameModes.arenas.get("maps", [])
 				for m in am:
 					if str(m) == z_key:
-						candidates.push_front("res://tools/MapEditor3D_Evento_3_PVP.tscn")
+						candidates.push_front("res://Mapas/editor_3d/MapEditor3D_Evento_3_PVP.tscn")
 						break
-		if z_key == "13" and not "res://tools/MapEditor3D_13_Dungeon_2.tscn" in candidates:
-			candidates.push_front("res://tools/MapEditor3D_13_Dungeon_2.tscn")
-		if z_key == "12" and not "res://tools/MapEditor3D_12_Dungeon_1.tscn" in candidates:
-			candidates.push_front("res://tools/MapEditor3D_12_Dungeon_1.tscn")
-		if z_key == "11" and not "res://tools/MapEditor3D_Evento_2_Defensa_Altar.tscn" in candidates:
-			candidates.push_front("res://tools/MapEditor3D_Evento_2_Defensa_Altar.tscn")
-		if z_key == "10" and not "res://tools/MapEditor3D_Evento_1_Extraccion.tscn" in candidates:
-			candidates.push_front("res://tools/MapEditor3D_Evento_1_Extraccion.tscn")
-		if z_key == "9" and not "res://tools/MapEditor3D_Evento_3_PVP.tscn" in candidates:
-			candidates.push_front("res://tools/MapEditor3D_Evento_3_PVP.tscn")
+		if z_key == "13" and not "res://Mapas/editor_3d/MapEditor3D_13_Dungeon_2.tscn" in candidates:
+			candidates.push_front("res://Mapas/editor_3d/MapEditor3D_13_Dungeon_2.tscn")
+		if z_key == "12" and not "res://Mapas/editor_3d/MapEditor3D_12_Dungeon_1.tscn" in candidates:
+			candidates.push_front("res://Mapas/editor_3d/MapEditor3D_12_Dungeon_1.tscn")
+		if z_key == "11" and not "res://Mapas/editor_3d/MapEditor3D_Evento_2_Defensa_Altar.tscn" in candidates:
+			candidates.push_front("res://Mapas/editor_3d/MapEditor3D_Evento_2_Defensa_Altar.tscn")
+		if z_key == "10" and not "res://Mapas/editor_3d/MapEditor3D_Evento_1_Extraccion.tscn" in candidates:
+			candidates.push_front("res://Mapas/editor_3d/MapEditor3D_Evento_1_Extraccion.tscn")
+		if z_key == "9" and not "res://Mapas/editor_3d/MapEditor3D_Evento_3_PVP.tscn" in candidates:
+			candidates.push_front("res://Mapas/editor_3d/MapEditor3D_Evento_3_PVP.tscn")
 	return candidates
 
 
@@ -626,7 +626,7 @@ static func get_or_create_terrain_texture(zone_id: Variant, rect_or_width: Varia
 		return terrain_cache_by_zone[z_key]
 
 	# 1. Prioridad: cargar la textura satelital fidedigna 1:1 generada para la zona
-	var sat_path = "res://assets/maps/terrain_zone_" + z_key + ".png"
+	var sat_path = "res://Mapas/terrains_2d/terrain_zone_" + z_key + ".png"
 	if ResourceLoader.exists(sat_path):
 		var res_tex = load(sat_path)
 		if res_tex is Texture2D:

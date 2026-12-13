@@ -16,15 +16,15 @@ var death_marks = {} # Marks de Ejecución Directa {mark_key: {enemy_id, node, t
 var active_ascensions = {} # Saltos de Ascensión Telúrica {enemy_id: {node, tw_offsets, warn_timer, beam_3d}}
 var execution_markers = {}
 
-const METEOR_ZONE_SCRIPT = preload("res://scripts/systems/MeteorZoneVisual.gd")
+const METEOR_ZONE_SCRIPT = preload("res://VFX/scripts/visuals/MeteorZoneVisual.gd")
 const METEOR_FIRE_TEX = preload("res://VFX/textures/T_VFX_FireBall_s1_alpha.jpg")
 const METEOR_SPARKS_TEX = preload("res://VFX/textures/T_VFX_sparks42.jpg")
 const METEOR_SMOKE_TEX = preload("res://VFX/textures/T_VFX_smoke_1.PNG")
 const FOLLOW_ORB_3D_SCRIPT = preload("res://scripts/entities/projectiles/FollowOrb3D.gd")
-const WHIP_SUMMON_VISUAL_SCRIPT = preload("res://scripts/systems/WhipSummonVisual.gd")
-const ENRAIZADA_VISUAL_SCRIPT = preload("res://scripts/systems/EnraizadaVisual.gd")
-const TANK_JUDGMENT_VISUAL_SCRIPT = preload("res://scripts/systems/TankJudgmentVisual.gd")
-const HEALER_TOTEMS_VISUAL_SCRIPT = preload("res://scripts/systems/HealerTotemsVisual.gd")
+const WHIP_SUMMON_VISUAL_SCRIPT = preload("res://VFX/scripts/visuals/WhipSummonVisual.gd")
+const ENRAIZADA_VISUAL_SCRIPT = preload("res://VFX/scripts/visuals/EnraizadaVisual.gd")
+const TANK_JUDGMENT_VISUAL_SCRIPT = preload("res://VFX/scripts/visuals/TankJudgmentVisual.gd")
+const HEALER_TOTEMS_VISUAL_SCRIPT = preload("res://VFX/scripts/visuals/HealerTotemsVisual.gd")
 
 # --- Flyweight Static Cache para Meteoritos (Zero Allocation / Zero Shader Hitch) ---
 static var _m_rock_mat: StandardMaterial3D = null
@@ -189,7 +189,7 @@ func handle_shield_steal_action(data: Dictionary) -> void:
 			em.active_areas[steal_id].queue_free()
 			em.active_areas.erase(steal_id)
 
-		var steal_script = load("res://scripts/systems/ShieldLinkVisual.gd")
+		var steal_script = load("res://VFX/scripts/visuals/ShieldLinkVisual.gd")
 		if not steal_script:
 			return
 		var steal_node := Node2D.new()
@@ -333,7 +333,7 @@ func handle_life_steal_action(data: Dictionary) -> void:
 			em.active_areas[steal_id].queue_free()
 			em.active_areas.erase(steal_id)
 
-		var steal_script = load("res://scripts/systems/ShieldLinkVisual.gd")
+		var steal_script = load("res://VFX/scripts/visuals/ShieldLinkVisual.gd")
 		if not steal_script:
 			return
 		var steal_node := Node2D.new()

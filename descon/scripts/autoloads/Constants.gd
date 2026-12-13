@@ -47,7 +47,7 @@ var GAME_CONFIG = {
 }
 
 var MAPS_CONFIG = {
-	"1": { "name": "Loby", "pvpMode": "safe_zone", "desc": "Zona segura de reunión y comercio.", "color": "#ffffff", "warpCost": 0, "minLevel": 1, "minX": -9600.0, "minY": -6788.225, "width": 22400.0, "height": 15839.192, "music": { "enabled": true, "path": "res://assets/Musica/Descond.mp3", "volumePercent": 60 } },
+	"1": { "name": "Loby", "pvpMode": "safe_zone", "desc": "Zona segura de reunión y comercio.", "color": "#ffffff", "warpCost": 0, "minLevel": 1, "minX": -9600.0, "minY": -6788.225, "width": 22400.0, "height": 15839.192, "music": { "enabled": true, "path": "res://Sonido/musica/Descond.mp3", "volumePercent": 60 } },
 	"2": { "name": "Mapa 2", "desc": "Zona de entrenamiento básico y recolección.", "color": "#00ff00", "warpCost": 0, "minLevel": 1, "minX": -12800.0, "minY": -4525.483, "width": 28800.0, "height": 18101.934 },
 	"3": { "name": "Mapa 3", "desc": "Sector hostil con recursos de nivel medio.", "color": "#ffff00", "warpCost": 10, "minLevel": 5, "minX": -6400.0, "minY": -6788.225, "width": 16000.0, "height": 15839.192 },
 	"4": { "name": "Mapa 4", "desc": "Nebulosa densa con piratas espaciales.", "color": "#ffaa00", "warpCost": 25, "minLevel": 10, "minX": -6400.0, "minY": -4525.483, "width": 16000.0, "height": 13576.45 },

@@ -389,7 +389,7 @@ function renderModes() {
                     <!-- AMENAZAS / ENEMIGOS - v770.12: Gestionado exclusivamente via Editor 3D Puerta3 -->
                     <div class="card" style="margin:0; border-top: 3px solid var(--danger); opacity:0.95;">
                         <h4 style="color:var(--danger); margin-bottom:0.5rem;">👾 SPAWNERS DE ENEMIGOS (PUERTA3)</h4>
-                        <p style="font-size:0.7rem; opacity:0.7; margin-bottom:10px; line-height:1.4;">Gestionado <b>exclusivamente</b> desde <code>res://tools/MapEditor3D_Evento_2_Defensa_Altar.tscn</code> → objetos tipo <b>spawner</b> con <code>res://assets/Puertas/3D/Puerta3/3D/Puerta3.glb</code><br>Coloca puertas <b>Puerta3</b> donde quieras que aparezcan enemigos, edita <code>enemyId / count / radius</code> en el inspector y pulsa <b>Save to Server</b>.</p>
+                        <p style="font-size:0.7rem; opacity:0.7; margin-bottom:10px; line-height:1.4;">Gestionado <b>exclusivamente</b> desde <code>res://Mapas/editor_3d/MapEditor3D_Evento_2_Defensa_Altar.tscn</code> → objetos tipo <b>spawner</b> con <code>res://assets/Puertas/3D/Puerta3/3D/Puerta3.glb</code><br>Coloca puertas <b>Puerta3</b> donde quieras que aparezcan enemigos, edita <code>enemyId / count / radius</code> en el inspector y pulsa <b>Save to Server</b>.</p>
                         <div style="background:rgba(255,49,49,0.08); border:1px solid rgba(255,49,49,0.2); border-radius:8px; padding:10px; font-size:0.7rem;">
                             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                                 <span>Spawners detectados (gameModes): <b>${(ad.spawners||[]).length}</b></span>
@@ -2030,7 +2030,7 @@ window.pickMapMusic = function(mapId) {
                 m.music.path = result.path;
                 renderMapDetail();
             } else {
-                alert('❌ ' + (result.error || 'Archivo no encontrado en los assets del proyecto.\n\nAsegurate de que el archivo esté dentro de la carpeta descon/assets (ej: descon/assets/Musica/).'));
+                alert('❌ ' + (result.error || 'Archivo no encontrado en los assets del proyecto.\n\nAsegurate de que el archivo esté dentro de descon/Sonido/ (ej: descon/Sonido/musica/).'));
             }
         } catch (err) {
             console.error(err);

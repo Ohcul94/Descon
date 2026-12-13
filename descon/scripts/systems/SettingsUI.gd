@@ -1034,7 +1034,7 @@ func _setup_ui():
 	audio_vbox.add_child(sfx_title)
 
 	var sfx_hint = Label.new()
-	sfx_hint.text = "Habilidades, disparos y mecánicas de enemigos. Volumen 2D con atenuación por distancia (assets/Sonidos/)."
+	sfx_hint.text = "Habilidades, disparos y mecánicas de enemigos. Volumen 2D con atenuación por distancia (Sonido/sfx/)."
 	sfx_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sfx_hint.modulate.a = 0.7
 	audio_vbox.add_child(sfx_hint)

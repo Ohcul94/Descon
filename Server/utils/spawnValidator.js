@@ -94,7 +94,7 @@ function _loadBakedTerrainPolygons(zoneId) {
 
     const polys = [];
     try {
-        const toolsDir = path.resolve(__dirname, '../../descon/tools');
+        const toolsDir = path.resolve(__dirname, '../../descon/Mapas/editor_3d');
         if (fs.existsSync(toolsDir)) {
             const prefix = `MapEditor3D_${zid}_`;
             const files = fs.readdirSync(toolsDir);

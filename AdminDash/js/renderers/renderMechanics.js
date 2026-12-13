@@ -176,9 +176,9 @@ function renderMechanicsLib() {
             const mechSoundWeb = resolveAssetWebUrl(m.sound || '');
             card.innerHTML = `<div style="font-size: 2rem; margin-bottom: 1rem;">${m.icon}</div><div class="field full"><label>Nombre Público</label><input type="text" value="${m.label}" onchange="config.mechanicsLib['${type}'].label = this.value; renderAll();"></div><div class="field full" style="margin-top:0.5rem;"><label>Descripción</label><input type="text" value="${m.desc || ''}" onchange="config.mechanicsLib['${type}'].desc = this.value"></div>
             <div style="margin-top:0.8rem; padding:0.8rem; background:rgba(168,85,247,0.06); border:1px solid rgba(168,85,247,0.15); border-radius:6px;">
-                <label style="color:#a855f7; font-size:0.6rem; font-weight:bold;">SONIDO POR DEFECTO (assets/Sonidos/Mecanicas/)</label>
+                <label style="color:#a855f7; font-size:0.6rem; font-weight:bold;">SONIDO POR DEFECTO (Sonido/sfx/Mecanicas/)</label>
                 <div style="display:flex; gap:6px; align-items:center; margin-top:0.4rem;">
-                    <input type="text" placeholder="res://assets/Sonidos/Mecanicas/ej.ogg" value="${m.sound || ''}" style="flex:1; font-size:0.65rem;" onchange="config.mechanicsLib['${type}'].sound = this.value; renderMechanicsLib();">
+                    <input type="text" placeholder="res://Sonido/sfx/Mecanicas/ej.ogg" value="${m.sound || ''}" style="flex:1; font-size:0.65rem;" onchange="config.mechanicsLib['${type}'].sound = this.value; renderMechanicsLib();">
                     <button class="btn" style="padding:4px 8px; font-size:0.6rem; background:rgba(168,85,247,0.12); border:1px solid rgba(168,85,247,0.25); color:#a855f7;" onclick="triggerAssetUpload('${type}', 'mechanic_sound')">SONIDO</button>
                     ${m.sound ? `<button class="btn" style="padding:2px 6px; font-size:0.55rem; background:rgba(255,60,60,0.08); border:1px solid rgba(255,60,60,0.2); color:#ff6060;" onclick="config.mechanicsLib['${type}'].sound=''; renderMechanicsLib();">X</button>` : ''}
                 </div>
@@ -201,7 +201,7 @@ function renderMechanicsLib() {
             <div style="margin-top:0.8rem; padding:0.8rem; background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.15); border-radius:6px;">
                 <label style="color:#10b981; font-size:0.6rem; font-weight:bold;">SONIDO DEFENSIVO</label>
                 <div style="display:flex; gap:6px; align-items:center; margin-top:0.4rem;">
-                    <input type="text" placeholder="res://assets/Sonidos/Mecanicas/ej.ogg" value="${m.sound || ''}" style="flex:1; font-size:0.65rem;" onchange="config.defenseLib['${type}'].sound = this.value; renderMechanicsLib();">
+                    <input type="text" placeholder="res://Sonido/sfx/Mecanicas/ej.ogg" value="${m.sound || ''}" style="flex:1; font-size:0.65rem;" onchange="config.defenseLib['${type}'].sound = this.value; renderMechanicsLib();">
                     <button class="btn" style="padding:4px 8px; font-size:0.6rem; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.25); color:#10b981;" onclick="triggerAssetUpload('${type}', 'defense_sound')">SONIDO</button>
                     ${m.sound ? `<button class="btn" style="padding:2px 6px; font-size:0.55rem; background:rgba(255,60,60,0.08); border:1px solid rgba(255,60,60,0.2); color:#ff6060;" onclick="config.defenseLib['${type}'].sound=''; renderMechanicsLib();">X</button>` : ''}
                 </div>
@@ -493,7 +493,7 @@ function renderMechanicsLib() {
             <div style="margin-top:0.8rem; padding:0.8rem; background:rgba(234,179,8,0.06); border:1px solid rgba(234,179,8,0.15); border-radius:6px;">
                 <label style="color:#eab308; font-size:0.6rem; font-weight:bold;">SONIDO MOVIMIENTO</label>
                 <div style="display:flex; gap:6px; align-items:center; margin-top:0.4rem;">
-                    <input type="text" placeholder="res://assets/Sonidos/Mecanicas/ej.ogg" value="${m.sound || ''}" style="flex:1; font-size:0.65rem;" onchange="config.movementLib['${type}'].sound = this.value; renderMechanicsLib();">
+                    <input type="text" placeholder="res://Sonido/sfx/Mecanicas/ej.ogg" value="${m.sound || ''}" style="flex:1; font-size:0.65rem;" onchange="config.movementLib['${type}'].sound = this.value; renderMechanicsLib();">
                     <button class="btn" style="padding:4px 8px; font-size:0.6rem; background:rgba(234,179,8,0.12); border:1px solid rgba(234,179,8,0.25); color:#eab308;" onclick="triggerAssetUpload('${type}', 'movement_sound')">SONIDO</button>
                     ${m.sound ? `<button class="btn" style="padding:2px 6px; font-size:0.55rem; background:rgba(255,60,60,0.08); border:1px solid rgba(255,60,60,0.2); color:#ff6060;" onclick="config.movementLib['${type}'].sound=''; renderMechanicsLib();">X</button>` : ''}
                 </div>

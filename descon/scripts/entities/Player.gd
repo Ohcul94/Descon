@@ -2,8 +2,8 @@ extends Entity
 
 # Precargas estáticas para optimización de rendimiento (v313.3)
 const SKILL_CONTROLLER_SCRIPT = preload("res://scripts/systems/SkillController.gd")
-const SLEEP_AURA_SCRIPT = preload("res://scripts/systems/SleepAuraVisual.gd")
-const SLEEP_ZZ_SCRIPT = preload("res://scripts/systems/SleepZZVisual.gd")
+const SLEEP_AURA_SCRIPT = preload("res://VFX/scripts/visuals/SleepAuraVisual.gd")
+const SLEEP_ZZ_SCRIPT = preload("res://VFX/scripts/visuals/SleepZZVisual.gd")
 
 # Player.gd (Controlador Maestro v69.45 - FULL STABILITY RECOVERY)
 # Saneado y corregido para evitar errores de parseo y autodaño.

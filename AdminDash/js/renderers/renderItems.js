@@ -163,9 +163,9 @@ function renderAmmo() {
 
         ${extraFieldsHTML}
         <div style="margin-top:0.8rem; padding:0.7rem; background:rgba(251,191,36,0.06); border:1px solid rgba(251,191,36,0.15); border-radius:6px;">
-            <label style="color:#fbbf24; font-size:0.6rem; font-weight:bold;">SONIDO DE DISPARO (assets/Sonidos/Mecanicas/)</label>
+            <label style="color:#fbbf24; font-size:0.6rem; font-weight:bold;">SONIDO DE DISPARO (Sonido/sfx/Mecanicas/)</label>
             <div style="display:flex; gap:6px; align-items:center; margin-top:0.4rem;">
-                <input type="text" placeholder="res://assets/Sonidos/Mecanicas/ej.ogg" value="${item.sound || ''}" style="flex:1; font-size:0.65rem;" onchange="config.shopItems.ammo['${type}'][0].sound = this.value; renderAmmo();">
+                <input type="text" placeholder="res://Sonido/sfx/Mecanicas/ej.ogg" value="${item.sound || ''}" style="flex:1; font-size:0.65rem;" onchange="config.shopItems.ammo['${type}'][0].sound = this.value; renderAmmo();">
                 <button class="btn" style="padding:4px 8px; font-size:0.6rem; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.25); color:#fbbf24;" onclick="triggerAssetUpload('${type}_0', 'ammo_sound')">SONIDO</button>
                 ${item.sound ? `<button class="btn" style="padding:2px 6px; font-size:0.55rem; background:rgba(255,60,60,0.08); border:1px solid rgba(255,60,60,0.2); color:#ff6060;" onclick="config.shopItems.ammo['${type}'][0].sound=''; renderAmmo();">X</button>` : ''}
             </div>

@@ -1064,7 +1064,7 @@ func bake_satellite_map() -> void:
 		if img and not img.is_empty():
 			var target_h = int(round(1024.0 * (world_h / world_w)))
 			img.resize(1024, target_h, Image.INTERPOLATE_LANCZOS)
-			var game_path = "res://assets/maps/terrain_zone_" + str(zone_id) + ".png"
+			var game_path = "res://Mapas/terrains_2d/terrain_zone_" + str(zone_id) + ".png"
 			var admin_path = "res://../AdminDash/assets/maps/terrain_zone_" + str(zone_id) + ".png"
 			img.save_png(game_path)
 			img.save_png(admin_path)
@@ -1228,7 +1228,7 @@ func import_from_json():
 				if obj.get("type") == "wall" and str(obj.get("assetPath", "")) == "":
 					asset_path = "" # no instanciar Pared1
 				else:
-					asset_path = "res://assets/Mapas/Mapa1/Paredes/Pared1/Pared1.glb"
+					asset_path = "res://Mapas/assets/Mapa1/Paredes/Pared1/Pared1.glb"
 
 				
 		var instance: Node3D = null
@@ -1942,7 +1942,7 @@ func save_to_server():
 			
 			# Exportar textura de relieve topográfico en PNG para AdminDash y cliente
 			var png_admin_path = "res://../AdminDash/assets/maps/terrain_zone_" + str(zone_id) + ".png"
-			var png_game_path = "res://assets/maps/terrain_zone_" + str(zone_id) + ".png"
+			var png_game_path = "res://Mapas/terrains_2d/terrain_zone_" + str(zone_id) + ".png"
 			world_map_dialog_script.export_terrain_texture_to_png(zone_id, get_tree(), png_admin_path)
 			world_map_dialog_script.export_terrain_texture_to_png(zone_id, get_tree(), png_game_path)
 			maps_config[zone_id]["terrainImage"] = "assets/maps/terrain_zone_" + str(zone_id) + ".png"

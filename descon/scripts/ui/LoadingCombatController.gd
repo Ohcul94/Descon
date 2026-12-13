@@ -493,7 +493,7 @@ func _spawn_laser_projectile(from_ship: Node3D, to_ship: Node3D, col: Color, is_
 	var start_pos: Vector3 = _muzzle_pos(from_ship)
 	
 	# 1. FASE DE ANTICIPACIÓN: Fogonazo oficial
-	var antic_path = "res://VFX/scenes/VFX_Anticipation_hadouken.tscn" if is_emp else "res://VFX/scenes/VFX_Anticipation_wave_digital.tscn"
+	var antic_path = "res://VFX/scenes/anticipation/VFX_Anticipation_hadouken.tscn" if is_emp else "res://VFX/scenes/anticipation/VFX_Anticipation_wave_digital.tscn"
 	if ResourceLoader.exists(antic_path):
 		var antic_scene = load(antic_path)
 		if antic_scene:
@@ -513,7 +513,7 @@ func _spawn_laser_projectile(from_ship: Node3D, to_ship: Node3D, col: Color, is_
 				tw_antic.tween_callback(antic_inst.queue_free)
 				
 	# 2. Instanciar escena de proyectil oficial
-	var proj_path = "res://VFX/scenes/VFX_Hadouken.tscn" if is_emp else "res://VFX/scenes/VFX_Cube_projectile.tscn"
+	var proj_path = "res://VFX/scenes/projectiles/VFX_Hadouken.tscn" if is_emp else "res://VFX/scenes/projectiles/VFX_Cube_projectile.tscn"
 	var proj_node: Node3D = null
 	if ResourceLoader.exists(proj_path):
 		var proj_scene = load(proj_path)
@@ -613,7 +613,7 @@ func _trigger_impact_effect(ship: Node3D, col: Color, is_emp: bool):
 		if randf() < 0.55: _trigger_barrel_roll(2)
 		
 	# 1. Efecto de impacto oficial (VFX)
-	var hit_path = "res://VFX/scenes/VFX_Hit_hadouken.tscn" if is_emp else "res://VFX/scenes/VFX_Hit_cyber.tscn"
+	var hit_path = "res://VFX/scenes/hits/VFX_Hit_hadouken.tscn" if is_emp else "res://VFX/scenes/hits/VFX_Hit_cyber.tscn"
 	if ResourceLoader.exists(hit_path):
 		var hit_scene = load(hit_path)
 		if hit_scene:

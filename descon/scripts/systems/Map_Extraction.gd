@@ -226,7 +226,7 @@ func _physics_process(_delta):
 					spawn_bubble_mesh.mesh = sphere
 					
 					var mat = ShaderMaterial.new()
-					mat.shader = load("res://resources/shaders/energy_shield.gdshader")
+					mat.shader = load("res://VFX/shaders/custom/energy_shield.gdshader")
 					if mat.shader:
 						# Color naranja/dorado brillante palpitante de barrera espacial
 						mat.set_shader_parameter("color_escudo", Color(1.0, 0.65, 0.1, 0.8))

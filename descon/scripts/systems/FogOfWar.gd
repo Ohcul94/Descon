@@ -48,8 +48,8 @@ var _initial_draw_frames: int = 20 # v925.0: Garantiza inicializaci√≥n FBO en m√
 var _last_player_pos: Vector2 = Vector2(-9999.0, -9999.0)
 const MOVE_THRESHOLD: float = 12.0 # unidades 2D minimas para marcar dirty
 
-const FOG_SHADER = preload("res://resources/shaders/fog_of_war.gdshader")
-const FOG_LITE_SHADER = preload("res://resources/shaders/fog_of_war_lite.gdshader")
+const FOG_SHADER = preload("res://Mapas/shaders/fog_of_war.gdshader")
+const FOG_LITE_SHADER = preload("res://Mapas/shaders/fog_of_war_lite.gdshader")
 const TEXTURE_NOISE_21D = preload("res://VFX/textures/T_VFX_Noise21d_tiled.png")
 
 var _is_lite_mode: bool = false

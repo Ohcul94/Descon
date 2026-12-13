@@ -15,14 +15,18 @@ run/main_scene="res://scenes/Bootloader.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://assets/Favicon/Descon.png"
 
+[audio]
+
+buses/default_bus_layout="res://Sonido/default_bus_layout.tres"
+
 [autoload]
 
 NetworkManager="*res://scripts/autoloads/NetworkManager.gd"
-AudioManager="*res://scripts/autoloads/AudioManager.gd"
+AudioManager="*res://Sonido/AudioManager.gd"
 GameConstants="*res://scripts/autoloads/Constants.gd"
 PartyManager="*res://scripts/systems/PartyManager.gd"
 RecordingOverlay="*res://scripts/RecordingOverlay.gd"
-VFXSystem="*res://scripts/systems/VFXManager.gd"
+VFXSystem="*res://VFX/scripts/VFXManager.gd"
 SettingsManager="*res://scripts/autoloads/SettingsManager.gd"
 ModelIconGenerator="*res://scripts/autoloads/ModelIconGenerator.gd"
 SocialCamera="*res://scripts/systems/SocialMediaCamera.gd"

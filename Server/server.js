@@ -345,6 +345,16 @@ app.use('/assets', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     next();
 }, express.static(path.join(__dirname, '../descon/assets')));
+app.use('/sonido', (req, res, next) => {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    next();
+}, express.static(path.join(__dirname, '../descon/Sonido')));
+app.use('/mapas', (req, res, next) => {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    next();
+}, express.static(path.join(__dirname, '../descon/Mapas')));
 
 app.post('/api/upload-asset', express.json({ limit: '20mb' }), async (req, res) => {
     try {
@@ -386,7 +396,12 @@ app.get('/api/find-asset', async (req, res) => {
     // SEGURIDAD: Sanitizar nombre base
     const safeFileName = path.basename(fileName);
 
-    const assetsDir = path.join(__dirname, '../descon/assets');
+    const searchDirs = [
+        path.join(__dirname, '../descon/assets'),
+        path.join(__dirname, '../descon/Sonido'),
+        path.join(__dirname, '../descon/Mapas'),
+        path.join(__dirname, '../descon/VFX')
+    ];
     const projectRoot = path.join(__dirname, '../descon');
 
     const findFileRecursive = async (dir, name) => {
@@ -409,9 +424,13 @@ app.get('/api/find-asset', async (req, res) => {
     };
 
     try {
-        const found = await findFileRecursive(assetsDir, safeFileName);
+        let found = null;
+        for (const sDir of searchDirs) {
+            found = await findFileRecursive(sDir, safeFileName);
+            if (found) break;
+        }
         if (!found) {
-            return res.json({ success: false, error: `"${fileName}" no encontrado en los assets del proyecto. Asegurate de que el archivo esté dentro de la carpeta descon/assets.` });
+            return res.json({ success: false, error: `"${fileName}" no encontrado en los assets del proyecto. Asegurate de que el archivo esté dentro de descon/assets, descon/Sonido, descon/Mapas o descon/VFX.` });
         }
         // Convertir la ruta absoluta a ruta res:// de Godot
         const relative = path.relative(projectRoot, found).replace(/\\/g, '/');
@@ -1908,7 +1927,8 @@ io.on('connection', (socket) => {
             return socket.emit('assetFilesList', { error: 'Unauthorized' });
         }
         try {
-            const assetsDir = path.join(__dirname, '../descon/assets');
+            const projectRoot = path.join(__dirname, '../descon');
+            const scanRoots = ['assets', 'Sonido', 'Mapas', 'VFX'];
             const fileList = [];
             const walk = async (dir) => {
                 const files = await fs.readdir(dir);
@@ -1919,15 +1939,18 @@ io.on('connection', (socket) => {
                         await walk(fullPath);
                     } else {
                         const ext = path.extname(file).toLowerCase();
-                        if (['.png', '.jpg', '.jpeg', '.svg', '.tga', '.glb', '.gltf', '.ogg', '.mp3', '.wav', '.flac'].includes(ext)) {
-                            const rel = path.relative(assetsDir, fullPath).replace(/\\/g, '/');
-                            fileList.push('res://assets/' + rel);
+                        if (['.png', '.jpg', '.jpeg', '.svg', '.tga', '.glb', '.gltf', '.ogg', '.mp3', '.wav', '.flac', '.tscn'].includes(ext)) {
+                            const rel = path.relative(projectRoot, fullPath).replace(/\\/g, '/');
+                            fileList.push('res://' + rel);
                         }
                     }
                 }
             };
-            if (await fs.pathExists(assetsDir)) {
-                await walk(assetsDir);
+            for (const sub of scanRoots) {
+                const subDir = path.join(projectRoot, sub);
+                if (await fs.pathExists(subDir)) {
+                    await walk(subDir);
+                }
             }
             socket.emit('assetFilesList', fileList);
         } catch (e) {

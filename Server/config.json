@@ -8713,14 +8713,14 @@
       "minY": -6788.22509765625,
       "music": {
         "enabled": true,
-        "path": "res://assets/Musica/Station Atmosphere.mp3",
+        "path": "res://Sonido/musica/Station Atmosphere.mp3",
         "volumePercent": 50
       },
       "name": "Loby",
       "pvpMode": "safe_zone",
       "objects": [
         {
-          "assetPath": "res://assets/Mapas/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb",
+          "assetPath": "res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb",
           "colHeight": 23.99,
           "colOffsetX": 0,
           "colOffsetY": 1.44,
@@ -8746,7 +8746,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa1/Estructuras/3D/Decorativo1/Decorativo1.glb",
+          "assetPath": "res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo1/Decorativo1.glb",
           "colHeight": 9.29,
           "colOffsetX": 12.41,
           "colOffsetY": -1.29,
@@ -8843,7 +8843,7 @@
           "yOffset": 1
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa1/Estructuras/3D/Decorativo2/Decorativo2.glb",
+          "assetPath": "res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo2/Decorativo2.glb",
           "colHeight": 17.77,
           "colOffsetX": 0,
           "colOffsetY": 0.03,
@@ -8921,7 +8921,7 @@
       "minY": -4525.4833984375,
       "music": {
         "enabled": true,
-        "path": "res://assets/Musica/Descond.mp3",
+        "path": "res://Sonido/musica/Descond.mp3",
         "volumePercent": 50
       },
       "name": "Mapa 2",
@@ -9254,7 +9254,7 @@
       "minY": -6788.22509765625,
       "music": {
         "enabled": true,
-        "path": "res://assets/Musica/Hard_Light_Pursuit.mp3",
+        "path": "res://Sonido/musica/Hard_Light_Pursuit.mp3",
         "volumePercent": 60
       },
       "name": "Mapa 3",
@@ -9284,7 +9284,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -53.1,
           "scale": 26.38,
@@ -9312,7 +9312,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -10.2,
           "scale": 34,
@@ -9340,7 +9340,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
           "label": "Piedras_Apiladas_Grandes",
           "rotY": -143.1,
           "scale": 24.11,
@@ -9368,7 +9368,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
           "label": "Piedras_Apiladas_Grandes",
           "rotY": 36.4,
           "scale": 21.16,
@@ -9396,7 +9396,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedra_Mediana.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedra_Mediana.glb",
           "label": "Piedra_Mediana",
           "rotY": 102,
           "scale": 19.08,
@@ -9424,7 +9424,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedra_Mediana.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedra_Mediana.glb",
           "label": "Piedra_Mediana",
           "rotY": 83,
           "scale": 24.61,
@@ -9452,7 +9452,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": -37.5,
           "scale": 44.49,
@@ -9480,7 +9480,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": 118.8,
           "scale": 26.06,
@@ -9508,7 +9508,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
           "label": "Piedras_Apiladas_Medianas",
           "rotY": -140.1,
           "scale": 19.69,
@@ -9536,7 +9536,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
           "label": "Piedras_Apiladas_Medianas",
           "rotY": -18.1,
           "scale": 24.81,
@@ -9564,7 +9564,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
           "label": "Piedras_Apiladas_Chiquitas",
           "rotY": 66.7,
           "scale": 22.97,
@@ -9574,7 +9574,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
           "label": "Piedras_Apiladas_Chiquitas",
           "rotY": -104.3,
           "scale": 16.73,
@@ -9584,7 +9584,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -19.3,
           "scale": 38.83,
@@ -9612,7 +9612,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -86.7,
           "scale": 47.68,
@@ -9640,7 +9640,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": 129.2,
           "scale": 29.97,
@@ -9668,7 +9668,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": 163.1,
           "scale": 34.67,
@@ -9696,7 +9696,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": -3.6,
           "scale": 49.63,
@@ -9724,7 +9724,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedra_Mediana.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedra_Mediana.glb",
           "label": "Piedra_Mediana",
           "rotY": 135.5,
           "scale": 19.28,
@@ -9752,7 +9752,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedra_Mediana.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedra_Mediana.glb",
           "label": "Piedra_Mediana",
           "rotY": 27.9,
           "scale": 15.4,
@@ -9780,7 +9780,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": 166,
           "scale": 27.29,
@@ -9808,7 +9808,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": -158.7,
           "scale": 36.38,
@@ -9836,7 +9836,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -94.4,
           "scale": 42.88,
@@ -9864,7 +9864,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -24.2,
           "scale": 28.13,
@@ -9892,7 +9892,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
           "label": "Piedras_Apiladas_Grandes",
           "rotY": 90.1,
           "scale": 23.32,
@@ -9920,7 +9920,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
           "label": "Piedras_Apiladas_Grandes",
           "rotY": -3.2,
           "scale": 21.38,
@@ -9948,7 +9948,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
           "label": "Piedras_Apiladas_Chiquitas",
           "rotY": -86.9,
           "scale": 15.67,
@@ -9958,7 +9958,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
           "label": "Piedras_Apiladas_Chiquitas",
           "rotY": 153.4,
           "scale": 15.79,
@@ -9968,7 +9968,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": 81.5,
           "scale": 38.18,
@@ -9996,7 +9996,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -143.1,
           "scale": 46.52,
@@ -10024,7 +10024,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
           "label": "Piedras_Apiladas_Medianas",
           "rotY": -162.4,
           "scale": 24.22,
@@ -10052,7 +10052,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
           "label": "Piedras_Apiladas_Medianas",
           "rotY": 139.3,
           "scale": 22.7,
@@ -10080,7 +10080,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": 129.7,
           "scale": 26.26,
@@ -10108,7 +10108,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -65,
           "scale": 35.22,
@@ -10136,7 +10136,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -18.7,
           "scale": 45.87,
@@ -10164,7 +10164,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": -62,
           "scale": 30.24,
@@ -10192,7 +10192,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": 50.9,
           "scale": 33.3,
@@ -10220,7 +10220,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
           "label": "Piedras_Apiladas_Medianas",
           "rotY": 16.4,
           "scale": 19.77,
@@ -10248,7 +10248,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
           "label": "Piedras_Apiladas_Medianas",
           "rotY": 61.1,
           "scale": 19.75,
@@ -10276,7 +10276,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
           "label": "Piedras_Apiladas_Chiquitas",
           "rotY": 107.9,
           "scale": 15.18,
@@ -10286,7 +10286,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
           "label": "Piedras_Apiladas_Chiquitas",
           "rotY": -7.6,
           "scale": 18.84,
@@ -10296,7 +10296,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
           "label": "Piedras_Apiladas_Chiquitas",
           "rotY": -24.1,
           "scale": 14.5,
@@ -10306,7 +10306,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": 163.6,
           "scale": 48.45,
@@ -10334,7 +10334,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -177.1,
           "scale": 30.88,
@@ -10362,7 +10362,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": -74.9,
           "scale": 36.51,
@@ -10390,7 +10390,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
           "label": "Piedras_Apiladas_Grandes",
           "rotY": -3.8,
           "scale": 24,
@@ -10418,7 +10418,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
           "label": "Piedras_Apiladas_Chiquitas",
           "rotY": -86.4,
           "scale": 18.4,
@@ -10428,7 +10428,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
           "label": "Piedras_Apiladas_Chiquitas",
           "rotY": 4.1,
           "scale": 20,
@@ -10438,7 +10438,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": -80.4,
           "scale": 48.09,
@@ -10466,7 +10466,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": -57,
           "scale": 28.07,
@@ -10494,7 +10494,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -121.4,
           "scale": 33.65,
@@ -10522,7 +10522,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -171,
           "scale": 48.92,
@@ -10550,7 +10550,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": 128,
           "scale": 28.88,
@@ -10578,7 +10578,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": -56.6,
           "scale": 33.02,
@@ -10606,7 +10606,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
           "label": "Piedras_Apiladas_Medianas",
           "rotY": 168.2,
           "scale": 24.19,
@@ -10634,7 +10634,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
           "label": "Piedras_Apiladas_Medianas",
           "rotY": -7.5,
           "scale": 20.4,
@@ -10662,7 +10662,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
           "label": "Piedras_Apiladas_Grandes",
           "rotY": -84.1,
           "scale": 26.23,
@@ -10690,7 +10690,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
           "label": "Piedras_Apiladas_Grandes",
           "rotY": -145.2,
           "scale": 25.08,
@@ -10718,7 +10718,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
           "label": "Piedras_Apiladas_Chiquitas",
           "rotY": -31.9,
           "scale": 17.36,
@@ -10728,7 +10728,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
           "label": "Piedras_Apiladas_Chiquitas",
           "rotY": -174.9,
           "scale": 15.53,
@@ -10738,7 +10738,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -77.7,
           "scale": 45.01,
@@ -10766,7 +10766,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -72.6,
           "scale": 28.16,
@@ -10794,7 +10794,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": 38.9,
           "scale": 39.54,
@@ -10822,7 +10822,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": 177.9,
           "scale": 44.31,
@@ -10850,7 +10850,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": -5.6,
           "scale": 28.77,
@@ -10878,7 +10878,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -162.5,
           "scale": 35.5,
@@ -10906,7 +10906,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": 164.7,
           "scale": 42.03,
@@ -10934,7 +10934,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedra_Mediana.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedra_Mediana.glb",
           "label": "Piedra_Mediana",
           "rotY": 162,
           "scale": 22.36,
@@ -10962,7 +10962,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedra_Mediana.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedra_Mediana.glb",
           "label": "Piedra_Mediana",
           "rotY": 79.4,
           "scale": 19.61,
@@ -10990,7 +10990,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": 168.7,
           "scale": 26.32,
@@ -11018,7 +11018,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -142.1,
           "scale": 33.28,
@@ -11046,7 +11046,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": -87.1,
           "scale": 50.21,
@@ -11074,7 +11074,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": 94.3,
           "scale": 26.56,
@@ -11102,7 +11102,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
           "label": "Piedras_Apiladas_Medianas",
           "rotY": 102,
           "scale": 24.56,
@@ -11130,7 +11130,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Medianas.glb",
           "label": "Piedras_Apiladas_Medianas",
           "rotY": -69.8,
           "scale": 20.57,
@@ -11158,7 +11158,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
           "label": "Piedras_Apiladas_Chiquitas",
           "rotY": 110.9,
           "scale": 18.88,
@@ -11168,7 +11168,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb",
           "label": "Piedras_Apiladas_Chiquitas",
           "rotY": -109.2,
           "scale": 17.66,
@@ -11178,7 +11178,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": 76.2,
           "scale": 34.35,
@@ -11206,7 +11206,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": -154.6,
           "scale": 42.57,
@@ -11234,7 +11234,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_1.glb",
           "label": "Arbol_1",
           "rotY": 90.5,
           "scale": 29.49,
@@ -11262,7 +11262,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": -63,
           "scale": 35.51,
@@ -11290,7 +11290,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Arbol_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Arbol_2.glb",
           "label": "Arbol_2",
           "rotY": 11.1,
           "scale": 50.13,
@@ -11318,7 +11318,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
           "label": "Piedras_Apiladas_Grandes",
           "rotY": -62.6,
           "scale": 19.62,
@@ -11346,7 +11346,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Grandes.glb",
           "label": "Piedras_Apiladas_Grandes",
           "rotY": 161.6,
           "scale": 22.58,
@@ -11374,7 +11374,7 @@
           ]
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa3/Decorativos/Individuales/Piedra_Mediana.glb",
+          "assetPath": "res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedra_Mediana.glb",
           "label": "Piedra_Mediana2",
           "rotY": 109.8,
           "scale": 97.31,
@@ -11695,7 +11695,7 @@
       "minY": -4525,
       "music": {
         "enabled": true,
-        "path": "res://assets/Musica/Seamless Combat Loop.mp3",
+        "path": "res://Sonido/musica/Seamless Combat Loop.mp3",
         "volumePercent": 55
       },
       "name": "Mapa 4",
@@ -11775,7 +11775,7 @@
           "y": 720,
           "yOffset": 0,
           "label": "Muralla_Norte_O1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
           "scale": 42,
           "rotY": 5,
           "colliders": [
@@ -11835,7 +11835,7 @@
           "y": 760,
           "yOffset": 0,
           "label": "Muralla_Norte_Brecha_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
           "scale": 40,
           "rotY": -8,
           "colliders": [
@@ -11885,7 +11885,7 @@
           "y": 780,
           "yOffset": 0,
           "label": "Torre_Paso_Norte_O",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Torre_Rota_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Torre_Rota_1.glb",
           "scale": 30,
           "rotY": 20,
           "colliders": [
@@ -11913,7 +11913,7 @@
           "y": 860,
           "yOffset": 0,
           "label": "Torre_Paso_Norte_E",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Torre_Rota_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Torre_Rota_2.glb",
           "scale": 32,
           "rotY": -35,
           "colliders": [
@@ -11941,7 +11941,7 @@
           "y": 760,
           "yOffset": 0,
           "label": "Muralla_Norte_E1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
           "scale": 40,
           "rotY": 12,
           "colliders": [
@@ -12001,7 +12001,7 @@
           "y": 150,
           "yOffset": 0,
           "label": "Muralla_Norte_E2",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
           "scale": 38,
           "rotY": -18,
           "colliders": [
@@ -12051,7 +12051,7 @@
           "y": 1450,
           "yOffset": 0,
           "label": "Muralla_Oeste_N1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
           "scale": 38,
           "rotY": 85,
           "colliders": [
@@ -12111,7 +12111,7 @@
           "y": 2650,
           "yOffset": 0,
           "label": "Muralla_Oeste_Brecha",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
           "scale": 40,
           "rotY": 92,
           "colliders": [
@@ -12161,7 +12161,7 @@
           "y": 3750,
           "yOffset": 0,
           "label": "Muralla_Oeste_S1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
           "scale": 38,
           "rotY": 78,
           "colliders": [
@@ -12221,7 +12221,7 @@
           "y": 2050,
           "yOffset": 0,
           "label": "Pilon_Paso_Oeste",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Portal_Roto_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Portal_Roto_1.glb",
           "scale": 32,
           "rotY": 90,
           "colliders": [
@@ -12261,7 +12261,7 @@
           "y": 4500,
           "yOffset": 0,
           "label": "Santuario_Muralla_N",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
           "scale": 42,
           "rotY": 0,
           "colliders": [
@@ -12321,7 +12321,7 @@
           "y": 7100,
           "yOffset": 0,
           "label": "Santuario_Muralla_S",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
           "scale": 42,
           "rotY": 180,
           "colliders": [
@@ -12381,7 +12381,7 @@
           "y": 5800,
           "yOffset": 0,
           "label": "Santuario_Muralla_O",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
           "scale": 40,
           "rotY": 90,
           "colliders": [
@@ -12431,7 +12431,7 @@
           "y": 5800,
           "yOffset": 0,
           "label": "Santuario_Muralla_E",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
           "scale": 42,
           "rotY": -90,
           "colliders": [
@@ -12491,7 +12491,7 @@
           "y": 4950,
           "yOffset": 0,
           "label": "Santuario_Acceso_NO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Portal_Roto_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Portal_Roto_2.glb",
           "scale": 34,
           "rotY": 45,
           "colliders": [
@@ -12531,7 +12531,7 @@
           "y": 6650,
           "yOffset": 0,
           "label": "Santuario_Acceso_SO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Portal_Roto_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Portal_Roto_2.glb",
           "scale": 34,
           "rotY": -45,
           "colliders": [
@@ -12571,7 +12571,7 @@
           "y": 5200,
           "yOffset": 0,
           "label": "Cables_Santuario_NO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Cables.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Cables.glb",
           "scale": 28,
           "rotY": 35
         },
@@ -12581,7 +12581,7 @@
           "y": 6400,
           "yOffset": 0,
           "label": "Cables_Santuario_SE",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Cables.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Cables.glb",
           "scale": 28,
           "rotY": -140
         },
@@ -12591,7 +12591,7 @@
           "y": 4650,
           "yOffset": 0,
           "label": "Muralla_Sur_O1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
           "scale": 40,
           "rotY": -8,
           "colliders": [
@@ -12651,7 +12651,7 @@
           "y": 4780,
           "yOffset": 0,
           "label": "Muralla_Sur_Brecha",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
           "scale": 40,
           "rotY": 6,
           "colliders": [
@@ -12701,7 +12701,7 @@
           "y": 4700,
           "yOffset": 0,
           "label": "Muralla_Sur_O2",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
           "scale": 38,
           "rotY": 15,
           "colliders": [
@@ -12761,7 +12761,7 @@
           "y": 1650,
           "yOffset": 0,
           "label": "Muralla_Este_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
           "scale": 40,
           "rotY": 88,
           "colliders": [
@@ -12821,7 +12821,7 @@
           "y": 2800,
           "yOffset": 0,
           "label": "Muralla_Este_2",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
           "scale": 38,
           "rotY": 95,
           "colliders": [
@@ -12871,7 +12871,7 @@
           "y": -1950,
           "yOffset": 0,
           "label": "Muralla_Div_Norte_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
           "scale": 40,
           "rotY": 85,
           "colliders": [
@@ -12931,7 +12931,7 @@
           "y": -3100,
           "yOffset": 0,
           "label": "Muralla_Div_Norte_2",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
           "scale": 38,
           "rotY": 96,
           "colliders": [
@@ -12981,7 +12981,7 @@
           "y": -1800,
           "yOffset": 0,
           "label": "Muralla_Div_NE_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
           "scale": 40,
           "rotY": -82,
           "colliders": [
@@ -13041,7 +13041,7 @@
           "y": -2950,
           "yOffset": 0,
           "label": "Muralla_Div_NE_2",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
           "scale": 38,
           "rotY": -95,
           "colliders": [
@@ -13091,7 +13091,7 @@
           "y": -1800,
           "yOffset": 0,
           "label": "Nave_Carga_NO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Nave_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Nave_1.glb",
           "scale": 30,
           "rotY": 18,
           "colliders": [
@@ -13131,7 +13131,7 @@
           "y": -1620,
           "yOffset": 0,
           "label": "Cables_Nave_NO_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Cables.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Cables.glb",
           "scale": 30,
           "rotY": 45
         },
@@ -13141,7 +13141,7 @@
           "y": -1950,
           "yOffset": 0,
           "label": "Escombros_Nave_NO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Piedras.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Piedras.glb",
           "scale": 26,
           "rotY": 20
         },
@@ -13151,7 +13151,7 @@
           "y": -2100,
           "yOffset": 0,
           "label": "Chatarra_NO_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Monticulos.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Monticulos.glb",
           "scale": 28,
           "rotY": -30,
           "colliders": [
@@ -13179,7 +13179,7 @@
           "y": -2750,
           "yOffset": 0,
           "label": "Complejo_Roto_NO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Estructura_Rota.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Estructura_Rota.glb",
           "scale": 38,
           "rotY": 25,
           "colliders": [
@@ -13209,7 +13209,7 @@
           "y": -2520,
           "yOffset": 0,
           "label": "Cables_Complejo_NO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Cables.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Cables.glb",
           "scale": 26,
           "rotY": -20
         },
@@ -13219,7 +13219,7 @@
           "y": -2880,
           "yOffset": 0,
           "label": "Contenedor_NO_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Raro_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Raro_1.glb",
           "scale": 28,
           "rotY": 15,
           "colliders": [
@@ -13249,7 +13249,7 @@
           "y": -2550,
           "yOffset": 0,
           "label": "Tanque_NO_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Raro_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Raro_2.glb",
           "scale": 28,
           "rotY": -40,
           "colliders": [
@@ -13279,7 +13279,7 @@
           "y": -750,
           "yOffset": 0,
           "label": "Domo_Colapsado_NO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Domo_Roto.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Domo_Roto.glb",
           "scale": 38,
           "rotY": 10,
           "colliders": [
@@ -13307,7 +13307,7 @@
           "y": -520,
           "yOffset": 0,
           "label": "Centinela_Caido_NO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Robot.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Robot.glb",
           "scale": 26,
           "rotY": 55,
           "colliders": [
@@ -13335,7 +13335,7 @@
           "y": -1350,
           "yOffset": 0,
           "label": "Caza_Estrellado_NO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Nave_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Nave_2.glb",
           "scale": 26,
           "rotY": -35,
           "colliders": [
@@ -13385,7 +13385,7 @@
           "y": -1200,
           "yOffset": 0,
           "label": "Escombros_Caza_NO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Piedras.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Piedras.glb",
           "scale": 24,
           "rotY": 70
         },
@@ -13395,7 +13395,7 @@
           "y": -2500,
           "yOffset": 0,
           "label": "Nodo_Energia_NO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Estructura_Rara.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Estructura_Rara.glb",
           "scale": 32,
           "rotY": 45,
           "colliders": [
@@ -13441,7 +13441,7 @@
           "y": -3100,
           "yOffset": 0,
           "label": "Antena_NO_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Torre_Rota_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Torre_Rota_1.glb",
           "scale": 32,
           "rotY": 0,
           "colliders": [
@@ -13469,7 +13469,7 @@
           "y": -3400,
           "yOffset": 0,
           "label": "Barricada_Norte_NO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
           "scale": 36,
           "rotY": -10,
           "colliders": [
@@ -13519,7 +13519,7 @@
           "y": -450,
           "yOffset": 0,
           "label": "Monticulo_NO_2",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Monticulos.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Monticulos.glb",
           "scale": 28,
           "rotY": 65,
           "colliders": [
@@ -13547,7 +13547,7 @@
           "y": -2700,
           "yOffset": 0,
           "label": "Torre_Boss110_O",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Torre_Rota_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Torre_Rota_1.glb",
           "scale": 32,
           "rotY": 15,
           "colliders": [
@@ -13575,7 +13575,7 @@
           "y": -2450,
           "yOffset": 0,
           "label": "Domo_Boss110_E",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Domo_Roto.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Domo_Roto.glb",
           "scale": 36,
           "rotY": -20,
           "colliders": [
@@ -13603,7 +13603,7 @@
           "y": -3450,
           "yOffset": 0,
           "label": "Portal_Norte_Boss110",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Portal_Roto_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Portal_Roto_2.glb",
           "scale": 32,
           "rotY": 5,
           "colliders": [
@@ -13643,7 +13643,7 @@
           "y": -2500,
           "yOffset": 0,
           "label": "Cables_Boss110_E",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Cables.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Cables.glb",
           "scale": 26,
           "rotY": 170
         },
@@ -13653,7 +13653,7 @@
           "y": -2300,
           "yOffset": 0,
           "label": "Escombros_Boss110_O",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Piedras.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Piedras.glb",
           "scale": 24,
           "rotY": -45
         },
@@ -13663,7 +13663,7 @@
           "y": -2100,
           "yOffset": 0,
           "label": "Estacion_Rota_NE",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Estructura_Rota.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Estructura_Rota.glb",
           "scale": 36,
           "rotY": -30,
           "colliders": [
@@ -13693,7 +13693,7 @@
           "y": -1600,
           "yOffset": 0,
           "label": "Transporte_Estrellado_NE",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Nave_3.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Nave_3.glb",
           "scale": 28,
           "rotY": 40,
           "colliders": [
@@ -13733,7 +13733,7 @@
           "y": -1420,
           "yOffset": 0,
           "label": "Cables_Transporte_NE",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Cables.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Cables.glb",
           "scale": 28,
           "rotY": -60
         },
@@ -13743,7 +13743,7 @@
           "y": -2400,
           "yOffset": 0,
           "label": "Nexo_Industrial_NE",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Estructura_Rara.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Estructura_Rara.glb",
           "scale": 34,
           "rotY": 15,
           "colliders": [
@@ -13789,7 +13789,7 @@
           "y": -2900,
           "yOffset": 0,
           "label": "Muralla_NE_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
           "scale": 38,
           "rotY": 12,
           "colliders": [
@@ -13849,7 +13849,7 @@
           "y": -3000,
           "yOffset": 0,
           "label": "Muralla_NE_2",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
           "scale": 38,
           "rotY": -8,
           "colliders": [
@@ -13899,7 +13899,7 @@
           "y": -900,
           "yOffset": 0,
           "label": "Torre_NE_Sur",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Torre_Rota_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Torre_Rota_2.glb",
           "scale": 32,
           "rotY": 50,
           "colliders": [
@@ -13927,7 +13927,7 @@
           "y": -1050,
           "yOffset": 0,
           "label": "Chatarra_NE_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Monticulos.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Monticulos.glb",
           "scale": 30,
           "rotY": 25,
           "colliders": [
@@ -13955,7 +13955,7 @@
           "y": -1750,
           "yOffset": 0,
           "label": "Robot_Estacion_NE",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Robot.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Robot.glb",
           "scale": 24,
           "rotY": 120,
           "colliders": [
@@ -13983,7 +13983,7 @@
           "y": -2100,
           "yOffset": 0,
           "label": "Modulo_NE_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Raro_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Raro_1.glb",
           "scale": 28,
           "rotY": -15,
           "colliders": [
@@ -14013,7 +14013,7 @@
           "y": -2650,
           "yOffset": 0,
           "label": "Modulo_NE_2",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Raro_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Raro_2.glb",
           "scale": 28,
           "rotY": 70,
           "colliders": [
@@ -14043,7 +14043,7 @@
           "y": -1800,
           "yOffset": 0,
           "label": "Escombros_NE",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Piedras.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Piedras.glb",
           "scale": 26,
           "rotY": 10
         },
@@ -14053,7 +14053,7 @@
           "y": 1550,
           "yOffset": 0,
           "label": "Caza_Estrellado_E",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Nave_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Nave_2.glb",
           "scale": 28,
           "rotY": 55,
           "colliders": [
@@ -14103,7 +14103,7 @@
           "y": 1750,
           "yOffset": 0,
           "label": "Cables_Caza_E",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Cables.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Cables.glb",
           "scale": 26,
           "rotY": 15
         },
@@ -14113,7 +14113,7 @@
           "y": 2650,
           "yOffset": 0,
           "label": "Domo_Oriental",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Domo_Roto.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Domo_Roto.glb",
           "scale": 38,
           "rotY": -40,
           "colliders": [
@@ -14141,7 +14141,7 @@
           "y": 3150,
           "yOffset": 0,
           "label": "Nucleo_Este",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Estructura_Rara.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Estructura_Rara.glb",
           "scale": 32,
           "rotY": 30,
           "colliders": [
@@ -14187,7 +14187,7 @@
           "y": 2400,
           "yOffset": 0,
           "label": "Caja_Este_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Raro_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Raro_1.glb",
           "scale": 26,
           "rotY": 40,
           "colliders": [
@@ -14217,7 +14217,7 @@
           "y": 2980,
           "yOffset": 0,
           "label": "Tanque_Este_2",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Raro_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Raro_2.glb",
           "scale": 26,
           "rotY": -25,
           "colliders": [
@@ -14247,7 +14247,7 @@
           "y": 2900,
           "yOffset": 0,
           "label": "Mech_Este",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Robot.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Robot.glb",
           "scale": 24,
           "rotY": -70,
           "colliders": [
@@ -14275,7 +14275,7 @@
           "y": 950,
           "yOffset": 0,
           "label": "Monticulo_Este",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Monticulos.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Monticulos.glb",
           "scale": 30,
           "rotY": 10,
           "colliders": [
@@ -14303,7 +14303,7 @@
           "y": 1380,
           "yOffset": 0,
           "label": "Escombros_Este",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Piedras.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Piedras.glb",
           "scale": 24,
           "rotY": 95
         },
@@ -14313,7 +14313,7 @@
           "y": 750,
           "yOffset": 0,
           "label": "Torre_Este_N",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Torre_Rota_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Torre_Rota_1.glb",
           "scale": 30,
           "rotY": -15,
           "colliders": [
@@ -14341,7 +14341,7 @@
           "y": 1480,
           "yOffset": 0,
           "label": "Baliza_Entrada_N",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Raro_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Raro_1.glb",
           "scale": 24,
           "rotY": 10,
           "colliders": [
@@ -14371,7 +14371,7 @@
           "y": 2520,
           "yOffset": 0,
           "label": "Baliza_Entrada_S",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Raro_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Raro_2.glb",
           "scale": 24,
           "rotY": -20,
           "colliders": [
@@ -14401,7 +14401,7 @@
           "y": 2320,
           "yOffset": 0,
           "label": "Cables_Puerta_S",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Cables.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Cables.glb",
           "scale": 22,
           "rotY": 85
         },
@@ -14411,7 +14411,7 @@
           "y": 1620,
           "yOffset": 0,
           "label": "Escombros_Entrada",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Piedras.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Piedras.glb",
           "scale": 20,
           "rotY": 40
         },
@@ -14421,7 +14421,7 @@
           "y": 1950,
           "yOffset": 0,
           "label": "Refineria_Oeste",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Estructura_Rota.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Estructura_Rota.glb",
           "scale": 36,
           "rotY": -18,
           "colliders": [
@@ -14451,7 +14451,7 @@
           "y": 2120,
           "yOffset": 0,
           "label": "Cables_Refineria_O",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Cables.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Cables.glb",
           "scale": 28,
           "rotY": 25
         },
@@ -14461,7 +14461,7 @@
           "y": 3450,
           "yOffset": 0,
           "label": "Carguero_Oeste",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Nave_3.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Nave_3.glb",
           "scale": 26,
           "rotY": -55,
           "colliders": [
@@ -14501,7 +14501,7 @@
           "y": 950,
           "yOffset": 0,
           "label": "Escoria_Oeste_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Monticulos.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Monticulos.glb",
           "scale": 28,
           "rotY": 40,
           "colliders": [
@@ -14529,7 +14529,7 @@
           "y": 3800,
           "yOffset": 0,
           "label": "Torre_Minera_O",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Torre_Rota_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Torre_Rota_2.glb",
           "scale": 32,
           "rotY": 15,
           "colliders": [
@@ -14557,7 +14557,7 @@
           "y": 2600,
           "yOffset": 0,
           "label": "Arco_Oeste",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Portal_Roto_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Portal_Roto_1.glb",
           "scale": 30,
           "rotY": 80,
           "colliders": [
@@ -14597,7 +14597,7 @@
           "y": 3280,
           "yOffset": 0,
           "label": "Escombros_Oeste",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Piedras.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Piedras.glb",
           "scale": 24,
           "rotY": -30
         },
@@ -14607,7 +14607,7 @@
           "y": 1850,
           "yOffset": 0,
           "label": "Robot_Refineria_O",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Robot.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Robot.glb",
           "scale": 22,
           "rotY": 140,
           "colliders": [
@@ -14635,7 +14635,7 @@
           "y": 6200,
           "yOffset": 0,
           "label": "Crucero_Caido_SO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Nave_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Nave_1.glb",
           "scale": 32,
           "rotY": -40,
           "colliders": [
@@ -14675,7 +14675,7 @@
           "y": 6420,
           "yOffset": 0,
           "label": "Cables_Crucero_SO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Cables.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Cables.glb",
           "scale": 30,
           "rotY": 15
         },
@@ -14685,7 +14685,7 @@
           "y": 6000,
           "yOffset": 0,
           "label": "Escombros_Crucero_SO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Piedras.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Piedras.glb",
           "scale": 26,
           "rotY": 60
         },
@@ -14695,7 +14695,7 @@
           "y": 6500,
           "yOffset": 0,
           "label": "Domo_Sur_O",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Domo_Roto.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Domo_Roto.glb",
           "scale": 38,
           "rotY": 25,
           "colliders": [
@@ -14723,7 +14723,7 @@
           "y": 7400,
           "yOffset": 0,
           "label": "Estacion_Sur_O",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Estructura_Rara.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Estructura_Rara.glb",
           "scale": 34,
           "rotY": 0,
           "colliders": [
@@ -14769,7 +14769,7 @@
           "y": 6000,
           "yOffset": 0,
           "label": "Chatarra_Sur_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Monticulos.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Monticulos.glb",
           "scale": 30,
           "rotY": -25,
           "colliders": [
@@ -14797,7 +14797,7 @@
           "y": 6900,
           "yOffset": 0,
           "label": "Ciudadela_Rota_S",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Estructura_Rota.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Estructura_Rota.glb",
           "scale": 38,
           "rotY": 12,
           "colliders": [
@@ -14827,7 +14827,7 @@
           "y": 6650,
           "yOffset": 0,
           "label": "Torre_Ciudadela_S",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Torre_Rota_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Torre_Rota_1.glb",
           "scale": 32,
           "rotY": -30,
           "colliders": [
@@ -14855,7 +14855,7 @@
           "y": 6950,
           "yOffset": 0,
           "label": "Lanzadera_Sur",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Nave_3.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Nave_3.glb",
           "scale": 28,
           "rotY": 110,
           "colliders": [
@@ -14895,7 +14895,7 @@
           "y": 7120,
           "yOffset": 0,
           "label": "Cables_Lanzadera_S",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Cables.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Cables.glb",
           "scale": 26,
           "rotY": -10
         },
@@ -14905,7 +14905,7 @@
           "y": 7600,
           "yOffset": 0,
           "label": "Muralla_Sur_E1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Larga.glb",
           "scale": 42,
           "rotY": 8,
           "colliders": [
@@ -14965,7 +14965,7 @@
           "y": 7450,
           "yOffset": 0,
           "label": "Muralla_Sur_E2",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Pared_Dividida.glb",
           "scale": 40,
           "rotY": -12,
           "colliders": [
@@ -15015,7 +15015,7 @@
           "y": 6550,
           "yOffset": 0,
           "label": "Portal_Aproximacion_SE",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Portal_Roto_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Portal_Roto_1.glb",
           "scale": 32,
           "rotY": 35,
           "colliders": [
@@ -15055,7 +15055,7 @@
           "y": 6650,
           "yOffset": 0,
           "label": "Mech_Ciudadela_S",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Robot.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Robot.glb",
           "scale": 26,
           "rotY": -90,
           "colliders": [
@@ -15083,7 +15083,7 @@
           "y": 6550,
           "yOffset": 0,
           "label": "Carga_Sur_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Raro_1.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Raro_1.glb",
           "scale": 28,
           "rotY": 25,
           "colliders": [
@@ -15113,7 +15113,7 @@
           "y": 6800,
           "yOffset": 0,
           "label": "Tanque_Sur_1",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Raro_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Raro_2.glb",
           "scale": 28,
           "rotY": -50,
           "colliders": [
@@ -15143,7 +15143,7 @@
           "y": 7100,
           "yOffset": 0,
           "label": "Baliza_Profunda_SO",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Torre_Rota_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Torre_Rota_2.glb",
           "scale": 34,
           "rotY": 45,
           "colliders": [
@@ -15171,7 +15171,7 @@
           "y": 7550,
           "yOffset": 0,
           "label": "Caza_Santuario_SE",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Nave_2.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Nave_2.glb",
           "scale": 28,
           "rotY": -125,
           "colliders": [
@@ -15221,7 +15221,7 @@
           "y": 7850,
           "yOffset": 0,
           "label": "Escombros_Santuario_SE",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Monticulos.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Monticulos.glb",
           "scale": 30,
           "rotY": 15,
           "colliders": [
@@ -15249,7 +15249,7 @@
           "y": 7380,
           "yOffset": 0,
           "label": "Rocas_Santuario_SE",
-          "assetPath": "res://assets/Mapas/Mapa4/Decorativos/Individuales/Piedras.glb",
+          "assetPath": "res://Mapas/assets/Mapa4/Decorativos/Individuales/Piedras.glb",
           "scale": 24,
           "rotY": 30
         }
@@ -15885,7 +15885,7 @@
       "name": "Mapa 6",
       "objects": [
         {
-          "assetPath": "res://assets/Mapas/Mapa7/Paredes/Pared3/3D/M7-Pared3-Blender.glb",
+          "assetPath": "res://Mapas/assets/Mapa7/Paredes/Pared3/3D/M7-Pared3-Blender.glb",
           "label": "M7-Pared3-Blender",
           "rotY": 0,
           "scale": 10,
@@ -15895,7 +15895,7 @@
           "yOffset": 0.09
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa7/Paredes/Pared3/3D/M7-Pared3-Blender.glb",
+          "assetPath": "res://Mapas/assets/Mapa7/Paredes/Pared3/3D/M7-Pared3-Blender.glb",
           "label": "M7-Pared3-Blender",
           "rotY": -180,
           "scale": 10,
@@ -15905,7 +15905,7 @@
           "yOffset": 0.09
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa7/Paredes/Pared3/3D/M7-Pared3-Blender.glb",
+          "assetPath": "res://Mapas/assets/Mapa7/Paredes/Pared3/3D/M7-Pared3-Blender.glb",
           "label": "M7-Pared3-Blender",
           "rotY": -90.4,
           "scale": 10,
@@ -15915,7 +15915,7 @@
           "yOffset": 0.09
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa7/Paredes/Pared3/3D/M7-Pared3-Blender.glb",
+          "assetPath": "res://Mapas/assets/Mapa7/Paredes/Pared3/3D/M7-Pared3-Blender.glb",
           "label": "M7-Pared3-Blender",
           "rotY": 90,
           "scale": 10,
@@ -15983,7 +15983,7 @@
           "yOffset": 3
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa7/Paredes/Pared1/3D/M7-Pared1.glb",
+          "assetPath": "res://Mapas/assets/Mapa7/Paredes/Pared1/3D/M7-Pared1.glb",
           "label": "M7-Pared3",
           "rotY": 92.1,
           "scale": 30,
@@ -15993,7 +15993,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa7/Paredes/Pared1/3D/M7-Pared1.glb",
+          "assetPath": "res://Mapas/assets/Mapa7/Paredes/Pared1/3D/M7-Pared1.glb",
           "label": "M7-Pared3",
           "rotY": 92.1,
           "scale": 30,
@@ -16003,7 +16003,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa7/Paredes/Pared1/3D/M7-Pared1.glb",
+          "assetPath": "res://Mapas/assets/Mapa7/Paredes/Pared1/3D/M7-Pared1.glb",
           "label": "M7-Pared3",
           "rotY": 0.5,
           "scale": 30,
@@ -16013,7 +16013,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa7/Paredes/Pared1/3D/M7-Pared1.glb",
+          "assetPath": "res://Mapas/assets/Mapa7/Paredes/Pared1/3D/M7-Pared1.glb",
           "label": "M7-Pared3",
           "rotY": 0.5,
           "scale": 30,
@@ -16023,7 +16023,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa7/Paredes/Pared1/3D/M7-Pared1.glb",
+          "assetPath": "res://Mapas/assets/Mapa7/Paredes/Pared1/3D/M7-Pared1.glb",
           "label": "M7-Pared4",
           "rotY": 92.1,
           "scale": 30,
@@ -16033,7 +16033,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa7/Paredes/Pared1/3D/M7-Pared1.glb",
+          "assetPath": "res://Mapas/assets/Mapa7/Paredes/Pared1/3D/M7-Pared1.glb",
           "label": "M7-Pared5",
           "rotY": -90.7,
           "scale": 30,
@@ -16043,7 +16043,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa7/Paredes/Pared1/3D/M7-Pared1.glb",
+          "assetPath": "res://Mapas/assets/Mapa7/Paredes/Pared1/3D/M7-Pared1.glb",
           "label": "M7-Pared5",
           "rotY": -90.7,
           "scale": 30,
@@ -16053,7 +16053,7 @@
           "yOffset": 0
         },
         {
-          "assetPath": "res://assets/Mapas/Mapa7/Paredes/Pared1/3D/M7-Pared1.glb",
+          "assetPath": "res://Mapas/assets/Mapa7/Paredes/Pared1/3D/M7-Pared1.glb",
           "label": "M7-Pared6",
           "rotY": -90.7,
           "scale": 30,
@@ -19509,7 +19509,7 @@
           "range": 600,
           "requirements": [],
           "soulbound": false,
-          "sound": "res://assets/Sonidos/Disparos/Misiles/Misil.mp3",
+          "sound": "res://Sonido/sfx/Disparos/Misiles/Misil.mp3",
           "soundVolumePercent": 50,
           "icon": "res://assets/Municiones/Iconos/missile/Missile.png"
         }
@@ -24805,7 +24805,7 @@
         "castTimeMs": 100,
         "finisherColor": "#ffd166",
         "finisherIconPath": "",
-        "finisherVfxScene": "res://VFX/scenes/VFX_Hit_blue_wild.tscn",
+        "finisherVfxScene": "res://VFX/scenes/hits/VFX_Hit_blue_wild.tscn",
         "finisherCooldownMs": 750
       },
       "ranged_kinetic": {
@@ -24837,7 +24837,7 @@
         "castTimeMs": 100,
         "finisherColor": "#ffd166",
         "finisherIconPath": "",
-        "finisherVfxScene": "res://VFX/scenes/VFX_Hadouken.tscn",
+        "finisherVfxScene": "res://VFX/scenes/projectiles/VFX_Hadouken.tscn",
         "finisherCooldownMs": 700
       },
       "special_boomerang": {
@@ -24870,7 +24870,7 @@
         "castTimeMs": 100,
         "finisherColor": "#ff9f1c",
         "finisherIconPath": "",
-        "finisherVfxScene": "res://VFX/scenes/VFX_Fire_strike.tscn",
+        "finisherVfxScene": "res://VFX/scenes/projectiles/VFX_Fire_strike.tscn",
         "finisherCooldownMs": 1100
       },
       "special_tesla": {
@@ -24902,7 +24902,7 @@
         "castTimeMs": 100,
         "finisherColor": "#38bdf8",
         "finisherIconPath": "",
-        "finisherVfxScene": "res://VFX/scenes/VFX_Electric_strike.tscn",
+        "finisherVfxScene": "res://VFX/scenes/projectiles/VFX_Electric_strike.tscn",
         "finisherCooldownMs": 900
       }
     },

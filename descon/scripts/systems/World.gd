@@ -152,8 +152,8 @@ func _perform_shader_warmup():
 	add_child(warmup_node)
 	
 	var shaders = [
-		preload("res://resources/shaders/energy_shield.gdshader"),
-		preload("res://resources/shaders/hit_flash.gdshader")
+		preload("res://VFX/shaders/custom/energy_shield.gdshader"),
+		preload("res://VFX/shaders/custom/hit_flash.gdshader")
 	]
 	
 	for shader in shaders:
@@ -496,7 +496,7 @@ func _on_blindness_event(data):
 				overlay.visible = false
 		)
 
-const STARFIELD_SHADER = preload("res://resources/shaders/starfield.gdshader")
+const STARFIELD_SHADER = preload("res://Mapas/shaders/starfield.gdshader")
 
 func update_stars_visibility():
 	var show_s = false
@@ -916,7 +916,7 @@ func _update_background(zone_id, auto_hide_warp: bool = true, force_reload: bool
 	else:
 		zid = int(zone_id) if zone_id.is_valid_int() else 0
 		
-	var scene_path = "res://scenes/maps/Map_Exploracion.tscn"
+	var scene_path = "res://Mapas/escenas/Map_Exploracion.tscn"
 	
 	# Determinar si es un mapa de Altar Defense (leído del config del servidor)
 	var ad_map_ids = []
@@ -941,11 +941,11 @@ func _update_background(zone_id, auto_hide_warp: bool = true, force_reload: bool
 	
 	# Mapear escenas según el tipo de zona
 	if zid == 1:
-		scene_path = "res://scenes/maps/Map_Loby.tscn"
+		scene_path = "res://Mapas/escenas/Map_Loby.tscn"
 	elif zid == 100:
-		scene_path = "res://scenes/maps/Map_Housing.tscn"
+		scene_path = "res://Mapas/escenas/Map_Housing.tscn"
 	elif is_altar_defense or is_extraction or is_arena:
-		scene_path = "res://scenes/maps/Map_Evento.tscn"
+		scene_path = "res://Mapas/escenas/Map_Evento.tscn"
 	
 	print("[WORLD _update_background] zone_id=", zone_id, " zid=", zid, " is_arena=", is_arena, " scene=", scene_path)
 	

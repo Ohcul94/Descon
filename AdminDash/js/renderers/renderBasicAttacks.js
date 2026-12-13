@@ -127,7 +127,7 @@ window.createNewBasicStylePrompt = function() {
         pierceCount: 2,
         finisherColor: '#ffd166',
         finisherIconPath: '',
-        finisherVfxScene: 'res://VFX/scenes/VFX_Hadouken.tscn',
+        finisherVfxScene: 'res://VFX/scenes/projectiles/VFX_Hadouken.tscn',
         comboResetMs: 2500,
         allowMoveWhileAttacking: true,
         critBonusPct: 0,
@@ -449,16 +449,16 @@ window.renderBasicAttacksSection = function(grid) {
                                     <select onchange="config.basicAttacksConfig.styles['${sId}'].finisherVfxScene = this.value; renderSkills();">
                                         ${[
                                             ['', '— Procedural Mejorado (Sin escena extra) —'],
-                                            ['res://VFX/scenes/VFX_Hadouken.tscn', '💥 VFX_Hadouken (Haz/Esfera de Energía)'],
-                                            ['res://VFX/scenes/VFX_Laser_projectile.tscn', '🔷 VFX_Laser_projectile (Proyectil Láser)'],
-                                            ['res://VFX/scenes/VFX_Fire_strike.tscn', '🔥 VFX_Fire_strike (Impacto Ígneo)'],
-                                            ['res://VFX/scenes/VFX_Electric_strike.tscn', '⚡ VFX_Electric_strike (Descarga Eléctrica)'],
-                                            ['res://VFX/scenes/VFX_Hit_blue_wild.tscn', '💠 VFX_Hit_blue_wild (Estallido Azul)'],
-                                            ['res://VFX/scenes/VFX_Fire_ball_standar.tscn', '☄️ VFX_Fire_ball_standar (Orbe Ígneo)'],
-                                            ['res://VFX/scenes/VFX_Fire_ball_type_B.tscn', '🌟 VFX_Fire_ball_type_B (Orbe Solar B)'],
-                                            ['res://VFX/scenes/VFX_Darkness_projectile.tscn', '🌑 VFX_Darkness_projectile (Orbe Oscuro)'],
-                                            ['res://VFX/scenes/VFX_Siphon_projectile.tscn', '🧪 VFX_Siphon_projectile (Vórtice Sifón)'],
-                                            ['res://VFX/scenes/VFX_Cube_projectile.tscn', '🟩 VFX_Cube_projectile (Cubo Cuántico)']
+                                            ['res://VFX/scenes/projectiles/VFX_Hadouken.tscn', '💥 VFX_Hadouken (Haz/Esfera de Energía)'],
+                                            ['res://VFX/scenes/projectiles/VFX_Laser_projectile.tscn', '🔷 VFX_Laser_projectile (Proyectil Láser)'],
+                                            ['res://VFX/scenes/projectiles/VFX_Fire_strike.tscn', '🔥 VFX_Fire_strike (Impacto Ígneo)'],
+                                            ['res://VFX/scenes/projectiles/VFX_Electric_strike.tscn', '⚡ VFX_Electric_strike (Descarga Eléctrica)'],
+                                            ['res://VFX/scenes/hits/VFX_Hit_blue_wild.tscn', '💠 VFX_Hit_blue_wild (Estallido Azul)'],
+                                            ['res://VFX/scenes/projectiles/VFX_Fire_ball_standar.tscn', '☄️ VFX_Fire_ball_standar (Orbe Ígneo)'],
+                                            ['res://VFX/scenes/projectiles/VFX_Fire_ball_type_B.tscn', '🌟 VFX_Fire_ball_type_B (Orbe Solar B)'],
+                                            ['res://VFX/scenes/projectiles/VFX_Darkness_projectile.tscn', '🌑 VFX_Darkness_projectile (Orbe Oscuro)'],
+                                            ['res://VFX/scenes/projectiles/VFX_Siphon_projectile.tscn', '🧪 VFX_Siphon_projectile (Vórtice Sifón)'],
+                                            ['res://VFX/scenes/projectiles/VFX_Cube_projectile.tscn', '🟩 VFX_Cube_projectile (Cubo Cuántico)']
                                         ].map(([val, lbl]) => `<option value="${val}" ${(st.finisherVfxScene || '') === val ? 'selected' : ''}>${lbl}</option>`).join('')}
                                     </select>
                                 </div>

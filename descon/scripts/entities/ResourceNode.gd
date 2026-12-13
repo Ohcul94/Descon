@@ -5,7 +5,7 @@ extends Area2D
 # Muestra el asset 3D definido en AdminDash sobre la cota exacta del piso,
 # abre el canal de recolección con rayo 3D y maneja stacks individuales.
 
-const BEAM_VFX_SCRIPT = preload("res://scripts/vfx/ResourceBeamVFX.gd")
+const BEAM_VFX_SCRIPT = preload("res://VFX/scripts/procedural/ResourceBeamVFX.gd")
 const DEFAULT_INTERACT_RANGE: float = 200.0
 const RANGE_TOLERANCE: float = 10.0
 

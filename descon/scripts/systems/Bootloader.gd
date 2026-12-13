@@ -351,10 +351,10 @@ func _reload_autoloads():
 	
 	var autoloads = {
 		"NetworkManager": "res://scripts/autoloads/NetworkManager.gd",
-		"AudioManager": "res://scripts/autoloads/AudioManager.gd",
+		"AudioManager": "res://Sonido/AudioManager.gd",
 		"GameConstants": "res://scripts/autoloads/Constants.gd",
 		"PartyManager": "res://scripts/systems/PartyManager.gd",
-		"VFXSystem": "res://scripts/systems/VFXManager.gd",
+		"VFXSystem": "res://VFX/scripts/VFXManager.gd",
 		"SettingsManager": "res://scripts/autoloads/SettingsManager.gd",
 		"ModelIconGenerator": "res://scripts/autoloads/ModelIconGenerator.gd",
 		"SocialCamera": "res://scripts/systems/SocialMediaCamera.gd",

@@ -1948,7 +1948,7 @@ function openMapAddModal(kind) {
                 <div class="field"><label>Pos Y</label><input type="number" id="map-add-y" value="${pos.y}"></div>
             </div>
             <div class="field" style="margin-top:12px;"><label>Asset (ruta .glb de Godot)</label>
-                <input type="text" id="map-add-market-asset" value="res://assets/Mapas/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb" placeholder="Ruta del asset .glb">
+                <input type="text" id="map-add-market-asset" value="res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb" placeholder="Ruta del asset .glb">
             </div>
             <div class="field" style="margin-top:12px;"><label>Altura Y Offset</label><input type="number" step="0.1" id="map-add-market-yoffset" value="0.0"></div>
         `;
@@ -2118,7 +2118,7 @@ function confirmMapAdd() {
             label: document.getElementById('map-add-market-label').value || 'Mercado',
             x: parseInt(document.getElementById('map-add-x').value) || 0,
             y: parseInt(document.getElementById('map-add-y').value) || 0,
-            assetPath: document.getElementById('map-add-market-asset').value || 'res://assets/Mapas/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb',
+            assetPath: document.getElementById('map-add-market-asset').value || 'res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb',
             scale: 2.0,
             rotY: 0,
             yOffset: parseFloat(document.getElementById('map-add-market-yoffset').value) || 0.0
@@ -3409,7 +3409,7 @@ function addFromRadar() {
             });
         } else if (radarMode === 'ad-spawner') {
             // v770.12: Deshabilitado - spawners ahora exclusivos Editor 3D Puerta3
-            alert('Los spawners de Defensa del Altar ahora se gestionan exclusivamente desde el Editor 3D (res://tools/MapEditor3D_Evento_2_Defensa_Altar.tscn) usando objetos tipo spawner (Puerta3).');
+            alert('Los spawners de Defensa del Altar ahora se gestionan exclusivamente desde el Editor 3D (res://Mapas/editor_3d/MapEditor3D_Evento_2_Defensa_Altar.tscn) usando objetos tipo spawner (Puerta3).');
             return;
         }
     } else {

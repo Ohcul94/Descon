@@ -102,15 +102,15 @@ static var EQUIPMENT_ICON_PATHS = [
 	"res://assets/Skills/Iconos/Utilidad/Turbo Impulso/Turbo Impulso.png",
 
 	# Texturas de Efectos Visuales de Skills
-	"res://assets/Efectos de Skills/Reflect (Rojo)/Reflect Aura (Transp).png",
-	"res://assets/Efectos de Skills/Reflect (Rojo)/Reflect (Transp).png",
-	"res://assets/Efectos de Skills/Reflect (Rojo)/Reflect Aura.png",
-	"res://assets/Efectos de Skills/Curacion(Transp).png",
-	"res://assets/Efectos de Skills/Curacion.png",
-	"res://assets/Efectos de Skills/Escudo(Transp).png",
-	"res://assets/Efectos de Skills/Escudo.png",
-	"res://assets/Efectos de Skills/Velocidad(Transp).png",
-	"res://assets/Efectos de Skills/Velocidad.png",
+	"res://VFX/textures/skills/Reflect (Rojo)/Reflect Aura (Transp).png",
+	"res://VFX/textures/skills/Reflect (Rojo)/Reflect (Transp).png",
+	"res://VFX/textures/skills/Reflect (Rojo)/Reflect Aura.png",
+	"res://VFX/textures/skills/Curacion(Transp).png",
+	"res://VFX/textures/skills/Curacion.png",
+	"res://VFX/textures/skills/Escudo(Transp).png",
+	"res://VFX/textures/skills/Escudo.png",
+	"res://VFX/textures/skills/Velocidad(Transp).png",
+	"res://VFX/textures/skills/Velocidad.png",
 	"res://assets/Skills/Marco Contenedor.png"
 ]
 

@@ -34,15 +34,15 @@ const ENEMY_SCENE = preload("res://scenes/entities/Enemy.tscn")
 const SHIP_SCENE = preload("res://scenes/entities/Ship.tscn")
 const LOOT_DROP_SCRIPT = preload("res://scripts/entities/LootDrop.gd")
 const RESOURCE_NODE_SCRIPT = preload("res://scripts/entities/ResourceNode.gd")
-const WIND_BARRIER_VFX_SCENE = "res://VFX/scenes/VFX_Shield_green_plane.tscn"
-const VFX_SHIELD_GREEN_SCENE = "res://VFX/scenes/VFX_Shield_green.tscn"
-const BASIC_ATTACK_VFX_SCRIPT = preload("res://scripts/systems/BasicAttackVFX.gd")
-const BEACON_3D_SCRIPT = preload("res://scripts/vfx/Beacon3D.gd")
-const METEOR_ZONE_SCRIPT = preload("res://scripts/systems/MeteorZoneVisual.gd")
+const WIND_BARRIER_VFX_SCENE = "res://VFX/scenes/shields/VFX_Shield_green_plane.tscn"
+const VFX_SHIELD_GREEN_SCENE = "res://VFX/scenes/shields/VFX_Shield_green.tscn"
+const BASIC_ATTACK_VFX_SCRIPT = preload("res://VFX/scripts/visuals/BasicAttackVFX.gd")
+const BEACON_3D_SCRIPT = preload("res://VFX/scripts/procedural/Beacon3D.gd")
+const METEOR_ZONE_SCRIPT = preload("res://VFX/scripts/visuals/MeteorZoneVisual.gd")
 const FOLLOW_ORB_3D_SCRIPT = preload("res://scripts/entities/projectiles/FollowOrb3D.gd")
 
 # Texturas precargadas estáticamente
-const TEX_CURACION_TRANSP = preload("res://assets/Efectos de Skills/Curacion(Transp).png")
+const TEX_CURACION_TRANSP = preload("res://VFX/textures/skills/Curacion(Transp).png")
 const SMOKE_TEXTURE = preload("res://VFX/textures/T_VFX_Smoke_4_alpha.PNG")
 const FROST_GLOW_TEX = preload("res://VFX/textures/T_VFX_Glo31.png")
 const FROST_STREAK_TEX = preload("res://VFX/textures/T_VFX_sparks112.jpg")
@@ -1596,7 +1596,7 @@ func _on_enemy_action(data: Dictionary):
 				local_p.activate_strange_dimension(dur)
 
 			# 3. Lanzar VFX de oscuridad pantalla completa y atmósfera violeta
-			var vfx_script = load("res://scripts/vfx/StrangeDimensionVFX.gd")
+			var vfx_script = load("res://VFX/scripts/procedural/StrangeDimensionVFX.gd")
 			if vfx_script:
 				var old_vfx = get_tree().get_first_node_in_group("strange_dimension_vfx")
 				if is_instance_valid(old_vfx):
@@ -2869,7 +2869,7 @@ func _on_enemy_action(data: Dictionary):
 			var worms = data.get("worms", [])
 			if not worms is Array or worms.size() == 0:
 				return
-			var worm_script = load("res://scripts/systems/WormVisual.gd")
+			var worm_script = load("res://VFX/scripts/visuals/WormVisual.gd")
 			if not worm_script:
 				return
 			for w in worms:
@@ -2886,7 +2886,7 @@ func _on_enemy_action(data: Dictionary):
 					worm_node.setup(w, current_map, en)
 
 		elif action == "melee_charging" or action == "melee_slash":
-			var melee_script = load("res://scripts/systems/MeleeSlashVisual.gd")
+			var melee_script = load("res://VFX/scripts/visuals/MeleeSlashVisual.gd")
 			if melee_script:
 				var melee_node := Node2D.new()
 				melee_node.set_script(melee_script)
@@ -2906,7 +2906,7 @@ func _on_enemy_action(data: Dictionary):
 				active_wind_walls[wall_id].queue_free()
 				active_wind_walls.erase(wall_id)
 
-			var wall_script = load("res://scripts/systems/WindWallVisual.gd")
+			var wall_script = load("res://VFX/scripts/visuals/WindWallVisual.gd")
 			if not wall_script:
 				return
 			var charge_data = data.duplicate()
@@ -2931,7 +2931,7 @@ func _on_enemy_action(data: Dictionary):
 				active_wind_walls.erase(wall_id)
 				return
 			# Fallback: si no había pared en carga (evento perdido), se crea ya en movimiento
-			var wall_script = load("res://scripts/systems/WindWallVisual.gd")
+			var wall_script = load("res://VFX/scripts/visuals/WindWallVisual.gd")
 			if not wall_script:
 				return
 			var wall_node := Node2D.new()
@@ -3008,7 +3008,7 @@ func _on_enemy_action(data: Dictionary):
 			if en.has_method("play_burrow_dive"):
 				en.play_burrow_dive(dive_s)
 
-			var burrow_script = load("res://scripts/systems/BurrowVisual.gd")
+			var burrow_script = load("res://VFX/scripts/visuals/BurrowVisual.gd")
 			if not burrow_script:
 				return
 			var dive_data = data.duplicate()
@@ -3041,7 +3041,7 @@ func _on_enemy_action(data: Dictionary):
 					active_areas[burrow_id].warn_now(data)
 			else:
 				# Fallback: crear el visual para mostrar el aviso aunque falte el dive
-				var burrow_script = load("res://scripts/systems/BurrowVisual.gd")
+				var burrow_script = load("res://VFX/scripts/visuals/BurrowVisual.gd")
 				if not burrow_script:
 					return
 				var burrow_node := Node2D.new()
@@ -3070,7 +3070,7 @@ func _on_enemy_action(data: Dictionary):
 					active_areas[burrow_id].burst_now(data)
 			else:
 				# Fallback: evento perdido, crear zona directamente
-				var burrow_script = load("res://scripts/systems/BurrowVisual.gd")
+				var burrow_script = load("res://VFX/scripts/visuals/BurrowVisual.gd")
 				if not burrow_script:
 					return
 				var burrow_node := Node2D.new()
@@ -3194,7 +3194,7 @@ func _handle_fireball_action(data: Dictionary) -> void:
 		return
 
 func _create_fireball_node(node_name: String) -> Node2D:
-	var fb_script = load("res://scripts/systems/FireballSunVisual.gd")
+	var fb_script = load("res://VFX/scripts/visuals/FireballSunVisual.gd")
 	if not fb_script:
 		return null
 	var node := Node2D.new()

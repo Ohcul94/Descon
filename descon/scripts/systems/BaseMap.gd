@@ -6,17 +6,17 @@ signal camera_mode_changed(enabled: bool)
 # Precarga de recursos estáticos a nivel de clase para optimización y consistencia
 const TEXTURE_NOISE_531 = preload("res://VFX/textures/T_VFX_Noise_531.png")
 const TEXTURE_NOISE_21D = preload("res://VFX/textures/T_VFX_Noise21d_tiled.png")
-const SHADER_GROUND_RELIEF = preload("res://resources/shaders/ground_relief.gdshader")
+const SHADER_GROUND_RELIEF = preload("res://Mapas/shaders/ground_relief.gdshader")
 const TEXTURE_NOISE_019 = preload("res://VFX/textures/T_VFX_Noise_019.png")
-const SHADER_BORDER_NEBULA = preload("res://resources/shaders/border_nebula.gdshader")
-const SHADER_STARFIELD = preload("res://resources/shaders/starfield.gdshader")
-const SHADER_DOME_STARFIELD = preload("res://resources/shaders/dome_starfield.gdshader")
-const SHADER_CELESTIAL_PLANET = preload("res://resources/shaders/celestial_planet.gdshader")
-const SHADER_CELESTIAL_RINGS = preload("res://resources/shaders/celestial_rings.gdshader")
+const SHADER_BORDER_NEBULA = preload("res://Mapas/shaders/border_nebula.gdshader")
+const SHADER_STARFIELD = preload("res://Mapas/shaders/starfield.gdshader")
+const SHADER_DOME_STARFIELD = preload("res://Mapas/shaders/dome_starfield.gdshader")
+const SHADER_CELESTIAL_PLANET = preload("res://Mapas/shaders/celestial_planet.gdshader")
+const SHADER_CELESTIAL_RINGS = preload("res://Mapas/shaders/celestial_rings.gdshader")
 const MODEL_PORTAL_ICON = preload("res://assets/Puertas/3D/Puerta2/Puerta2.glb")
 const MODEL_VAULT_ICON = preload("res://assets/Contenedores/Baules/3D/Baul1/Baul1.glb")
 const MODEL_LOOT_ICON = preload("res://assets/Contenedores/Cofres/3D/Cofre1/Cofre1.glb")
-const AMBIENT_BIRDS_FLOCK_SCENE = preload("res://VFX/scenes/AmbientBirdsFlock.tscn")
+const AMBIENT_BIRDS_FLOCK_SCENE = preload("res://VFX/scenes/environment/AmbientBirdsFlock.tscn")
 
 
 # Script Base para Mapas Instanciados con Soporte 3D Dinámico.
@@ -1003,26 +1003,26 @@ func _fix_scene_floor_to_black(root: Node):
 							nrm_tex = load("res://assets/Pared Corrompida_Pared+Corrompida_normal.jpg")
 						ground_mat.uv1_scale = Vector3(120, 120, 1)
 					elif z_id == "2":
-						if ResourceLoader.exists("res://assets/Mapas/Mapa2/Terreno/rock023_alb_ht.png"):
-							alb_tex = load("res://assets/Mapas/Mapa2/Terreno/rock023_alb_ht.png")
-						if ResourceLoader.exists("res://assets/Mapas/Mapa2/Terreno/rock023_nrm_rgh.png"):
-							nrm_tex = load("res://assets/Mapas/Mapa2/Terreno/rock023_nrm_rgh.png")
+						if ResourceLoader.exists("res://Mapas/assets/Mapa2/Terreno/rock023_alb_ht.png"):
+							alb_tex = load("res://Mapas/assets/Mapa2/Terreno/rock023_alb_ht.png")
+						if ResourceLoader.exists("res://Mapas/assets/Mapa2/Terreno/rock023_nrm_rgh.png"):
+							nrm_tex = load("res://Mapas/assets/Mapa2/Terreno/rock023_nrm_rgh.png")
 						ground_mat.uv1_scale = Vector3(150, 150, 1)
 					elif z_id == "3":
-						if ResourceLoader.exists("res://assets/Mapas/Mapa3/Terreno/Rocas de arena costeras/Normal + Albedo/Rocas de Arena Costeras.png"):
-							alb_tex = load("res://assets/Mapas/Mapa3/Terreno/Rocas de arena costeras/Normal + Albedo/Rocas de Arena Costeras.png")
-						if ResourceLoader.exists("res://assets/Mapas/Mapa3/Terreno/Rocas de arena costeras/Normal + Albedo/packed_normal_roughness.png"):
-							nrm_tex = load("res://assets/Mapas/Mapa3/Terreno/Rocas de arena costeras/Normal + Albedo/packed_normal_roughness.png")
+						if ResourceLoader.exists("res://Mapas/assets/Mapa3/Terreno/Rocas de arena costeras/Normal + Albedo/Rocas de Arena Costeras.png"):
+							alb_tex = load("res://Mapas/assets/Mapa3/Terreno/Rocas de arena costeras/Normal + Albedo/Rocas de Arena Costeras.png")
+						if ResourceLoader.exists("res://Mapas/assets/Mapa3/Terreno/Rocas de arena costeras/Normal + Albedo/packed_normal_roughness.png"):
+							nrm_tex = load("res://Mapas/assets/Mapa3/Terreno/Rocas de arena costeras/Normal + Albedo/packed_normal_roughness.png")
 						ground_mat.uv1_scale = Vector3(150, 150, 1)
 					elif z_id == "4":
-						if ResourceLoader.exists("res://assets/Mapas/Mapa4/Terreno/Placa Metalica Poly/Normal + Albedo/packed_albedo_height.png"):
-							alb_tex = load("res://assets/Mapas/Mapa4/Terreno/Placa Metalica Poly/Normal + Albedo/packed_albedo_height.png")
-						if ResourceLoader.exists("res://assets/Mapas/Mapa4/Terreno/Placa Metalica Poly/Normal + Albedo/packed_normal_roughness.png"):
-							nrm_tex = load("res://assets/Mapas/Mapa4/Terreno/Placa Metalica Poly/Normal + Albedo/packed_normal_roughness.png")
+						if ResourceLoader.exists("res://Mapas/assets/Mapa4/Terreno/Placa Metalica Poly/Normal + Albedo/packed_albedo_height.png"):
+							alb_tex = load("res://Mapas/assets/Mapa4/Terreno/Placa Metalica Poly/Normal + Albedo/packed_albedo_height.png")
+						if ResourceLoader.exists("res://Mapas/assets/Mapa4/Terreno/Placa Metalica Poly/Normal + Albedo/packed_normal_roughness.png"):
+							nrm_tex = load("res://Mapas/assets/Mapa4/Terreno/Placa Metalica Poly/Normal + Albedo/packed_normal_roughness.png")
 						ground_mat.uv1_scale = Vector3(85, 85, 1)
 					else:
-						if ResourceLoader.exists("res://assets/Mapas/Mapa2/Terreno/rock023_alb_ht.png"):
-							alb_tex = load("res://assets/Mapas/Mapa2/Terreno/rock023_alb_ht.png")
+						if ResourceLoader.exists("res://Mapas/assets/Mapa2/Terreno/rock023_alb_ht.png"):
+							alb_tex = load("res://Mapas/assets/Mapa2/Terreno/rock023_alb_ht.png")
 						ground_mat.uv1_scale = Vector3(150, 150, 1)
 					
 					if alb_tex:
@@ -1066,18 +1066,18 @@ func _resolve_map_editor_path(z_id: String) -> String:
 	var candidates: Array[String] = []
 	if z_id == "1":
 		candidates = [
-			"res://tools/MapEditor3D_1_Loby.tscn",
-			"res://tools/MapEditor3D_1_Lobby.tscn",
-			"res://tools/MapEditor3D_1_Mapa_1.tscn",
-			"res://tools/MapEditor3D_1_Loby.scn",
-			"res://tools/MapEditor3D_1_Mapa_1.scn"
+			"res://Mapas/editor_3d/MapEditor3D_1_Loby.tscn",
+			"res://Mapas/editor_3d/MapEditor3D_1_Lobby.tscn",
+			"res://Mapas/editor_3d/MapEditor3D_1_Mapa_1.tscn",
+			"res://Mapas/editor_3d/MapEditor3D_1_Loby.scn",
+			"res://Mapas/editor_3d/MapEditor3D_1_Mapa_1.scn"
 		]
 	else:
 		candidates = [
-			"res://tools/MapEditor3D_" + z_id + "_Mapa_" + z_id + ".tscn",
-			"res://tools/MapEditor3D_" + z_id + "_Mapa_" + z_id + ".scn",
-			"res://tools/MapEditor3D_" + z_id + "_Loby.tscn",
-			"res://tools/MapEditor3D_" + z_id + "_Lobby.tscn"
+			"res://Mapas/editor_3d/MapEditor3D_" + z_id + "_Mapa_" + z_id + ".tscn",
+			"res://Mapas/editor_3d/MapEditor3D_" + z_id + "_Mapa_" + z_id + ".scn",
+			"res://Mapas/editor_3d/MapEditor3D_" + z_id + "_Loby.tscn",
+			"res://Mapas/editor_3d/MapEditor3D_" + z_id + "_Lobby.tscn"
 		]
 		# v770.2: Eventos — buscar por tipo antes de fallback genérico (funciona exactamente igual que Mapa2)
 		# Se resuelve dinámicamente según FULL_CONFIG para no hardcodear IDs
@@ -1092,7 +1092,7 @@ func _resolve_map_editor_path(z_id: String) -> String:
 						is_ad = true
 						break
 				if is_ad:
-					candidates.push_front("res://tools/MapEditor3D_Evento_2_Defensa_Altar.tscn")
+					candidates.push_front("res://Mapas/editor_3d/MapEditor3D_Evento_2_Defensa_Altar.tscn")
 			# Extracción
 			if full_cfg.gameModes.has("extraction"):
 				var ext = full_cfg.gameModes.extraction
@@ -1104,7 +1104,7 @@ func _resolve_map_editor_path(z_id: String) -> String:
 							is_ext = true
 							break
 					if is_ext:
-						candidates.push_front("res://tools/MapEditor3D_Evento_1_Extraccion.tscn")
+						candidates.push_front("res://Mapas/editor_3d/MapEditor3D_Evento_1_Extraccion.tscn")
 			# Arenas PVP
 			if full_cfg.gameModes.has("arenas"):
 				var am = full_cfg.gameModes.arenas.get("maps", [])
@@ -1114,23 +1114,23 @@ func _resolve_map_editor_path(z_id: String) -> String:
 						is_ar = true
 						break
 				if is_ar:
-					candidates.push_front("res://tools/MapEditor3D_Evento_3_PVP.tscn")
+					candidates.push_front("res://Mapas/editor_3d/MapEditor3D_Evento_3_PVP.tscn")
 		# Fallbacks estáticos por si FULL_CONFIG aún no llegó (carga inicial)
 		if z_id == "13":
-			if not "res://tools/MapEditor3D_13_Dungeon_2.tscn" in candidates:
-				candidates.push_front("res://tools/MapEditor3D_13_Dungeon_2.tscn")
+			if not "res://Mapas/editor_3d/MapEditor3D_13_Dungeon_2.tscn" in candidates:
+				candidates.push_front("res://Mapas/editor_3d/MapEditor3D_13_Dungeon_2.tscn")
 		if z_id == "12":
-			if not "res://tools/MapEditor3D_12_Dungeon_1.tscn" in candidates:
-				candidates.push_front("res://tools/MapEditor3D_12_Dungeon_1.tscn")
+			if not "res://Mapas/editor_3d/MapEditor3D_12_Dungeon_1.tscn" in candidates:
+				candidates.push_front("res://Mapas/editor_3d/MapEditor3D_12_Dungeon_1.tscn")
 		if z_id == "11":
-			if not "res://tools/MapEditor3D_Evento_2_Defensa_Altar.tscn" in candidates:
-				candidates.push_front("res://tools/MapEditor3D_Evento_2_Defensa_Altar.tscn")
+			if not "res://Mapas/editor_3d/MapEditor3D_Evento_2_Defensa_Altar.tscn" in candidates:
+				candidates.push_front("res://Mapas/editor_3d/MapEditor3D_Evento_2_Defensa_Altar.tscn")
 		if z_id == "10":
-			if not "res://tools/MapEditor3D_Evento_1_Extraccion.tscn" in candidates:
-				candidates.push_front("res://tools/MapEditor3D_Evento_1_Extraccion.tscn")
+			if not "res://Mapas/editor_3d/MapEditor3D_Evento_1_Extraccion.tscn" in candidates:
+				candidates.push_front("res://Mapas/editor_3d/MapEditor3D_Evento_1_Extraccion.tscn")
 		if z_id == "9":
-			if not "res://tools/MapEditor3D_Evento_3_PVP.tscn" in candidates:
-				candidates.push_front("res://tools/MapEditor3D_Evento_3_PVP.tscn")
+			if not "res://Mapas/editor_3d/MapEditor3D_Evento_3_PVP.tscn" in candidates:
+				candidates.push_front("res://Mapas/editor_3d/MapEditor3D_Evento_3_PVP.tscn")
 	for p in candidates:
 		if ResourceLoader.exists(p):
 			return p
@@ -3217,7 +3217,7 @@ func _set_portal_icon(type: String):
 			if is_instance_valid(active_market_node) and active_market_node.get("TERMINAL_MODEL_SCENE"):
 				scene = active_market_node.TERMINAL_MODEL_SCENE
 			else:
-				scene = load("res://assets/Mapas/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb")
+				scene = load("res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb")
 		"resource":
 			if is_instance_valid(active_resource_node):
 				if active_resource_node.get("icon_scene"):

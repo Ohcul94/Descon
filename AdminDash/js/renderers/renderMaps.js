@@ -268,7 +268,7 @@ function renderMapDetail() {
                     <div style="display:flex; gap:10px; align-items:center; margin-bottom:0.8rem;">
                         <button class="btn btn-primary" style="padding:6px 14px; font-size:0.72rem; white-space:nowrap;" onclick="pickMapMusic('${selectedMapId}')">📁 SELECCIONAR ARCHIVO</button>
                         <span style="font-size:0.72rem; color:${music.path ? 'var(--success)' : '#64748b'}; font-family:'JetBrains Mono', monospace; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${music.path || ''}">
-                            ${music.path ? '✓ ' + musicFileName : 'Ningún archivo seleccionado (el archivo debe estar dentro de descon/assets)'}
+                            ${music.path ? '✓ ' + musicFileName : 'Ningún archivo seleccionado (el archivo debe estar dentro de descon/Sonido/musica/)'}
                         </span>
                     </div>
                     ${music.path ? `
@@ -280,7 +280,7 @@ function renderMapDetail() {
                     <audio controls loop preload="none" style="width:100%; height:32px;" src="${previewUrl}"></audio>
                     <div style="font-size:0.6rem; color:#64748b; margin-top:6px; line-height:1.4;">La música se reproduce en <strong style="color:var(--accent);">bucle infinito</strong> mientras los jugadores estén en este sector. Cambiá de zona y la música cambia automáticamente.</div>
                     ` : `
-                    <div style="font-size:0.62rem; color:#64748b; line-height:1.5;">Los archivos de audio van en <strong style="color:var(--accent); font-family:'JetBrains Mono';">descon/assets/Musica/</strong> (WAV, OGG o MP3). Seleccioná el archivo desde el botón y configurá su volumen.</div>
+                    <div style="font-size:0.62rem; color:#64748b; line-height:1.5;">Los archivos de audio van en <strong style="color:var(--accent); font-family:'JetBrains Mono';">descon/Sonido/musica/</strong> (WAV, OGG o MP3). Seleccioná el archivo desde el botón y configurá su volumen.</div>
                     `}
                 </div>
                     `;
@@ -728,7 +728,7 @@ ${(r.spawnMode === 'random' || r.spawnMode === 'random_zone') && r.radius > 0 ? 
                                 <div class="field" style="grid-column:span 2;">
                                     <label>Asset (ruta .glb)</label>
                                     <div style="display:flex; gap:6px; align-items:center;">
-                                        <input type="text" value="${obj.assetPath || 'res://assets/Mapas/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb'}" placeholder="Ruta al archivo .glb del asset"
+                                        <input type="text" value="${obj.assetPath || 'res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb'}" placeholder="Ruta al archivo .glb del asset"
                                                oninput="config.mapsConfig['${selectedMapId}'].objects[${idx}].assetPath = this.value" style="flex:1; margin:0;">
                                         <button class="btn btn-primary" style="padding:5px 10px; font-size:0.65rem; flex-shrink:0; background:#ffd700; border-color:#ffd700; color:#000;" onclick="triggerMapObjAssetPick('${selectedMapId}', ${idx})">📁</button>
                                     </div>

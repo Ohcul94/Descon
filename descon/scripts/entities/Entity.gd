@@ -5,14 +5,14 @@ class_name Entity
 const SpheresManagerScript = preload("res://scripts/systems/SpheresManager.gd")
 const EntityHUDScript = preload("res://scripts/entities/EntityHUD.gd")
 const DamageTextScript = preload("res://scripts/ui/DamageText.gd")
-const EnergyShieldShader = preload("res://resources/shaders/energy_shield.gdshader")
-const HitFlashShader = preload("res://resources/shaders/hit_flash.gdshader")
-const ColorAuraShader = preload("res://resources/shaders/color_aura.gdshader")
-const ColorBeamShader = preload("res://resources/shaders/color_beam.gdshader")
-const SpaceExplosionScript = preload("res://scripts/vfx/SpaceExplosion.gd")
+const EnergyShieldShader = preload("res://VFX/shaders/custom/energy_shield.gdshader")
+const HitFlashShader = preload("res://VFX/shaders/custom/hit_flash.gdshader")
+const ColorAuraShader = preload("res://VFX/shaders/custom/color_aura.gdshader")
+const ColorBeamShader = preload("res://VFX/shaders/custom/color_beam.gdshader")
+const SpaceExplosionScript = preload("res://VFX/scripts/procedural/SpaceExplosion.gd")
 const WreckageDrawingScript = preload("res://scripts/ui/WreckageDrawing.gd")
 const WreckageLabelTrackerScript = preload("res://scripts/ui/WreckageLabelTracker.gd")
-const EntityMechanicsVFXScript = preload("res://scripts/entities/EntityMechanicsVFX.gd")
+const EntityMechanicsVFXScript = preload("res://VFX/scripts/visuals/EntityMechanicsVFX.gd")
 var _mechanics_vfx: EntityMechanicsVFX = null
 const DashSparkTexture = preload("res://VFX/textures/T_VFX_sparks112.jpg")
 const VFX_HexTexture = preload("res://VFX/textures/T_Hex1_inv.jpg")
@@ -21,12 +21,12 @@ const VFX_FlareTexture = preload("res://VFX/textures/T_VFX_Flare_15.PNG")
 const VFX_GlowTexture = preload("res://VFX/textures/T_VFX_Glo31.png")
 const VFX_FireBallTexture = preload("res://VFX/textures/T_VFX_FireBall_s1_alpha.jpg")
 const VFX_SmokePuffTexture = preload("res://VFX/textures/T_VFX_smoke_1.PNG")
-const VoidAuraShader = preload("res://resources/shaders/void_aura.gdshader")
+const VoidAuraShader = preload("res://VFX/shaders/custom/void_aura.gdshader")
 const VFX_WaterNormalTexture = preload("res://VFX/textures/T_GW_WaterNormal_01_b.PNG")
 # Propulsión 3D: precargados para no construir resources en runtime (FPS)
-const PropProcMaterial = preload("res://assets/VFX/Propulsion/propulsion_material.tres")
-const PropMeshMaterial = preload("res://assets/VFX/Propulsion/propulsion_mesh_material.tres")
-const PropSparkProcMaterial = preload("res://assets/VFX/Propulsion/propulsion_spark_material.tres")
+const PropProcMaterial = preload("res://VFX/materials/propulsion/propulsion_material.tres")
+const PropMeshMaterial = preload("res://VFX/materials/propulsion/propulsion_mesh_material.tres")
+const PropSparkProcMaterial = preload("res://VFX/materials/propulsion/propulsion_spark_material.tres")
 
 static var _combat_icon_cache: Dictionary = {}
 const _COMBAT_AMMO_ICON_FALLBACKS: Dictionary = {
@@ -152,25 +152,25 @@ const BUFF_MAP = {
 }
 
 # Nuevos VFX de escudos
-const VFXShieldHexScene = preload("res://VFX/scenes/VFX_Shield_hex.tscn")
-const VFXShieldDemonScene = preload("res://VFX/scenes/VFX_Shield_demon.tscn")
-const VFXShieldGreenScene = preload("res://VFX/scenes/VFX_Shield_green.tscn")
-const VFXShieldYellowScene = preload("res://VFX/scenes/VFX_Shield_yellow.tscn")
+const VFXShieldHexScene = preload("res://VFX/scenes/shields/VFX_Shield_hex.tscn")
+const VFXShieldDemonScene = preload("res://VFX/scenes/shields/VFX_Shield_demon.tscn")
+const VFXShieldGreenScene = preload("res://VFX/scenes/shields/VFX_Shield_green.tscn")
+const VFXShieldYellowScene = preload("res://VFX/scenes/shields/VFX_Shield_yellow.tscn")
 
-const VFXHitHexScene = preload("res://VFX/scenes/VFX_Hit_Hex_Sphere.tscn")
-const VFXHitDemonScene = preload("res://VFX/scenes/VFX_Hit_sphere_demon.tscn")
-const VFXHitGreenScene = preload("res://VFX/scenes/VFX_Hit_sphere_green.tscn")
-const VFXHitYellowScene = preload("res://VFX/scenes/VFX_Hit_sphere_bbasic.tscn")
+const VFXHitHexScene = preload("res://VFX/scenes/hits/VFX_Hit_Hex_Sphere.tscn")
+const VFXHitDemonScene = preload("res://VFX/scenes/hits/VFX_Hit_sphere_demon.tscn")
+const VFXHitGreenScene = preload("res://VFX/scenes/hits/VFX_Hit_sphere_green.tscn")
+const VFXHitYellowScene = preload("res://VFX/scenes/hits/VFX_Hit_sphere_bbasic.tscn")
 
 # Proyectil e impactos 3D de Reflect (devuelve ataque con shaders de VFX)
-const VFXLaserProjectileScene = preload("res://VFX/scenes/VFX_Laser_projectile.tscn")
-const VFXLaserHitScene = preload("res://VFX/scenes/VFX_Laser_Hit.tscn")
+const VFXLaserProjectileScene = preload("res://VFX/scenes/projectiles/VFX_Laser_projectile.tscn")
+const VFXLaserHitScene = preload("res://VFX/scenes/hits/VFX_Laser_Hit.tscn")
 
 # Caché de modelos 3D centralizada en VFXSystem (v313.7)
 
 # Pre-cargado estático de texturas de habilidades de enemigos para evitar lag (v313.3)
-const TEX_REFLECT_AURA = preload("res://assets/Efectos de Skills/Reflect (Rojo)/Reflect Aura (Transp).png")
-const TEX_REFLECT_IMPACT = preload("res://assets/Efectos de Skills/Reflect (Rojo)/Reflect (Transp).png")
+const TEX_REFLECT_AURA = preload("res://VFX/textures/skills/Reflect (Rojo)/Reflect Aura (Transp).png")
+const TEX_REFLECT_IMPACT = preload("res://VFX/textures/skills/Reflect (Rojo)/Reflect (Transp).png")
 
 
 # Caché estática de recursos para propulsión 3D optimizada

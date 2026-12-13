@@ -4,7 +4,7 @@ class_name OccluderFader
 # Integra duplicación segura de materiales base y dither shader en overlay.
 # Incorpora lectura de materiales embebidos nativos del GLB y fallback de transparencia nativa.
 
-const DITHER_SHADER := preload("res://resources/shaders/occluder_dither.gdshader")
+const DITHER_SHADER := preload("res://Mapas/shaders/occluder_dither.gdshader")
 const OCCLUDER_TYPES := ["wall", "decor", "tower", "pillar", "altar", "vault", "chest", "custom"]
 
 # Config

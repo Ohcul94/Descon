@@ -3,7 +3,7 @@ extends Area2D
 # MarketTerminal.gd (v1.0 - Terminal de la Casa de Subastas)
 # Infraestructura interactiva del Mercado en el Lobby (Zona Segura).
 
-const DEFAULT_TERMINAL_MODEL = preload("res://assets/Mapas/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb")
+const DEFAULT_TERMINAL_MODEL = preload("res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb")
 
 var TERMINAL_MODEL_SCENE: PackedScene = null
 
