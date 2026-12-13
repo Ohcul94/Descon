@@ -306,6 +306,7 @@ func _setup_ui():
 	keys_vbox.add_child(keys_label)
 	
 	var slots = {
+		"basic_attack": "ATAQUE BÁSICO",
 		"slot_1": "SLOT 1 (MUNICIÓN 1)", "slot_2": "SLOT 2 (MUNICIÓN 2)", "slot_3": "SLOT 3 (DEFINITIVA)",
 		"slot_4": "SLOT 4 (HABILIDAD 1)", "slot_5": "SLOT 5 (HABILIDAD 2)", 
 		"slot_6": "SLOT 6 (HABILIDAD 3)", "slot_7": "SLOT 7 (HABILIDAD 4)",

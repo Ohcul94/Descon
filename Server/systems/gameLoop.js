@@ -11,6 +11,7 @@ const altarDefenseManager = require('./altarDefenseManager');
 const { updatePartyCombatLoop, recordPlayerCombat } = require('../utils/partyUtils');
 const { calculateFinalStats, applyHealTalentBonus, getSkillSpeedBonus } = require('./statCalculator');
 const { tickPlayerCharges } = require('./comboSystem');
+const { tickBasicProjectiles } = require('./basicAttackHandler');
 
 const { normalizeZone } = require('../utils/zoneUtils');
 const { getCleanPlayerData } = require('../utils/entitySanitizer');
@@ -214,6 +215,8 @@ function startGameLoop(io, state, aiManager) {
             });
         }
 
+        // Proyectiles autoritativos de Ataque Básico (ranged / boomerang)
+        tickBasicProjectiles(io, state, now);
 
         // v262.30: Broadcast por AOI (Area of Interest) AAA con Histeresis y Delta Compression (15 FPS)
         const isNetworkTick = (loopCounter % 2 === 0);
@@ -1189,6 +1192,38 @@ function startGameLoop(io, state, aiManager) {
             if (e.polyEndTime && now >= e.polyEndTime) {
                 e.isPolymorphed = false;
                 e.polyEndTime = 0;
+            }
+            if (e.bleedEndTime && now < e.bleedEndTime && e.bleedDps > 0 && !e.isDead && !e.isDeadProcessed) {
+                const bInterval = Math.max(250, Number(e.bleedInterval) || 1000);
+                const bLast = Number(e.lastBleedTick) || now;
+                if (now - bLast >= bInterval) {
+                    const ticks = Math.floor((now - bLast) / bInterval);
+                    const bDmg = Math.max(1, Math.round(e.bleedDps * ticks));
+                    e.lastBleedTick = bLast + (ticks * bInterval);
+                    if (e.shield >= bDmg) e.shield -= bDmg;
+                    else { e.hp -= (bDmg - e.shield); e.shield = 0; }
+                    if (e.bleedOwnerSocketId) {
+                        combatTracker.trackDamageDealt(e.bleedOwnerSocketId, e.id, bDmg, 'pve', state);
+                        const ownerSock = io.sockets.sockets.get(e.bleedOwnerSocketId);
+                        if (ownerSock) {
+                            ownerSock.emit('enemyDamaged', { id: e.id, hp: Math.max(0, e.hp), shield: e.shield, bulletId: 'basic_bleed', damage: bDmg });
+                        }
+                    }
+                    if (e.hp <= 0 && !e.isDeadProcessed) {
+                        handleEnemyDeath(e.id, io, state, e.bleedOwnerSocketId || e.lastHitter || null);
+                    }
+                }
+            } else if (e.bleedEndTime && now >= e.bleedEndTime) {
+                e.isBleeding = false;
+                e.bleedEndTime = 0;
+                e.bleedDps = 0;
+                e.bleedInterval = 0;
+                e.bleedOwnerSocketId = null;
+            }
+            if (e.poisonEndTime && now >= e.poisonEndTime) {
+                e.isPoisoned = false;
+                e.poisonEndTime = 0;
+                e.poisonDps = 0;
             }
         });
 

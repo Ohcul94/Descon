@@ -333,6 +333,13 @@ function getSkillSpeedBonus(player, now = Date.now()) {
     if (player.turboSpeedBuff && now >= player.turboSpeedBuff.startTime && now < player.turboSpeedBuff.endTime) {
         bonus += evaluateProgressiveSpeedBonus(player.turboSpeedBuff, now - player.turboSpeedBuff.startTime);
     }
+    if (player._basicAttackSpeedBuff && now < (player._basicAttackSpeedBuff.expiresAt || 0)) {
+        const stacks = Math.max(0, Number(player._basicAttackSpeedBuff.stacks) || 0);
+        const pctPerStack = Math.max(0, Number(player._basicAttackSpeedBuff.pctPerStack) || 0);
+        if (stacks > 0 && pctPerStack > 0) {
+            bonus += (Number(player.speed) || 300) * ((stacks * pctPerStack) / 100);
+        }
+    }
     return bonus;
 }
 

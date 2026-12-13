@@ -536,10 +536,10 @@ function _dealAoeDamageToTarget(player, entry, dmg, io, state, socket) {
     }
 }
 
-function _refundSphereCooldowns(player, socket, refundMs) {
+function _refundSphereCooldowns(player, socket, refundMs, { includeUltimate = true, includeSpheres = true, includeAmmo = false } = {}) {
     if (!player || refundMs <= 0) return;
     let refundedAny = false;
-    if (Array.isArray(player.sphereCooldowns)) {
+    if (includeSpheres && Array.isArray(player.sphereCooldowns)) {
         for (let i = 0; i < player.sphereCooldowns.length; i++) {
             const lastUse = Number(player.sphereCooldowns[i]) || 0;
             if (lastUse > 0) {
@@ -548,12 +548,21 @@ function _refundSphereCooldowns(player, socket, refundMs) {
             }
         }
     }
-    if (Number(player.lastUltimateUse) > 0) {
+    if (includeUltimate && Number(player.lastUltimateUse) > 0) {
         player.lastUltimateUse = Math.max(0, Number(player.lastUltimateUse) - refundMs);
         refundedAny = true;
     }
+    if (includeAmmo && player.lastFireTimes && typeof player.lastFireTimes === 'object') {
+        for (const k of Object.keys(player.lastFireTimes)) {
+            const lastFire = Number(player.lastFireTimes[k]) || 0;
+            if (lastFire > 0) {
+                player.lastFireTimes[k] = Math.max(0, lastFire - refundMs);
+                refundedAny = true;
+            }
+        }
+    }
     if (refundedAny && socket) {
-        socket.emit('comboCooldownRefund', { refundMs });
+        socket.emit('comboCooldownRefund', { refundMs, includeSpheres, includeUltimate, includeAmmo });
     }
 }
 
@@ -1182,6 +1191,59 @@ function processAmmoCombos({ attacker, target, isPvP, ammoType, currentDamage, i
     };
 }
 
+function refreshChargePools(player, { poolId = '*', resetDuration = true, bonusMs = 2000 } = {}, state, socket, io) {
+    if (!player || !player._comboCharges || typeof player._comboCharges !== 'object') return false;
+    const now = Date.now();
+    const cfg = getCombosConfig(state);
+    const poolsCfg = cfg.chargePools || {};
+    let refreshed = false;
+
+    for (const [id, entry] of Object.entries(player._comboCharges)) {
+        if (poolId && poolId !== '*' && id !== poolId) continue;
+        const poolCfg = poolsCfg[id];
+        if (!entry || entry.stacks <= 0 || !entry.expiresAt || now >= entry.expiresAt || !poolCfg || poolCfg.enabled === false) continue;
+        const durationMs = Math.max(500, Number(poolCfg.durationMs) || 8000);
+        if (resetDuration) {
+            entry.expiresAt = Math.max(entry.expiresAt, now + durationMs);
+        } else {
+            entry.expiresAt = entry.expiresAt + Math.max(0, Number(bonusMs) || 0);
+        }
+        refreshed = true;
+    }
+
+    if (refreshed) {
+        syncComboCharges(player, socket, state, io);
+    }
+    return refreshed;
+}
+
+function grantChargePoolStacks(player, poolId, stacks = 1, state, socket, io) {
+    if (!player || !poolId) return false;
+    const cfg = getCombosConfig(state);
+    const poolCfg = (cfg.chargePools || {})[poolId];
+    if (!poolCfg || poolCfg.enabled === false) return false;
+    if (!_playerCanDetonatePool(player, poolCfg)) return false;
+
+    if (!player._comboCharges || typeof player._comboCharges !== 'object') {
+        player._comboCharges = {};
+    }
+    const now = Date.now();
+    const maxStacks = Math.max(1, Math.min(20, Number(poolCfg.maxStacks) || 5));
+    const durationMs = Math.max(500, Number(poolCfg.durationMs) || 8000);
+    const inc = Math.max(1, Number(stacks) || 1);
+
+    const prev = player._comboCharges[poolId];
+    const currentStacks = (prev && now < prev.expiresAt) ? prev.stacks : 0;
+    const nextStacks = Math.min(maxStacks, currentStacks + inc);
+
+    player._comboCharges[poolId] = {
+        stacks: nextStacks,
+        expiresAt: now + durationMs
+    };
+    syncComboCharges(player, socket, state, io);
+    return true;
+}
+
 module.exports = {
     DEFAULT_COMBOS_CONFIG,
     DEFAULT_CHARGE_POOLS,
@@ -1191,5 +1253,8 @@ module.exports = {
     onSkillHit,
     processAmmoCombos,
     syncComboCharges,
-    tickPlayerCharges
+    tickPlayerCharges,
+    refreshChargePools,
+    grantChargePoolStacks,
+    refundPlayerCooldowns: _refundSphereCooldowns
 };

@@ -33,6 +33,8 @@ const { sendInventoryData } = require('./inventoryHandlers');
 const visibilityGuard = require('./visibilityGuard'); // v620.0: Ojito de visibilidad de ítems
 const { areInSamePartyBySocket, isFriendlyFireEnabled, recordPlayerCombat } = require('../utils/partyUtils'); // v650.0: Bloqueo fuego amigo en party
 const { applyDebuff } = require('../utils/debuffUtils');
+const { getBasicAttacksConfig, sanitizeBasicAttackSelection } = require('./basicAttackConfig');
+const { getBasicCastTimeMs } = require('./basicAttackHandler');
 
 /**
  * Aplica los efectos de impacto declarativos de una munición a un enemigo (PvE).
@@ -587,14 +589,38 @@ function registerCombatHandlers(socket, io, state) {
         const p = state.players[socket.id];
         if (!p || !state.SERVER_CONFIG || p.isDead) return;
         if (isSafeZone(p.zone, state.SERVER_CONFIG)) return;
-        if (p.isSilenced || p.silencedUntil > Date.now()) return;
+        const isBasicCast = !!(castData && castData.type === 'basic');
+        if (!isBasicCast && (p.isSilenced || p.silencedUntil > Date.now())) return;
         if (p.pendingCast) return;
         let required = 0;
         let castType = 'ammo';
         const ammoTypes = ['laser','missile','mine','melee','heal','siphon','emp','electron'];
         let isAmmo = false;
-        if (castData.ammoType !== undefined || castData.type === 'ammo' || ammoTypes.includes(castData.ammoType) || ammoTypes.includes(castData.type)) isAmmo = true;
-        if (isAmmo) {
+        if (!isBasicCast && (castData.ammoType !== undefined || castData.type === 'ammo' || ammoTypes.includes(castData.ammoType) || ammoTypes.includes(castData.type))) isAmmo = true;
+        if (isBasicCast) {
+            const baCfg = getBasicAttacksConfig(state.SERVER_CONFIG);
+            const sel = sanitizeBasicAttackSelection(p.basicAttack, state.SERVER_CONFIG);
+            const styleCfg = baCfg.styles[sel.styleId];
+            if (!styleCfg || styleCfg.enabled === false) return;
+            required = getBasicCastTimeMs(styleCfg, p);
+            if (required <= 0) return;
+            const now = Date.now();
+            if (p._basicAttackNextAt && now + 100 < p._basicAttackNextAt && !p.isAdmin) {
+                socket.emit('castRejected', { reason: 'cooldown', type: 'basic', styleId: styleCfg.id });
+                return;
+            }
+            castType = 'basic';
+            p.pendingCast = {
+                type: 'basic',
+                styleId: styleCfg.id,
+                startTime: now,
+                duration: required,
+                angle: castData.angle || 0,
+                x: p.x,
+                y: p.y,
+                targetId: castData.targetId || null
+            };
+        } else if (isAmmo) {
             const at = castData.ammoType || castData.type || 'laser';
             const tier = 0;
             const typeKey = ammoTypes.includes(at) ? at : 'laser';
@@ -683,6 +709,7 @@ function registerCombatHandlers(socket, io, state) {
             ammoType: p.pendingCast.ammoType,
             ammoTier: p.pendingCast.ammoTier,
             skillName: p.pendingCast.skillName,
+            styleId: p.pendingCast.styleId,
             sphereIdx: p.pendingCast.sphereIdx,
             angle: Math.round((p.pendingCast.angle||0)*100)/100,
             x: Math.round(p.x),

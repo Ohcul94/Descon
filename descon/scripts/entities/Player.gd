@@ -19,6 +19,7 @@ const SAVE_INTERVAL = 10.0
 
 signal stats_changed(p_data)
 signal shoot_fired(p_data)
+signal basic_attack_changed
 
 var is_moving = false
 var autopilot_enabled: bool = false
@@ -65,6 +66,17 @@ var ammo_slots: Array = ["laser", "missile"]
 var equipped_ultimate: String = ""
 var ultimate_passive_active: bool = false
 var ult_damage_buff_pct: float = 0.0
+
+# ==== SISTEMA DE ATAQUE BÁSICO + PASIVA ÚNICA ====
+var equipped_basic_style: String = "melee_sable"
+var equipped_basic_passive: String = ""
+var basic_attack_cd: float = 0.0
+var basic_attack_max_cd: float = 0.5
+var basic_combo_step: int = 0
+var basic_combo_length: int = 3
+var basic_combo_expires_at_ms: int = 0
+var basic_passive_trigger_label: String = ""
+var basic_passive_trigger_until_ms: int = 0
 
 func save_ammo_slots_local():
 	var f = ConfigFile.new()
@@ -223,6 +235,12 @@ func _ready():
 			NetworkManager.combo_charges_sync.connect(_on_combo_charges_sync)
 		if NetworkManager.has_signal("combo_cooldown_refund") and not NetworkManager.combo_cooldown_refund.is_connected(_on_combo_cooldown_refund):
 			NetworkManager.combo_cooldown_refund.connect(_on_combo_cooldown_refund)
+		if NetworkManager.has_signal("basic_attack_updated") and not NetworkManager.basic_attack_updated.is_connected(_on_basic_attack_updated):
+			NetworkManager.basic_attack_updated.connect(_on_basic_attack_updated)
+		if NetworkManager.has_signal("basic_attack_performed") and not NetworkManager.basic_attack_performed.is_connected(_on_basic_attack_performed):
+			NetworkManager.basic_attack_performed.connect(_on_basic_attack_performed)
+		if NetworkManager.has_signal("basic_attack_hit") and not NetworkManager.basic_attack_hit.is_connected(_on_basic_attack_hit):
+			NetworkManager.basic_attack_hit.connect(_on_basic_attack_hit)
 	
 	# v690.2: Si cambia una esfera, validar que las municiones equipadas sigan cumpliendo requisitos
 	var sm_node = get_node_or_null("SpheresManager")
@@ -984,6 +1002,10 @@ func _handle_input():
 		var s_id = "sphere_" + str(i)
 		_handle_slot_input(slot_name, s_id, -1)
 	
+	# Ataque Básico dedicado (por defecto tecla A; soporta pulsación o mantener presionado)
+	if InputMap.has_action("basic_attack") and Input.is_action_pressed("basic_attack"):
+		trigger_basic_attack()
+	
 	# Quedarse quieto: cancela la navegación por click/autopilot
 	if Input.is_action_just_pressed("stay_still"):
 		stay_still()
@@ -1234,6 +1256,11 @@ var cooldowns = {
 func _handle_cooldowns(p_delta):
 	for s in cooldowns:
 		if cooldowns[s] > 0: cooldowns[s] -= p_delta
+	if basic_attack_cd > 0.0:
+		basic_attack_cd = maxf(0.0, basic_attack_cd - p_delta)
+	if basic_combo_step > 0 and basic_combo_expires_at_ms > 0 and Time.get_ticks_msec() >= basic_combo_expires_at_ms:
+		basic_combo_step = 0
+		basic_combo_expires_at_ms = 0
 
 # ==== CASTEO HELPERS ====
 func _apply_cast_reduction(base_ms: float, dyn_key: String) -> float:
@@ -1259,7 +1286,7 @@ func _apply_cast_reduction(base_ms: float, dyn_key: String) -> float:
 	var ult_c = debuffs.get("ult_cast", null)
 	if typeof(ult_c) == TYPE_DICTIONARY and float(ult_c.get("time_left", 0.0)) > 0.0:
 		out_ms = roundf(out_ms * 0.6)
-	return maxf(50.0, out_ms)
+	return maxf(25.0, out_ms)
 
 func _get_ammo_cast_ms(p_type: String, p_tier: int) -> float:
 	if GameConstants.SHOP_ITEMS and GameConstants.SHOP_ITEMS.has("ammo"):
@@ -1322,6 +1349,12 @@ func _get_cast_color(p_type: String, p_detail: String) -> Color:
 				return Color(0.35, 0.85, 0.4)
 			elif "utilidad" in raw_type or "movimiento" in raw_type:
 				return Color(0.95, 0.9, 0.35)
+	elif p_type == "basic":
+		var b_cfg: Dictionary = get_basic_style_cfg()
+		var b_col: String = str(b_cfg.get("color", "#00e5ff"))
+		if b_col != "" and Color.html_is_valid(b_col):
+			return Color(b_col)
+		return Color.CYAN
 	return Color.WHITE
 
 func _start_cast(p_duration_ms: float, p_type: String, p_angle: float, p_payload: Dictionary) -> bool:
@@ -1329,8 +1362,8 @@ func _start_cast(p_duration_ms: float, p_type: String, p_angle: float, p_payload
 		return false
 	if p_duration_ms <= 0:
 		return false
-	# SILENCIO: no permite iniciar casteos (el servidor también los rechaza).
-	if is_silenced:
+	# SILENCIO: bloquea municiones/skills, pero permite básicos si está configurado.
+	if is_silenced and p_type != "basic":
 		return false
 	is_casting = true
 	cast_duration = float(p_duration_ms) / 1000.0
@@ -1353,6 +1386,8 @@ func _start_cast(p_duration_ms: float, p_type: String, p_angle: float, p_payload
 		if p_type == "ammo":
 			var tier = int(selected_ammo.get(p_payload.get("type","laser"), 0))
 			NetworkManager.send_event("playerCastStart", {"ammoType": p_payload.get("type","laser"), "ammoTier": tier, "angle": p_angle, "x": global_position.x, "y": global_position.y, "targetId": p_payload.get("targetId", null), "posX": pos_v.x, "posY": pos_v.y})
+		elif p_type == "basic":
+			NetworkManager.send_event("playerCastStart", {"type": "basic", "styleId": p_payload.get("styleId", equipped_basic_style), "angle": p_angle, "x": global_position.x, "y": global_position.y, "targetId": p_payload.get("targetId", "")})
 		else:
 			NetworkManager.send_event("playerCastStart", {"skillName": p_payload.get("skillName",""), "sphereIdx": p_payload.get("sphereIdx", -1), "angle": p_angle, "x": global_position.x, "y": global_position.y, "targetId": p_payload.get("targetId", null), "posX": pos_v.x, "posY": pos_v.y})
 	_force_move_sync()
@@ -1360,6 +1395,8 @@ func _start_cast(p_duration_ms: float, p_type: String, p_angle: float, p_payload
 	var detail = ""
 	if p_type == "ammo":
 		detail = p_payload.get("type", "laser")
+	elif p_type == "basic":
+		detail = str(p_payload.get("styleId", equipped_basic_style))
 	else:
 		detail = p_payload.get("skillName", "")
 		
@@ -1409,6 +1446,8 @@ func _execute_cast():
 	elif was_type == "ultimate":
 		if NetworkManager:
 			NetworkManager.send_event("playerUseUltimate", {})
+	elif was_type == "basic":
+		_execute_basic_attack_immediate(was_angle, str(payload.get("targetId", "")), bool(payload.get("wasMoving", false)))
 	
 	# Procesar el buffer de casteo de forma diferida para evitar conflictos del frame actual
 	call_deferred("_check_and_process_cast_buffer")
@@ -1585,6 +1624,8 @@ func _on_inventory_received(p_data):
 		if gd.has("equippedUltimate"):
 			equipped_ultimate = str(gd["equippedUltimate"])
 			_refresh_ultimate_passive_local()
+		if gd.has("basicAttack") and typeof(gd["basicAttack"]) == TYPE_DICTIONARY:
+			_apply_basic_attack_dict(gd["basicAttack"])
 
 		
 		# v300.81: Los talentos ahora se sincronizan SOLO a través del TalentSystem.gd
@@ -2384,6 +2425,8 @@ func _on_login_success(p_in):
 			equipped_ultimate = str(gd.get("equippedUltimate", ""))
 		elif p_in.has("equippedUltimate"):
 			equipped_ultimate = str(p_in.get("equippedUltimate", ""))
+		if gd.has("basicAttack") and typeof(gd["basicAttack"]) == TYPE_DICTIONARY:
+			_apply_basic_attack_dict(gd["basicAttack"])
 		if p_in.has("ultimatePassiveActive"):
 			ultimate_passive_active = bool(p_in.get("ultimatePassiveActive", false))
 		else:
@@ -2718,10 +2761,21 @@ func _on_combo_cooldown_refund(data):
 	var refund_sec = maxf(0.0, float(data.get("refundMs", 0.0)) / 1000.0)
 	if refund_sec <= 0.0:
 		return
-	for i in range(4):
-		var key = "sphere_" + str(i)
-		if cooldowns.has(key) and float(cooldowns[key]) > 0.0:
-			cooldowns[key] = maxf(0.0, float(cooldowns[key]) - refund_sec)
+	var inc_spheres: bool = bool(data.get("includeSpheres", true))
+	var inc_ult: bool = bool(data.get("includeUltimate", false))
+	var inc_ammo: bool = bool(data.get("includeAmmo", false))
+	if inc_spheres:
+		for i in range(4):
+			var key = "sphere_" + str(i)
+			if cooldowns.has(key) and float(cooldowns[key]) > 0.0:
+				cooldowns[key] = maxf(0.0, float(cooldowns[key]) - refund_sec)
+	if inc_ult and cooldowns.has("ultimate") and float(cooldowns["ultimate"]) > 0.0:
+		cooldowns["ultimate"] = maxf(0.0, float(cooldowns["ultimate"]) - refund_sec)
+	if inc_ammo:
+		for a_type in ammo_slots:
+			var a_key: String = str(a_type)
+			if cooldowns.has(a_key) and float(cooldowns[a_key]) > 0.0:
+				cooldowns[a_key] = maxf(0.0, float(cooldowns[a_key]) - refund_sec)
 
 func _on_combo_charges_sync(data):
 	if typeof(data) != TYPE_DICTIONARY:
@@ -2823,3 +2877,206 @@ func _on_combo_triggered(data):
 			target_node._spawn_damage_text(txt, col, icon_tex, true, act_key.to_lower(), stacks, is_max)
 		elif has_method("_spawn_damage_text"):
 			_spawn_damage_text(txt, col, icon_tex, true, act_key.to_lower(), stacks, is_max)
+
+func _exit_tree():
+	if NetworkManager:
+		if NetworkManager.has_signal("basic_attack_updated") and NetworkManager.basic_attack_updated.is_connected(_on_basic_attack_updated):
+			NetworkManager.basic_attack_updated.disconnect(_on_basic_attack_updated)
+		if NetworkManager.has_signal("basic_attack_performed") and NetworkManager.basic_attack_performed.is_connected(_on_basic_attack_performed):
+			NetworkManager.basic_attack_performed.disconnect(_on_basic_attack_performed)
+		if NetworkManager.has_signal("basic_attack_hit") and NetworkManager.basic_attack_hit.is_connected(_on_basic_attack_hit):
+			NetworkManager.basic_attack_hit.disconnect(_on_basic_attack_hit)
+
+func get_basic_attacks_config() -> Dictionary:
+	if GameConstants and typeof(GameConstants.BASIC_ATTACKS_CONFIG) == TYPE_DICTIONARY and not GameConstants.BASIC_ATTACKS_CONFIG.is_empty():
+		return GameConstants.BASIC_ATTACKS_CONFIG
+	if NetworkManager and typeof(NetworkManager.server_config) == TYPE_DICTIONARY:
+		var raw: Variant = NetworkManager.server_config.get("basicAttacksConfig", {})
+		if typeof(raw) == TYPE_DICTIONARY:
+			return raw
+	return {}
+
+func get_basic_style_cfg() -> Dictionary:
+	var cfg: Dictionary = get_basic_attacks_config()
+	var styles: Variant = cfg.get("styles", {})
+	if typeof(styles) == TYPE_DICTIONARY:
+		if styles.has(equipped_basic_style) and typeof(styles[equipped_basic_style]) == TYPE_DICTIONARY:
+			return styles[equipped_basic_style]
+		var def_id: String = str(cfg.get("defaultStyleId", "melee_sable"))
+		if styles.has(def_id) and typeof(styles[def_id]) == TYPE_DICTIONARY:
+			return styles[def_id]
+	return {
+		"id": "melee_sable", "name": "Sable Orbital", "category": "melee",
+		"damagePct": 105.0, "cooldownMs": 480.0, "range": 220.0, "comboLength": 3,
+		"finisherMult": 1.45, "comboResetMs": 2400.0, "allowMoveWhileAttacking": true
+	}
+
+func get_basic_passive_cfg() -> Dictionary:
+	if equipped_basic_passive == "":
+		return {}
+	var cfg: Dictionary = get_basic_attacks_config()
+	var passives: Variant = cfg.get("passives", {})
+	if typeof(passives) == TYPE_DICTIONARY and passives.has(equipped_basic_passive):
+		var p_entry: Variant = passives[equipped_basic_passive]
+		if typeof(p_entry) == TYPE_DICTIONARY:
+			return p_entry
+	return {}
+
+func _apply_basic_attack_dict(ba: Dictionary):
+	var s_id: String = str(ba.get("styleId", "melee_sable")).strip_edges()
+	if s_id != "":
+		equipped_basic_style = s_id
+	equipped_basic_passive = str(ba.get("passiveId", "")).strip_edges()
+	var sc: Dictionary = get_basic_style_cfg()
+	basic_combo_length = max(1, int(sc.get("comboLength", 3)))
+	basic_combo_step = 0
+	basic_combo_expires_at_ms = 0
+	basic_attack_changed.emit()
+
+func _on_basic_attack_updated(data):
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var ba: Variant = data.get("basicAttack", data)
+	if typeof(ba) == TYPE_DICTIONARY:
+		_apply_basic_attack_dict(ba)
+
+func _on_basic_attack_performed(data):
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	if str(data.get("id", "")) != entity_id:
+		return
+	basic_combo_step = int(data.get("step", basic_combo_step))
+	basic_combo_length = max(1, int(data.get("comboLength", basic_combo_length)))
+	var cd_ms: float = float(data.get("cooldownMs", 450.0))
+	var reset_ms: int = int(data.get("comboResetMs", 2500))
+	basic_attack_max_cd = maxf(0.1, cd_ms / 1000.0)
+	basic_combo_expires_at_ms = Time.get_ticks_msec() + reset_ms
+
+func _on_basic_attack_hit(data):
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	if bool(data.get("caught", false)):
+		var refund_ms: float = float(data.get("refundMs", 0.0))
+		if refund_ms > 0.0:
+			basic_attack_cd = maxf(0.0, basic_attack_cd - (refund_ms / 1000.0))
+		if has_method("_spawn_damage_text"):
+			_spawn_damage_text("🪃 ATRAPADO", Color("#ffd166"))
+	elif data.has("label") and str(data.get("label", "")) != "":
+		basic_passive_trigger_label = str(data.get("label", ""))
+		basic_passive_trigger_until_ms = Time.get_ticks_msec() + 1400
+
+func _get_basic_aim_context(override_angle: Variant = null, target_override: Node2D = null) -> Dictionary:
+	var style_cfg: Dictionary = get_basic_style_cfg()
+	var max_r: float = float(style_cfg.get("range", 500.0))
+	var aim_angle: float = rotation
+	var t_id: String = ""
+
+	if override_angle != null and (override_angle is float or override_angle is int):
+		aim_angle = float(override_angle)
+	else:
+		var chosen_target: Node2D = target_override
+		var is_mob: bool = get_node_or_null("/root/SettingsManager") != null and SettingsManager.mobile_mode
+		if not is_instance_valid(chosen_target) and is_instance_valid(_skill_controller) and _skill_controller.has_method("_get_active_hud_target"):
+			var hud_t: Node2D = _skill_controller._get_active_hud_target()
+			if is_instance_valid(hud_t) and (is_mob or str(style_cfg.get("category", "")) == "tesla"):
+				if global_position.distance_to(hud_t.global_position) <= max_r + 120.0:
+					chosen_target = hud_t
+
+		if is_instance_valid(chosen_target):
+			t_id = str(chosen_target.get("entity_id"))
+			aim_angle = (chosen_target.global_position - global_position).angle()
+		elif not is_mob and is_instance_valid(_skill_controller) and _skill_controller.has_method("_screen_to_world_pos"):
+			var mouse_world: Vector2 = _skill_controller._screen_to_world_pos(get_viewport().get_mouse_position())
+			var diff_v: Vector2 = mouse_world - global_position
+			if diff_v.length_squared() > 4.0:
+				aim_angle = diff_v.angle()
+		else:
+			# En móvil sin target seleccionado, buscar enemigo más cercano dentro de rango
+			var best_e: Node2D = null
+			var best_d: float = max_r + 120.0
+			for e in get_tree().get_nodes_in_group("enemies"):
+				if is_instance_valid(e) and not e.get("is_dead") and e.visible:
+					var d: float = global_position.distance_to(e.global_position)
+					if d < best_d:
+						best_d = d
+						best_e = e
+			if is_instance_valid(best_e):
+				t_id = str(best_e.get("entity_id"))
+				aim_angle = (best_e.global_position - global_position).angle()
+
+	return {"angle": aim_angle, "targetId": t_id}
+
+func trigger_basic_attack(override_angle: Variant = null, target_override: Node2D = null):
+	if basic_attack_cd > 0.0:
+		return
+	if is_dead or is_stunned or strange_dimension_cc:
+		return
+	if is_polymorphed and not poly_can_use_skills:
+		return
+	if get_meta("skills_blocked", false):
+		return
+	if _is_safe_zone():
+		return
+	if get_node_or_null("/root/SettingsManager") and SettingsManager.cam_free_active and not SettingsManager.cam_free_orbit:
+		return
+	if is_casting:
+		return
+	if is_instance_valid(_skill_controller) and _skill_controller.is_aiming:
+		return
+
+	var style_cfg: Dictionary = get_basic_style_cfg()
+	if not bool(style_cfg.get("enabled", true)):
+		return
+
+	var aim: Dictionary = _get_basic_aim_context(override_angle, target_override)
+	var aim_angle: float = float(aim.get("angle", rotation))
+	var t_id: String = str(aim.get("targetId", ""))
+
+	var raw_cast_ms: float = float(style_cfg.get("castTimeMs", 0.0))
+	if raw_cast_ms > 0.0:
+		var eff_cast_ms: float = _apply_cast_reduction(raw_cast_ms, "basic:" + equipped_basic_style + ":castTimeMs")
+		if eff_cast_ms > 0.0:
+			var cast_payload_basic: Dictionary = {
+				"styleId": equipped_basic_style,
+				"targetId": t_id,
+				"wasMoving": is_moving
+			}
+			if _start_cast(eff_cast_ms, "basic", aim_angle, cast_payload_basic):
+				return
+
+	_execute_basic_attack_immediate(aim_angle, t_id, is_moving)
+
+func _execute_basic_attack_immediate(aim_angle: float, t_id: String, was_moving: bool):
+	var style_cfg: Dictionary = get_basic_style_cfg()
+	var allow_move: bool = bool(style_cfg.get("allowMoveWhileAttacking", true))
+	if not allow_move:
+		is_moving = false
+		autopilot_enabled = false
+		target_position = global_position
+	if not is_moving:
+		rotation = aim_angle
+
+	var cd_ms: float = maxf(100.0, float(style_cfg.get("cooldownMs", 480.0)))
+	var ts: Node = get_tree().get_first_node_in_group("talent_system")
+	if is_instance_valid(ts) and ts.has_method("get_bonuses"):
+		var b_dict: Variant = ts.call("get_bonuses")
+		if typeof(b_dict) == TYPE_DICTIONARY:
+			var fire_red: float = abs(float(b_dict.get("fire_rate_pct", 0.0)))
+			cd_ms = maxf(90.0, cd_ms * maxf(0.25, 1.0 - minf(0.75, fire_red)))
+
+	basic_attack_max_cd = cd_ms / 1000.0
+	basic_attack_cd = basic_attack_max_cd
+	last_combat_time = Time.get_ticks_msec()
+
+	var snd_path: String = str(style_cfg.get("sound", ""))
+	if not snd_path.is_empty() and AudioManager and AudioManager.has_method("play_sfx_path"):
+		var pct: float = float(style_cfg.get("soundVolumePercent", 75.0))
+		var vol_db: float = linear_to_db(clampf(pct / 100.0, 0.0001, 1.0))
+		AudioManager.play_sfx_path(snd_path, global_position, vol_db, float(style_cfg.get("soundMaxDist", 1000.0)))
+
+	if NetworkManager:
+		NetworkManager.send_event("playerBasicAttack", {
+			"angle": aim_angle,
+			"targetId": t_id,
+			"isMoving": was_moving
+		})

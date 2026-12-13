@@ -1,0 +1,634 @@
+extends Control
+
+# BasicAttackTab.gd - Pestaña de Ataques Básicos y Pasivas Únicas (Logística F1)
+# Refresco reactivo en vivo: al equipar o salir de combate habilita/actualiza sin cerrar el modal.
+
+var inv_main: Node = null
+var _active_filter: String = "all"
+var _signals_bound: bool = false
+var _bound_player: Node = null
+var _right_scroll: ScrollContainer = null
+var _saved_scroll: int = 0
+var _last_combat_locked: bool = false
+var _last_combat_rem_sec: int = 0
+var _last_style_id: String = ""
+var _last_passive_id: String = ""
+var _poll_accum: float = 0.0
+var _combat_warn_lbl: Label = null
+
+func setup(p_inv_main: Node) -> void:
+	inv_main = p_inv_main
+	set_process(true)
+	_connect_signals()
+
+func _ready() -> void:
+	set_process(true)
+	_connect_signals()
+
+func _connect_signals() -> void:
+	if not _signals_bound:
+		_signals_bound = true
+		if NetworkManager:
+			if NetworkManager.has_signal("basic_attack_updated") and not NetworkManager.basic_attack_updated.is_connected(_on_remote_basic_updated):
+				NetworkManager.basic_attack_updated.connect(_on_remote_basic_updated)
+			if NetworkManager.has_signal("config_updated") and not NetworkManager.config_updated.is_connected(_on_remote_basic_updated):
+				NetworkManager.config_updated.connect(_on_remote_basic_updated)
+		if not visibility_changed.is_connected(_on_visibility_changed):
+			visibility_changed.connect(_on_visibility_changed)
+	_bind_player_signal()
+
+func _bind_player_signal() -> void:
+	if not is_inside_tree():
+		return
+	var p_node: Node = get_tree().get_first_node_in_group("player")
+	if is_instance_valid(p_node) and p_node != _bound_player:
+		if is_instance_valid(_bound_player) and _bound_player.has_signal("basic_attack_changed"):
+			if _bound_player.basic_attack_changed.is_connected(_on_player_basic_changed):
+				_bound_player.basic_attack_changed.disconnect(_on_player_basic_changed)
+		_bound_player = p_node
+		if p_node.has_signal("basic_attack_changed") and not p_node.basic_attack_changed.is_connected(_on_player_basic_changed):
+			p_node.basic_attack_changed.connect(_on_player_basic_changed)
+
+func _exit_tree() -> void:
+	if NetworkManager:
+		if NetworkManager.has_signal("basic_attack_updated") and NetworkManager.basic_attack_updated.is_connected(_on_remote_basic_updated):
+			NetworkManager.basic_attack_updated.disconnect(_on_remote_basic_updated)
+		if NetworkManager.has_signal("config_updated") and NetworkManager.config_updated.is_connected(_on_remote_basic_updated):
+			NetworkManager.config_updated.disconnect(_on_remote_basic_updated)
+	if is_instance_valid(_bound_player) and _bound_player.has_signal("basic_attack_changed"):
+		if _bound_player.basic_attack_changed.is_connected(_on_player_basic_changed):
+			_bound_player.basic_attack_changed.disconnect(_on_player_basic_changed)
+	_bound_player = null
+	_signals_bound = false
+
+func _on_visibility_changed() -> void:
+	if is_visible_in_tree():
+		_bind_player_signal()
+		call_deferred("update_ui")
+
+func _on_player_basic_changed() -> void:
+	if is_visible_in_tree():
+		call_deferred("update_ui")
+
+func _on_remote_basic_updated(data: Variant = null) -> void:
+	if typeof(data) == TYPE_DICTIONARY and is_inside_tree():
+		var data_dict: Dictionary = data
+		var raw_ba: Variant = data_dict.get("basicAttack", data_dict)
+		if typeof(raw_ba) == TYPE_DICTIONARY:
+			var ba_dict: Dictionary = raw_ba
+			if ba_dict.has("styleId") or ba_dict.has("passiveId"):
+				var p_node: Node = get_tree().get_first_node_in_group("player")
+				if is_instance_valid(p_node) and p_node.has_method("_apply_basic_attack_dict"):
+					var cur_s: String = str(p_node.get("equipped_basic_style"))
+					var cur_p: String = str(p_node.get("equipped_basic_passive"))
+					var new_s: String = str(ba_dict.get("styleId", cur_s)).strip_edges()
+					var new_p: String = str(ba_dict.get("passiveId", cur_p)).strip_edges()
+					if cur_s != new_s or cur_p != new_p:
+						p_node.call("_apply_basic_attack_dict", ba_dict)
+	if is_visible_in_tree():
+		call_deferred("update_ui")
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	_poll_accum += delta
+	if _poll_accum < 0.15:
+		return
+	_poll_accum = 0.0
+
+	_bind_player_signal()
+	var p_node: Node = get_tree().get_first_node_in_group("player")
+	if not is_instance_valid(p_node):
+		return
+	var cfg: Dictionary = _get_config(p_node)
+	var c_info: Dictionary = _get_combat_lock_info(p_node, cfg)
+	var locked: bool = bool(c_info.get("locked", false))
+	var rem_sec: int = int(c_info.get("rem_sec", 0))
+	var cur_s: String = str(p_node.get("equipped_basic_style"))
+	var cur_p: String = str(p_node.get("equipped_basic_passive"))
+
+	if locked != _last_combat_locked or cur_s != _last_style_id or cur_p != _last_passive_id:
+		update_ui()
+		return
+
+	if locked and rem_sec != _last_combat_rem_sec:
+		_last_combat_rem_sec = rem_sec
+		if is_instance_valid(_combat_warn_lbl):
+			_combat_warn_lbl.text = "⚠️ BLOQUEADO EN COMBATE (%ds)" % rem_sec
+
+func _get_combat_lock_info(p_node: Node, cfg: Dictionary) -> Dictionary:
+	if not is_instance_valid(p_node):
+		return {"locked": false, "rem_sec": 0}
+	var lock_ms: float = maxf(0.0, float(cfg.get("combatLockMs", 10000.0)))
+	if lock_ms <= 0.0:
+		return {"locked": false, "rem_sec": 0}
+
+	var raw_lct: Variant = p_node.get("last_combat_time")
+	var lct: float = float(raw_lct) if raw_lct != null else 0.0
+	if lct > 0.0:
+		var elapsed: float = float(Time.get_ticks_msec()) - lct
+		if elapsed >= 0.0 and elapsed < lock_ms:
+			var rem_s: int = maxi(1, int(ceil((lock_ms - elapsed) / 1000.0)))
+			return {"locked": true, "rem_sec": rem_s}
+	return {"locked": false, "rem_sec": 0}
+
+func _fmt_num(v: Variant) -> String:
+	var f: float = float(v)
+	if absf(f - roundf(f)) < 0.001:
+		return str(int(roundf(f)))
+	return "%.2f" % f
+
+func _fmt_ms(v: Variant) -> String:
+	return _fmt_num(float(v) / 1000.0) + "s"
+
+func _fmt_cast_ms(v: Variant) -> String:
+	var ms: float = maxf(0.0, float(v))
+	if ms <= 0.0:
+		return "Instantáneo"
+	return "%d ms" % int(roundf(ms))
+
+func _parse_color(hex_str: String, fallback: Color) -> Color:
+	if hex_str != "" and Color.html_is_valid(hex_str):
+		return Color(hex_str)
+	return fallback
+
+func _get_basic_key_label() -> String:
+	if InputMap.has_action("basic_attack"):
+		var evs: Array[InputEvent] = InputMap.action_get_events("basic_attack")
+		if not evs.is_empty():
+			return evs[0].as_text().replace(" (Physical)", "").replace(" - Physical", "").to_upper()
+	return "A"
+
+func _get_config(p_node: Node) -> Dictionary:
+	if is_instance_valid(p_node) and p_node.has_method("get_basic_attacks_config"):
+		var raw_cfg: Variant = p_node.call("get_basic_attacks_config")
+		if typeof(raw_cfg) == TYPE_DICTIONARY and not (raw_cfg as Dictionary).is_empty():
+			return raw_cfg as Dictionary
+	if GameConstants and typeof(GameConstants.BASIC_ATTACKS_CONFIG) == TYPE_DICTIONARY:
+		return GameConstants.BASIC_ATTACKS_CONFIG
+	return {}
+
+func _equip_selection(style_id: String, passive_id: String) -> void:
+	if NetworkManager:
+		NetworkManager.send_event("equipBasicAttack", {
+			"styleId": style_id,
+			"passiveId": passive_id
+		})
+
+func _passive_filter_category(eff: String) -> String:
+	if eff in ["refresh_charge_pools", "generate_charge_pool"]:
+		return "cargas"
+	if eff in ["bonus_vs_shield", "execute_bonus", "echo_strike", "aoe_splash", "apply_bleed", "apply_vulnerable"]:
+		return "dano"
+	if eff in ["shield_restore", "hp_heal"]:
+		return "supervivencia"
+	return "utilidad"
+
+func _style_icon_tex(style_cfg: Dictionary) -> Texture2D:
+	var path: String = str(style_cfg.get("iconPath", ""))
+	if path != "" and ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return null
+
+func _as_dict(v: Variant) -> Dictionary:
+	if typeof(v) == TYPE_DICTIONARY:
+		return v as Dictionary
+	return {}
+
+func update_ui() -> void:
+	if not is_instance_valid(inv_main):
+		return
+
+	if is_instance_valid(_right_scroll):
+		_saved_scroll = _right_scroll.scroll_vertical
+	_right_scroll = null
+	_combat_warn_lbl = null
+
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+
+	_bind_player_signal()
+	var p_node: Node = get_tree().get_first_node_in_group("player")
+	var cfg: Dictionary = _get_config(p_node)
+	var c_info: Dictionary = _get_combat_lock_info(p_node, cfg)
+	var is_comb: bool = bool(c_info.get("locked", false))
+	var rem_sec: int = int(c_info.get("rem_sec", 0))
+
+	var styles: Dictionary = _as_dict(cfg.get("styles", {}))
+	var passives: Dictionary = _as_dict(cfg.get("passives", {}))
+	var triggers_lib: Dictionary = _as_dict(cfg.get("triggersLib", {}))
+
+	var raw_style: Variant = p_node.get("equipped_basic_style") if is_instance_valid(p_node) else null
+	var raw_pas: Variant = p_node.get("equipped_basic_passive") if is_instance_valid(p_node) else null
+	var cur_style_id: String = str(raw_style) if (raw_style != null and str(raw_style) != "") else str(cfg.get("defaultStyleId", "melee_sable"))
+	var cur_passive_id: String = str(raw_pas) if raw_pas != null else ""
+
+	_last_combat_locked = is_comb
+	_last_combat_rem_sec = rem_sec
+	_last_style_id = cur_style_id
+	_last_passive_id = cur_passive_id
+
+	var cur_style: Dictionary = _as_dict(styles.get(cur_style_id, {}))
+	var cur_passive: Dictionary = _as_dict(passives.get(cur_passive_id, {})) if cur_passive_id != "" else {}
+	var cur_category: String = str(cur_style.get("category", "melee"))
+
+	var master_v := VBoxContainer.new()
+	master_v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	master_v.offset_left = 10; master_v.offset_right = -10
+	master_v.offset_top = 10; master_v.offset_bottom = -10
+	master_v.add_theme_constant_override("separation", 12)
+	add_child(master_v)
+
+	# Cabecera
+	var header := HBoxContainer.new()
+	master_v.add_child(header)
+
+	var title := Label.new()
+	title.text = "SISTEMA DE ATAQUE BÁSICO Y PASIVA ÚNICA (TECLA: %s)" % _get_basic_key_label()
+	title.add_theme_font_size_override("font_size", 13)
+	title.modulate = Color(1.0, 0.85, 0.28)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+
+	if is_comb:
+		var warn := Label.new()
+		warn.text = "⚠️ BLOQUEADO EN COMBATE (%ds)" % maxi(1, rem_sec)
+		warn.modulate = Color(1.0, 0.35, 0.35)
+		warn.add_theme_font_size_override("font_size", 11)
+		header.add_child(warn)
+		_combat_warn_lbl = warn
+
+	master_v.add_child(HSeparator.new())
+
+	# Split Principal
+	var main_h := HBoxContainer.new()
+	main_h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	main_h.add_theme_constant_override("separation", 18)
+	master_v.add_child(main_h)
+
+	# === COLUMNA IZQUIERDA: BUILD ACTIVA ===
+	var left_panel := PanelContainer.new()
+	left_panel.custom_minimum_size = Vector2(290, 0)
+	var left_sb := StyleBoxFlat.new()
+	left_sb.bg_color = Color(0.03, 0.06, 0.11, 0.92)
+	left_sb.border_color = Color(0.0, 0.82, 0.96, 0.45)
+	left_sb.set_border_width_all(1)
+	left_sb.set_corner_radius_all(8)
+	left_sb.content_margin_left = 14; left_sb.content_margin_right = 14
+	left_sb.content_margin_top = 14; left_sb.content_margin_bottom = 14
+	left_panel.add_theme_stylebox_override("panel", left_sb)
+	main_h.add_child(left_panel)
+
+	var left_v := VBoxContainer.new()
+	left_v.add_theme_constant_override("separation", 10)
+	left_panel.add_child(left_v)
+
+	var sub_lbl := Label.new()
+	sub_lbl.text = "CONFIGURACIÓN ACTIVA"
+	sub_lbl.add_theme_font_size_override("font_size", 11)
+	sub_lbl.modulate = Color(0.65, 0.78, 0.92)
+	left_v.add_child(sub_lbl)
+
+	if not cur_style.is_empty():
+		var s_col: Color = _parse_color(str(cur_style.get("color", "#00e5ff")), Color.CYAN)
+		var st_row := HBoxContainer.new()
+		st_row.add_theme_constant_override("separation", 10)
+		left_v.add_child(st_row)
+
+		var tex: Texture2D = _style_icon_tex(cur_style)
+		if tex != null:
+			var tex_rect := TextureRect.new()
+			tex_rect.texture = tex
+			tex_rect.custom_minimum_size = Vector2(46, 46)
+			tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tex_rect.modulate = s_col
+			st_row.add_child(tex_rect)
+		else:
+			var ico := Label.new()
+			ico.text = str(cur_style.get("icon", "⚔️"))
+			ico.add_theme_font_size_override("font_size", 28)
+			st_row.add_child(ico)
+
+		var name_v := VBoxContainer.new()
+		name_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		st_row.add_child(name_v)
+
+		var s_name := Label.new()
+		s_name.text = str(cur_style.get("name", cur_style_id)).to_upper()
+		s_name.add_theme_font_size_override("font_size", 14)
+		s_name.modulate = s_col
+		name_v.add_child(s_name)
+
+		var s_cat := Label.new()
+		s_cat.text = "Arquetipo: " + cur_category.to_upper()
+		s_cat.add_theme_font_size_override("font_size", 10)
+		s_cat.modulate = Color(0.7, 0.78, 0.88)
+		name_v.add_child(s_cat)
+
+		var s_desc := Label.new()
+		s_desc.text = str(cur_style.get("desc", ""))
+		s_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		s_desc.add_theme_font_size_override("font_size", 11)
+		s_desc.modulate = Color(0.84, 0.9, 0.96)
+		left_v.add_child(s_desc)
+
+		var raw_base_dmg: Variant = p_node.get("base_laser_damage") if is_instance_valid(p_node) else null
+		var ship_dmg: float = float(raw_base_dmg) if raw_base_dmg != null else 100.0
+		var dmg_pct: float = float(cur_style.get("damagePct", 100.0))
+		var fin_m: float = float(cur_style.get("finisherMult", 1.4))
+		var est_dmg: float = round(ship_dmg * (dmg_pct / 100.0))
+		var est_fin: float = round(est_dmg * fin_m)
+		var cast_txt: String = _fmt_cast_ms(cur_style.get("castTimeMs", 100.0))
+
+		var stats_box := VBoxContainer.new()
+		stats_box.add_theme_constant_override("separation", 4)
+		left_v.add_child(stats_box)
+		var stat_lines: Array[Array] = [
+			["💥 Daño estimado: %s (%s%%)" % [_fmt_num(est_dmg), _fmt_num(dmg_pct)], Color(1.0, 0.52, 0.52)],
+			["🔥 Remate (Golpe %d): %s (x%s)" % [int(cur_style.get("comboLength", 3)), _fmt_num(est_fin), _fmt_num(fin_m)], Color(1.0, 0.85, 0.35)],
+			["🎯 Alcance: %s px" % _fmt_num(cur_style.get("range", 220)), Color(0.4, 0.9, 1.0)],
+			["⏱️ Cadencia base: %s" % _fmt_ms(cur_style.get("cooldownMs", 480)), Color(0.45, 1.0, 0.6)],
+			["⏳ Casteo: %s" % cast_txt, Color(0.75, 0.85, 1.0)]
+		]
+		for line_data in stat_lines:
+			var l := Label.new()
+			l.text = str(line_data[0])
+			l.add_theme_font_size_override("font_size", 11)
+			l.modulate = line_data[1] as Color
+			stats_box.add_child(l)
+
+	left_v.add_child(HSeparator.new())
+
+	var pas_hdr := Label.new()
+	pas_hdr.text = "PASIVA ÚNICA EQUIPADA"
+	pas_hdr.add_theme_font_size_override("font_size", 11)
+	pas_hdr.modulate = Color(1.0, 0.85, 0.35)
+	left_v.add_child(pas_hdr)
+
+	if not cur_passive.is_empty():
+		var p_col: Color = _parse_color(str(cur_passive.get("color", "#ffd166")), Color("#ffd166"))
+		var p_title := Label.new()
+		p_title.text = "%s %s" % [str(cur_passive.get("icon", "✦")), str(cur_passive.get("name", cur_passive_id))]
+		p_title.add_theme_font_size_override("font_size", 13)
+		p_title.modulate = p_col
+		left_v.add_child(p_title)
+
+		var p_desc := Label.new()
+		p_desc.text = str(cur_passive.get("desc", ""))
+		p_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		p_desc.add_theme_font_size_override("font_size", 11)
+		p_desc.modulate = Color(0.9, 0.94, 0.98)
+		left_v.add_child(p_desc)
+
+		var unequip_btn := Button.new()
+		unequip_btn.text = "QUITAR PASIVA"
+		unequip_btn.disabled = is_comb
+		unequip_btn.pressed.connect(_equip_selection.bind(cur_style_id, ""))
+		left_v.add_child(unequip_btn)
+	else:
+		var empty_p := Label.new()
+		empty_p.text = "Ninguna pasiva equipada.\nSeleccioná una de la lista de la derecha para potenciar tu ataque básico."
+		empty_p.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty_p.add_theme_font_size_override("font_size", 11)
+		empty_p.modulate = Color(0.6, 0.66, 0.74)
+		left_v.add_child(empty_p)
+
+	# === COLUMNA DERECHA: SELECTOR DE ESTILOS + CATÁLOGO DE PASIVAS ===
+	var right_scroll := ScrollContainer.new()
+	right_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	main_h.add_child(right_scroll)
+	_right_scroll = right_scroll
+
+	var right_v := VBoxContainer.new()
+	right_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_v.add_theme_constant_override("separation", 14)
+	right_scroll.add_child(right_v)
+
+	# 1. Estilos (4 tipos)
+	var styles_title := Label.new()
+	styles_title.text = "1. ELEGÍ TU ESTILO DE ATAQUE BÁSICO"
+	styles_title.add_theme_font_size_override("font_size", 12)
+	styles_title.modulate = Color(0.35, 0.9, 1.0)
+	right_v.add_child(styles_title)
+
+	var styles_grid := GridContainer.new()
+	styles_grid.columns = 2
+	styles_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	styles_grid.add_theme_constant_override("h_separation", 10)
+	styles_grid.add_theme_constant_override("v_separation", 10)
+	right_v.add_child(styles_grid)
+
+	for s_id in styles.keys():
+		var st_dict: Dictionary = _as_dict(styles[s_id])
+		if st_dict.is_empty() or not bool(st_dict.get("enabled", true)):
+			continue
+		styles_grid.add_child(_build_style_card(str(s_id), st_dict, str(s_id) == cur_style_id, cur_passive_id, is_comb))
+
+	right_v.add_child(HSeparator.new())
+
+	# 2. Filtros + Pasivas Únicas
+	var pas_top := HBoxContainer.new()
+	pas_top.add_theme_constant_override("separation", 8)
+	right_v.add_child(pas_top)
+
+	var pas_title := Label.new()
+	pas_title.text = "2. PASIVAS ÚNICAS DISPONIBLES"
+	pas_title.add_theme_font_size_override("font_size", 12)
+	pas_title.modulate = Color(1.0, 0.85, 0.35)
+	pas_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pas_top.add_child(pas_title)
+
+	var filter_defs: Array[Array] = [
+		["all", "Todas"],
+		["cargas", "Cargas/Combos"],
+		["dano", "Daño"],
+		["supervivencia", "Escudo/Cura"],
+		["utilidad", "Utilidad/CDR"]
+	]
+	for f_pair in filter_defs:
+		var f_key: String = str(f_pair[0])
+		var f_lbl: String = str(f_pair[1])
+		var fb := Button.new()
+		fb.text = f_lbl
+		fb.toggle_mode = true
+		fb.button_pressed = (_active_filter == f_key)
+		fb.pressed.connect(_set_filter.bind(f_key))
+		pas_top.add_child(fb)
+
+	var pas_grid := GridContainer.new()
+	pas_grid.columns = 2
+	pas_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pas_grid.add_theme_constant_override("h_separation", 10)
+	pas_grid.add_theme_constant_override("v_separation", 10)
+	right_v.add_child(pas_grid)
+
+	for p_id in passives.keys():
+		var pas_dict: Dictionary = _as_dict(passives[p_id])
+		if pas_dict.is_empty() or not bool(pas_dict.get("enabled", true)):
+			continue
+		if _active_filter != "all" and _passive_filter_category(str(pas_dict.get("effectType", ""))) != _active_filter:
+			continue
+		pas_grid.add_child(_build_passive_card(str(p_id), pas_dict, str(p_id) == cur_passive_id, cur_style_id, cur_category, triggers_lib, is_comb))
+
+	if _saved_scroll > 0:
+		right_scroll.set_deferred("scroll_vertical", _saved_scroll)
+
+func _set_filter(f_key: String) -> void:
+	_active_filter = f_key
+	update_ui()
+
+func _check_reqs_local(reqs: Variant) -> Dictionary:
+	if typeof(reqs) != TYPE_ARRAY:
+		return {"ok": true, "msg": ""}
+	var req_arr: Array = reqs as Array
+	if req_arr.is_empty() or not NetworkManager or not NetworkManager.has_method("check_requirements_local"):
+		return {"ok": true, "msg": ""}
+	var raw_chk: Variant = NetworkManager.call("check_requirements_local", req_arr)
+	if typeof(raw_chk) == TYPE_DICTIONARY:
+		return raw_chk as Dictionary
+	return {"ok": true, "msg": ""}
+
+func _build_style_card(s_id: String, st: Dictionary, is_eq: bool, cur_passive_id: String, is_comb: bool) -> Control:
+	var col: Color = _parse_color(str(st.get("color", "#00e5ff")), Color.CYAN)
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(col.r * 0.14, col.g * 0.14, col.b * 0.16, 0.92) if is_eq else Color(0.04, 0.07, 0.12, 0.88)
+	sb.border_color = col if is_eq else Color(1, 1, 1, 0.12)
+	sb.set_border_width_all(2 if is_eq else 1)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 10; sb.content_margin_right = 10
+	sb.content_margin_top = 10; sb.content_margin_bottom = 10
+	card.add_theme_stylebox_override("panel", sb)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	card.add_child(vb)
+
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	vb.add_child(top)
+
+	var lbl := Label.new()
+	lbl.text = "%s %s" % [str(st.get("icon", "⚔️")), str(st.get("name", s_id))]
+	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.modulate = col
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(lbl)
+
+	var meta := Label.new()
+	meta.text = "%s%% DMG · %s px · %s · ⏳ %s" % [
+		_fmt_num(st.get("damagePct", 100)),
+		_fmt_num(st.get("range", 220)),
+		_fmt_ms(st.get("cooldownMs", 480)),
+		_fmt_cast_ms(st.get("castTimeMs", 100))
+	]
+	meta.add_theme_font_size_override("font_size", 10)
+	meta.modulate = Color(0.75, 0.82, 0.9)
+	top.add_child(meta)
+
+	var desc := Label.new()
+	desc.text = str(st.get("desc", ""))
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.add_theme_font_size_override("font_size", 10)
+	desc.modulate = Color(0.84, 0.88, 0.94)
+	vb.add_child(desc)
+
+	var chk: Dictionary = _check_reqs_local(st.get("requirements", []))
+	var req_ok: bool = bool(chk.get("ok", true))
+	var req_msg: String = str(chk.get("msg", ""))
+
+	if not req_ok:
+		var r_lbl := Label.new()
+		r_lbl.text = "🔒 " + req_msg
+		r_lbl.add_theme_font_size_override("font_size", 10)
+		r_lbl.modulate = Color(1.0, 0.35, 0.35)
+		vb.add_child(r_lbl)
+
+	var btn := Button.new()
+	btn.text = "✅ EQUIPADO" if is_eq else "EQUIPAR ESTILO"
+	btn.disabled = is_eq or is_comb or not req_ok
+	btn.pressed.connect(_equip_selection.bind(s_id, cur_passive_id))
+	vb.add_child(btn)
+
+	return card
+
+func _build_passive_card(p_id: String, pas: Dictionary, is_eq: bool, cur_style_id: String, cur_category: String, triggers_lib: Dictionary, is_comb: bool) -> Control:
+	var col: Color = _parse_color(str(pas.get("color", "#ffd166")), Color("#ffd166"))
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(col.r * 0.14, col.g * 0.14, col.b * 0.16, 0.92) if is_eq else Color(0.04, 0.07, 0.12, 0.88)
+	sb.border_color = col if is_eq else Color(1, 1, 1, 0.1)
+	sb.set_border_width_all(2 if is_eq else 1)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 10; sb.content_margin_right = 10
+	sb.content_margin_top = 8; sb.content_margin_bottom = 8
+	card.add_theme_stylebox_override("panel", sb)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 5)
+	card.add_child(vb)
+
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+
+	var lbl := Label.new()
+	lbl.text = "%s %s" % [str(pas.get("icon", "✦")), str(pas.get("name", p_id))]
+	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.modulate = col
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(lbl)
+
+	var trig_key: String = str(pas.get("trigger", "on_hit"))
+	var trig_info: Dictionary = _as_dict(triggers_lib.get(trig_key, {}))
+	var trig_txt: String = str(trig_info.get("label", trig_key)) if not trig_info.is_empty() else trig_key
+	var trig_lbl := Label.new()
+	trig_lbl.text = trig_txt
+	trig_lbl.add_theme_font_size_override("font_size", 9)
+	trig_lbl.modulate = Color(0.65, 0.76, 0.88)
+	top.add_child(trig_lbl)
+
+	var desc := Label.new()
+	desc.text = str(pas.get("desc", ""))
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.add_theme_font_size_override("font_size", 10)
+	desc.modulate = Color(0.86, 0.9, 0.96)
+	vb.add_child(desc)
+
+	var allowed_v: Variant = pas.get("allowedCategories", [])
+	var cat_ok: bool = true
+	var allowed_psa := PackedStringArray()
+	if typeof(allowed_v) == TYPE_ARRAY:
+		var allowed_arr: Array = allowed_v as Array
+		if not allowed_arr.is_empty():
+			cat_ok = allowed_arr.has(cur_category)
+			for cat_item in allowed_arr:
+				allowed_psa.append(str(cat_item))
+	if not cat_ok:
+		var c_warn := Label.new()
+		c_warn.text = "⚠️ Solo compatible con: " + ", ".join(allowed_psa)
+		c_warn.add_theme_font_size_override("font_size", 9)
+		c_warn.modulate = Color(1.0, 0.65, 0.3)
+		vb.add_child(c_warn)
+
+	var chk: Dictionary = _check_reqs_local(pas.get("requirements", []))
+	var req_ok: bool = bool(chk.get("ok", true))
+	var req_msg: String = str(chk.get("msg", ""))
+	if not req_ok:
+		var r_lbl := Label.new()
+		r_lbl.text = "🔒 " + req_msg
+		r_lbl.add_theme_font_size_override("font_size", 9)
+		r_lbl.modulate = Color(1.0, 0.35, 0.35)
+		vb.add_child(r_lbl)
+
+	var btn := Button.new()
+	btn.text = "QUITAR PASIVA" if is_eq else "EQUIPAR PASIVA"
+	btn.disabled = is_comb or not cat_ok or not req_ok
+	btn.pressed.connect(_equip_selection.bind(cur_style_id, "" if is_eq else p_id))
+	vb.add_child(btn)
+
+	return card

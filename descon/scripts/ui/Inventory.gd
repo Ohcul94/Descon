@@ -8,6 +8,7 @@ const PartyTabScript = preload("res://scripts/ui/inventory/PartyTab.gd")
 const ClanTabScript = preload("res://scripts/ui/inventory/ClanTab.gd")
 const MapTabScript = preload("res://scripts/ui/inventory/MapTab.gd")
 const WeaponsTabScript = preload("res://scripts/ui/inventory/WeaponsTab.gd")
+const BasicAttackTabScript = preload("res://scripts/ui/inventory/BasicAttackTab.gd")
 const CraftingTabScript = preload("res://scripts/ui/inventory/CraftingTab.gd")
 const QuestsTabScript = preload("res://scripts/ui/inventory/QuestsTab.gd")
 const EstadisticasTabScript = preload("res://scripts/ui/inventory/EstadisticasTab.gd")
@@ -148,6 +149,7 @@ func _ready():
 	
 	# v219.67: Asegurar creación de pestañas dinámicas (Fix desaparición Mapa/Clan)
 	_update_weapons_ui()
+	_update_basic_attack_ui()
 	_update_map_ui()
 	_update_clan_ui()
 	_update_crafting_ui()
@@ -671,6 +673,20 @@ func _update_weapons_ui():
 			tabs.move_child(wt, 1)
 	
 	if is_open and wt and wt.has_method("update_ui"): wt.update_ui()
+
+func _update_basic_attack_ui():
+	var bt = get_node_or_null("Window/TabContainer/Ataque Básico")
+	if not bt:
+		var tabs = get_node_or_null("Window/TabContainer")
+		if tabs:
+			bt = Control.new()
+			bt.name = "Ataque Básico"
+			bt.set_script(BasicAttackTabScript)
+			tabs.add_child(bt)
+			if bt.has_method("setup"): bt.setup(self)
+			tabs.move_child(bt, min(2, tabs.get_child_count() - 1))
+	if is_open and bt and bt.has_method("update_ui"):
+		bt.update_ui()
 
 func _update_map_ui():
 	var mt = get_node_or_null("Window/TabContainer/Mapa")

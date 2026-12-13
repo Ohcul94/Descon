@@ -67,6 +67,11 @@ const UserSchema = new mongoose.Schema({
         skillPoints: { type: Number, default: 0 },
         skillTree: { type: Object, default: {} },
         equippedUltimate: { type: String, default: '' },
+        basicAttack: {
+            styleId: { type: String, default: 'melee_sable' },
+            passiveId: { type: String, default: '' },
+            modifierId: { type: String, default: '' }
+        },
         zone: { type: Number, default: 1 },
         hudConfig: { type: Object, default: {} },
         hudPositions: { type: Object, default: {} },

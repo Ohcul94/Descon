@@ -278,7 +278,74 @@ function validatePlayerSkillRequirements(p, user, serverConfig, socket) {
         }
     }
     const ultMod = validatePlayerUltimateRequirements(p, user, serverConfig, socket);
-    return modified || ultMod;
+    const basicMod = validatePlayerBasicAttackRequirements(p, user, serverConfig, socket);
+    return modified || ultMod || basicMod;
+}
+
+/**
+ * Valida que el estilo y la pasiva única de Ataque Básico sigan habilitados y cumpliendo requisitos.
+ */
+function validatePlayerBasicAttackRequirements(p, user, serverConfig, socket) {
+    const { getBasicAttacksConfig, sanitizeBasicAttackSelection } = require('./basicAttackConfig');
+    const cfg = getBasicAttacksConfig(serverConfig);
+    const current = (p && p.basicAttack) || (user && user.gameData && user.gameData.basicAttack) || null;
+    if (!current) return false;
+
+    const clean = sanitizeBasicAttackSelection(current, serverConfig);
+    let modified = (clean.styleId !== (current.styleId || '') || clean.passiveId !== (current.passiveId || ''));
+    const targetPlayer = p || (user && user.gameData);
+
+    const styleCfg = cfg.styles[clean.styleId];
+    if (styleCfg && Array.isArray(styleCfg.requirements) && styleCfg.requirements.length > 0) {
+        const reqCheck = checkRequirements(targetPlayer, styleCfg.requirements, serverConfig);
+        if (!reqCheck.ok) {
+            clean.styleId = cfg.defaultStyleId;
+            modified = true;
+            if (socket) {
+                socket.emit('gameNotification', {
+                    msg: `⚠️ ESTILO BÁSICO RESTABLECIDO (${styleCfg.name || clean.styleId}): ${reqCheck.msg}`,
+                    type: 'warning'
+                });
+            }
+        }
+    }
+
+    if (clean.passiveId) {
+        const pasCfg = cfg.passives[clean.passiveId];
+        let passiveBadReason = '';
+        if (!pasCfg || pasCfg.enabled === false) {
+            passiveBadReason = 'Ya no está habilitada';
+        } else {
+            const activeStyle = cfg.styles[clean.styleId];
+            if (Array.isArray(pasCfg.allowedCategories) && pasCfg.allowedCategories.length > 0 && activeStyle && !pasCfg.allowedCategories.includes(activeStyle.category)) {
+                passiveBadReason = `Incompatible con estilo ${activeStyle.name || clean.styleId}`;
+            } else if (Array.isArray(pasCfg.requirements) && pasCfg.requirements.length > 0) {
+                const reqCheck = checkRequirements(targetPlayer, pasCfg.requirements, serverConfig);
+                if (!reqCheck.ok) passiveBadReason = reqCheck.msg || 'Requisitos no cumplidos';
+            }
+        }
+        if (passiveBadReason) {
+            const oldPassiveName = (pasCfg && pasCfg.name) || clean.passiveId;
+            clean.passiveId = '';
+            modified = true;
+            if (socket) {
+                socket.emit('gameNotification', {
+                    msg: `⚠️ PASIVA BÁSICA DESEQUIPADA (${oldPassiveName}): ${passiveBadReason}`,
+                    type: 'warning'
+                });
+            }
+        }
+    }
+
+    if (!modified) return false;
+
+    if (user && user.gameData) {
+        user.gameData.basicAttack = clean;
+        if (typeof user.markModified === 'function') user.markModified('gameData.basicAttack');
+    }
+    if (p) p.basicAttack = clean;
+    if (socket) socket.emit('basicAttackUpdated', { basicAttack: clean });
+    return true;
 }
 
 /**
@@ -339,5 +406,6 @@ module.exports = {
     normalizeSphereColor, 
     sphereColorFromSkillType,
     validatePlayerSkillRequirements,
-    validatePlayerUltimateRequirements
+    validatePlayerUltimateRequirements,
+    validatePlayerBasicAttackRequirements
 };

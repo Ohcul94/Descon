@@ -30,6 +30,9 @@ signal reward_received(data)
 signal level_up(data)
 signal admin_config_updated(data)
 signal remote_skill_used(data)
+signal basic_attack_performed(data)
+signal basic_attack_hit(data)
+signal basic_attack_updated(data)
 signal ultimate_updated(data)
 signal ultimate_triggered(data)
 signal ultimate_cd_refund(data)
@@ -427,6 +430,15 @@ func _dispatch_event(e_name: String, e_data: Variant):
 		"remotePlayerUsedSkill":
 			if typeof(e_data) == TYPE_DICTIONARY:
 				remote_skill_used.emit(e_data)
+		"basicAttackPerformed":
+			if typeof(e_data) == TYPE_DICTIONARY:
+				basic_attack_performed.emit(e_data)
+		"basicAttackHit":
+			if typeof(e_data) == TYPE_DICTIONARY:
+				basic_attack_hit.emit(e_data)
+		"basicAttackUpdated":
+			if typeof(e_data) == TYPE_DICTIONARY:
+				basic_attack_updated.emit(e_data)
 		"ultimateUpdated":
 			if typeof(e_data) == TYPE_DICTIONARY:
 				ultimate_updated.emit(e_data)

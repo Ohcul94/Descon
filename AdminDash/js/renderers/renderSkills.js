@@ -244,6 +244,10 @@ function renderSkills() {
         renderCombosSection(grid);
         return;
     }
+    if (currentSkillTab === 'AtaquesBasicos' && typeof renderBasicAttacksSection === 'function') {
+        renderBasicAttacksSection(grid);
+        return;
+    }
     grid.style.alignItems = 'start';
     const f = getFilter();
     const visibleEntries = _getVisibleSkillEntries(f);

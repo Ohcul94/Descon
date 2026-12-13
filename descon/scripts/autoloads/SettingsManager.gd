@@ -7,10 +7,11 @@ const SETTINGS_PATH = "user://settings.cfg"
 
 var config_file = ConfigFile.new()
 
-# v264.10: Mapeo por defecto (Q-W-E-R-A-S-D)
+# Mapeo por defecto: A=Ataque Básico, Q-W=Municiones, 1=Definitiva, E-R-D-F=Esferas
 var default_keys = {
-	"slot_1": KEY_Q, "slot_2": KEY_W, "slot_3": KEY_E, "slot_4": KEY_R,
-	"slot_5": KEY_A, "slot_6": KEY_D, "slot_7": KEY_F,
+	"basic_attack": KEY_A,
+	"slot_1": KEY_Q, "slot_2": KEY_W, "slot_3": KEY_1, "slot_4": KEY_E,
+	"slot_5": KEY_R, "slot_6": KEY_D, "slot_7": KEY_F,
 	"ui_inventory": KEY_V, "ui_logistics": KEY_F1, "ui_menu": KEY_ESCAPE, "ui_events": KEY_F2, "ui_housing": KEY_F3, "ui_battlepass": KEY_F4,
 	"ui_talents": KEY_T, "ui_clan": KEY_G, "ui_quests": KEY_L, "ui_combos": KEY_K,
 	"ui_map": KEY_TAB, "ui_galaxy_map": KEY_M, "ui_party": KEY_P, "ui_pvp_toggle": KEY_Z, "ui_stats": KEY_C,
@@ -293,6 +294,7 @@ func save_settings():
 				config_file.set_value("keys", action, event.physical_keycode)
 			elif event is InputEventMouseButton:
 				config_file.set_value("keys", action, "MOUSE_" + str(event.button_index))
+	config_file.set_value("keys", "keymap_v2_basic_attack", true)
 	
 	config_file.save(SETTINGS_PATH)
 
@@ -301,6 +303,25 @@ func load_settings():
 	# sin claves residuales de la sesión anterior) para que los defaults apliquen bien.
 	config_file = ConfigFile.new()
 	var err = config_file.load(SETTINGS_PATH)
+	
+	# Migración única de teclas por defecto al introducir Ataque Básico en A:
+	# Si el archivo viene de antes (sin keymap_v2_basic_attack) y conserva las teclas heredadas
+	# en slot_3..7 (E, R, A, D, F), se reacomodan al layout nuevo (1, E, R, D, F + basic_attack=A).
+	var needs_v2_migration = (err == OK and not config_file.has_section_key("keys", "keymap_v2_basic_attack"))
+	if needs_v2_migration:
+		var old_s3 = config_file.get_value("keys", "slot_3", KEY_E)
+		var old_s4 = config_file.get_value("keys", "slot_4", KEY_R)
+		var old_s5 = config_file.get_value("keys", "slot_5", KEY_A)
+		if old_s3 == KEY_E:
+			config_file.set_value("keys", "slot_3", KEY_1)
+		if old_s4 == KEY_R:
+			config_file.set_value("keys", "slot_4", KEY_E)
+		if old_s5 == KEY_A:
+			config_file.set_value("keys", "slot_5", KEY_R)
+		if not config_file.has_section_key("keys", "basic_attack"):
+			config_file.set_value("keys", "basic_attack", KEY_A)
+		config_file.set_value("keys", "keymap_v2_basic_attack", true)
+		config_file.save(SETTINGS_PATH)
 	
 	# Aplicar todas las teclas del mapeo, usando el default si no existe en el archivo
 	for action in default_keys:

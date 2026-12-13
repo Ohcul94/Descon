@@ -23,6 +23,7 @@ var death_marks = {} # Marks de Ejecución Directa {mark_key: {enemy_id, node, t
 var active_ascensions = {} # Saltos de Ascensión Telúrica {enemy_id: {node, tw_offsets, warn_timer, beam_3d}} (v414)
 var enemy_cast_visuals = {} # Casteo generico enemigo {enemyId: {mId: {visual3D, bg, fg, label, startTime, duration, enemyNode}}}
 var boss_action_handler: BossActionHandler = null
+var basic_attack_vfx: Node = null
 var zone_cleanup_timer = 0.0
 const ZONE_CLEANUP_INTERVAL = 1.0
 var is_in_strange_dimension: bool = false
@@ -33,6 +34,7 @@ const LOOT_DROP_SCRIPT = preload("res://scripts/entities/LootDrop.gd")
 const RESOURCE_NODE_SCRIPT = preload("res://scripts/entities/ResourceNode.gd")
 const WIND_BARRIER_VFX_SCENE = "res://VFX/scenes/VFX_Shield_green_plane.tscn"
 const VFX_SHIELD_GREEN_SCENE = "res://VFX/scenes/VFX_Shield_green.tscn"
+const BASIC_ATTACK_VFX_SCRIPT = preload("res://scripts/systems/BasicAttackVFX.gd")
 const BEACON_3D_SCRIPT = preload("res://scripts/vfx/Beacon3D.gd")
 const METEOR_ZONE_SCRIPT = preload("res://scripts/systems/MeteorZoneVisual.gd")
 const FOLLOW_ORB_3D_SCRIPT = preload("res://scripts/entities/projectiles/FollowOrb3D.gd")
@@ -535,6 +537,9 @@ func setup(world_ref):
 	boss_action_handler.death_marks = death_marks
 	boss_action_handler.active_ascensions = active_ascensions
 	add_child(boss_action_handler)
+	basic_attack_vfx = BASIC_ATTACK_VFX_SCRIPT.new()
+	basic_attack_vfx.setup(self)
+	add_child(basic_attack_vfx)
 	print("[EntityManager] Vinculado al controlador de mundo exitosamente.")
 	
 	# Suscripciones Centralizadas de Eventos de Red

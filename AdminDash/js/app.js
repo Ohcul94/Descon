@@ -2318,6 +2318,7 @@ function patchMechanicsLib() {
         }
     }
     AMMO_MECH_LIB = config.ammoMechLib;
+    if (typeof ensureBasicAttacksConfig === 'function') ensureBasicAttacksConfig();
     window.config = config;
 
     // Sincronizar y persistir AMBIENCE_LIB

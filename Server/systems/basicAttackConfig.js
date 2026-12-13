@@ -120,6 +120,7 @@ const DEFAULT_BASIC_ATTACK_STYLES = {
         color: '#ff4d6d',
         damagePct: 105,
         cooldownMs: 480,
+        castTimeMs: 100,
         range: 220,
         arcDeg: 120,
         comboLength: 3,
@@ -147,6 +148,7 @@ const DEFAULT_BASIC_ATTACK_STYLES = {
         color: '#00e5ff',
         damagePct: 90,
         cooldownMs: 400,
+        castTimeMs: 100,
         range: 640,
         bulletSpeed: 1400,
         hitRadius: 34,
@@ -175,6 +177,7 @@ const DEFAULT_BASIC_ATTACK_STYLES = {
         damagePct: 85,
         returnDamageMult: 1.15,
         cooldownMs: 850,
+        castTimeMs: 100,
         range: 540,
         bulletSpeed: 980,
         returnSpeed: 1180,
@@ -202,6 +205,7 @@ const DEFAULT_BASIC_ATTACK_STYLES = {
         color: '#a855f7',
         damagePct: 95,
         cooldownMs: 560,
+        castTimeMs: 100,
         range: 460,
         aimConeDeg: 70,
         bounceCount: 2,
@@ -534,9 +538,9 @@ function getBasicAttacksConfig(serverConfig) {
     }
 
     const passives = {};
-    const rawPassives = (raw.passives && typeof raw.passives === 'object') ? raw.passives : null;
-    if (rawPassives && Object.keys(rawPassives).length > 0) {
-        for (const [id, pCfg] of Object.entries(rawPassives)) {
+    const hasRawPassivesObj = !!(raw.passives && typeof raw.passives === 'object' && !Array.isArray(raw.passives));
+    if (hasRawPassivesObj) {
+        for (const [id, pCfg] of Object.entries(raw.passives)) {
             if (!pCfg || typeof pCfg !== 'object') continue;
             const baseDef = DEFAULT_BASIC_PASSIVES[id] || {};
             passives[id] = {
@@ -557,10 +561,12 @@ function getBasicAttacksConfig(serverConfig) {
 
     const defaultStyleId = (raw.defaultStyleId && styles[raw.defaultStyleId]) ? raw.defaultStyleId : 'melee_sable';
     const defaultPassiveId = (raw.defaultPassiveId && passives[raw.defaultPassiveId]) ? raw.defaultPassiveId : '';
+    const combatLockMs = raw.combatLockMs !== undefined ? Math.max(0, Number(raw.combatLockMs) || 0) : 10000;
 
     return {
         defaultStyleId,
         defaultPassiveId,
+        combatLockMs,
         triggersLib: cloneObj(BASIC_PASSIVE_TRIGGERS),
         effectsLib: cloneObj(BASIC_PASSIVE_EFFECTS_LIB),
         styles,

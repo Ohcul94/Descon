@@ -184,7 +184,7 @@ func _ready():
 		for slot in skills_hud.get_children():
 			if slot is Control and "Slot" in slot.name:
 				var is_weapon = slot.name in ["LaserSlot", "MissileSlot", "MineSlot"]
-				var slot_accent = Color(1.0, 0.65, 0.15, 0.85) if is_weapon else Color(0.0, 0.82, 0.96, 0.85)
+				var slot_accent = Color(1.0, 0.85, 0.25, 0.92) if slot.name == "BasicAttackSlot" else (Color(1.0, 0.65, 0.15, 0.85) if is_weapon else Color(0.0, 0.82, 0.96, 0.85))
 				_apply_sci_fi_frame(slot, false, "slot", slot_accent)
 	
 	# v305.95: El chat puede tardar un frame en instanciarse
@@ -530,6 +530,15 @@ func _apply_hud_data(layout: Dictionary, config: Dictionary):
 	# Asegurar que TargetFrame tenga posición aunque no esté en el layout guardado
 	if not layout.has("TargetFrame"):
 		layout["TargetFrame"] = { "x": 540, "y": 80, "scale": 0.5, "alpha": 1.0 }
+	# Asegurar posición para BasicAttackSlot si el layout guardado es previo a este sistema
+	if not layout.has("BasicAttackSlot"):
+		if layout.has("LaserSlot") and typeof(layout["LaserSlot"]) == TYPE_DICTIONARY:
+			var ls_data: Dictionary = layout["LaserSlot"]
+			var bs_data: Dictionary = ls_data.duplicate(true)
+			bs_data["x"] = float(ls_data.get("x", 364.5)) - 85.0
+			layout["BasicAttackSlot"] = bs_data
+		else:
+			layout["BasicAttackSlot"] = { "x": 279.5, "y": 714, "scale": 0.5, "alpha": 1.0 }
 	
 	if skills_hud and not is_editing_layout:
 		for child in skills_hud.get_children():
@@ -569,7 +578,7 @@ func _apply_hud_data(layout: Dictionary, config: Dictionary):
 				elif "Party" in node.name: rs_temp = Vector2(220, 200)
 				elif "ControlBar" in node.name:
 					rs_temp = Vector2(340, 45)
-				elif node.name == "Skills": rs_temp = Vector2(575, 65)
+				elif node.name == "Skills": rs_temp = Vector2(660, 65)
 				elif node.name == "StatusEffects": rs_temp = Vector2(500, 55)
 				elif node.name == "TargetFrame": rs_temp = Vector2(200, 65)
 				elif node.name == "PortalBtnContainer": rs_temp = Vector2(80, 80)
@@ -1118,6 +1127,7 @@ func _get_default_positions() -> Dictionary:
 		"ChatUI":          { "x": 12,    "y": 545,   "scale": 0.5, "alpha": 1.0 },
 		"RadarWindow":     { "x": 1066,  "y": 564,   "scale": 0.5, "alpha": 1.0 },
 		"SkillsContainer": { "x": 101,   "y": 684,   "scale": 0.5, "alpha": 1.0 },
+		"BasicAttackSlot": { "x": 279.5, "y": 714,   "scale": 0.5, "alpha": 1.0 },
 		"LaserSlot":       { "x": 364.5, "y": 714,   "scale": 0.5, "alpha": 1.0 },
 		"MissileSlot":     { "x": 449.5, "y": 714,   "scale": 0.5, "alpha": 1.0 },
 		"MineSlot":        { "x": 534.5, "y": 714,   "scale": 0.5, "alpha": 1.0 },
@@ -1917,7 +1927,7 @@ func _save_hud_positions(slot_index: int = -1, slot_name: String = ""):
 		if is_corner_win:
 			var base_w = win.size.x
 			var base_h = win.size.y
-			if win.name == "Skills": base_w = 575; base_h = 65
+			if win.name == "Skills": base_w = 660; base_h = 65
 			elif win.name == "CenterStats": base_w = 250; base_h = 140
 			elif win.name == "RadarWindow": base_w = 220; base_h = 220
 			elif "Chat" in win.name: base_w = 340; base_h = 220

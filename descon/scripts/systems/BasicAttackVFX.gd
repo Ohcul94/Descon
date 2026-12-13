@@ -1,0 +1,861 @@
+extends Node
+class_name BasicAttackVFX
+
+## Renderizador 2.5D en el SubViewport único del mapa para los 4 arquetipos de Ataque Básico:
+## Melee (Sable Orbital), Distancia (Cañón Cinético), Disco Bumerán (Chakram) y Arco Voltaico (Tesla).
+## Todos los VFX nacen y viajan a la altura 3D real de la nave (world_root_3d.position.y).
+
+var em: Node = null
+var _active_projectiles: Array[Dictionary] = []
+var _transient_fx: Array[Dictionary] = []
+var _proj_heights: Dictionary = {}
+
+static var _sphere_mesh: SphereMesh = null
+static var _torus_mesh: TorusMesh = null
+static var _inner_torus_mesh: TorusMesh = null
+static var _box_mesh: BoxMesh = null
+static var _ring_mesh: TorusMesh = null
+static var _quad_mesh: QuadMesh = null
+static var _glaive_blade_mesh: ArrayMesh = null
+
+static var _tex_flare: Texture2D = null
+static var _tex_glow: Texture2D = null
+static var _tex_sparks: Texture2D = null
+static var _assets_loaded: bool = false
+
+func setup(p_em: Node) -> void:
+	em = p_em
+	set_process(true)
+	if NetworkManager:
+		if NetworkManager.has_signal("basic_attack_performed") and not NetworkManager.basic_attack_performed.is_connected(_on_basic_attack_performed):
+			NetworkManager.basic_attack_performed.connect(_on_basic_attack_performed)
+		if NetworkManager.has_signal("basic_attack_hit") and not NetworkManager.basic_attack_hit.is_connected(_on_basic_attack_hit):
+			NetworkManager.basic_attack_hit.connect(_on_basic_attack_hit)
+
+func _exit_tree() -> void:
+	if NetworkManager:
+		if NetworkManager.has_signal("basic_attack_performed") and NetworkManager.basic_attack_performed.is_connected(_on_basic_attack_performed):
+			NetworkManager.basic_attack_performed.disconnect(_on_basic_attack_performed)
+		if NetworkManager.has_signal("basic_attack_hit") and NetworkManager.basic_attack_hit.is_connected(_on_basic_attack_hit):
+			NetworkManager.basic_attack_hit.disconnect(_on_basic_attack_hit)
+	_clear_all_fx()
+
+func _clear_all_fx() -> void:
+	for p in _active_projectiles:
+		var p_node: Node = p.get("node")
+		if is_instance_valid(p_node):
+			p_node.queue_free()
+	_active_projectiles.clear()
+	for fx in _transient_fx:
+		var f_node: Node = fx.get("node")
+		if is_instance_valid(f_node):
+			f_node.queue_free()
+	_transient_fx.clear()
+	_proj_heights.clear()
+
+static func _ensure_assets() -> void:
+	if not _assets_loaded:
+		_assets_loaded = true
+		if ResourceLoader.exists("res://VFX/textures/T_VFX_Flare_15.PNG"):
+			_tex_flare = load("res://VFX/textures/T_VFX_Flare_15.PNG") as Texture2D
+		if ResourceLoader.exists("res://VFX/textures/T_VFX_Glo31.png"):
+			_tex_glow = load("res://VFX/textures/T_VFX_Glo31.png") as Texture2D
+		if ResourceLoader.exists("res://VFX/textures/T_VFX_sparks112.jpg"):
+			_tex_sparks = load("res://VFX/textures/T_VFX_sparks112.jpg") as Texture2D
+
+	if _sphere_mesh == null:
+		_sphere_mesh = SphereMesh.new()
+		_sphere_mesh.radius = 0.34
+		_sphere_mesh.height = 0.68
+	if _torus_mesh == null:
+		_torus_mesh = TorusMesh.new()
+		_torus_mesh.inner_radius = 0.48
+		_torus_mesh.outer_radius = 0.72
+		_torus_mesh.rings = 22
+		_torus_mesh.ring_segments = 8
+	if _inner_torus_mesh == null:
+		_inner_torus_mesh = TorusMesh.new()
+		_inner_torus_mesh.inner_radius = 0.20
+		_inner_torus_mesh.outer_radius = 0.34
+		_inner_torus_mesh.rings = 16
+		_inner_torus_mesh.ring_segments = 6
+	if _box_mesh == null:
+		_box_mesh = BoxMesh.new()
+		_box_mesh.size = Vector3(1.0, 1.0, 1.0)
+	if _ring_mesh == null:
+		_ring_mesh = TorusMesh.new()
+		_ring_mesh.inner_radius = 0.84
+		_ring_mesh.outer_radius = 1.0
+		_ring_mesh.rings = 28
+		_ring_mesh.ring_segments = 6
+	if _quad_mesh == null:
+		_quad_mesh = QuadMesh.new()
+		_quad_mesh.size = Vector2(1.0, 1.0)
+	if _glaive_blade_mesh == null:
+		_glaive_blade_mesh = _build_glaive_blade_mesh()
+
+static func _build_glaive_blade_mesh() -> ArrayMesh:
+	# Hoja curva estilizada de guadaña/chakram que sobresale del aro
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs: int = 8
+	for i in range(segs):
+		var t0: float = float(i) / float(segs)
+		var t1: float = float(i + 1) / float(segs)
+		var a0: float = lerpf(-0.18, 0.92, t0)
+		var a1: float = lerpf(-0.18, 0.92, t1)
+		var r_in0: float = lerpf(0.55, 1.08, t0)
+		var r_in1: float = lerpf(0.55, 1.08, t1)
+		var w0: float = sin(clampf(t0, 0.0, 1.0) * PI * 0.85) * 0.32 + 0.04 * (1.0 - t0)
+		var w1: float = sin(clampf(t1, 0.0, 1.0) * PI * 0.85) * 0.32 + 0.04 * (1.0 - t1)
+		var r_out0: float = r_in0 + w0
+		var r_out1: float = r_in1 + w1
+
+		var i0 := Vector3(cos(a0) * r_in0, 0.0, sin(a0) * r_in0)
+		var i1 := Vector3(cos(a1) * r_in1, 0.0, sin(a1) * r_in1)
+		var o0 := Vector3(cos(a0) * r_out0, 0.03, sin(a0) * r_out0)
+		var o1 := Vector3(cos(a1) * r_out1, 0.03, sin(a1) * r_out1)
+
+		st.set_uv(Vector2(t0, 0.0)); st.set_normal(Vector3.UP); st.add_vertex(i0)
+		st.set_uv(Vector2(t0, 1.0)); st.set_normal(Vector3.UP); st.add_vertex(o0)
+		st.set_uv(Vector2(t1, 1.0)); st.set_normal(Vector3.UP); st.add_vertex(o1)
+
+		st.set_uv(Vector2(t0, 0.0)); st.set_normal(Vector3.UP); st.add_vertex(i0)
+		st.set_uv(Vector2(t1, 1.0)); st.set_normal(Vector3.UP); st.add_vertex(o1)
+		st.set_uv(Vector2(t1, 0.0)); st.set_normal(Vector3.UP); st.add_vertex(i1)
+	return st.commit()
+
+func _make_add_mat(col: Color, energy: float = 4.5, alpha: float = 0.9, tex: Texture2D = null, billboard: bool = false) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.albedo_color = Color(col.r, col.g, col.b, alpha)
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = energy
+	if tex != null:
+		mat.albedo_texture = tex
+		mat.emission_texture = tex
+	if billboard:
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.billboard_keep_scale = true
+	return mat
+
+func _make_mesh_inst(mesh_res: Mesh, mat_res: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh_res
+	mi.material_override = mat_res
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+func _get_map_ctx() -> Dictionary:
+	var map_node: Node = get_tree().get_first_node_in_group("map")
+	if not is_instance_valid(map_node):
+		return {}
+	var sub_vp: Variant = map_node.get("sub_viewport")
+	if not (sub_vp is SubViewport) or not is_instance_valid(sub_vp):
+		return {}
+	var raw_sf: Variant = map_node.get("scale_factor")
+	var raw_cz: Variant = map_node.get("correction_z")
+	var sf: float = float(raw_sf) if raw_sf != null else 0.02
+	var cz: float = float(raw_cz) if raw_cz != null else 1.41421356
+	return {"map": map_node, "sub_vp": sub_vp, "sf": sf, "cz": cz}
+
+func _to_3d_y(pos2d: Vector2, ctx: Dictionary, y_3d: float) -> Vector3:
+	var sf: float = float(ctx.get("sf", 0.02))
+	var cz: float = float(ctx.get("cz", 1.41421356))
+	return Vector3(pos2d.x * sf, y_3d, pos2d.y * sf * cz)
+
+func _get_entity_3d_y(ent: Node, fallback_y: float = 1.0) -> float:
+	if is_instance_valid(ent):
+		var wr: Variant = ent.get("world_root_3d")
+		if wr is Node3D and is_instance_valid(wr):
+			var py: float = (wr as Node3D).position.y
+			if not is_nan(py) and not is_inf(py):
+				return py
+	return fallback_y
+
+func _find_player_node(sender_id: String) -> Node2D:
+	if sender_id == "" or not is_instance_valid(em):
+		return null
+	var world_ref: Variant = em.get("world")
+	if is_instance_valid(world_ref):
+		var lp: Variant = world_ref.get("local_player")
+		if lp is Node2D and is_instance_valid(lp) and str(lp.get("entity_id")) == sender_id:
+			return lp as Node2D
+		var remotes: Variant = world_ref.get("remote_players")
+		if typeof(remotes) == TYPE_DICTIONARY:
+			var r_dict: Dictionary = remotes as Dictionary
+			if r_dict.has(sender_id):
+				var rp: Variant = r_dict[sender_id]
+				if rp is Node2D and is_instance_valid(rp):
+					return rp as Node2D
+	return null
+
+func _find_any_entity(ent_id: String) -> Node2D:
+	if ent_id == "":
+		return null
+	var p_hit: Node2D = _find_player_node(ent_id)
+	if is_instance_valid(p_hit):
+		return p_hit
+	if is_instance_valid(em):
+		var world_ref: Variant = em.get("world")
+		if is_instance_valid(world_ref):
+			var enemies: Variant = world_ref.get("enemies")
+			if typeof(enemies) == TYPE_DICTIONARY:
+				var e_dict: Dictionary = enemies as Dictionary
+				if e_dict.has(ent_id):
+					var en: Variant = e_dict[ent_id]
+					if en is Node2D and is_instance_valid(en):
+						return en as Node2D
+	return null
+
+func _parse_color(hex_str: String, fallback: Color) -> Color:
+	if hex_str != "" and Color.html_is_valid(hex_str):
+		return Color(hex_str)
+	return fallback
+
+func _on_basic_attack_performed(data: Variant) -> void:
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var ev: Dictionary = data as Dictionary
+	var ctx: Dictionary = _get_map_ctx()
+	if ctx.is_empty():
+		return
+
+	_ensure_assets()
+	var category: String = str(ev.get("category", "ranged"))
+	var sender_id: String = str(ev.get("id", ""))
+	var origin2d := Vector2(float(ev.get("x", 0.0)), float(ev.get("y", 0.0)))
+	var owner_node: Node2D = _find_player_node(sender_id)
+	var origin_y: float = 1.0
+	if is_instance_valid(owner_node):
+		origin2d = owner_node.global_position
+		origin_y = _get_entity_3d_y(owner_node, 1.0)
+	else:
+		var map_node: Node = ctx.get("map")
+		if is_instance_valid(map_node) and map_node.has_method("get_terrain_height_at_pos"):
+			origin_y = float(map_node.call("get_terrain_height_at_pos", origin2d)) + 1.0
+
+	var proj_id: String = str(ev.get("projId", ""))
+	if proj_id != "":
+		_proj_heights[proj_id] = origin_y
+		if _proj_heights.size() > 80:
+			var old_keys: Array = _proj_heights.keys()
+			_proj_heights.erase(old_keys[0])
+
+	var angle: float = float(ev.get("angle", 0.0))
+	var step: int = int(ev.get("step", 1))
+	var is_finisher: bool = bool(ev.get("isFinisher", false))
+	var base_col: Color = _parse_color(str(ev.get("color", "")), Color(0.0, 0.9, 1.0))
+	if is_finisher:
+		base_col = base_col.lerp(Color(1.0, 0.85, 0.25), 0.35)
+
+	match category:
+		"melee":
+			_spawn_melee_slash(ctx, origin2d, origin_y, angle, step, is_finisher, base_col, ev)
+		"tesla":
+			_spawn_tesla_chain(ctx, origin2d, origin_y, angle, is_finisher, base_col, ev)
+		"boomerang":
+			_spawn_boomerang_proj(ctx, sender_id, origin2d, origin_y, angle, is_finisher, base_col, ev)
+		_:
+			_spawn_ranged_proj(ctx, origin2d, origin_y, angle, is_finisher, base_col, ev)
+
+	# Sonido remoto si el atacante es otro jugador y el estilo tiene sonido configurado
+	if AudioManager and AudioManager.has_method("play_sfx_path"):
+		var lp_node: Node = get_tree().get_first_node_in_group("player")
+		var is_local: bool = is_instance_valid(lp_node) and str(lp_node.get("entity_id")) == sender_id
+		if not is_local:
+			var style_id: String = str(ev.get("styleId", ""))
+			var ba_cfg: Dictionary = GameConstants.BASIC_ATTACKS_CONFIG if GameConstants else {}
+			var styles: Variant = ba_cfg.get("styles", {})
+			if typeof(styles) == TYPE_DICTIONARY and (styles as Dictionary).has(style_id):
+				var sc: Variant = (styles as Dictionary)[style_id]
+				if typeof(sc) == TYPE_DICTIONARY:
+					var sp: String = str((sc as Dictionary).get("sound", ""))
+					if not sp.is_empty():
+						var pct: float = float((sc as Dictionary).get("soundVolumePercent", 75.0))
+						AudioManager.play_sfx_path(sp, origin2d, linear_to_db(clampf(pct / 100.0, 0.0001, 1.0)), float((sc as Dictionary).get("soundMaxDist", 1000.0)))
+
+func _on_basic_attack_hit(data: Variant) -> void:
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var ev: Dictionary = data as Dictionary
+	if not ev.has("x") or not ev.has("y"):
+		return
+	var ctx: Dictionary = _get_map_ctx()
+	if ctx.is_empty():
+		return
+	_ensure_assets()
+
+	var pos2d := Vector2(float(ev.get("x", 0.0)), float(ev.get("y", 0.0)))
+	var col: Color = _parse_color(str(ev.get("color", "")), Color(1.0, 0.85, 0.35))
+	var is_crit: bool = bool(ev.get("isCrit", false))
+	var proj_id: String = str(ev.get("projId", ""))
+	var y_3d: float = float(_proj_heights.get(proj_id, 1.0)) if (proj_id != "" and _proj_heights.has(proj_id)) else _get_entity_3d_y(get_tree().get_first_node_in_group("player"), 1.0)
+
+	_spawn_spark_burst(ctx, pos2d, y_3d, col, 1.45 if is_crit else 1.0)
+
+	if bool(ev.get("caught", false)):
+		_spawn_shock_ring(ctx, pos2d, y_3d, 90.0, col, 0.22)
+
+	var aoe_r: float = float(ev.get("aoeRadius", 0.0))
+	if aoe_r > 0.0:
+		var aoe_pos := Vector2(float(ev.get("aoeX", pos2d.x)), float(ev.get("aoeY", pos2d.y)))
+		_spawn_shock_ring(ctx, aoe_pos, y_3d, aoe_r, col, 0.28)
+
+func _build_slash_arc_mesh(radius_px: float, arc_deg: float, ctx: Dictionary, inner_ratio: float = 0.42) -> ArrayMesh:
+	var sf: float = float(ctx.get("sf", 0.02))
+	var cz: float = float(ctx.get("cz", 1.41421356))
+	var r_outer: float = maxf(0.8, radius_px * sf)
+	var r_inner: float = r_outer * inner_ratio
+	var half_rad: float = deg_to_rad(clampf(arc_deg, 20.0, 360.0)) * 0.5
+	var segs: int = 28
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	for i in range(segs):
+		var t0: float = float(i) / float(segs)
+		var t1: float = float(i + 1) / float(segs)
+		var a0: float = lerpf(-half_rad, half_rad, t0)
+		var a1: float = lerpf(-half_rad, half_rad, t1)
+		var taper0: float = sin(t0 * PI)
+		var taper1: float = sin(t1 * PI)
+		var ri0: float = lerpf(r_outer * 0.94, r_inner, taper0)
+		var ri1: float = lerpf(r_outer * 0.94, r_inner, taper1)
+
+		var o0 := Vector3(cos(a0) * r_outer, 0.0, sin(a0) * r_outer * cz)
+		var o1 := Vector3(cos(a1) * r_outer, 0.0, sin(a1) * r_outer * cz)
+		var i0 := Vector3(cos(a0) * ri0, 0.0, sin(a0) * ri0 * cz)
+		var i1 := Vector3(cos(a1) * ri1, 0.0, sin(a1) * ri1 * cz)
+
+		st.set_uv(Vector2(t0, 0.0)); st.set_normal(Vector3.UP); st.add_vertex(i0)
+		st.set_uv(Vector2(t0, 1.0)); st.set_normal(Vector3.UP); st.add_vertex(o0)
+		st.set_uv(Vector2(t1, 1.0)); st.set_normal(Vector3.UP); st.add_vertex(o1)
+
+		st.set_uv(Vector2(t0, 0.0)); st.set_normal(Vector3.UP); st.add_vertex(i0)
+		st.set_uv(Vector2(t1, 1.0)); st.set_normal(Vector3.UP); st.add_vertex(o1)
+		st.set_uv(Vector2(t1, 0.0)); st.set_normal(Vector3.UP); st.add_vertex(i1)
+
+	return st.commit()
+
+func _spawn_melee_slash(ctx: Dictionary, origin2d: Vector2, origin_y: float, angle: float, step: int, is_finisher: bool, col: Color, data: Dictionary) -> void:
+	var sub_vp: SubViewport = ctx["sub_vp"]
+	var range_px: float = float(data.get("range", 220.0))
+	var arc_deg: float = float(data.get("arcDeg", 120.0))
+
+	var root := Node3D.new()
+	root.position = _to_3d_y(origin2d, ctx, origin_y)
+	sub_vp.add_child(root)
+
+	var outer_mat: StandardMaterial3D = _make_add_mat(col, 6.2 if is_finisher else 4.5, 0.94, _tex_glow)
+	var outer_mi: MeshInstance3D = _make_mesh_inst(_build_slash_arc_mesh(range_px, arc_deg, ctx, 0.36), outer_mat)
+
+	var core_mat: StandardMaterial3D = _make_add_mat(Color.WHITE, 9.5 if is_finisher else 7.2, 0.96)
+	var core_mi: MeshInstance3D = _make_mesh_inst(_build_slash_arc_mesh(range_px * 0.98, arc_deg * 0.9, ctx, 0.80), core_mat)
+	core_mi.position.y = 0.04
+
+	var sweep_dir: float = -1.0 if (step % 2 == 0) else 1.0
+	var start_rot: float = -angle + (0.52 * sweep_dir)
+	var end_rot: float = -angle - (0.42 * sweep_dir)
+	var pivot := Node3D.new()
+	pivot.rotation.y = start_rot
+	pivot.rotation.x = 0.10 * sweep_dir
+	pivot.scale = Vector3(0.78, 1.0, 0.78)
+	pivot.add_child(outer_mi)
+	pivot.add_child(core_mi)
+	root.add_child(pivot)
+
+	var fin_pivot: Node3D = null
+	var fin_mat: StandardMaterial3D = null
+	if is_finisher:
+		fin_mat = _make_add_mat(Color(1.0, 0.88, 0.35), 7.5, 0.9)
+		var fin_mi: MeshInstance3D = _make_mesh_inst(_build_slash_arc_mesh(range_px * 1.06, arc_deg * 1.1, ctx, 0.56), fin_mat)
+		fin_pivot = Node3D.new()
+		fin_pivot.rotation.y = -angle - (0.55 * sweep_dir)
+		fin_pivot.rotation.x = -0.14 * sweep_dir
+		fin_pivot.add_child(fin_mi)
+		root.add_child(fin_pivot)
+		_spawn_shock_ring(ctx, origin2d, origin_y, range_px * 0.82, col, 0.24)
+
+	var hits: Variant = data.get("hitTargets", [])
+	if typeof(hits) == TYPE_ARRAY:
+		for h in hits as Array:
+			if typeof(h) == TYPE_DICTIONARY:
+				var h_dict: Dictionary = h as Dictionary
+				var hit_ent: Node2D = _find_any_entity(str(h_dict.get("id", "")))
+				var hit_y: float = _get_entity_3d_y(hit_ent, origin_y)
+				_spawn_spark_burst(ctx, Vector2(float(h_dict.get("x", origin2d.x)), float(h_dict.get("y", origin2d.y))), hit_y, col, 1.35 if is_finisher else 0.95)
+
+	_transient_fx.append({
+		"node": root,
+		"kind": "melee",
+		"pivot": pivot,
+		"fin_pivot": fin_pivot,
+		"mat": outer_mat,
+		"core_mat": core_mat,
+		"fin_mat": fin_mat,
+		"start_rot": start_rot,
+		"end_rot": end_rot,
+		"elapsed": 0.0,
+		"duration": 0.21 if is_finisher else 0.15
+	})
+
+func _spawn_ranged_proj(ctx: Dictionary, origin2d: Vector2, origin_y: float, angle: float, is_finisher: bool, col: Color, data: Dictionary) -> void:
+	var sub_vp: SubViewport = ctx["sub_vp"]
+	var range_px: float = maxf(120.0, float(data.get("range", 640.0)))
+	var speed_px: float = maxf(300.0, float(data.get("bulletSpeed", 1400.0)))
+	var launch2d: Vector2 = origin2d + Vector2(cos(angle), sin(angle)) * 22.0
+
+	var root := Node3D.new()
+	root.position = _to_3d_y(launch2d, ctx, origin_y)
+	sub_vp.add_child(root)
+
+	var s_len: float = 1.95 if is_finisher else 1.28
+	var s_w: float = 0.26 if is_finisher else 0.16
+
+	var core_mi: MeshInstance3D = _make_mesh_inst(_box_mesh, _make_add_mat(Color.WHITE, 10.0, 0.96))
+	core_mi.scale = Vector3(s_len, 0.12, s_w * 0.72)
+	core_mi.rotation.y = -angle
+	root.add_child(core_mi)
+
+	var aura_mi: MeshInstance3D = _make_mesh_inst(_box_mesh, _make_add_mat(col, 6.2 if is_finisher else 4.5, 0.75))
+	aura_mi.scale = Vector3(s_len * 1.32, 0.18, s_w * 1.9)
+	aura_mi.rotation.y = -angle
+	root.add_child(aura_mi)
+
+	var head_flare: MeshInstance3D = _make_mesh_inst(_quad_mesh, _make_add_mat(col, 6.8 if is_finisher else 4.8, 0.92, _tex_flare, true))
+	var flare_sz: float = 1.55 if is_finisher else 1.05
+	head_flare.scale = Vector3(flare_sz, flare_sz, flare_sz)
+	head_flare.position = Vector3(cos(angle) * (s_len * 0.45), 0.0, sin(angle) * (s_len * 0.45))
+	root.add_child(head_flare)
+
+	_spawn_spark_burst(ctx, launch2d, origin_y, col, 0.8 if is_finisher else 0.55)
+
+	_active_projectiles.append({
+		"kind": "ranged",
+		"node": root,
+		"pos2d": launch2d,
+		"y3d": origin_y,
+		"angle": angle,
+		"speed": speed_px,
+		"range": range_px,
+		"traveled": 0.0,
+		"trail_cd": 0.0,
+		"col": col,
+		"is_finisher": is_finisher,
+		"ctx": ctx
+	})
+
+func _spawn_boomerang_proj(ctx: Dictionary, sender_id: String, origin2d: Vector2, origin_y: float, angle: float, is_finisher: bool, col: Color, data: Dictionary) -> void:
+	var sub_vp: SubViewport = ctx["sub_vp"]
+	var range_px: float = maxf(120.0, float(data.get("range", 540.0)))
+	var out_speed: float = maxf(200.0, float(data.get("bulletSpeed", 980.0)))
+	var ret_speed: float = maxf(250.0, float(data.get("returnSpeed", 1180.0)))
+	var launch2d: Vector2 = origin2d + Vector2(cos(angle), sin(angle)) * 20.0
+
+	var root := Node3D.new()
+	root.position = _to_3d_y(launch2d, ctx, origin_y)
+	sub_vp.add_child(root)
+
+	var disc_pivot := Node3D.new()
+	disc_pivot.rotation.x = 0.16 # Leve inclinación hacia cámara para lectura limpia 2.5D
+	var sc: float = 1.38 if is_finisher else 1.12
+	disc_pivot.scale = Vector3(sc, sc, sc)
+	root.add_child(disc_pivot)
+
+	# Aro exterior plasma
+	var outer_ring: MeshInstance3D = _make_mesh_inst(_torus_mesh, _make_add_mat(col, 6.5, 0.92))
+	outer_ring.scale = Vector3(1.0, 0.32, 1.0)
+	disc_pivot.add_child(outer_ring)
+
+	# Turbina interior dorada/blanca
+	var inner_ring: MeshInstance3D = _make_mesh_inst(_inner_torus_mesh, _make_add_mat(Color(1.0, 0.95, 0.72), 8.5, 0.95))
+	inner_ring.scale = Vector3(1.0, 0.45, 1.0)
+	disc_pivot.add_child(inner_ring)
+
+	# 3 Hojas curvas de chakram espaciadas 120°
+	var blade_col: Color = col.lerp(Color.WHITE, 0.4)
+	var blade_mat: StandardMaterial3D = _make_add_mat(blade_col, 7.5 if is_finisher else 5.8, 0.95, _tex_glow)
+	for b_idx in range(3):
+		var b_pivot := Node3D.new()
+		b_pivot.rotation.y = (TAU / 3.0) * float(b_idx)
+		var blade_mi: MeshInstance3D = _make_mesh_inst(_glaive_blade_mesh, blade_mat)
+		b_pivot.add_child(blade_mi)
+		disc_pivot.add_child(b_pivot)
+
+	# Núcleo brillante + Flare billboard
+	var hub: MeshInstance3D = _make_mesh_inst(_sphere_mesh, _make_add_mat(Color.WHITE, 9.5, 0.96))
+	hub.scale = Vector3(0.45, 0.25, 0.45)
+	disc_pivot.add_child(hub)
+
+	var flare_mi: MeshInstance3D = _make_mesh_inst(_quad_mesh, _make_add_mat(col, 6.0, 0.85, _tex_flare, true))
+	flare_mi.scale = Vector3(2.2 * sc, 2.2 * sc, 2.2 * sc)
+	root.add_child(flare_mi)
+
+	_spawn_spark_burst(ctx, launch2d, origin_y, col, 0.85)
+
+	_active_projectiles.append({
+		"kind": "boomerang",
+		"node": root,
+		"spin_node": disc_pivot,
+		"sender_id": sender_id,
+		"origin2d": origin2d,
+		"pos2d": launch2d,
+		"y3d": origin_y,
+		"angle": angle,
+		"out_speed": out_speed,
+		"ret_speed": ret_speed,
+		"range": range_px,
+		"traveled": 0.0,
+		"phase": "out",
+		"life": 0.0,
+		"trail_cd": 0.0,
+		"col": col,
+		"is_finisher": is_finisher,
+		"curve_side": 1.0 if (randi() % 2 == 0) else -1.0,
+		"ctx": ctx
+	})
+
+func _spawn_trail_slice(ctx: Dictionary, pos2d: Vector2, y_3d: float, dir_ang: float, col: Color, length_3d: float, width_3d: float, dur: float) -> void:
+	var sub_vp: SubViewport = ctx["sub_vp"]
+	var root := Node3D.new()
+	root.position = _to_3d_y(pos2d, ctx, y_3d)
+	sub_vp.add_child(root)
+
+	var mat: StandardMaterial3D = _make_add_mat(col, 4.6, 0.68)
+	var mi: MeshInstance3D = _make_mesh_inst(_box_mesh, mat)
+	mi.rotation.y = -dir_ang
+	mi.scale = Vector3(length_3d, 0.07, width_3d)
+	root.add_child(mi)
+
+	_transient_fx.append({
+		"node": root,
+		"kind": "trail",
+		"mesh": mi,
+		"mat": mat,
+		"start_scale": mi.scale,
+		"elapsed": 0.0,
+		"duration": dur
+	})
+
+func _spawn_tesla_chain(ctx: Dictionary, origin2d: Vector2, origin_y: float, angle: float, is_finisher: bool, col: Color, data: Dictionary) -> void:
+	var sub_vp: SubViewport = ctx["sub_vp"]
+	var chain: Variant = data.get("chainTargets", [])
+	var points2d: Array[Vector2] = [origin2d]
+	var points_y: Array[float] = [origin_y]
+
+	if typeof(chain) == TYPE_ARRAY and not (chain as Array).is_empty():
+		for hop in chain as Array:
+			if typeof(hop) == TYPE_DICTIONARY:
+				var h_dict: Dictionary = hop as Dictionary
+				var h_pos := Vector2(float(h_dict.get("x", origin2d.x)), float(h_dict.get("y", origin2d.y)))
+				var h_ent: Node2D = _find_any_entity(str(h_dict.get("id", "")))
+				var h_y: float = _get_entity_3d_y(h_ent, origin_y)
+				points2d.append(h_pos)
+				points_y.append(h_y)
+	else:
+		var miss_r: float = minf(260.0, float(data.get("range", 420.0)) * 0.55)
+		points2d.append(origin2d + Vector2(cos(angle), sin(angle)) * miss_r)
+		points_y.append(origin_y)
+
+	var root := Node3D.new()
+	sub_vp.add_child(root)
+	var mat_outer: StandardMaterial3D = _make_add_mat(col, 8.2 if is_finisher else 6.0, 0.96)
+	var mat_core: StandardMaterial3D = _make_add_mat(Color.WHITE, 12.0, 0.98)
+
+	_spawn_spark_burst(ctx, origin2d, origin_y, col, 0.65)
+	for i in range(points2d.size() - 1):
+		var a3: Vector3 = _to_3d_y(points2d[i], ctx, points_y[i])
+		var b3: Vector3 = _to_3d_y(points2d[i + 1], ctx, points_y[i + 1])
+		_build_jagged_bolt_segment(root, a3, b3, mat_outer, mat_core, is_finisher, true)
+		if i > 0 or (typeof(chain) == TYPE_ARRAY and not (chain as Array).is_empty()):
+			_spawn_spark_burst(ctx, points2d[i + 1], points_y[i + 1], col, 1.35 if is_finisher else 1.0)
+
+	_transient_fx.append({
+		"node": root,
+		"kind": "tesla",
+		"mat": mat_outer,
+		"core_mat": mat_core,
+		"elapsed": 0.0,
+		"duration": 0.24
+	})
+
+func _orient_segment_3d(mi: MeshInstance3D, p_from: Vector3, p_to: Vector3) -> void:
+	var vec: Vector3 = p_to - p_from
+	var dist: float = vec.length()
+	if dist < 0.01:
+		return
+	mi.position = (p_from + p_to) * 0.5
+	var dir: Vector3 = vec / dist
+	if absf(dir.dot(Vector3.UP)) > 0.98:
+		mi.look_at_from_position(mi.position, p_to, Vector3.FORWARD)
+	else:
+		mi.look_at_from_position(mi.position, p_to, Vector3.UP)
+
+func _build_jagged_bolt_segment(parent: Node3D, p_from: Vector3, p_to: Vector3, mat: StandardMaterial3D, core_mat: StandardMaterial3D, is_finisher: bool, with_branch: bool) -> void:
+	var segs: int = 6
+	var diff: Vector3 = p_to - p_from
+	var total_len: float = diff.length()
+	if total_len < 0.05:
+		return
+	var side: Vector3 = diff.cross(Vector3.UP).normalized()
+	if side.length_squared() < 0.01:
+		side = Vector3.RIGHT
+
+	var prev: Vector3 = p_from
+	for i in range(1, segs + 1):
+		var t: float = float(i) / float(segs)
+		var pt: Vector3 = p_from.lerp(p_to, t)
+		if i < segs:
+			var jitter: float = randf_range(-0.42, 0.42) * (1.25 if is_finisher else 0.9)
+			pt += side * jitter + Vector3(0.0, randf_range(-0.18, 0.18), 0.0)
+
+		var seg_vec: Vector3 = pt - prev
+		var seg_len: float = seg_vec.length()
+		if seg_len > 0.01:
+			var thick: float = 0.24 if is_finisher else 0.15
+
+			var outer: MeshInstance3D = _make_mesh_inst(_box_mesh, mat)
+			_orient_segment_3d(outer, prev, pt)
+			outer.scale = Vector3(thick, thick, seg_len * 1.08)
+			parent.add_child(outer)
+
+			var inner: MeshInstance3D = _make_mesh_inst(_box_mesh, core_mat)
+			_orient_segment_3d(inner, prev, pt)
+			inner.scale = Vector3(thick * 0.4, thick * 0.4, seg_len * 1.06)
+			parent.add_child(inner)
+
+			# Ramificación eléctrica secundaria en el tramo medio
+			if with_branch and i == 3:
+				var fork_end: Vector3 = pt + side * randf_range(-0.85, 0.85) + (diff.normalized() * 0.45) + Vector3(0.0, randf_range(-0.25, 0.25), 0.0)
+				var branch_mi: MeshInstance3D = _make_mesh_inst(_box_mesh, mat)
+				_orient_segment_3d(branch_mi, pt, fork_end)
+				branch_mi.scale = Vector3(thick * 0.55, thick * 0.55, pt.distance_to(fork_end))
+				parent.add_child(branch_mi)
+		prev = pt
+
+func _spawn_spark_burst(ctx: Dictionary, pos2d: Vector2, y_3d: float, col: Color, size_mult: float) -> void:
+	var sub_vp: SubViewport = ctx["sub_vp"]
+	var root := Node3D.new()
+	root.position = _to_3d_y(pos2d, ctx, y_3d)
+	sub_vp.add_child(root)
+
+	var flare_mat: StandardMaterial3D = _make_add_mat(col, 7.2, 0.95, _tex_flare, true)
+	var flare_mi: MeshInstance3D = _make_mesh_inst(_quad_mesh, flare_mat)
+	flare_mi.scale = Vector3.ONE * (1.25 * size_mult)
+	root.add_child(flare_mi)
+
+	var core_mat: StandardMaterial3D = _make_add_mat(Color.WHITE, 9.0, 0.9)
+	var core_mi: MeshInstance3D = _make_mesh_inst(_sphere_mesh, core_mat)
+	core_mi.scale = Vector3.ONE * (0.45 * size_mult)
+	root.add_child(core_mi)
+
+	_transient_fx.append({
+		"node": root,
+		"kind": "spark",
+		"mesh": flare_mi,
+		"core_mesh": core_mi,
+		"mat": flare_mat,
+		"core_mat": core_mat,
+		"base_scale": size_mult,
+		"elapsed": 0.0,
+		"duration": 0.20
+	})
+
+func _spawn_shock_ring(ctx: Dictionary, pos2d: Vector2, y_3d: float, radius_px: float, col: Color, dur: float) -> void:
+	var sub_vp: SubViewport = ctx["sub_vp"]
+	var sf: float = float(ctx.get("sf", 0.02))
+	var cz: float = float(ctx.get("cz", 1.41421356))
+	var target_r: float = maxf(0.9, radius_px * sf)
+
+	var root := Node3D.new()
+	root.position = _to_3d_y(pos2d, ctx, y_3d)
+	sub_vp.add_child(root)
+
+	var ring_mat: StandardMaterial3D = _make_add_mat(col, 5.2, 0.88)
+	var ring_mi: MeshInstance3D = _make_mesh_inst(_ring_mesh, ring_mat)
+	ring_mi.scale = Vector3(0.25, 0.45, 0.25 * cz)
+	root.add_child(ring_mi)
+
+	_transient_fx.append({
+		"node": root,
+		"kind": "ring",
+		"mesh": ring_mi,
+		"mat": ring_mat,
+		"target_r": target_r,
+		"cz": cz,
+		"elapsed": 0.0,
+		"duration": dur
+	})
+
+func _process(delta: float) -> void:
+	# Actualizar proyectiles 3D activos (ranged / boomerang)
+	for i in range(_active_projectiles.size() - 1, -1, -1):
+		var p: Dictionary = _active_projectiles[i]
+		var p_node: Node3D = p.get("node") as Node3D
+		if not is_instance_valid(p_node):
+			_active_projectiles.remove_at(i)
+			continue
+		var ctx: Dictionary = p.get("ctx", {}) as Dictionary
+		var kind: String = str(p.get("kind", "ranged"))
+
+		if kind == "ranged":
+			var step: float = float(p.get("speed", 1200.0)) * delta
+			var ang: float = float(p.get("angle", 0.0))
+			var next_pos: Vector2 = (p.get("pos2d", Vector2.ZERO) as Vector2) + Vector2(cos(ang), sin(ang)) * step
+			var y_r: float = float(p.get("y3d", 1.0))
+			p["pos2d"] = next_pos
+			p["traveled"] = float(p.get("traveled", 0.0)) + step
+			p_node.position = _to_3d_y(next_pos, ctx, y_r)
+
+			var tcd_r: float = float(p.get("trail_cd", 0.0)) - delta
+			if tcd_r <= 0.0:
+				p["trail_cd"] = 0.016
+				_spawn_trail_slice(ctx, next_pos, y_r, ang, p.get("col", Color.CYAN) as Color, 0.75, 0.16, 0.12)
+			else:
+				p["trail_cd"] = tcd_r
+
+			if float(p["traveled"]) >= float(p.get("range", 600.0)):
+				p_node.queue_free()
+				_active_projectiles.remove_at(i)
+
+		elif kind == "boomerang":
+			p["life"] = float(p.get("life", 0.0)) + delta
+			var spin_node: Node3D = p.get("spin_node") as Node3D
+			var phase: String = str(p.get("phase", "out"))
+			if is_instance_valid(spin_node):
+				spin_node.rotate_y(delta * (24.0 if phase == "out" else -30.0))
+
+			var b_pos: Vector2 = p.get("pos2d", Vector2.ZERO) as Vector2
+			var b_y: float = float(p.get("y3d", 1.0))
+			var b_col: Color = p.get("col", Color("#ffd166")) as Color
+
+			if phase == "out":
+				var step_out: float = float(p.get("out_speed", 980.0)) * delta
+				var ang_out: float = float(p.get("angle", 0.0))
+				b_pos += Vector2(cos(ang_out), sin(ang_out)) * step_out
+				p["pos2d"] = b_pos
+				p["traveled"] = float(p.get("traveled", 0.0)) + step_out
+				p_node.position = _to_3d_y(b_pos, ctx, b_y)
+
+				var tcd_o: float = float(p.get("trail_cd", 0.0)) - delta
+				if tcd_o <= 0.0:
+					p["trail_cd"] = 0.02
+					_spawn_trail_slice(ctx, b_pos, b_y, ang_out, b_col, 0.9, 0.42, 0.18)
+				else:
+					p["trail_cd"] = tcd_o
+
+				if float(p["traveled"]) >= float(p.get("range", 540.0)):
+					p["phase"] = "return"
+					_spawn_shock_ring(ctx, b_pos, b_y, 75.0, b_col, 0.18)
+			else:
+				var owner_node: Node2D = _find_player_node(str(p.get("sender_id", "")))
+				var target2d: Vector2 = owner_node.global_position if is_instance_valid(owner_node) else (p.get("origin2d", b_pos) as Vector2)
+				var target_y: float = _get_entity_3d_y(owner_node, b_y)
+				b_y = lerpf(b_y, target_y, clampf(delta * 10.0, 0.0, 1.0))
+				p["y3d"] = b_y
+
+				var to_owner: Vector2 = target2d - b_pos
+				var dist: float = to_owner.length()
+				var step_ret: float = float(p.get("ret_speed", 1180.0)) * delta
+				if dist <= maxf(48.0, step_ret + 14.0) or float(p["life"]) >= 5.0:
+					_spawn_spark_burst(ctx, target2d, target_y, b_col, 1.05)
+					_spawn_shock_ring(ctx, target2d, target_y, 85.0, b_col, 0.20)
+					p_node.queue_free()
+					_active_projectiles.remove_at(i)
+					continue
+
+				# Ligera curvatura lateral en regreso que se cierra suavemente al acercarse al dueño
+				var forward_dir: Vector2 = to_owner / dist
+				var side_dir := Vector2(-forward_dir.y, forward_dir.x)
+				var curve_weight: float = clampf(dist / maxf(180.0, float(p.get("range", 540.0))), 0.0, 0.42) * float(p.get("curve_side", 1.0))
+				var move_dir: Vector2 = (forward_dir + side_dir * curve_weight).normalized()
+				b_pos += move_dir * step_ret
+				p["pos2d"] = b_pos
+				p_node.position = _to_3d_y(b_pos, ctx, b_y)
+
+				var tcd_ret: float = float(p.get("trail_cd", 0.0)) - delta
+				if tcd_ret <= 0.0:
+					p["trail_cd"] = 0.018
+					_spawn_trail_slice(ctx, b_pos, b_y, move_dir.angle(), b_col.lerp(Color.WHITE, 0.25), 0.95, 0.46, 0.20)
+				else:
+					p["trail_cd"] = tcd_ret
+
+	# Actualizar efectos transitorios (slash / chispas / estelas / rayos / anillos)
+	for j in range(_transient_fx.size() - 1, -1, -1):
+		var fx: Dictionary = _transient_fx[j]
+		var fnode: Node3D = fx.get("node") as Node3D
+		if not is_instance_valid(fnode):
+			_transient_fx.remove_at(j)
+			continue
+		var elapsed: float = float(fx.get("elapsed", 0.0)) + delta
+		var dur: float = maxf(0.05, float(fx.get("duration", 0.18)))
+		fx["elapsed"] = elapsed
+		var t: float = clampf(elapsed / dur, 0.0, 1.0)
+		var fkind: String = str(fx.get("kind", ""))
+
+		if fkind == "melee":
+			var pivot_n: Node3D = fx.get("pivot") as Node3D
+			var fin_p: Node3D = fx.get("fin_pivot") as Node3D
+			var m_outer: StandardMaterial3D = fx.get("mat") as StandardMaterial3D
+			var m_core: StandardMaterial3D = fx.get("core_mat") as StandardMaterial3D
+			var m_fin: StandardMaterial3D = fx.get("fin_mat") as StandardMaterial3D
+			if is_instance_valid(pivot_n):
+				pivot_n.rotation.y = lerpf(float(fx.get("start_rot", 0.0)), float(fx.get("end_rot", 0.0)), t)
+				var m_sc: float = lerpf(0.78, 1.10, sin(t * PI * 0.5))
+				pivot_n.scale = Vector3(m_sc, 1.0, m_sc)
+			if is_instance_valid(fin_p):
+				fin_p.rotation.y = lerpf(float(fx.get("end_rot", 0.0)), float(fx.get("start_rot", 0.0)), t)
+				var f_sc: float = lerpf(0.85, 1.15, sin(t * PI * 0.5))
+				fin_p.scale = Vector3(f_sc, 1.0, f_sc)
+			if is_instance_valid(m_outer): m_outer.albedo_color.a = (1.0 - t) * 0.94
+			if is_instance_valid(m_core): m_core.albedo_color.a = (1.0 - t) * 0.96
+			if is_instance_valid(m_fin): m_fin.albedo_color.a = (1.0 - t) * 0.90
+
+		elif fkind == "spark":
+			var sp_mi: MeshInstance3D = fx.get("mesh") as MeshInstance3D
+			var sp_core: MeshInstance3D = fx.get("core_mesh") as MeshInstance3D
+			var sp_mat: StandardMaterial3D = fx.get("mat") as StandardMaterial3D
+			var sp_cmat: StandardMaterial3D = fx.get("core_mat") as StandardMaterial3D
+			var bs: float = float(fx.get("base_scale", 1.0))
+			if is_instance_valid(sp_mi):
+				sp_mi.scale = Vector3.ONE * lerpf(0.85 * bs, 2.2 * bs, t)
+			if is_instance_valid(sp_core):
+				sp_core.scale = Vector3.ONE * lerpf(0.45 * bs, 1.15 * bs, t)
+			if is_instance_valid(sp_mat): sp_mat.albedo_color.a = (1.0 - t) * 0.95
+			if is_instance_valid(sp_cmat): sp_cmat.albedo_color.a = (1.0 - t) * 0.9
+
+		elif fkind == "trail":
+			var tr_mi: MeshInstance3D = fx.get("mesh") as MeshInstance3D
+			var tr_mat: StandardMaterial3D = fx.get("mat") as StandardMaterial3D
+			var s_base: Vector3 = fx.get("start_scale", Vector3.ONE) as Vector3
+			if is_instance_valid(tr_mi):
+				tr_mi.scale = Vector3(s_base.x, s_base.y, s_base.z * (1.0 - t * 0.75))
+			if is_instance_valid(tr_mat):
+				tr_mat.albedo_color.a = (1.0 - t) * 0.65
+
+		elif fkind == "ring":
+			var r_mi: MeshInstance3D = fx.get("mesh") as MeshInstance3D
+			var r_mat: StandardMaterial3D = fx.get("mat") as StandardMaterial3D
+			var target_rad: float = float(fx.get("target_r", 2.0))
+			var cz_val: float = float(fx.get("cz", 1.41421356))
+			if is_instance_valid(r_mi):
+				var r_now: float = lerpf(0.25, target_rad, t)
+				r_mi.scale = Vector3(r_now, 0.45, r_now * cz_val)
+			if is_instance_valid(r_mat):
+				r_mat.albedo_color.a = (1.0 - t) * 0.85
+
+		elif fkind == "tesla":
+			var t_m1: StandardMaterial3D = fx.get("mat") as StandardMaterial3D
+			var t_m2: StandardMaterial3D = fx.get("core_mat") as StandardMaterial3D
+			var flicker: float = 0.75 + 0.25 * sin(elapsed * 85.0)
+			if is_instance_valid(t_m1): t_m1.albedo_color.a = (1.0 - t) * 0.96 * flicker
+			if is_instance_valid(t_m2): t_m2.albedo_color.a = (1.0 - t) * 0.98
+
+		if t >= 1.0:
+			fnode.queue_free()
+			_transient_fx.remove_at(j)

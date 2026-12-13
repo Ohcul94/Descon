@@ -252,7 +252,7 @@ function closeBattlePassRewardEditor() {
 const HUD_ELEMENTS_CONFIG = {
     "ChatUI":                { name: "💬 CHAT (ChatUI)", x: 12,    y: 545, w: 320, h: 200 },
     "RadarWindow":           { name: "🛰️ RADAR (RadarWindow)", x: 1066,  y: 564, w: 220, h: 220 },
-    "SkillsContainer":       { name: "🔥 SKILLS (SkillsContainer)", x: 101,   y: 684, w: 575, h: 65 },
+    "SkillsContainer":       { name: "🔥 SKILLS (SkillsContainer)", x: 101,   y: 684, w: 660, h: 65 },
     "PartyHUD":              { name: "👥 PARTY (PartyHUD)", x: 10,    y: 120, w: 220, h: 200 },
     "ControlBar":            { name: "⚙️ MENÚS (ControlBar)", x: 10,    y: 745, w: 340, h: 45 },
     "StatusEffects":         { name: "✨ ESTADOS (StatusEffects)", x: 390,   y: 620, w: 500, h: 55 },

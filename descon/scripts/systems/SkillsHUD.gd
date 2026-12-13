@@ -59,6 +59,7 @@ var s2 = null
 var s3 = null
 var s4 = null
 
+var sb_slot = null
 var sl = null
 var smi = null
 var sei = null
@@ -72,9 +73,27 @@ func _ready():
 	s3 = get_node_or_null("Sphere3Slot")
 	s4 = get_node_or_null("Sphere4Slot")
 	
+	sb_slot = get_node_or_null("BasicAttackSlot")
 	sl = get_node_or_null("LaserSlot")
 	smi = get_node_or_null("MissileSlot")
 	sei = get_node_or_null("MineSlot")
+	
+	# Inyectar dinámicamente el slot dedicado de Ataque Básico a la izquierda de Q (LaserSlot)
+	if not sb_slot and sl:
+		sb_slot = sl.duplicate()
+		sb_slot.name = "BasicAttackSlot"
+		sl.get_parent().add_child(sb_slot)
+		sl.get_parent().move_child(sb_slot, 0)
+		for child in sb_slot.find_children("*", "Label", true, false):
+			if child.name == "ammo-q" or child.name == "ammo-w" or child.name == "ammo-e":
+				child.visible = false
+			else:
+				child.text = ""
+		for child_ctrl in sb_slot.get_children():
+			if child_ctrl.name in ["TouchButton", "AimIndicatorBG", "AimIndicator", "AmmoIconRect", "CooldownOverlay", "BindingLabel"]:
+				sb_slot.remove_child(child_ctrl)
+				child_ctrl.queue_free()
+		print("[SkillsHUD] BasicAttackSlot inyectado dinámicamente.")
 	
 	# v230.10: Inyección dinámica del 4to slot si no existe en la escena
 	if not s4 and s3:
@@ -93,6 +112,7 @@ func _ready():
 	if s3: _make_clickable(s3, _on_sphere_slot_gui_input.bind(null, 2))
 	if s4: _make_clickable(s4, _on_sphere_slot_gui_input.bind(null, 3))
 	
+	if sb_slot: _make_clickable(sb_slot, _on_basic_slot_gui_input.bind(null))
 	if sl: _make_clickable(sl, _on_base_slot_gui_input.bind(null, 0))
 	if smi: _make_clickable(smi, _on_base_slot_gui_input.bind(null, 1))
 	if sei: _make_clickable(sei, _on_base_slot_gui_input.bind(null, 2))
@@ -142,6 +162,7 @@ func _process(_delta):
 					_hover_triggered = true
 					_show_ammo_popup_for_slot(_current_hover_slot)
 
+	_update_basic_attack_ui(p_node, get_node_or_null("BasicAttackSlot"))
 	_update_skill_ui(0, p_node, get_node_or_null("LaserSlot"))
 	_update_skill_ui(1, p_node, get_node_or_null("MissileSlot"))
 	_update_ultimate_slot_ui(p_node, get_node_or_null("MineSlot"))
@@ -186,6 +207,7 @@ func set_interference_mode(p_active: bool):
 func _sync_hud_keys():
 	var all_slots = find_children("*Slot", "Control", true, false)
 	var slot_to_action = {
+		"BasicAttackSlot": "basic_attack",
 		"LaserSlot": "slot_1", "MissileSlot": "slot_2", "MineSlot": "slot_3",
 		"Sphere1Slot": "slot_4", "Sphere2Slot": "slot_5", 
 		"Sphere3Slot": "slot_6", "Sphere4Slot": "slot_7"
@@ -318,7 +340,7 @@ func _ensure_ammo_popup():
 	target_parent.add_child(_ammo_popup)
 
 func _on_slot_mouse_entered(slot_node: Control):
-	if not (slot_node in [sl, smi, sei, s1, s2, s3, s4]):
+	if not (slot_node in [sb_slot, sl, smi, sei, s1, s2, s3, s4]):
 		return
 	if _current_hover_slot == slot_node:
 		return
@@ -349,7 +371,9 @@ func _show_ammo_popup_for_slot(slot: Control):
 		return
 
 	var has_content := false
-	if slot == sl or slot == smi:
+	if slot == sb_slot:
+		has_content = _update_basic_attack_popup_content(p_node)
+	elif slot == sl or slot == smi:
 		if not p_node.get("ammo_slots"): return
 		var slot_idx = 0 if slot == sl else 1
 		if slot_idx >= p_node.ammo_slots.size(): return
@@ -943,6 +967,209 @@ func _update_ultimate_slot_ui(ref, slot):
 	elif is_instance_valid(emoji_lbl):
 		emoji_lbl.visible = false
 
+func _update_basic_attack_ui(ref, slot):
+	if not is_instance_valid(slot) or not is_instance_valid(ref):
+		return
+	var style_cfg: Dictionary = ref.get_basic_style_cfg() if ref.has_method("get_basic_style_cfg") else {}
+	var passive_cfg: Dictionary = ref.get_basic_passive_cfg() if ref.has_method("get_basic_passive_cfg") else {}
+	var l_fill = slot.get_node_or_null("Fill")
+	if l_fill: l_fill.visible = false
+	slot.material = null
+	slot.tooltip_text = ""
+	var btn_s = slot.get_node_or_null("TouchButton")
+	if is_instance_valid(btn_s): btn_s.tooltip_text = ""
+
+	var is_locked_cc: bool = bool(ref.get("is_stunned")) or (bool(ref.get("is_polymorphed")) and not bool(ref.get("poly_can_use_skills")))
+	if is_locked_cc:
+		slot.modulate = Color(0.5, 0.25, 0.7, 0.85)
+	elif _is_interference_ui_active:
+		slot.modulate = Color(1.0, 0.3, 0.3, 0.8)
+	else:
+		slot.modulate = Color(1, 1, 1, 1)
+
+	# Icono del estilo equipado
+	var icon_path: String = str(style_cfg.get("iconPath", ""))
+	var icon_tex: Texture2D = null
+	if icon_path != "" and ResourceLoader.exists(icon_path):
+		icon_tex = load(icon_path) as Texture2D
+
+	var icon_rect := slot.get_node_or_null("AmmoIconRect") as TextureRect
+	var emoji_lbl := slot.get_node_or_null("BasicEmojiLabel") as Label
+	if icon_tex != null:
+		if not is_instance_valid(icon_rect):
+			icon_rect = TextureRect.new()
+			icon_rect.name = "AmmoIconRect"
+			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			icon_rect.anchor_left = 0.0; icon_rect.anchor_top = 0.0
+			icon_rect.anchor_right = 1.0; icon_rect.anchor_bottom = 1.0
+			icon_rect.offset_left = 8; icon_rect.offset_top = 8
+			icon_rect.offset_right = -8; icon_rect.offset_bottom = -12
+			slot.add_child(icon_rect)
+		icon_rect.texture = icon_tex
+		icon_rect.visible = true
+		var col_s: String = str(style_cfg.get("color", "#ffd166"))
+		icon_rect.modulate = Color(col_s) if Color.html_is_valid(col_s) else Color.WHITE
+		if is_instance_valid(emoji_lbl): emoji_lbl.visible = false
+	else:
+		if is_instance_valid(icon_rect): icon_rect.visible = false
+		if not is_instance_valid(emoji_lbl):
+			emoji_lbl = Label.new()
+			emoji_lbl.name = "BasicEmojiLabel"
+			emoji_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			emoji_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			emoji_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			emoji_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			slot.add_child(emoji_lbl)
+		emoji_lbl.text = str(style_cfg.get("icon", "⚔️"))
+		emoji_lbl.add_theme_font_size_override("font_size", 24)
+		emoji_lbl.visible = true
+
+	for ch in slot.get_children():
+		if ch is Label and not (ch.name in ["BindingLabel", "CD", "BasicEmojiLabel", "BasicPassiveBadge"]):
+			ch.visible = false
+
+	# Cooldown overlay oscuro
+	var rv: float = float(ref.get("basic_attack_cd")) if ref.get("basic_attack_cd") != null else 0.0
+	var max_cd: float = maxf(0.1, float(ref.get("basic_attack_max_cd")) if ref.get("basic_attack_max_cd") != null else 0.5)
+	var overlay := slot.get_node_or_null("CooldownOverlay") as ColorRect
+	if rv > 0.04:
+		var progress: float = clampf(rv / max_cd, 0.0, 1.0)
+		if not is_instance_valid(overlay):
+			overlay = ColorRect.new()
+			overlay.name = "CooldownOverlay"
+			overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			slot.add_child(overlay)
+		slot.move_child(overlay, _cooldown_overlay_index(slot))
+		var mat := overlay.material as ShaderMaterial
+		if not mat or mat.shader != _get_cooldown_dark_shader():
+			mat = ShaderMaterial.new()
+			mat.shader = _get_cooldown_dark_shader()
+			overlay.material = mat
+		mat.set_shader_parameter("progress", progress)
+		overlay.visible = true
+	elif is_instance_valid(overlay):
+		overlay.visible = false
+
+	var l_cd = slot.get_node_or_null("CD")
+	if l_cd:
+		l_cd.visible = rv > 0.12
+		l_cd.text = str(snapped(rv, 0.1))
+
+	# Indicadores de paso de combo (1 · 2 · 3) en la parte inferior del slot
+	var pips_box := slot.get_node_or_null("BasicComboPips") as HBoxContainer
+	var c_len: int = maxi(1, int(ref.get("basic_combo_length")) if ref.get("basic_combo_length") != null else 3)
+	var c_step: int = int(ref.get("basic_combo_step")) if ref.get("basic_combo_step") != null else 0
+	if not is_instance_valid(pips_box):
+		pips_box = HBoxContainer.new()
+		pips_box.name = "BasicComboPips"
+		pips_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		pips_box.add_theme_constant_override("separation", 3)
+		pips_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pips_box.anchor_left = 0.0; pips_box.anchor_right = 1.0
+		pips_box.anchor_top = 1.0; pips_box.anchor_bottom = 1.0
+		pips_box.offset_left = 6; pips_box.offset_right = -6
+		pips_box.offset_top = -10; pips_box.offset_bottom = -4
+		slot.add_child(pips_box)
+	while pips_box.get_child_count() < c_len:
+		var pip := ColorRect.new()
+		pip.custom_minimum_size = Vector2(9, 4)
+		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pips_box.add_child(pip)
+	var accent_str: String = str(style_cfg.get("color", "#00e5ff"))
+	var accent_c: Color = Color(accent_str) if Color.html_is_valid(accent_str) else Color.CYAN
+	for i in range(pips_box.get_child_count()):
+		var p_rect := pips_box.get_child(i) as ColorRect
+		p_rect.visible = i < c_len
+		if i < c_step:
+			p_rect.color = Color(1.0, 0.85, 0.25, 1.0) if (i == c_len - 1) else accent_c
+		else:
+			p_rect.color = Color(0.25, 0.3, 0.38, 0.65)
+	slot.move_child(pips_box, slot.get_child_count() - 1)
+
+	# Mini badge de pasiva equipada (esquina inferior derecha)
+	var pas_lbl := slot.get_node_or_null("BasicPassiveBadge") as Label
+	if not is_instance_valid(pas_lbl):
+		pas_lbl = Label.new()
+		pas_lbl.name = "BasicPassiveBadge"
+		pas_lbl.anchor_left = 1.0; pas_lbl.anchor_right = 1.0
+		pas_lbl.anchor_top = 1.0; pas_lbl.anchor_bottom = 1.0
+		pas_lbl.offset_left = -22; pas_lbl.offset_right = -2
+		pas_lbl.offset_top = -24; pas_lbl.offset_bottom = -6
+		pas_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		pas_lbl.add_theme_font_size_override("font_size", 12)
+		pas_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+		pas_lbl.add_theme_constant_override("outline_size", 3)
+		pas_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(pas_lbl)
+	if not passive_cfg.is_empty():
+		pas_lbl.text = str(passive_cfg.get("icon", "✦"))
+		pas_lbl.visible = true
+		var flash_until: int = int(ref.get("basic_passive_trigger_until_ms")) if ref.get("basic_passive_trigger_until_ms") != null else 0
+		pas_lbl.scale = Vector2(1.25, 1.25) if Time.get_ticks_msec() < flash_until else Vector2.ONE
+		slot.move_child(pas_lbl, slot.get_child_count() - 1)
+	else:
+		pas_lbl.visible = false
+
+func _update_basic_attack_popup_content(ref) -> bool:
+	_ensure_ammo_popup()
+	if not is_instance_valid(_ammo_popup_content):
+		return false
+	for child in _ammo_popup_content.get_children():
+		_ammo_popup_content.remove_child(child)
+		child.queue_free()
+
+	var style_cfg: Dictionary = ref.get_basic_style_cfg() if ref.has_method("get_basic_style_cfg") else {}
+	var passive_cfg: Dictionary = ref.get_basic_passive_cfg() if ref.has_method("get_basic_passive_cfg") else {}
+	if style_cfg.is_empty():
+		return false
+
+	var col_str: String = str(style_cfg.get("color", "#00e5ff"))
+	var accent_c: Color = Color(col_str) if Color.html_is_valid(col_str) else Color.CYAN
+	var sb := _ammo_popup.get_theme_stylebox("panel") as StyleBoxFlat
+	if sb:
+		sb.border_color = accent_c
+
+	var add_lbl := func(txt: String, col: Color, fsize: int = 10):
+		var l := Label.new()
+		l.text = txt
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(230, 0)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", fsize)
+		l.add_theme_color_override("font_color", col)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		l.add_theme_constant_override("outline_size", 2)
+		_ammo_popup_content.add_child(l)
+
+	add_lbl.call("⚔️ " + str(style_cfg.get("name", "ATAQUE BÁSICO")).to_upper(), accent_c, 12)
+	if str(style_cfg.get("desc", "")) != "":
+		add_lbl.call(str(style_cfg.get("desc", "")), Color(0.82, 0.88, 0.96), 10)
+
+	var ship_dmg: float = float(ref.get("base_laser_damage")) if ref.get("base_laser_damage") != null else 100.0
+	var dmg_pct: float = float(style_cfg.get("damagePct", 100.0))
+	var fin_mult: float = float(style_cfg.get("finisherMult", 1.4))
+	var est_dmg: float = round(ship_dmg * (dmg_pct / 100.0))
+	var est_fin: float = round(est_dmg * fin_mult)
+	add_lbl.call("💥 Daño: %s (%s%%) · Remate: %s (x%s)" % [_fmt_num(est_dmg), _fmt_num(dmg_pct), _fmt_num(est_fin), _fmt_num(fin_mult)], Color(1.0, 0.5, 0.5))
+	var raw_cast_ms: float = float(style_cfg.get("castTimeMs", 0.0))
+	if raw_cast_ms > 0.0:
+		add_lbl.call("🎯 Alcance: %s px · ⏱️ Cadencia: %s · ⏳ Casteo: %s" % [_fmt_num(style_cfg.get("range", 220)), _fmt_time_ms(style_cfg.get("cooldownMs", 480)), _fmt_time_ms(raw_cast_ms)], Color(0.45, 0.92, 1.0))
+	else:
+		add_lbl.call("🎯 Alcance: %s px · ⏱️ Cadencia: %s" % [_fmt_num(style_cfg.get("range", 220)), _fmt_time_ms(style_cfg.get("cooldownMs", 480))], Color(0.45, 0.92, 1.0))
+
+	if not passive_cfg.is_empty():
+		var p_col_str: String = str(passive_cfg.get("color", "#ffd166"))
+		var p_col: Color = Color(p_col_str) if Color.html_is_valid(p_col_str) else Color("#ffd166")
+		add_lbl.call("— Pasiva: %s %s —" % [str(passive_cfg.get("icon", "✦")), str(passive_cfg.get("name", ""))], p_col, 11)
+		add_lbl.call(str(passive_cfg.get("desc", "")), Color(0.92, 0.95, 1.0), 10)
+	else:
+		add_lbl.call("Sin pasiva equipada (Configurar en V / F1)", Color(0.6, 0.65, 0.72), 10)
+
+	return true
+
 func _update_skill_ui(slot_idx: int, ref, slot):
 	if not slot or not ref.get("ammo_slots"): return
 	if slot_idx < 0 or slot_idx >= ref.ammo_slots.size(): return
@@ -1399,6 +1626,10 @@ func _make_clickable(node: Control, callback: Callable):
 		aim.add_theme_stylebox_override("panel", style_aim)
 		node.add_child(aim)
 	
+	if btn.has_meta("_basic_hud_bound"):
+		_touch_registry[node] = callback
+		return
+	btn.set_meta("_basic_hud_bound", true)
 	if not btn.gui_input.is_connected(_on_touch_button_input.bind(node, callback)):
 		btn.gui_input.connect(_on_touch_button_input.bind(node, callback))
 	if not btn.mouse_entered.is_connected(_on_slot_mouse_entered.bind(node)):
@@ -1406,6 +1637,16 @@ func _make_clickable(node: Control, callback: Callable):
 	if not btn.mouse_exited.is_connected(_on_slot_mouse_exited.bind(node)):
 		btn.mouse_exited.connect(_on_slot_mouse_exited.bind(node))
 	_touch_registry[node] = callback
+
+func _on_basic_slot_gui_input(event: InputEvent):
+	var p = get_tree().get_first_node_in_group("player")
+	if not is_instance_valid(p) or not p.has_method("trigger_basic_attack"):
+		return
+	if event == null:
+		p.trigger_basic_attack()
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		p.trigger_basic_attack()
 
 func _on_sphere_slot_gui_input(event: InputEvent, id: int):
 	if event == null: 
@@ -1479,6 +1720,10 @@ func _on_touch_button_input(event: InputEvent, node: Control, callback: Callable
 		_hide_ammo_popup()
 		_hover_timer = 0.0
 		_hover_triggered = false
+		if node == sb_slot:
+			callback.call()
+			get_viewport().set_input_as_handled()
+			return
 		# Un solo aim a la vez: evita doble start por emulación touch→mouse
 		# y que un segundo dedo robe el apuntado.
 		if _aim_drag_active:
@@ -1624,21 +1869,27 @@ func _get_equipped_sphere_skill_name(p_node, idx: int) -> String:
 		return str(eq.skill_name)
 	return ""
 
-func _pool_has_equipped_generator(pool: Dictionary, eq_ammos: Dictionary, eq_skills: Dictionary) -> bool:
+func _pool_has_equipped_generator(pool: Dictionary, eq_ammos: Dictionary, eq_skills: Dictionary, p_node = null) -> bool:
 	var gens = pool.get("generators", {})
-	if typeof(gens) != TYPE_DICTIONARY:
-		return false
-	var ga = gens.get("ammos", [])
-	if typeof(ga) == TYPE_ARRAY:
-		for a in ga:
-			var ca = _norm_combo_key(str(a))
-			if ca == "*" or eq_ammos.has(ca):
-				return true
-	var gs = gens.get("skills", [])
-	if typeof(gs) == TYPE_ARRAY:
-		for s in gs:
-			var cs = _norm_combo_key(str(s))
-			if cs == "*" or eq_skills.has(cs):
+	if typeof(gens) == TYPE_DICTIONARY:
+		var ga = gens.get("ammos", [])
+		if typeof(ga) == TYPE_ARRAY:
+			for a in ga:
+				var ca = _norm_combo_key(str(a))
+				if ca == "*" or eq_ammos.has(ca):
+					return true
+		var gs = gens.get("skills", [])
+		if typeof(gs) == TYPE_ARRAY:
+			for s in gs:
+				var cs = _norm_combo_key(str(s))
+				if cs == "*" or eq_skills.has(cs):
+					return true
+	# También contar pasiva de Ataque Básico que genere cargas para este pool
+	if is_instance_valid(p_node) and p_node.has_method("get_basic_passive_cfg"):
+		var bp: Dictionary = p_node.get_basic_passive_cfg()
+		if not bp.is_empty() and str(bp.get("effectType", "")) == "generate_charge_pool":
+			var eparams: Variant = bp.get("effectParams", {})
+			if typeof(eparams) == TYPE_DICTIONARY and str(eparams.get("poolId", "")) == str(pool.get("id", "")):
 				return true
 	return false
 
@@ -1692,7 +1943,7 @@ func _update_slot_combo_badges(slot: Control, action_kind: String, action_key: S
 			var pool = pools_cfg[pid]
 			if typeof(pool) != TYPE_DICTIONARY or pool.get("enabled", true) == false:
 				continue
-			if not _pool_has_equipped_generator(pool, eq_ammos, eq_skills):
+			if not _pool_has_equipped_generator(pool, eq_ammos, eq_skills, p_node):
 				continue
 			var dets = pool.get("detonators", [])
 			if typeof(dets) != TYPE_ARRAY:

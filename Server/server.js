@@ -157,6 +157,8 @@ const bcrypt = require('bcrypt'); // Criptografía Pro v35.0
 // v1.1: Handlers y Sistemas Modulares
 const { getClanDataPayload, registerClanHandlers } = require('./events/clanHandlers');
 const { registerCombatHandlers } = require('./systems/combatHandlers');
+const { registerBasicAttackHandlers } = require('./systems/basicAttackHandler');
+const { getBasicAttacksConfig, sanitizeBasicAttackSelection } = require('./systems/basicAttackConfig');
 const { registerInventoryHandlers, sendInventoryData } = require('./systems/inventoryHandlers');
 const { applyZoneRules } = require('./systems/deathDropHelper');
 const { registerTradeHandlers } = require('./systems/tradeHandlers');
@@ -214,7 +216,8 @@ const CLIENT_CONFIG_KEYS = [
     'battlePassConfig',
     'rankingConfig',
     'marketConfig', // v500.0: Casa de Subastas
-    'combatCombosConfig'
+    'combatCombosConfig',
+    'basicAttacksConfig'
 ];
 
 const buildClientConfig = (config) => {
@@ -239,6 +242,7 @@ const buildClientConfig = (config) => {
     // Combos dinámicos: asegurar defaults si aún no se guardaron en config.json
     const { getCombosConfig } = require('./systems/comboSystem');
     clientConfig.combatCombosConfig = getCombosConfig({ SERVER_CONFIG: config });
+    clientConfig.basicAttacksConfig = getBasicAttacksConfig(config);
     return clientConfig;
 };
 
@@ -805,6 +809,7 @@ const handleUserLogin = async (socket, user, username) => {
         skillTree: JSON.parse(JSON.stringify(user.gameData.skillTree || {})),
         equippedUltimate: user.gameData.equippedUltimate || '',
         ultimatePassiveActive: false,
+        basicAttack: sanitizeBasicAttackSelection(user.gameData.basicAttack, state.SERVER_CONFIG),
         baseHp: baseHp,
         baseShield: baseSh,
         ammo: JSON.parse(JSON.stringify(user.gameData.ammo)),
@@ -916,6 +921,7 @@ const handleUserLogin = async (socket, user, username) => {
             isInvulnerable: !!p_ref.isInvulnerable,
             equippedByShip: JSON.parse(JSON.stringify(eByShipObj)),
             equipped: JSON.parse(JSON.stringify(user.gameData.equipped || { w: [], s: [], e: [], x: [] })),
+            basicAttack: p_ref.basicAttack,
             supportMailbox: JSON.parse(JSON.stringify(user.gameData.supportMailbox || []))
         } : visibilityGuard.sanitizeGameDataForClient({
             ...JSON.parse(JSON.stringify(user.gameData)),
@@ -926,6 +932,7 @@ const handleUserLogin = async (socket, user, username) => {
             isInvulnerable: !!p_ref.isInvulnerable,
             equippedByShip: JSON.parse(JSON.stringify(eByShipObj)),
             equipped: JSON.parse(JSON.stringify(user.gameData.equipped || { w: [], s: [], e: [], x: [] })),
+            basicAttack: p_ref.basicAttack,
             supportMailbox: JSON.parse(JSON.stringify(user.gameData.supportMailbox || []))
         }, state.SERVER_CONFIG),
         adminConfig: isAdminSocket(socket) ? (adminConfig ? normalizeShipConfig(adminConfig) : adminConfig) : buildClientConfig(adminConfig)
@@ -1407,6 +1414,7 @@ const savePlayerToDB = async (socketId) => {
                     "gameData.skillPoints": p.skillPoints,
                     "gameData.skillTree": p.skillTree,
                     "gameData.equippedUltimate": p.equippedUltimate || "",
+                    "gameData.basicAttack": p.basicAttack || { styleId: "melee_sable", passiveId: "", modifierId: "" },
                     "gameData.hudConfig": p.hudConfig || {},
                     "gameData.hudPositions": p.hudPositions || {},
                     "gameData.hudLayouts": p.hudLayouts || [],
@@ -2566,6 +2574,7 @@ io.on('connection', (socket) => {
 
     // v1.2: SISTEMA DE COMBATE Y HABILIDADES - Modularizado en systems/combatHandlers.js
     registerCombatHandlers(socket, io, state);
+    registerBasicAttackHandlers(socket, io, state);
 
     // v370.3: COMBAT METER - Reset/Request de métricas de combate
     socket.on('resetCombatMeter', () => {

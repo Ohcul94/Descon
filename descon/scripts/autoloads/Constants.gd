@@ -15,6 +15,7 @@ var MARKET_CONFIG = {} # v500.0: Casa de Subastas (recibe config.marketConfig de
 var MECHANICS_LIB: Dictionary = {}
 var MOVEMENT_LIB: Dictionary = {}
 var DEFENSE_LIB: Dictionary = {}
+var BASIC_ATTACKS_CONFIG: Dictionary = {}
 
 func _on_config_updated(config):
 	if typeof(config) != TYPE_DICTIONARY: return
@@ -33,6 +34,7 @@ func _on_config_updated(config):
 	if config.has("mechanicsLib"): MECHANICS_LIB = config.mechanicsLib
 	if config.has("movementLib"): MOVEMENT_LIB = config.movementLib
 	if config.has("defenseLib"): DEFENSE_LIB = config.defenseLib
+	if config.has("basicAttacksConfig"): BASIC_ATTACKS_CONFIG = config.basicAttacksConfig
 	
 	print("[CONSTANTS] Configuración sincronizada con el servidor.")
 	var vfx_sys = get_node_or_null("/root/VFXSystem")
