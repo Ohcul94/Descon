@@ -15,6 +15,7 @@
 | [Mecanicas/MECANICAS_ATAQUE_DEFENSA_IA.md](file:///e:/Descon/Crear%20Nuevas/Mecanicas/MECANICAS_ATAQUE_DEFENSA_IA.md) | Cómo crear mecánicas de Ataque, Defensa, Movimiento, Auras y Ambiente de principio a fin (`Server` + `Cliente` + `AdminDash`). |
 | [Habilidades/CREAR_SKILL_Y_COMBO.md](file:///e:/Descon/Crear%20Nuevas/Habilidades/CREAR_SKILL_Y_COMBO.md) | Cómo crear Skills de Esfera, Definitivas (Ultimates), Combos/Charge Pools y Municiones especiales. |
 | [Mapas_y_Modos/CREAR_MAPA_Y_MODO.md](file:///e:/Descon/Crear%20Nuevas/Mapas_y_Modos/CREAR_MAPA_Y_MODO.md) | Cómo crear Mapas 2.5D (`MapEditor3D` + baking de terreno/satélite + `BaseMap.gd` + `FogOfWar`) y Modos de Juego/Eventos. |
+| [Mapas_y_Modos/CREAR_PBR_Y_ESTRUCTURAS.md](file:///e:/Descon/Crear%20Nuevas/Mapas_y_Modos/CREAR_PBR_Y_ESTRUCTURAS.md) | Cómo preparar PBR de Poly Haven para `Terrain3D` (empaquetado RGBA) y para paredes/estructuras `.glb` (`StandardMaterial3D` ORM + colisiones 2D). |
 | [Entidades_Items_Progresion/CREAR_ENEMIGO_ITEM_PROGRESION.md](file:///e:/Descon/Crear%20Nuevas/Entidades_Items_Progresion/CREAR_ENEMIGO_ITEM_PROGRESION.md) | Enemigos/Bosses, Naves, Ítems (`shopItems`), Crafteo, Requerimientos (`equipRequirements`), Misiones, Talentos y Pase de Batalla. |
 | [Protocolo_Red/EVENTOS_SOCKET_REFERENCIA.md](file:///e:/Descon/Crear%20Nuevas/Protocolo_Red/EVENTOS_SOCKET_REFERENCIA.md) | Mapa completo de eventos Socket.IO entrada/salida, `NetworkManager.gd`, AOI y sincronía de reloj. |
 

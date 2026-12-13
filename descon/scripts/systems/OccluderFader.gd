@@ -83,25 +83,54 @@ func update_occlusion(camera_pos: Vector3, target_pos: Vector3, delta: float) ->
 		right_vec = Vector3.RIGHT
 	else:
 		right_vec = right_vec.normalized()
-	var seg_dist := maxf(0.1, max_dist - 0.65)
+	var seg_dist := maxf(0.1, max_dist - 0.25)
 	var end_center := camera_pos + dir * seg_dist
-	var end_left := end_center - right_vec * 0.9
-	var end_right := end_center + right_vec * 0.9
+	var end_left := end_center - right_vec * 0.75
+	var end_right := end_center + right_vec * 0.75
 
 	var to_fade: Dictionary = {}
 	for occ in _occluders:
 		if not is_instance_valid(occ):
 			continue
 		var occ_data: Dictionary = _cache.get(occ, {})
-		if occ.has_meta("use_aabb_occlusion"):
-			if occ.global_position.distance_squared_to(camera_pos) > 3600.0:
+		var occ_aabb: AABB = occ_data.get("aabb", AABB())
+		if occ_aabb.size.length_squared() > 0.01:
+			# Broadphase rápida en mundo; para use_aabb_occlusion mantenemos tope de distancia 60m
+			if occ.has_meta("use_aabb_occlusion") and occ.global_position.distance_squared_to(camera_pos) > 3600.0:
 				continue
-			var occ_aabb: AABB = occ_data.get("aabb", AABB())
-			if occ_aabb.size.length_squared() > 0.01:
-				var tight_aabb := occ_aabb.grow(0.30)
-				if tight_aabb.has_point(camera_pos) or tight_aabb.intersects_segment(camera_pos, end_center) or tight_aabb.intersects_segment(camera_pos, end_left) or tight_aabb.intersects_segment(camera_pos, end_right):
+			var tight_aabb := occ_aabb.grow(0.30)
+			if not (tight_aabb.has_point(camera_pos) or tight_aabb.intersects_segment(camera_pos, end_center) or tight_aabb.intersects_segment(camera_pos, end_left) or tight_aabb.intersects_segment(camera_pos, end_right)):
+				continue
+			if occ.has_meta("use_aabb_occlusion"):
+				to_fade[occ] = true
+				continue
+			var mesh_boxes: Array = occ_data.get("mesh_boxes", [])
+			if not mesh_boxes.is_empty():
+				var hit_obb := false
+				for mb in mesh_boxes:
+					var mi: MeshInstance3D = mb["mi"]
+					if not is_instance_valid(mi):
+						continue
+					var inv: Transform3D = mi.global_transform.affine_inverse()
+					var gs: Vector3 = mi.global_transform.basis.get_scale()
+					var margin := Vector3(
+						0.22 / maxf(0.01, absf(gs.x)),
+						0.15 / maxf(0.01, absf(gs.y)),
+						0.22 / maxf(0.01, absf(gs.z))
+					)
+					var box: AABB = (mb["local_aabb"] as AABB)
+					box = AABB(box.position - margin, box.size + margin * 2.0)
+					var l_cam: Vector3 = inv * camera_pos
+					if box.has_point(l_cam) or box.intersects_segment(l_cam, inv * end_center) or box.intersects_segment(l_cam, inv * end_left) or box.intersects_segment(l_cam, inv * end_right):
+						hit_obb = true
+						break
+				if hit_obb:
 					to_fade[occ] = true
 				continue
+			to_fade[occ] = true
+			continue
+
+		# Fallback por esfera solo si el nodo no tenía mesh AABB válido
 		var to_occ: Vector3 = occ.global_position - camera_pos
 		var proj: float = to_occ.dot(dir)
 		if proj < min_proj_dist or proj > max_dist - occlusion_end_margin:
@@ -206,7 +235,13 @@ func _setup_materials_for(node: Node3D, meshes: Array[MeshInstance3D]) -> void:
 	var est_aabb := _calculate_aabb(node)
 	var est_rad = _estimate_radius(node)
 	var est_top = _estimate_top_y(node)
-	_cache[node] = { "meshes": meshes, "mat_owners": mat_owners, "mats": mats, "orig_alphas": orig_alphas, "dither_mats": dither_mats, "tween": null, "radius": est_rad, "top_y": est_top, "aabb": est_aabb }
+	var mesh_boxes: Array = []
+	for mi in meshes:
+		if is_instance_valid(mi):
+			var la: AABB = mi.get_aabb()
+			if la.size.length_squared() > 0.0001:
+				mesh_boxes.append({"mi": mi, "local_aabb": la})
+	_cache[node] = { "meshes": meshes, "mesh_boxes": mesh_boxes, "mat_owners": mat_owners, "mats": mats, "orig_alphas": orig_alphas, "dither_mats": dither_mats, "tween": null, "radius": est_rad, "top_y": est_top, "aabb": est_aabb }
 
 func _cleanup_materials(node: Node3D) -> void:
 	var data = _cache.get(node, null)
@@ -317,10 +352,14 @@ func _set_faded(node: Node3D, faded: bool) -> void:
 
 	# Al retornar al estado opaco (no ocluido), restaurar completamente a opaco al finalizar el tween
 	if not faded:
+		var self_ref: WeakRef = weakref(self)
+		var node_ref: WeakRef = weakref(node)
 		tw.finished.connect(func():
-			if not is_instance_valid(node):
+			var me = self_ref.get_ref()
+			var nd = node_ref.get_ref()
+			if not is_instance_valid(me) or not is_instance_valid(nd):
 				return
-			if not _faded_state.get(node, false):
+			if not me._faded_state.get(nd, false):
 				for idx in range(mats.size()):
 					var m_done = mats[idx]
 					var orig_a_val: float = orig_alphas[idx] if idx < orig_alphas.size() else 1.0

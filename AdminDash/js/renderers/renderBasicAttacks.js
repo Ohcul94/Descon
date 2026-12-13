@@ -17,8 +17,8 @@ const BASIC_TRIGGERS_CATALOG = {
 const BASIC_EFFECTS_CATALOG = {
     refresh_charge_pools: { label: '⏳ Mantener / Refrescar Cargas de Combos', defaults: { poolId: '*', resetDuration: true, bonusMs: 2500 } },
     generate_charge_pool: { label: '⚡ Generar Cargas en Pool', defaults: { poolId: 'sobrecarga', stacks: 1 } },
-    cdr_spheres: { label: '🌀 Reducir Cooldown de Esferas', defaults: { refundMs: 350, includeUltimate: false } },
-    cdr_ammo: { label: '🔫 Reducir Cooldown de Municiones (Q/W)', defaults: { refundMs: 250 } },
+    cdr_spheres: { label: '🌀 Reducir Cooldown de Habilidades', defaults: { refundMs: 350, includeUltimate: false } },
+    cdr_ammo: { label: '🔫 Reducir Cooldown de Municiones', defaults: { refundMs: 250 } },
     shield_restore: { label: '🛡️ Restaurar Escudo', defaults: { pct: 4, flat: 20 } },
     hp_heal: { label: '💚 Curar Vida / Sifón', defaults: { dmgPct: 25, maxHpPct: 0, flat: 0 } },
     speed_buff: { label: '💨 Impulso de Velocidad Acumulable', defaults: { speedPct: 6, durationMs: 3000, maxStacks: 4 } },
@@ -249,9 +249,9 @@ function _renderStyleCategoryFields(sId, st) {
     }
     // tesla
     return `
-        <div class="field"><label>Cono de Búsqueda (grados)</label><input type="number" value="${st.aimConeDeg ?? 70}" onchange="config.basicAttacksConfig.styles['${sId}'].aimConeDeg = parseFloat(this.value) || 70"></div>
-        <div class="field"><label>Cantidad de Rebotes (uds)</label><input type="number" min="0" value="${st.bounceCount ?? 2}" onchange="config.basicAttacksConfig.styles['${sId}'].bounceCount = parseInt(this.value) || 0"></div>
-        <div class="field"><label>Radio de Rebote (px)</label><input type="number" value="${st.bounceRadius ?? 260}" onchange="config.basicAttacksConfig.styles['${sId}'].bounceRadius = parseInt(this.value) || 260"></div>
+        <div class="field"><label>Cono de Dirección (grados)</label><input type="number" value="${st.aimConeDeg ?? 70}" onchange="config.basicAttacksConfig.styles['${sId}'].aimConeDeg = parseFloat(this.value) || 70"></div>
+        <div class="field"><label>Enemigos Extra Dañados / Rebotes (uds)</label><input type="number" min="0" value="${st.bounceCount ?? 2}" onchange="config.basicAttacksConfig.styles['${sId}'].bounceCount = parseInt(this.value) || 0"></div>
+        <div class="field"><label>Radio de Verificación tras Impacto (px)</label><input type="number" value="${st.bounceRadius ?? 260}" onchange="config.basicAttacksConfig.styles['${sId}'].bounceRadius = parseInt(this.value) || 260"></div>
         <div class="field"><label>Reducción Daño por Salto (%)</label><input type="number" min="0" max="80" value="${st.bounceDmgDecayPct ?? 15}" onchange="config.basicAttacksConfig.styles['${sId}'].bounceDmgDecayPct = parseFloat(this.value) || 0"></div>
         <div class="field"><label>Rebotes Extra en Remate (uds)</label><input type="number" min="0" value="${st.finisherExtraBounce ?? 1}" onchange="config.basicAttacksConfig.styles['${sId}'].finisherExtraBounce = parseInt(this.value) || 0"></div>
     `;
@@ -287,12 +287,12 @@ function _renderPassiveEffectFields(pId, pas) {
             `;
         case 'cdr_spheres':
             return `
-                <div class="field"><label>Reducción CD Esferas (ms)</label><input type="number" min="0" value="${ep.refundMs ?? 350}" onchange="config.basicAttacksConfig.passives['${pId}'].effectParams.refundMs = parseInt(this.value) || 0"></div>
+                <div class="field"><label>Reducción CD Habilidades (ms)</label><input type="number" min="0" value="${ep.refundMs ?? 350}" onchange="config.basicAttacksConfig.passives['${pId}'].effectParams.refundMs = parseInt(this.value) || 0"></div>
                 <div class="field"><label>Incluir Definitiva (Sí/No)</label><input type="checkbox" ${ep.includeUltimate ? 'checked' : ''} onchange="config.basicAttacksConfig.passives['${pId}'].effectParams.includeUltimate = this.checked"></div>
             `;
         case 'cdr_ammo':
             return `
-                <div class="field full"><label>Reducción CD Municiones Q/W (ms)</label><input type="number" min="0" value="${ep.refundMs ?? 250}" onchange="config.basicAttacksConfig.passives['${pId}'].effectParams.refundMs = parseInt(this.value) || 0"></div>
+                <div class="field full"><label>Reducción CD Municiones (ms)</label><input type="number" min="0" value="${ep.refundMs ?? 250}" onchange="config.basicAttacksConfig.passives['${pId}'].effectParams.refundMs = parseInt(this.value) || 0"></div>
             `;
         case 'shield_restore':
             return `
@@ -365,7 +365,7 @@ window.renderBasicAttacksSection = function(grid) {
     topCard.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:1rem;">
             <div>
-                <h3 style="margin:0; color:#ffd166; font-size:1.05rem;">⚔️ SISTEMA DE ATAQUES BÁSICOS (TECLA A) & PASIVAS ÚNICAS</h3>
+                <h3 style="margin:0; color:#ffd166; font-size:1.05rem;">⚔️ SISTEMA DE ATAQUES BÁSICOS & PASIVAS ÚNICAS</h3>
                 <div style="font-size:0.75rem; color:var(--text-dim); margin-top:4px;">Configurá cada arquetipo básico y construí dinámicamente todas las pasivas que quieras.</div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">

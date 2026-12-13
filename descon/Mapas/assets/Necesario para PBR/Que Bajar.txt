@@ -1,5 +1,5 @@
 1-Difuso o Albedo
-2-Normal
+2-Normal (GL)
 3-Bruto o Rougghness
 4-Desplazamiento o Height
 

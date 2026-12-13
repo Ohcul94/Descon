@@ -8897,6 +8897,1088 @@
           "x": 2299.67,
           "y": 1136.15,
           "yOffset": 0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 162.64,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "circle",
+          "colWidth": 230.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "circle",
+              "width": 230.0,
+              "height": 162.64,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Bastion_Noroeste",
+          "rotY": 0.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": -300.0,
+          "y": -141.42,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 162.64,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "circle",
+          "colWidth": 230.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "circle",
+              "width": 230.0,
+              "height": 162.64,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Bastion_Noreste",
+          "rotY": 0.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 3000.0,
+          "y": -141.42,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 162.64,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "circle",
+          "colWidth": 230.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "circle",
+              "width": 230.0,
+              "height": 162.64,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Bastion_Suroeste",
+          "rotY": 0.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": -300.0,
+          "y": 1838.48,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 162.64,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "circle",
+          "colWidth": 230.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "circle",
+              "width": 230.0,
+              "height": 162.64,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Bastion_Sureste",
+          "rotY": 0.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 3000.0,
+          "y": 1838.48,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 800.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 800.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Norte_1",
+          "rotY": 0.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 100.0,
+          "y": -141.42,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 800.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 800.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Norte_2",
+          "rotY": 0.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 900.0,
+          "y": -141.42,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Roto.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": -165.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 175.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 175.0,
+              "height": 70.0,
+              "offsetX": -165.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            },
+            {
+              "type": "rect",
+              "width": 175.0,
+              "height": 70.0,
+              "offsetX": 165.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Norte_Brecha",
+          "rotY": 0.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 1550.0,
+          "y": -141.42,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 52.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 250.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 250.0,
+              "height": 52.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Barricada_Brecha_Norte",
+          "rotY": 0.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 1550.0,
+          "y": -60.1,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 800.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 800.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Norte_3",
+          "rotY": 0.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 2200.0,
+          "y": -141.42,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 400.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 400.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Norte_4",
+          "rotY": 0.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 2800.0,
+          "y": -141.42,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 800.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 800.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Oeste_1",
+          "rotY": 90.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": -300.0,
+          "y": 141.42,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 800.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 800.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Oeste_2",
+          "rotY": 90.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": -300.0,
+          "y": 707.11,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 800.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 800.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Oeste_3",
+          "rotY": 90.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": -300.0,
+          "y": 1272.79,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 400.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 400.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Oeste_4",
+          "rotY": 90.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": -300.0,
+          "y": 1697.06,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 800.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 800.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Este_1",
+          "rotY": -90.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 3000.0,
+          "y": 141.42,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 800.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 800.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Este_2",
+          "rotY": -90.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 3000.0,
+          "y": 707.11,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 800.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 800.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Este_3",
+          "rotY": -90.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 3000.0,
+          "y": 1272.79,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 400.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 400.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Este_4",
+          "rotY": -90.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 3000.0,
+          "y": 1697.06,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 800.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 800.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Sur_O1",
+          "rotY": 180.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 100.0,
+          "y": 1838.48,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 400.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 400.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Sur_O2",
+          "rotY": 180.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 700.0,
+          "y": 1838.48,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 400.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 400.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Sur_O3",
+          "rotY": 180.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 1075.0,
+          "y": 1838.48,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 162.64,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "circle",
+          "colWidth": 230.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "circle",
+              "width": 230.0,
+              "height": 162.64,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Torre_Porton_Oeste",
+          "rotY": 0.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 1260.0,
+          "y": 1838.48,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 400.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 400.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Porton_Sur",
+          "rotY": 180.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 1500.0,
+          "y": 1838.48,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 162.64,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "circle",
+          "colWidth": 230.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "circle",
+              "width": 230.0,
+              "height": 162.64,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Torre_Porton_Este",
+          "rotY": 0.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 1740.0,
+          "y": 1838.48,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 800.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 800.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Sur_E1",
+          "rotY": 180.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 2200.0,
+          "y": 1838.48,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 400.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 400.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muralla_Sur_E2",
+          "rotY": 180.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 2800.0,
+          "y": 1838.48,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Roto.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": -165.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 175.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 175.0,
+              "height": 70.0,
+              "offsetX": -165.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            },
+            {
+              "type": "rect",
+              "width": 175.0,
+              "height": 70.0,
+              "offsetX": 165.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muro_Interior_Cuartel_Roto",
+          "rotY": 90.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 1075.0,
+          "y": 265.17,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 52.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 250.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 250.0,
+              "height": 52.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Barricada_Cuartel_Este",
+          "rotY": 90.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 810.0,
+          "y": 300.52,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 52.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 250.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 250.0,
+              "height": 52.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Barricada_Cuartel_Sur",
+          "rotY": 0.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 325.0,
+          "y": 678.82,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb",
+          "colH": 0.02,
+          "colHeight": 70.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 400.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 400.0,
+              "height": 70.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Muro_Armeria_Oeste",
+          "rotY": 90.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 400.0,
+          "y": 1131.37,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 52.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 250.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 250.0,
+              "height": 52.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Barricada_Armeria_Norte",
+          "rotY": 0.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 750.0,
+          "y": 936.92,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 52.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 250.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 250.0,
+              "height": 52.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Barricada_Armeria_Sur",
+          "rotY": 180.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 750.0,
+          "y": 1336.43,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 52.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 250.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 250.0,
+              "height": 52.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Barricada_Helipuerto_NO",
+          "rotY": 15.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 2100.0,
+          "y": 876.81,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 52.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 250.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 250.0,
+              "height": 52.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Barricada_Helipuerto_SO",
+          "rotY": -15.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 2100.0,
+          "y": 1393.0,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 52.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 250.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 250.0,
+              "height": 52.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Barricada_Helipuerto_NE",
+          "rotY": -60.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 2675.0,
+          "y": 972.27,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 52.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 250.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 250.0,
+              "height": 52.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Barricada_Helipuerto_SE",
+          "rotY": 60.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 2675.0,
+          "y": 1301.08,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 52.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 250.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 250.0,
+              "height": 52.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Barricada_Control_Oeste",
+          "rotY": 15.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 1175.0,
+          "y": 1520.28,
+          "yOffset": 0.0
+        },
+        {
+          "assetPath": "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb",
+          "colH": 0.02,
+          "colHeight": 52.0,
+          "colOffsetX": 0.0,
+          "colOffsetY": 0.0,
+          "colType": "rect",
+          "colWidth": 250.0,
+          "colY": 0.01,
+          "colliders": [
+            {
+              "type": "rect",
+              "width": 250.0,
+              "height": 52.0,
+              "offsetX": 0.0,
+              "offsetY": 0.0,
+              "y": 0.01,
+              "h": 0.02
+            }
+          ],
+          "label": "Barricada_Control_Este",
+          "rotY": -15.0,
+          "scale": 1.0,
+          "type": "wall",
+          "x": 1825.0,
+          "y": 1520.28,
+          "yOffset": 0.0
         }
       ],
       "spawnX": 1500,

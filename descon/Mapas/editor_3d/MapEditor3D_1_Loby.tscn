@@ -1,13 +1,18 @@
-[gd_scene format=3 uid="uid://66qul8sco5ws"]
+[gd_scene format=3]
 
-[ext_resource type="Script" uid="uid://w6emtfjikvs8" path="res://tools/MapEditor3D.gd" id="1_editor_script"]
-[ext_resource type="PackedScene" uid="uid://c28gj75dps0kp" path="res://assets/Contenedores/Baules/3D/Baul1/Baul1.glb" id="2_0qj33"]
-[ext_resource type="PackedScene" uid="uid://jqcsq2mpqfow" path="res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo2/Decorativo2.glb" id="2_p5fu1"]
-[ext_resource type="PackedScene" uid="uid://diy8ycm00f4tx" path="res://assets/Puertas/3D/Puerta2/Puerta2.glb" id="3_fxo00"]
-[ext_resource type="PackedScene" uid="uid://kdb1krqsniuh" path="res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo1/Decorativo1.glb" id="4_fxo00"]
-[ext_resource type="PackedScene" uid="uid://c3h4dqp7hub34" path="res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb" id="6_1xtp7"]
-[ext_resource type="Texture2D" uid="uid://bhfdwx6askbc1" path="res://assets/Pared Corrompida_Pared+Corrompida_basecolor.jpg" id="7_pqj6f"]
-[ext_resource type="Texture2D" uid="uid://b35ujov50l07d" path="res://assets/Pared Corrompida_Pared+Corrompida_normal.jpg" id="8_normal"]
+[ext_resource type="Script" path="res://tools/MapEditor3D.gd" id="1_editor_script"]
+[ext_resource type="PackedScene" path="res://assets/Contenedores/Baules/3D/Baul1/Baul1.glb" id="2_0qj33"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo2/Decorativo2.glb" id="2_p5fu1"]
+[ext_resource type="PackedScene" path="res://assets/Puertas/3D/Puerta2/Puerta2.glb" id="3_fxo00"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo1/Decorativo1.glb" id="4_fxo00"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb" id="6_1xtp7"]
+[ext_resource type="Texture2D" path="res://Mapas/assets/Mapa1/Terreno/Placa de Metal Poly/Normal + Albedo/packed_albedo_height.png" id="7_pqj6f"]
+[ext_resource type="Texture2D" path="res://Mapas/assets/Mapa1/Terreno/Placa de Metal Poly/Normal + Albedo/packed_normal_roughness.png" id="8_normal"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb" id="9_ycgbp"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb" id="10_uefy3"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Roto.glb" id="11_pl7h4"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb" id="12_gq0fu"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb" id="13_itlon"]
 
 [sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_1"]
 
@@ -47,6 +52,7 @@ volumetric_fog_detail_spread = 2.1435478
 adjustment_enabled = true
 adjustment_brightness = 1.1
 adjustment_contrast = 1.25
+
 [sub_resource type="Gradient" id="Gradient_5ynva"]
 offsets = PackedFloat32Array(0.2, 1)
 colors = PackedColorArray(1, 1, 1, 1, 0, 0, 0, 1)
@@ -70,22 +76,22 @@ seamless = true
 
 [sub_resource type="Terrain3DMaterial" id="Terrain3DMaterial_s5vme"]
 _shader_parameters = {
-&"bias_distance": 0.0,
-&"blend_sharpness": null,
+&"bias_distance": 512.0,
+&"blend_sharpness": 0.65,
 &"depth_blur": 0.0,
 &"enable_macro_variation": true,
-&"enable_projection": null,
-&"flat_terrain_normals": null,
-&"macro_variation1": Color(0, 0.47058824, 0.20392157, 1),
-&"macro_variation2": Color(0, 0, 0, 1),
-&"macro_variation_slope": null,
+&"enable_projection": true,
+&"flat_terrain_normals": false,
+&"macro_variation1": Color(0.92, 0.94, 0.95, 1),
+&"macro_variation2": Color(0.84, 0.86, 0.88, 1),
+&"macro_variation_slope": 0.333,
 &"mipmap_bias": 0.5,
-&"noise1_angle": 0.5370000255075,
-&"noise1_offset": null,
-&"noise1_scale": null,
-&"noise2_scale": 0.270000012825,
+&"noise1_angle": 0.35,
+&"noise1_offset": Vector2(0.5, 0.5),
+&"noise1_scale": 0.024,
+&"noise2_scale": 0.075,
 &"noise_texture": SubResource("NoiseTexture2D_d15x6"),
-&"projection_threshold": 0.0
+&"projection_threshold": 0.87
 }
 world_background = 0
 
@@ -108,9 +114,16 @@ last_shadow_lod = 0
 lod0_range = 128.0
 
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_wymmn"]
-name = "Pared Corrompida_Pared+Corrompida_basecolor"
+name = "Placa de Metal Poly"
+albedo_color = Color(0.78, 0.82, 0.86, 1)
 albedo_texture = ExtResource("7_pqj6f")
 normal_texture = ExtResource("8_normal")
+normal_depth = 1.2
+ao_strength = 0.45
+roughness = 0.35
+uv_scale = 0.52
+detiling_rotation = 0.15
+detiling_shift = 0.35
 
 [sub_resource type="Terrain3DAssets" id="Terrain3DAssets_q5n4c"]
 mesh_list = Array[Terrain3DMeshAsset]([SubResource("Terrain3DMeshAsset_5ja0k")])
@@ -156,9 +169,209 @@ transparency = 1
 shading_mode = 0
 albedo_color = Color(0, 0.8, 0, 0.3)
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_koxw4"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8v341"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7xs62"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vqgd8"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ebn0x"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0yxhc"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_b37ty"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_esl8u"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mtbf1"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_10e4r"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ccvuv"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_em8h8"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bngjy"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_j0nvn"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_c3hcy"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qrgwx"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_m73ct"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ypgqk"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_g3alb"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8hv45"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vjlw6"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fvn3f"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pk6ej"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_q5tke"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_i1wg7"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_v4vya"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8d3px"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ssmjp"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_f815m"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8s6dq"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_30m5t"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_o3rob"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7n8lq"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1s51u"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ictj7"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7nmr4"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lify3"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7a465"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5g4yu"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8cnsy"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
 [node name="MapEditor3D" type="Node3D" unique_id=1482142300]
 script = ExtResource("1_editor_script")
-json_to_import = "[{\"assetPath\":\"res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb\",\"colHeight\":23.99,\"colOffsetX\":0.0,\"colOffsetY\":1.44,\"colRot\":-1.1,\"colType\":\"rect\",\"colWidth\":49.74,\"colliders\":[{\"height\":23.99,\"offsetX\":0.0,\"offsetY\":1.44,\"rot\":-1.1,\"type\":\"rect\",\"width\":49.74}],\"label\":\"Mercado\",\"rotY\":-26.9,\"scale\":10.0,\"type\":\"market\",\"x\":1695.0,\"y\":662.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo1/Decorativo1.glb\",\"colHeight\":9.29,\"colOffsetX\":12.41,\"colOffsetY\":-1.29,\"colRot\":-46.0,\"colType\":\"rect\",\"colWidth\":14.88,\"colliders\":[{\"height\":9.29,\"offsetX\":12.41,\"offsetY\":-1.29,\"rot\":-46.0,\"type\":\"rect\",\"width\":14.88},{\"height\":23.04,\"offsetX\":1.84,\"offsetY\":-1.2,\"rot\":-50.4,\"type\":\"rect\",\"width\":18.77},{\"height\":6.01,\"offsetX\":2.72,\"offsetY\":8.49,\"rot\":-0.1,\"type\":\"rect\",\"width\":15.21},{\"height\":3.68,\"offsetX\":2.71,\"offsetY\":12.3,\"rot\":-90.1,\"type\":\"rect\",\"width\":5.0},{\"height\":6.01,\"offsetX\":-15.12,\"offsetY\":-1.93,\"rot\":-0.5,\"type\":\"rect\",\"width\":3.94}],\"label\":\"Decorativo1\",\"rotY\":47.6,\"scale\":10.0,\"type\":\"wall\",\"x\":328.02,\"y\":301.8,\"yOffset\":-0.167},{\"assetPath\":\"res://assets/Puertas/3D/Puerta2/Puerta2.glb\",\"label\":\"Puerta\",\"rotY\":-92.7,\"scale\":5.0,\"targetX\":5000.0,\"targetY\":500.0,\"targetZoneId\":\"2\",\"type\":\"door\",\"x\":1499.0,\"y\":1708.0,\"yOffset\":3.0},{\"assetPath\":\"res://assets/Contenedores/Baules/3D/Baul1/Baul1.glb\",\"colHeight\":23.86,\"colOffsetX\":-0.12,\"colOffsetY\":0.76,\"colRot\":-89.8,\"colType\":\"rect\",\"colWidth\":46.39,\"colliders\":[{\"height\":23.86,\"offsetX\":-0.12,\"offsetY\":0.76,\"rot\":-89.8,\"type\":\"rect\",\"width\":46.39}],\"label\":\"Baúl Personal\",\"rotY\":131.6,\"scale\":2.0,\"type\":\"chest\",\"x\":744.95,\"y\":1133.85,\"yOffset\":1.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo2/Decorativo2.glb\",\"colHeight\":17.77,\"colOffsetX\":0.0,\"colOffsetY\":0.03,\"colType\":\"rect\",\"colWidth\":46.21,\"colliders\":[{\"height\":17.77,\"offsetX\":0.0,\"offsetY\":0.03,\"type\":\"rect\",\"width\":46.21},{\"height\":17.77,\"offsetX\":5.87,\"offsetY\":5.25,\"rot\":27.0,\"type\":\"rect\",\"width\":25.35},{\"height\":17.77,\"offsetX\":-5.42,\"offsetY\":5.25,\"rot\":-27.0,\"type\":\"rect\",\"width\":26.02},{\"height\":17.77,\"offsetX\":5.66,\"offsetY\":-5.1,\"rot\":-27.0,\"type\":\"rect\",\"width\":26.02},{\"height\":17.77,\"offsetX\":-5.66,\"offsetY\":-4.9,\"rot\":27.0,\"type\":\"rect\",\"width\":25.35}],\"label\":\"Decorativo3\",\"rotY\":0.0,\"scale\":10.0,\"type\":\"wall\",\"x\":2299.67,\"y\":1136.15,\"yOffset\":0.0}]"
+json_to_import = "[{\"assetPath\":\"res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb\",\"colHeight\":23.99,\"colOffsetX\":0.0,\"colOffsetY\":1.44,\"colRot\":-1.1,\"colType\":\"rect\",\"colWidth\":49.74,\"colliders\":[{\"height\":23.99,\"offsetX\":0.0,\"offsetY\":1.44,\"rot\":-1.1,\"type\":\"rect\",\"width\":49.74}],\"label\":\"Mercado\",\"rotY\":-26.9,\"scale\":10.0,\"type\":\"market\",\"x\":1695.0,\"y\":662.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo1/Decorativo1.glb\",\"colHeight\":9.29,\"colOffsetX\":12.41,\"colOffsetY\":-1.29,\"colRot\":-46.0,\"colType\":\"rect\",\"colWidth\":14.88,\"colliders\":[{\"height\":9.29,\"offsetX\":12.41,\"offsetY\":-1.29,\"rot\":-46.0,\"type\":\"rect\",\"width\":14.88},{\"height\":23.04,\"offsetX\":1.84,\"offsetY\":-1.2,\"rot\":-50.4,\"type\":\"rect\",\"width\":18.77},{\"height\":6.01,\"offsetX\":2.72,\"offsetY\":8.49,\"rot\":-0.1,\"type\":\"rect\",\"width\":15.21},{\"height\":3.68,\"offsetX\":2.71,\"offsetY\":12.3,\"rot\":-90.1,\"type\":\"rect\",\"width\":5.0},{\"height\":6.01,\"offsetX\":-15.12,\"offsetY\":-1.93,\"rot\":-0.5,\"type\":\"rect\",\"width\":3.94}],\"label\":\"Decorativo1\",\"rotY\":47.6,\"scale\":10.0,\"type\":\"wall\",\"x\":328.02,\"y\":301.8,\"yOffset\":-0.167},{\"assetPath\":\"res://assets/Puertas/3D/Puerta2/Puerta2.glb\",\"label\":\"Puerta\",\"rotY\":-92.7,\"scale\":5.0,\"targetX\":5000.0,\"targetY\":500.0,\"targetZoneId\":\"2\",\"type\":\"door\",\"x\":1499.0,\"y\":1708.0,\"yOffset\":3.0},{\"assetPath\":\"res://assets/Contenedores/Baules/3D/Baul1/Baul1.glb\",\"colHeight\":23.86,\"colOffsetX\":-0.12,\"colOffsetY\":0.76,\"colRot\":-89.8,\"colType\":\"rect\",\"colWidth\":46.39,\"colliders\":[{\"height\":23.86,\"offsetX\":-0.12,\"offsetY\":0.76,\"rot\":-89.8,\"type\":\"rect\",\"width\":46.39}],\"label\":\"Baúl Personal\",\"rotY\":131.6,\"scale\":2.0,\"type\":\"chest\",\"x\":744.95,\"y\":1133.85,\"yOffset\":1.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo2/Decorativo2.glb\",\"colHeight\":17.77,\"colOffsetX\":0.0,\"colOffsetY\":0.03,\"colType\":\"rect\",\"colWidth\":46.21,\"colliders\":[{\"height\":17.77,\"offsetX\":0.0,\"offsetY\":0.03,\"type\":\"rect\",\"width\":46.21},{\"height\":17.77,\"offsetX\":5.87,\"offsetY\":5.25,\"rot\":27.0,\"type\":\"rect\",\"width\":25.35},{\"height\":17.77,\"offsetX\":-5.42,\"offsetY\":5.25,\"rot\":-27.0,\"type\":\"rect\",\"width\":26.02},{\"height\":17.77,\"offsetX\":5.66,\"offsetY\":-5.1,\"rot\":-27.0,\"type\":\"rect\",\"width\":26.02},{\"height\":17.77,\"offsetX\":-5.66,\"offsetY\":-4.9,\"rot\":27.0,\"type\":\"rect\",\"width\":25.35}],\"label\":\"Decorativo3\",\"rotY\":0.0,\"scale\":10.0,\"type\":\"wall\",\"x\":2299.67,\"y\":1136.15,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb\",\"colH\":0.02,\"colHeight\":162.64,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"circle\",\"colWidth\":230.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":162.64,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"circle\",\"width\":230.0,\"y\":0.01}],\"label\":\"Bastion_Noroeste\",\"rotY\":0.0,\"scale\":1.0,\"type\":\"wall\",\"x\":-300.0,\"y\":-141.42,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb\",\"colH\":0.02,\"colHeight\":162.64,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"circle\",\"colWidth\":230.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":162.64,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"circle\",\"width\":230.0,\"y\":0.01}],\"label\":\"Bastion_Noreste\",\"rotY\":0.0,\"scale\":1.0,\"type\":\"wall\",\"x\":3000.0,\"y\":-141.42,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb\",\"colH\":0.02,\"colHeight\":162.64,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"circle\",\"colWidth\":230.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":162.64,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"circle\",\"width\":230.0,\"y\":0.01}],\"label\":\"Bastion_Suroeste\",\"rotY\":0.0,\"scale\":1.0,\"type\":\"wall\",\"x\":-300.0,\"y\":1838.48,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb\",\"colH\":0.02,\"colHeight\":162.64,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"circle\",\"colWidth\":230.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":162.64,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"circle\",\"width\":230.0,\"y\":0.01}],\"label\":\"Bastion_Sureste\",\"rotY\":0.0,\"scale\":1.0,\"type\":\"wall\",\"x\":3000.0,\"y\":1838.48,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":800.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":800.0,\"y\":0.01}],\"label\":\"Muralla_Norte_1\",\"rotY\":0.0,\"scale\":1.0,\"type\":\"wall\",\"x\":100.0,\"y\":-141.42,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":800.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":800.0,\"y\":0.01}],\"label\":\"Muralla_Norte_2\",\"rotY\":0.0,\"scale\":1.0,\"type\":\"wall\",\"x\":900.0,\"y\":-141.42,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Roto.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":-165.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":175.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":-165.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":175.0,\"y\":0.01},{\"h\":0.02,\"height\":70.0,\"offsetX\":165.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":175.0,\"y\":0.01}],\"label\":\"Muralla_Norte_Brecha\",\"rotY\":0.0,\"scale\":1.0,\"type\":\"wall\",\"x\":1550.0,\"y\":-141.42,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb\",\"colH\":0.02,\"colHeight\":52.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":250.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":52.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":250.0,\"y\":0.01}],\"label\":\"Barricada_Brecha_Norte\",\"rotY\":0.0,\"scale\":1.0,\"type\":\"wall\",\"x\":1550.0,\"y\":-60.1,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":800.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":800.0,\"y\":0.01}],\"label\":\"Muralla_Norte_3\",\"rotY\":0.0,\"scale\":1.0,\"type\":\"wall\",\"x\":2200.0,\"y\":-141.42,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":400.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":400.0,\"y\":0.01}],\"label\":\"Muralla_Norte_4\",\"rotY\":0.0,\"scale\":1.0,\"type\":\"wall\",\"x\":2800.0,\"y\":-141.42,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":800.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":800.0,\"y\":0.01}],\"label\":\"Muralla_Oeste_1\",\"rotY\":90.0,\"scale\":1.0,\"type\":\"wall\",\"x\":-300.0,\"y\":141.42,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":800.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":800.0,\"y\":0.01}],\"label\":\"Muralla_Oeste_2\",\"rotY\":90.0,\"scale\":1.0,\"type\":\"wall\",\"x\":-300.0,\"y\":707.11,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":800.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":800.0,\"y\":0.01}],\"label\":\"Muralla_Oeste_3\",\"rotY\":90.0,\"scale\":1.0,\"type\":\"wall\",\"x\":-300.0,\"y\":1272.79,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":400.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":400.0,\"y\":0.01}],\"label\":\"Muralla_Oeste_4\",\"rotY\":90.0,\"scale\":1.0,\"type\":\"wall\",\"x\":-300.0,\"y\":1697.06,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":800.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":800.0,\"y\":0.01}],\"label\":\"Muralla_Este_1\",\"rotY\":-90.0,\"scale\":1.0,\"type\":\"wall\",\"x\":3000.0,\"y\":141.42,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":800.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":800.0,\"y\":0.01}],\"label\":\"Muralla_Este_2\",\"rotY\":-90.0,\"scale\":1.0,\"type\":\"wall\",\"x\":3000.0,\"y\":707.11,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":800.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":800.0,\"y\":0.01}],\"label\":\"Muralla_Este_3\",\"rotY\":-90.0,\"scale\":1.0,\"type\":\"wall\",\"x\":3000.0,\"y\":1272.79,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":400.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":400.0,\"y\":0.01}],\"label\":\"Muralla_Este_4\",\"rotY\":-90.0,\"scale\":1.0,\"type\":\"wall\",\"x\":3000.0,\"y\":1697.06,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":800.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":800.0,\"y\":0.01}],\"label\":\"Muralla_Sur_O1\",\"rotY\":180.0,\"scale\":1.0,\"type\":\"wall\",\"x\":100.0,\"y\":1838.48,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":400.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":400.0,\"y\":0.01}],\"label\":\"Muralla_Sur_O2\",\"rotY\":180.0,\"scale\":1.0,\"type\":\"wall\",\"x\":700.0,\"y\":1838.48,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":400.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":400.0,\"y\":0.01}],\"label\":\"Muralla_Sur_O3\",\"rotY\":180.0,\"scale\":1.0,\"type\":\"wall\",\"x\":1075.0,\"y\":1838.48,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb\",\"colH\":0.02,\"colHeight\":162.64,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"circle\",\"colWidth\":230.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":162.64,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"circle\",\"width\":230.0,\"y\":0.01}],\"label\":\"Torre_Porton_Oeste\",\"rotY\":0.0,\"scale\":1.0,\"type\":\"wall\",\"x\":1260.0,\"y\":1838.48,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":400.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":400.0,\"y\":0.01}],\"label\":\"Muralla_Porton_Sur\",\"rotY\":180.0,\"scale\":1.0,\"type\":\"wall\",\"x\":1500.0,\"y\":1838.48,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb\",\"colH\":0.02,\"colHeight\":162.64,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"circle\",\"colWidth\":230.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":162.64,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"circle\",\"width\":230.0,\"y\":0.01}],\"label\":\"Torre_Porton_Este\",\"rotY\":0.0,\"scale\":1.0,\"type\":\"wall\",\"x\":1740.0,\"y\":1838.48,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":800.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":800.0,\"y\":0.01}],\"label\":\"Muralla_Sur_E1\",\"rotY\":180.0,\"scale\":1.0,\"type\":\"wall\",\"x\":2200.0,\"y\":1838.48,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":400.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":400.0,\"y\":0.01}],\"label\":\"Muralla_Sur_E2\",\"rotY\":180.0,\"scale\":1.0,\"type\":\"wall\",\"x\":2800.0,\"y\":1838.48,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Roto.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":-165.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":175.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":-165.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":175.0,\"y\":0.01},{\"h\":0.02,\"height\":70.0,\"offsetX\":165.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":175.0,\"y\":0.01}],\"label\":\"Muro_Interior_Cuartel_Roto\",\"rotY\":90.0,\"scale\":1.0,\"type\":\"wall\",\"x\":1075.0,\"y\":265.17,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb\",\"colH\":0.02,\"colHeight\":52.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":250.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":52.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":250.0,\"y\":0.01}],\"label\":\"Barricada_Cuartel_Este\",\"rotY\":90.0,\"scale\":1.0,\"type\":\"wall\",\"x\":810.0,\"y\":300.52,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb\",\"colH\":0.02,\"colHeight\":52.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":250.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":52.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":250.0,\"y\":0.01}],\"label\":\"Barricada_Cuartel_Sur\",\"rotY\":0.0,\"scale\":1.0,\"type\":\"wall\",\"x\":325.0,\"y\":678.82,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb\",\"colH\":0.02,\"colHeight\":70.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":400.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":70.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":400.0,\"y\":0.01}],\"label\":\"Muro_Armeria_Oeste\",\"rotY\":90.0,\"scale\":1.0,\"type\":\"wall\",\"x\":400.0,\"y\":1131.37,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb\",\"colH\":0.02,\"colHeight\":52.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":250.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":52.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":250.0,\"y\":0.01}],\"label\":\"Barricada_Armeria_Norte\",\"rotY\":0.0,\"scale\":1.0,\"type\":\"wall\",\"x\":750.0,\"y\":936.92,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb\",\"colH\":0.02,\"colHeight\":52.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":250.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":52.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":250.0,\"y\":0.01}],\"label\":\"Barricada_Armeria_Sur\",\"rotY\":180.0,\"scale\":1.0,\"type\":\"wall\",\"x\":750.0,\"y\":1336.43,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb\",\"colH\":0.02,\"colHeight\":52.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":250.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":52.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":250.0,\"y\":0.01}],\"label\":\"Barricada_Helipuerto_NO\",\"rotY\":15.0,\"scale\":1.0,\"type\":\"wall\",\"x\":2100.0,\"y\":876.81,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb\",\"colH\":0.02,\"colHeight\":52.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":250.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":52.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":250.0,\"y\":0.01}],\"label\":\"Barricada_Helipuerto_SO\",\"rotY\":-15.0,\"scale\":1.0,\"type\":\"wall\",\"x\":2100.0,\"y\":1393.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb\",\"colH\":0.02,\"colHeight\":52.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":250.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":52.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":250.0,\"y\":0.01}],\"label\":\"Barricada_Helipuerto_NE\",\"rotY\":-60.0,\"scale\":1.0,\"type\":\"wall\",\"x\":2675.0,\"y\":972.27,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb\",\"colH\":0.02,\"colHeight\":52.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":250.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":52.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":250.0,\"y\":0.01}],\"label\":\"Barricada_Helipuerto_SE\",\"rotY\":60.0,\"scale\":1.0,\"type\":\"wall\",\"x\":2675.0,\"y\":1301.08,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb\",\"colH\":0.02,\"colHeight\":52.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":250.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":52.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":250.0,\"y\":0.01}],\"label\":\"Barricada_Control_Oeste\",\"rotY\":15.0,\"scale\":1.0,\"type\":\"wall\",\"x\":1175.0,\"y\":1520.28,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb\",\"colH\":0.02,\"colHeight\":52.0,\"colOffsetX\":0.0,\"colOffsetY\":0.0,\"colType\":\"rect\",\"colWidth\":250.0,\"colY\":0.01,\"colliders\":[{\"h\":0.02,\"height\":52.0,\"offsetX\":0.0,\"offsetY\":0.0,\"type\":\"rect\",\"width\":250.0,\"y\":0.01}],\"label\":\"Barricada_Control_Este\",\"rotY\":-15.0,\"scale\":1.0,\"type\":\"wall\",\"x\":1825.0,\"y\":1520.28,\"yOffset\":0.0}]"
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=581850]
 transform = Transform3D(1, 0, 0, 0, 0.70710695, 0.70710695, 0, -0.70710695, 0.70710695, 0, 40, 40)
@@ -199,7 +412,7 @@ free_editor_textures = false
 top_level = true
 metadata/_edit_lock_ = true
 
-[node name="Mercado" parent="." unique_id=1010486265 instance=ExtResource("6_1xtp7")]
+[node name="Mercado" type="Node3D" parent="." unique_id=1010486265 instance=ExtResource("6_1xtp7")]
 transform = Transform3D(8.917975, 0, -4.5243473, 0, 10, 0, 4.5243473, 0, 8.917975, 33.9, 0, 18.724188)
 metadata/obj_type = "market"
 metadata/asset_path = "res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo3/Decorativo3.glb"
@@ -220,7 +433,7 @@ visible = false
 size = Vector3(0.7844056, 0.02, 0.49213558)
 material = SubResource("StandardMaterial3D_4pge1")
 
-[node name="Decorativo1" parent="." unique_id=1832696878 instance=ExtResource("4_fxo00")]
+[node name="Decorativo1" type="Node3D" parent="." unique_id=1832696878 instance=ExtResource("4_fxo00")]
 transform = Transform3D(6.743024, 0, 7.384553, 0, 10, 0, -7.384553, 0, 6.743024, 6.5604, -0.167, 8.536193)
 metadata/obj_type = "wall"
 metadata/asset_path = "res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo1/Decorativo1.glb"
@@ -283,7 +496,7 @@ visible = false
 size = Vector3(0.032, 0, 0.285775)
 material = SubResource("StandardMaterial3D_d15x6")
 
-[node name="Puerta" parent="." unique_id=1868473785 instance=ExtResource("3_fxo00")]
+[node name="Puerta" type="Node3D" parent="." unique_id=1868473785 instance=ExtResource("3_fxo00")]
 transform = Transform3D(-0.23553196, 0, -4.994449, 0, 5, 0, 4.994449, 0, -0.23553196, 29.98, 3, 48.309536)
 metadata/obj_type = "door"
 metadata/asset_path = "res://assets/Puertas/3D/Puerta2/Puerta2.glb"
@@ -295,7 +508,7 @@ metadata/targetZoneId = "2"
 metadata/targetX = 5000.0
 metadata/targetY = 500.0
 
-[node name="Baúl_Personal" parent="." unique_id=848710343 instance=ExtResource("2_0qj33")]
+[node name="Baúl_Personal" type="Node3D" parent="." unique_id=848710343 instance=ExtResource("2_0qj33")]
 transform = Transform3D(-1.3278525, 0, 1.4955962, 0, 2, 0, -1.4955962, 0, -1.3278525, 14.899, 1, 32.07012)
 metadata/obj_type = "chest"
 metadata/asset_path = "res://assets/Contenedores/Baules/3D/Baul1/Baul1.glb"
@@ -316,7 +529,7 @@ visible = false
 size = Vector3(0.78151053, 0.1, 0.5623314)
 material = SubResource("StandardMaterial3D_lba14")
 
-[node name="Decorativo3" parent="." unique_id=641575683 instance=ExtResource("2_p5fu1")]
+[node name="Decorativo3" type="Node3D" parent="." unique_id=641575683 instance=ExtResource("2_p5fu1")]
 transform = Transform3D(10, 0, 0, 0, 10, 0, 0, 0, 10, 45.9934, 0, 32.135174)
 metadata/obj_type = "wall"
 metadata/asset_path = "res://Mapas/assets/Mapa1/Estructuras/3D/Decorativo2/Decorativo2.glb"
@@ -359,3 +572,857 @@ transform = Transform3D(0.8910065, 0, 0.4539905, 0, 1, 0, -0.4539905, 0, 0.89100
 visible = false
 size = Vector3(0.507, 0.02, 0.5026115)
 material = SubResource("StandardMaterial3D_nltq6")
+
+[node name="Bastion_Noroeste" type="Node3D" parent="." unique_id=796734909 instance=ExtResource("9_ycgbp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, -3.9999616)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Bastion_Noroeste"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 0.0
+metadata/colType = "circle"
+metadata/colWidth = 230.0
+metadata/colHeight = 162.64
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="ColliderCircle1" type="CSGCylinder3D" parent="Bastion_Noroeste" unique_id=1461086314]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+radius = 2.3
+height = 0.02
+material = SubResource("StandardMaterial3D_koxw4")
+
+[node name="Bastion_Noreste" type="Node3D" parent="." unique_id=283203192 instance=ExtResource("9_ycgbp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 0, -3.9999616)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Bastion_Noreste"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 0.0
+metadata/colType = "circle"
+metadata/colWidth = 230.0
+metadata/colHeight = 162.64
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="ColliderCircle1" type="CSGCylinder3D" parent="Bastion_Noreste" unique_id=615987050]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+radius = 2.3
+height = 0.02
+material = SubResource("StandardMaterial3D_8v341")
+
+[node name="Bastion_Suroeste" type="Node3D" parent="." unique_id=318919235 instance=ExtResource("9_ycgbp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 52.00007)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Bastion_Suroeste"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 0.0
+metadata/colType = "circle"
+metadata/colWidth = 230.0
+metadata/colHeight = 162.64
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="ColliderCircle1" type="CSGCylinder3D" parent="Bastion_Suroeste" unique_id=457301994]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+radius = 2.3
+height = 0.02
+material = SubResource("StandardMaterial3D_7xs62")
+
+[node name="Bastion_Sureste" type="Node3D" parent="." unique_id=1275308726 instance=ExtResource("9_ycgbp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 0, 52.00007)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Bastion_Sureste"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 0.0
+metadata/colType = "circle"
+metadata/colWidth = 230.0
+metadata/colHeight = 162.64
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="ColliderCircle1" type="CSGCylinder3D" parent="Bastion_Sureste" unique_id=905130149]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+radius = 2.3
+height = 0.02
+material = SubResource("StandardMaterial3D_vqgd8")
+
+[node name="Muralla_Norte_1" type="Node3D" parent="." unique_id=85953418 instance=ExtResource("10_uefy3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, -3.9999616)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Norte_1"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 0.0
+metadata/colType = "rect"
+metadata/colWidth = 800.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Norte_1" unique_id=265552781]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(16, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_ebn0x")
+
+[node name="Muralla_Norte_2" type="Node3D" parent="." unique_id=215399738 instance=ExtResource("10_uefy3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0, -3.9999616)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Norte_2"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 0.0
+metadata/colType = "rect"
+metadata/colWidth = 800.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Norte_2" unique_id=1054573767]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(16, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_0yxhc")
+
+[node name="Muralla_Norte_Brecha" type="Node3D" parent="." unique_id=671015223 instance=ExtResource("11_pl7h4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 31, 0, -3.9999616)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Norte_Brecha"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Roto.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 0.0
+metadata/colType = "rect"
+metadata/colWidth = 175.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = -165.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Norte_Brecha" unique_id=2052448945]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.3, 0.01, 0)
+visible = false
+size = Vector3(3.5, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_b37ty")
+
+[node name="Collider2" type="CSGBox3D" parent="Muralla_Norte_Brecha" unique_id=88661548]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3, 0.01, 0)
+visible = false
+size = Vector3(3.5, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_esl8u")
+
+[node name="Barricada_Brecha_Norte" type="Node3D" parent="." unique_id=1621784087 instance=ExtResource("12_gq0fu")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 31, 0, -1.6998847)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Barricada_Brecha_Norte"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 0.0
+metadata/colType = "rect"
+metadata/colWidth = 250.0
+metadata/colHeight = 52.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Barricada_Brecha_Norte" unique_id=862950678]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(5, 0.02, 1.4707822)
+material = SubResource("StandardMaterial3D_mtbf1")
+
+[node name="Muralla_Norte_3" type="Node3D" parent="." unique_id=1171845798 instance=ExtResource("10_uefy3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44, 0, -3.9999616)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Norte_3"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 0.0
+metadata/colType = "rect"
+metadata/colWidth = 800.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Norte_3" unique_id=771474525]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(16, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_10e4r")
+
+[node name="Muralla_Norte_4" type="Node3D" parent="." unique_id=1555008302 instance=ExtResource("13_itlon")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56, 0, -3.9999616)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Norte_4"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 0.0
+metadata/colType = "rect"
+metadata/colWidth = 400.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Norte_4" unique_id=1428357233]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(8, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_ccvuv")
+
+[node name="Muralla_Oeste_1" type="Node3D" parent="." unique_id=911942694 instance=ExtResource("10_uefy3")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -6, 0, 3.9999616)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Oeste_1"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 90.0
+metadata/colType = "rect"
+metadata/colWidth = 800.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Oeste_1" unique_id=1452089958]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(16, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_em8h8")
+
+[node name="Muralla_Oeste_2" type="Node3D" parent="." unique_id=1105023231 instance=ExtResource("10_uefy3")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -6, 0, 20.000092)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Oeste_2"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 90.0
+metadata/colType = "rect"
+metadata/colWidth = 800.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Oeste_2" unique_id=1164300508]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(16, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_bngjy")
+
+[node name="Muralla_Oeste_3" type="Node3D" parent="." unique_id=455881457 instance=ExtResource("10_uefy3")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -6, 0, 35.99994)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Oeste_3"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 90.0
+metadata/colType = "rect"
+metadata/colWidth = 800.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Oeste_3" unique_id=1978637367]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(16, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_j0nvn")
+
+[node name="Muralla_Oeste_4" type="Node3D" parent="." unique_id=277000966 instance=ExtResource("13_itlon")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -6, 0, 48.000107)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Oeste_4"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 90.0
+metadata/colType = "rect"
+metadata/colWidth = 400.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Oeste_4" unique_id=687348396]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(8, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_c3hcy")
+
+[node name="Muralla_Este_1" type="Node3D" parent="." unique_id=1136051659 instance=ExtResource("10_uefy3")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 60, 0, 3.9999616)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Este_1"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = -90.0
+metadata/colType = "rect"
+metadata/colWidth = 800.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Este_1" unique_id=880908563]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(16, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_qrgwx")
+
+[node name="Muralla_Este_2" type="Node3D" parent="." unique_id=1762802100 instance=ExtResource("10_uefy3")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 60, 0, 20.000092)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Este_2"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = -90.0
+metadata/colType = "rect"
+metadata/colWidth = 800.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Este_2" unique_id=736903077]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(16, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_m73ct")
+
+[node name="Muralla_Este_3" type="Node3D" parent="." unique_id=805589972 instance=ExtResource("10_uefy3")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 60, 0, 35.99994)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Este_3"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = -90.0
+metadata/colType = "rect"
+metadata/colWidth = 800.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Este_3" unique_id=516264261]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(16, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_ypgqk")
+
+[node name="Muralla_Este_4" type="Node3D" parent="." unique_id=1686793345 instance=ExtResource("13_itlon")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 60, 0, 48.000107)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Este_4"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = -90.0
+metadata/colType = "rect"
+metadata/colWidth = 400.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Este_4" unique_id=1965944564]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(8, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_g3alb")
+
+[node name="Muralla_Sur_O1" type="Node3D" parent="." unique_id=2015678757 instance=ExtResource("10_uefy3")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 2, 0, 52.00007)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Sur_O1"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 180.0
+metadata/colType = "rect"
+metadata/colWidth = 800.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Sur_O1" unique_id=1404024466]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(16, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_8hv45")
+
+[node name="Muralla_Sur_O2" type="Node3D" parent="." unique_id=193882500 instance=ExtResource("13_itlon")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 14, 0, 52.00007)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Sur_O2"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 180.0
+metadata/colType = "rect"
+metadata/colWidth = 400.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Sur_O2" unique_id=1752369527]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(8, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_vjlw6")
+
+[node name="Muralla_Sur_O3" type="Node3D" parent="." unique_id=817981100 instance=ExtResource("13_itlon")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 21.5, 0, 52.00007)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Sur_O3"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 180.0
+metadata/colType = "rect"
+metadata/colWidth = 400.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Sur_O3" unique_id=1820108417]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(8, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_fvn3f")
+
+[node name="Torre_Porton_Oeste" type="Node3D" parent="." unique_id=290866181 instance=ExtResource("9_ycgbp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.2, 0, 52.00007)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Torre_Porton_Oeste"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 0.0
+metadata/colType = "circle"
+metadata/colWidth = 230.0
+metadata/colHeight = 162.64
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="ColliderCircle1" type="CSGCylinder3D" parent="Torre_Porton_Oeste" unique_id=809723342]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+radius = 2.3
+height = 0.02
+material = SubResource("StandardMaterial3D_pk6ej")
+
+[node name="Muralla_Porton_Sur" type="Node3D" parent="." unique_id=1498953803 instance=ExtResource("13_itlon")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 30, 0, 52.00007)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Porton_Sur"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 180.0
+metadata/colType = "rect"
+metadata/colWidth = 400.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Porton_Sur" unique_id=1769142995]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(8, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_q5tke")
+
+[node name="Torre_Porton_Este" type="Node3D" parent="." unique_id=1974862650 instance=ExtResource("9_ycgbp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34.8, 0, 52.00007)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Torre_Porton_Este"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Torre_Esquina_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 0.0
+metadata/colType = "circle"
+metadata/colWidth = 230.0
+metadata/colHeight = 162.64
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="ColliderCircle1" type="CSGCylinder3D" parent="Torre_Porton_Este" unique_id=267870231]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+radius = 2.3
+height = 0.02
+material = SubResource("StandardMaterial3D_i1wg7")
+
+[node name="Muralla_Sur_E1" type="Node3D" parent="." unique_id=1374102468 instance=ExtResource("10_uefy3")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 44, 0, 52.00007)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Sur_E1"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Largo.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 180.0
+metadata/colType = "rect"
+metadata/colWidth = 800.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Sur_E1" unique_id=249666845]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(16, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_v4vya")
+
+[node name="Muralla_Sur_E2" type="Node3D" parent="." unique_id=861114722 instance=ExtResource("13_itlon")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 56, 0, 52.00007)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muralla_Sur_E2"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 180.0
+metadata/colType = "rect"
+metadata/colWidth = 400.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muralla_Sur_E2" unique_id=519119840]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(8, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_8d3px")
+
+[node name="Muro_Interior_Cuartel_Roto" type="Node3D" parent="." unique_id=1774474032 instance=ExtResource("11_pl7h4")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 21.5, 0, 7.50014)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muro_Interior_Cuartel_Roto"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Roto.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 90.0
+metadata/colType = "rect"
+metadata/colWidth = 175.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = -165.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muro_Interior_Cuartel_Roto" unique_id=1647966473]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.3, 0.01, 0)
+visible = false
+size = Vector3(3.5, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_ssmjp")
+
+[node name="Collider2" type="CSGBox3D" parent="Muro_Interior_Cuartel_Roto" unique_id=1191435001]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3, 0.01, 0)
+visible = false
+size = Vector3(3.5, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_f815m")
+
+[node name="Barricada_Cuartel_Este" type="Node3D" parent="." unique_id=581589805 instance=ExtResource("12_gq0fu")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 16.2, 0, 8.4999895)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Barricada_Cuartel_Este"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 90.0
+metadata/colType = "rect"
+metadata/colWidth = 250.0
+metadata/colHeight = 52.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Barricada_Cuartel_Este" unique_id=73373503]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(5, 0.02, 1.4707822)
+material = SubResource("StandardMaterial3D_8s6dq")
+
+[node name="Barricada_Cuartel_Sur" type="Node3D" parent="." unique_id=583334260 instance=ExtResource("12_gq0fu")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 0, 19.199928)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Barricada_Cuartel_Sur"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 0.0
+metadata/colType = "rect"
+metadata/colWidth = 250.0
+metadata/colHeight = 52.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Barricada_Cuartel_Sur" unique_id=1528446749]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(5, 0.02, 1.4707822)
+material = SubResource("StandardMaterial3D_30m5t")
+
+[node name="Muro_Armeria_Oeste" type="Node3D" parent="." unique_id=664890150 instance=ExtResource("13_itlon")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 8, 0, 31.999975)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Muro_Armeria_Oeste"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Muro_Militar_Recto.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 90.0
+metadata/colType = "rect"
+metadata/colWidth = 400.0
+metadata/colHeight = 70.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Muro_Armeria_Oeste" unique_id=1994137773]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(8, 0.02, 1.9798989)
+material = SubResource("StandardMaterial3D_o3rob")
+
+[node name="Barricada_Armeria_Norte" type="Node3D" parent="." unique_id=1293582699 instance=ExtResource("12_gq0fu")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0, 26.5001)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Barricada_Armeria_Norte"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 0.0
+metadata/colType = "rect"
+metadata/colWidth = 250.0
+metadata/colHeight = 52.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Barricada_Armeria_Norte" unique_id=2136163538]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(5, 0.02, 1.4707822)
+material = SubResource("StandardMaterial3D_7n8lq")
+
+[node name="Barricada_Armeria_Sur" type="Node3D" parent="." unique_id=1950772146 instance=ExtResource("12_gq0fu")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 15, 0, 37.79995)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Barricada_Armeria_Sur"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 180.0
+metadata/colType = "rect"
+metadata/colWidth = 250.0
+metadata/colHeight = 52.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Barricada_Armeria_Sur" unique_id=1178716317]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(5, 0.02, 1.4707822)
+material = SubResource("StandardMaterial3D_1s51u")
+
+[node name="Barricada_Helipuerto_NO" type="Node3D" parent="." unique_id=199014143 instance=ExtResource("12_gq0fu")]
+transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, 42, 0, 24.799932)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Barricada_Helipuerto_NO"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 15.0
+metadata/colType = "rect"
+metadata/colWidth = 250.0
+metadata/colHeight = 52.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Barricada_Helipuerto_NO" unique_id=1802838216]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(5, 0.02, 1.4707822)
+material = SubResource("StandardMaterial3D_ictj7")
+
+[node name="Barricada_Helipuerto_SO" type="Node3D" parent="." unique_id=1384769275 instance=ExtResource("12_gq0fu")]
+transform = Transform3D(0.9659258, 0, -0.25881904, 0, 1, 0, 0.25881904, 0, 0.9659258, 42, 0, 39.39999)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Barricada_Helipuerto_SO"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = -15.0
+metadata/colType = "rect"
+metadata/colWidth = 250.0
+metadata/colHeight = 52.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Barricada_Helipuerto_SO" unique_id=1426861366]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(5, 0.02, 1.4707822)
+material = SubResource("StandardMaterial3D_7nmr4")
+
+[node name="Barricada_Helipuerto_NE" type="Node3D" parent="." unique_id=379762442 instance=ExtResource("12_gq0fu")]
+transform = Transform3D(0.49999997, 0, -0.86602545, 0, 1, 0, 0.86602545, 0, 0.49999997, 53.5, 0, 27.499949)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Barricada_Helipuerto_NE"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = -60.0
+metadata/colType = "rect"
+metadata/colWidth = 250.0
+metadata/colHeight = 52.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Barricada_Helipuerto_NE" unique_id=111147203]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(5, 0.02, 1.4707822)
+material = SubResource("StandardMaterial3D_lify3")
+
+[node name="Barricada_Helipuerto_SE" type="Node3D" parent="." unique_id=2112290502 instance=ExtResource("12_gq0fu")]
+transform = Transform3D(0.49999997, 0, 0.86602545, 0, 1, 0, -0.86602545, 0, 0.49999997, 53.5, 0, 36.8001)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Barricada_Helipuerto_SE"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 60.0
+metadata/colType = "rect"
+metadata/colWidth = 250.0
+metadata/colHeight = 52.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Barricada_Helipuerto_SE" unique_id=1630798711]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(5, 0.02, 1.4707822)
+material = SubResource("StandardMaterial3D_7a465")
+
+[node name="Barricada_Control_Oeste" type="Node3D" parent="." unique_id=746320426 instance=ExtResource("12_gq0fu")]
+transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, 23.5, 0, 43.00001)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Barricada_Control_Oeste"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = 15.0
+metadata/colType = "rect"
+metadata/colWidth = 250.0
+metadata/colHeight = 52.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Barricada_Control_Oeste" unique_id=713680042]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(5, 0.02, 1.4707822)
+material = SubResource("StandardMaterial3D_5g4yu")
+
+[node name="Barricada_Control_Este" type="Node3D" parent="." unique_id=648565900 instance=ExtResource("12_gq0fu")]
+transform = Transform3D(0.9659258, 0, -0.25881904, 0, 1, 0, 0.25881904, 0, 0.9659258, 36.5, 0, 43.00001)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Barricada_Control_Este"
+metadata/asset_path = "res://Mapas/assets/Mapa1/Paredes/BaseMilitar/Barricada_Militar.glb"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = -15.0
+metadata/colType = "rect"
+metadata/colWidth = 250.0
+metadata/colHeight = 52.0
+metadata/colOffsetX = 0.0
+metadata/colOffsetY = 0.0
+metadata/colY = 0.01
+metadata/colH = 0.02
+
+[node name="Collider1" type="CSGBox3D" parent="Barricada_Control_Este" unique_id=430711588]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+visible = false
+size = Vector3(5, 0.02, 1.4707822)
+material = SubResource("StandardMaterial3D_8cnsy")

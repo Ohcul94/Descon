@@ -170,7 +170,7 @@ function showTab(tabId) {
 
     const titles = {
         'ships': 'Configuración de Naves', 'enemies': 'Gestión de Amenazas',
-        'ammo': `Combate: Munición ${(window.AMMO_NAMES && window.AMMO_NAMES[currentAmmoTab]) || (currentAmmoTab ? (currentAmmoTab.charAt(0).toUpperCase() + currentAmmoTab.slice(1)) : 'Láser')} (Q/W)`,
+        'ammo': `Combate: Munición ${(window.AMMO_NAMES && window.AMMO_NAMES[currentAmmoTab]) || (currentAmmoTab ? (currentAmmoTab.charAt(0).toUpperCase() + currentAmmoTab.slice(1)) : 'Láser')}`,
         'weapons': 'Equipamiento: Armamento',
         'shields': 'Equipamiento: Escudos',
         'engines': 'Equipamiento: Motores',
@@ -651,12 +651,12 @@ function selectMap(id) {
 
 function _getCombatSkillTitle(skillTab) {
     const map = {
-        'AtaquesBasicos': 'Combate: Ataques Básicos (A)',
-        'Definitivas': 'Combate: Definitivas (1 / Slot 3)',
-        'Ataque': 'Combate: Esfera Alfa · Ataque (E)',
-        'Defensa': 'Combate: Esfera Beta · Defensa (R)',
-        'Utilidad': 'Combate: Esfera Gamma · Utilidad (D)',
-        'Curación': 'Combate: Esfera Delta · Curación (F)',
+        'AtaquesBasicos': 'Combate: Ataques Básicos',
+        'Definitivas': 'Combate: Definitivas',
+        'Ataque': 'Combate: Habilidades · Ataque',
+        'Defensa': 'Combate: Habilidades · Defensa',
+        'Utilidad': 'Combate: Habilidades · Utilidad',
+        'Curación': 'Combate: Habilidades · Curación',
         'Combos': 'Combate: Combos y Sinergias'
     };
     return map[skillTab] || 'Combate y Habilidades';
@@ -685,13 +685,13 @@ function renderCombatUnifiedRibbon(activeViewTab) {
     if (!el) return;
 
     const mainTabs = [
-        { label: '⚔️ Básicos (A)', active: viewTab === 'skills' && currentSkillTab === 'AtaquesBasicos', onclick: "setSkillTab('AtaquesBasicos', null); showTab('skills');" },
-        { label: '💥 Municiones (Q/W)', active: viewTab === 'ammo', onclick: "setAmmoTab(currentAmmoTab || 'laser', null); showTab('ammo');" },
-        { label: '👑 Definitivas (1)', active: viewTab === 'skills' && currentSkillTab === 'Definitivas', onclick: "setSkillTab('Definitivas', null); showTab('skills');" },
-        { label: '🔴 Alfa (E)', active: viewTab === 'skills' && currentSkillTab === 'Ataque', onclick: "setSkillTab('Ataque', null); showTab('skills');" },
-        { label: '🔵 Beta (R)', active: viewTab === 'skills' && currentSkillTab === 'Defensa', onclick: "setSkillTab('Defensa', null); showTab('skills');" },
-        { label: '🟡 Gamma (D)', active: viewTab === 'skills' && currentSkillTab === 'Utilidad', onclick: "setSkillTab('Utilidad', null); showTab('skills');" },
-        { label: '🟢 Delta (F)', active: viewTab === 'skills' && currentSkillTab === 'Curación', onclick: "setSkillTab('Curación', null); showTab('skills');" },
+        { label: '⚔️ Básicos', active: viewTab === 'skills' && currentSkillTab === 'AtaquesBasicos', onclick: "setSkillTab('AtaquesBasicos', null); showTab('skills');" },
+        { label: '💥 Municiones', active: viewTab === 'ammo', onclick: "setAmmoTab(currentAmmoTab || 'laser', null); showTab('ammo');" },
+        { label: '👑 Definitivas', active: viewTab === 'skills' && currentSkillTab === 'Definitivas', onclick: "setSkillTab('Definitivas', null); showTab('skills');" },
+        { label: '🔴 Ataque', active: viewTab === 'skills' && currentSkillTab === 'Ataque', onclick: "setSkillTab('Ataque', null); showTab('skills');" },
+        { label: '🔵 Defensa', active: viewTab === 'skills' && currentSkillTab === 'Defensa', onclick: "setSkillTab('Defensa', null); showTab('skills');" },
+        { label: '🟡 Utilidad', active: viewTab === 'skills' && currentSkillTab === 'Utilidad', onclick: "setSkillTab('Utilidad', null); showTab('skills');" },
+        { label: '🟢 Curación', active: viewTab === 'skills' && currentSkillTab === 'Curación', onclick: "setSkillTab('Curación', null); showTab('skills');" },
         { label: '⚡ Combos', active: viewTab === 'skills' && currentSkillTab === 'Combos', onclick: "setSkillTab('Combos', null); showTab('skills');" },
         { label: '⚙️ Mecánicas', active: viewTab === 'mechanics', onclick: "setMechTab(currentMechTab || 'attack', null); showTab('mechanics');" }
     ];
@@ -748,7 +748,7 @@ function setAmmoTab(tab, btn) {
     const ammoName = (window.AMMO_NAMES && window.AMMO_NAMES[tab]) || (tab ? (tab.charAt(0).toUpperCase() + tab.slice(1)) : 'Láser');
     const titleEl = document.getElementById('current-view-title');
     if (titleEl && (typeof currentTab === 'undefined' || currentTab === 'ammo')) {
-        titleEl.innerText = `Combate: Munición ${ammoName} (Q/W)`;
+        titleEl.innerText = `Combate: Munición ${ammoName}`;
     }
     renderAmmo();
     if (typeof currentTab === 'undefined' || currentTab === 'ammo') {

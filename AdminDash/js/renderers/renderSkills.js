@@ -44,7 +44,7 @@ function renderCombosSection(grid) {
                 ` : ''}
                 ${key === 'cortocircuito' ? `
                     <div class="field"><label>Daño Extra vs Escudo (%)</label><input type="number" value="${c.bonusShieldDmgPct ?? 40}" onchange="config.combatCombosConfig['${key}'].bonusShieldDmgPct = parseFloat(this.value) || 0"></div>
-                    <div class="field"><label>Reducción CD Esferas (ms)</label><input type="number" value="${c.cdRefundMs ?? 800}" onchange="config.combatCombosConfig['${key}'].cdRefundMs = parseInt(this.value) || 0"></div>
+                    <div class="field"><label>Reducción CD Habilidades (ms)</label><input type="number" value="${c.cdRefundMs ?? 800}" onchange="config.combatCombosConfig['${key}'].cdRefundMs = parseInt(this.value) || 0"></div>
                 ` : ''}
                 ${key === 'hemorragia' ? `
                     <div class="field"><label>Curación Extra (% del daño)</label><input type="number" value="${c.extraHealPct ?? 45}" onchange="config.combatCombosConfig['${key}'].extraHealPct = parseFloat(this.value) || 0"></div>
@@ -339,7 +339,7 @@ function renderSkills() {
             </div>
             <div class="form-grid">
                 <div class="field"><label>Tipo</label><select onchange="config.skillsData['${name}'].type = this.value"><option value="Defensa" ${s.type==='Defensa'?'selected':''}>Defensa</option><option value="Curación" ${s.type==='Curación'?'selected':''}>Curación</option><option value="Ataque" ${s.type==='Ataque'?'selected':''}>Ataque</option><option value="Utilidad" ${s.type==='Utilidad'?'selected':''}>Utilidad</option></select></div>
-                <div class="field"><label>Es Definitiva (Slot 3)</label><input type="checkbox" ${s.isUltimate ? 'checked' : ''} onchange="config.skillsData['${name}'].isUltimate = this.checked; if(this.checked && !config.skillsData['${name}'].passive) config.skillsData['${name}'].passive = { requirements: [], stats: {} }; renderSkills();"></div>
+                <div class="field"><label>Es Definitiva</label><input type="checkbox" ${s.isUltimate ? 'checked' : ''} onchange="config.skillsData['${name}'].isUltimate = this.checked; if(this.checked && !config.skillsData['${name}'].passive) config.skillsData['${name}'].passive = { requirements: [], stats: {} }; renderSkills();"></div>
                 <div class="field"><label>Cooldown (ms)</label><input type="number" value="${s.cd}" onchange="config.skillsData['${name}'].cd = parseInt(this.value)"></div>
                 <div class="field"><label>Casteo (ms)</label><input type="number" min="0" max="5000" step="50" value="${s.castTimeMs || 0}" onchange="config.skillsData['${name}'].castTimeMs = parseInt(this.value) || 0"></div>
                 ${(s.type !== 'Utilidad' || s.isUltimate || (s.amount !== undefined && !isProgressiveSpeed && name !== 'HYPER-DASH')) ? `<div class="field"><label>${s.type === 'Ataque' ? 'Daño (pts)' : s.type === 'Curación' ? 'Sanación (pts)' : s.type === 'Defensa' ? 'Escudo (pts)' : 'Puntos (pts)'}</label><input type="number" value="${s.amount || 0}" onchange="config.skillsData['${name}'].amount = parseInt(this.value)"></div>` : ''}
@@ -428,7 +428,7 @@ function renderSkills() {
                 const safeKey = name.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
                 return `
                 <div style="margin-top:1rem; padding:1rem; background:rgba(255,200,40,0.06); border:1px solid rgba(255,200,40,0.28); border-radius:8px;">
-                    <label style="color:#ffd166; font-size:0.65rem; font-weight:bold; letter-spacing:1px; display:block; margin-bottom:0.6rem;">👑 DEFINITIVA (SLOT 3) & PASIVA DE ESPECIALIZACIÓN</label>
+                    <label style="color:#ffd166; font-size:0.65rem; font-weight:bold; letter-spacing:1px; display:block; margin-bottom:0.6rem;">👑 DEFINITIVA & PASIVA DE ESPECIALIZACIÓN</label>
                     <div class="form-grid">
                         <div class="field"><label>Dibujito / Emoji (sin PNG)</label><input type="text" value="${s.emojiIcon || ''}" placeholder="💥 🛡️ 🌿 ⚡" style="width:90px;" onchange="config.skillsData['${safeKey}'].emojiIcon = this.value; renderSkills();"></div>
                         <div class="field"><label>Efecto Activo</label>
@@ -438,14 +438,14 @@ function renderSkills() {
                                 <option value="fortress_pulse" ${s.ultEffect==='fortress_pulse'?'selected':''}>Tanque: Bastión (Escudo + Onda Slow)</option>
                                 <option value="disruptor_pulse" ${s.ultEffect==='disruptor_pulse'?'selected':''}>Tanque: Vórtice (Silencio + Reducción Daño)</option>
                                 <option value="phantom_surge" ${s.ultEffect==='phantom_surge'?'selected':''}>Utilidad: Fantasma (Limpia Slow + Velocidad)</option>
-                                <option value="temporal_overclock" ${s.ultEffect==='temporal_overclock'?'selected':''}>Utilidad: Overclock (Reset CD Esferas + Casteo)</option>
+                                <option value="temporal_overclock" ${s.ultEffect==='temporal_overclock'?'selected':''}>Utilidad: Overclock (Reset CD Habilidades + Casteo)</option>
                                 <option value="vital_bloom" ${s.ultEffect==='vital_bloom'?'selected':''}>Curación: Florecer (Curación en Área Aliada)</option>
                                 <option value="purify_sanctuary" ${s.ultEffect==='purify_sanctuary'?'selected':''}>Curación: Santuario (Cleanse Debuffs + Cura)</option>
                             </select>
                         </div>
                         ${s.ultEffect === 'execution_strike' ? `<div class="field"><label>Bonus Ejecución Máx (%)</label><input type="number" step="5" value="${s.executeBonusPct !== undefined ? s.executeBonusPct : 75}" onchange="config.skillsData['${safeKey}'].executeBonusPct = parseFloat(this.value) || 0"></div>` : ''}
                         ${s.ultEffect === 'disruptor_pulse' ? `<div class="field"><label>Silencio (ms)</label><input type="number" step="100" value="${s.silenceMs !== undefined ? s.silenceMs : 1500}" onchange="config.skillsData['${safeKey}'].silenceMs = parseInt(this.value) || 0"></div><div class="field"><label>Reducción Daño (%)</label><input type="number" step="5" value="${s.dmgReductionPct !== undefined ? s.dmgReductionPct : 30}" onchange="config.skillsData['${safeKey}'].dmgReductionPct = parseFloat(this.value) || 0"></div>` : ''}
-                        ${s.ultEffect === 'temporal_overclock' ? `<div class="field"><label>Reset CD Esferas (%)</label><input type="number" step="5" min="10" max="100" value="${s.cdResetPct !== undefined ? s.cdResetPct : 75}" onchange="config.skillsData['${safeKey}'].cdResetPct = parseFloat(this.value) || 75"></div>` : ''}
+                        ${s.ultEffect === 'temporal_overclock' ? `<div class="field"><label>Reset CD Habilidades (%)</label><input type="number" step="5" min="10" max="100" value="${s.cdResetPct !== undefined ? s.cdResetPct : 75}" onchange="config.skillsData['${safeKey}'].cdResetPct = parseFloat(this.value) || 75"></div>` : ''}
                         <div class="field"><label>Pasiva +% Vida</label><input type="number" step="1" value="${ps.hpPct || 0}" onchange="config.skillsData['${safeKey}'].passive.stats.hpPct = parseFloat(this.value) || 0"></div>
                         <div class="field"><label>Pasiva +% Escudo</label><input type="number" step="1" value="${ps.shieldPct || 0}" onchange="config.skillsData['${safeKey}'].passive.stats.shieldPct = parseFloat(this.value) || 0"></div>
                         <div class="field"><label>Pasiva +% Daño</label><input type="number" step="1" value="${ps.dmgPct || 0}" onchange="config.skillsData['${safeKey}'].passive.stats.dmgPct = parseFloat(this.value) || 0"></div>

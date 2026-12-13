@@ -671,6 +671,20 @@ func _draw():
 			draw_polyline(pts_arc, Color(color.r, color.g, color.b, 0.8), 2.5)
 			# Marca discreta en el borde exterior para indicar hacia dónde apunta el arco sin línea central
 			draw_circle(_proj.call(dir * range_val, aim_y), 5.0, Color(color.r, color.g, color.b, 0.85))
+		elif current_skill.id == "basic_attack" and str(current_skill.get("basicCategory", "")) == "tesla":
+			var t_dir = aim_vec.normalized()
+			if aim_vec.length() < 0.1:
+				t_dir = Vector2.RIGHT
+			var t_half = deg_to_rad(clampf(float(current_skill.get("aimConeDeg", 70.0)), 10.0, 180.0)) * 0.5
+			var t_steps = 16
+			var pts_tesla = PackedVector2Array()
+			pts_tesla.append(origin_local)
+			for k in range(t_steps + 1):
+				var ang_t = t_dir.angle() + lerpf(-t_half, t_half, float(k) / float(t_steps))
+				pts_tesla.append(_proj.call(Vector2(cos(ang_t), sin(ang_t)) * range_val, aim_y))
+			pts_tesla.append(origin_local)
+			draw_polyline(pts_tesla, Color(0.66, 0.35, 1.0, 0.72), 2.0)
+			draw_circle(_proj.call(t_dir * range_val, aim_y), 6.0, Color(0.75, 0.45, 1.0, 0.9))
 		else:
 			draw_circle(end_proj, 8.0, color)
 		

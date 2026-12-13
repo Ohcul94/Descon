@@ -364,9 +364,9 @@
                 <div class="nav-group">
                     <div class="nav-folder" onclick="toggleFolder('folder-skills'); showTab('skills')">⚔️ Kit de Combate <span class="chevron">▶</span></div>
                     <div id="folder-skills" class="folder-content">
-                        <div class="nav-link sub" onclick="setSkillTab('AtaquesBasicos', this); showTab('skills')">⚔️ Ataques Básicos (A)</div>
+                        <div class="nav-link sub" onclick="setSkillTab('AtaquesBasicos', this); showTab('skills')">⚔️ Ataques Básicos</div>
                         <div class="nav-link sub" onclick="toggleFolder('subfolder-ammo', event); setAmmoTab(currentAmmoTab || 'laser', this); showTab('ammo')" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
-                            <span>💥 Municiones (Q / W)</span>
+                            <span>💥 Municiones</span>
                             <span class="chevron" style="font-size: 0.65rem; transition: transform 0.2s;">▶</span>
                         </div>
                         <div id="subfolder-ammo" class="folder-content" style="padding-left: 1rem; border-left: 1px solid #333; margin-left: 0.5rem;">
@@ -379,16 +379,16 @@
                             <div class="nav-link sub" onclick="setAmmoTab('emp', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Pulso EMP</span></div>
                             <div class="nav-link sub" onclick="setAmmoTab('electron', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Electrón</span></div>
                         </div>
-                        <div class="nav-link sub" onclick="setSkillTab('Definitivas', this); showTab('skills')">👑 Definitivas (1 / Slot 3)</div>
+                        <div class="nav-link sub" onclick="setSkillTab('Definitivas', this); showTab('skills')">👑 Definitivas</div>
                         <div class="nav-link sub" onclick="toggleFolder('subfolder-spheres-active', event)" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
-                            <span>🌀 Esferas (E / R / D / F)</span>
+                            <span>🌀 Habilidades</span>
                             <span class="chevron" style="font-size: 0.65rem; transition: transform 0.2s;">▶</span>
                         </div>
                         <div id="subfolder-spheres-active" class="folder-content" style="padding-left: 1rem; border-left: 1px solid #333; margin-left: 0.5rem;">
-                            <div class="nav-link sub" onclick="setSkillTab('Ataque', this); showTab('skills')">🔴 Esfera Alfa (Ataque)</div>
-                            <div class="nav-link sub" onclick="setSkillTab('Defensa', this); showTab('skills')">🔵 Esfera Beta (Defensa)</div>
-                            <div class="nav-link sub" onclick="setSkillTab('Utilidad', this); showTab('skills')">🟡 Esfera Gamma (Utilidad)</div>
-                            <div class="nav-link sub" onclick="setSkillTab('Curación', this); showTab('skills')">🟢 Esfera Delta (Curación)</div>
+                            <div class="nav-link sub" onclick="setSkillTab('Ataque', this); showTab('skills')">🔴 Ataque</div>
+                            <div class="nav-link sub" onclick="setSkillTab('Defensa', this); showTab('skills')">🔵 Defensa</div>
+                            <div class="nav-link sub" onclick="setSkillTab('Utilidad', this); showTab('skills')">🟡 Utilidad</div>
+                            <div class="nav-link sub" onclick="setSkillTab('Curación', this); showTab('skills')">🟢 Curación</div>
                         </div>
                         <div class="nav-link sub" onclick="setSkillTab('Combos', this); showTab('skills')">⚡ Combos y Sinergias</div>
                     </div>

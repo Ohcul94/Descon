@@ -307,6 +307,34 @@ const ASSET_COLLIDER_PRESETS = {
 		"col_y": 0.0,
 		"colWidth": 14.5,
 		"colHeight": 10.25
+	},
+	"Muro_Militar_Recto": {
+		"obj_type": "wall",
+		"colliders": [{"type": "rect", "width": 400.0, "height": 70.0, "offsetX": 0.0, "offsetY": 0.0, "y": 0.01, "h": 0.02}]
+	},
+	"Muro_Militar_Largo": {
+		"obj_type": "wall",
+		"colliders": [{"type": "rect", "width": 800.0, "height": 70.0, "offsetX": 0.0, "offsetY": 0.0, "y": 0.01, "h": 0.02}]
+	},
+	"Muro_Militar_Roto": {
+		"obj_type": "wall",
+		"colliders": [
+			{"type": "rect", "width": 175.0, "height": 70.0, "offsetX": -165.0, "offsetY": 0.0, "y": 0.01, "h": 0.02},
+			{"type": "rect", "width": 175.0, "height": 70.0, "offsetX": 165.0, "offsetY": 0.0, "y": 0.01, "h": 0.02}
+		]
+	},
+	"Torre_Esquina_Militar": {
+		"obj_type": "wall",
+		"colType": "circle",
+		"radius_3d": 2.30,
+		"height_3d": 0.02,
+		"col_y": 0.01,
+		"colWidth": 230.0,
+		"colHeight": 162.64
+	},
+	"Barricada_Militar": {
+		"obj_type": "wall",
+		"colliders": [{"type": "rect", "width": 250.0, "height": 52.0, "offsetX": 0.0, "offsetY": 0.0, "y": 0.01, "h": 0.02}]
 	}
 }
 

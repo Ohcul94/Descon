@@ -1130,7 +1130,8 @@ func trigger_skill_by_id(skill_id: String, type: int = -1):
 				"filters": {},
 				"skill_name": s_name,
 				"basicCategory": str(b_cfg.get("category", "ranged")),
-				"arcDeg": float(b_cfg.get("arcDeg", 120.0))
+				"arcDeg": float(b_cfg.get("arcDeg", 120.0)),
+				"aimConeDeg": float(b_cfg.get("aimConeDeg", 70.0))
 			}
 			_skill_controller.start_aiming(b_payload)
 			return
@@ -3002,7 +3003,7 @@ func _get_basic_aim_context(override_angle: Variant = null, target_override: Nod
 		var is_mob: bool = get_node_or_null("/root/SettingsManager") != null and SettingsManager.mobile_mode
 		if not is_instance_valid(chosen_target) and is_instance_valid(_skill_controller) and _skill_controller.has_method("_get_active_hud_target"):
 			var hud_t: Node2D = _skill_controller._get_active_hud_target()
-			if is_instance_valid(hud_t) and (is_mob or str(style_cfg.get("category", "")) == "tesla"):
+			if is_instance_valid(hud_t) and is_mob:
 				if global_position.distance_to(hud_t.global_position) <= max_r + 120.0:
 					chosen_target = hud_t
 

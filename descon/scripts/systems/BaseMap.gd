@@ -997,10 +997,10 @@ func _fix_scene_floor_to_black(root: Node):
 					var nrm_tex: Texture2D = null
 					var z_id = str(zone_id)
 					if z_id == "1":
-						if ResourceLoader.exists("res://assets/Pared Corrompida_Pared+Corrompida_basecolor.jpg"):
-							alb_tex = load("res://assets/Pared Corrompida_Pared+Corrompida_basecolor.jpg")
-						if ResourceLoader.exists("res://assets/Pared Corrompida_Pared+Corrompida_normal.jpg"):
-							nrm_tex = load("res://assets/Pared Corrompida_Pared+Corrompida_normal.jpg")
+						if ResourceLoader.exists("res://Mapas/assets/Mapa1/Terreno/Placa de Metal Poly/Normal + Albedo/packed_albedo_height.png"):
+							alb_tex = load("res://Mapas/assets/Mapa1/Terreno/Placa de Metal Poly/Normal + Albedo/packed_albedo_height.png")
+						if ResourceLoader.exists("res://Mapas/assets/Mapa1/Terreno/Placa de Metal Poly/Normal + Albedo/packed_normal_roughness.png"):
+							nrm_tex = load("res://Mapas/assets/Mapa1/Terreno/Placa de Metal Poly/Normal + Albedo/packed_normal_roughness.png")
 						ground_mat.uv1_scale = Vector3(120, 120, 1)
 					elif z_id == "2":
 						if ResourceLoader.exists("res://Mapas/assets/Mapa2/Terreno/rock023_alb_ht.png"):

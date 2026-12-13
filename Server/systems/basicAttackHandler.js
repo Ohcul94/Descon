@@ -1119,30 +1119,24 @@ function registerBasicAttackHandlers(socket, io, state) {
             broadcastPayload.hitTargets = hitTargets;
         } else if (styleCfg.category === 'tesla') {
             const effRange = Math.max(100, Number(styleCfg.range) || 460);
-            const aimConeRad = ((Math.min(180, Math.max(10, Number(styleCfg.aimConeDeg) || 70))) * Math.PI / 180) * 0.5;
-            const bounceRadius = Math.max(60, Number(styleCfg.bounceRadius) || 260);
+            const aimConeDeg = Math.min(180, Math.max(10, Number(styleCfg.aimConeDeg) || 70));
+            const aimConeRad = (aimConeDeg * Math.PI / 180) * 0.5;
+            const bounceRadius = Math.max(40, Number(styleCfg.bounceRadius) || 260);
             const totalBounces = Math.max(0, (Number(styleCfg.bounceCount) || 2) + (isFinisher ? (Number(styleCfg.finisherExtraBounce) || 0) : 0));
             const decayPct = Math.max(0, Math.min(80, Number(styleCfg.bounceDmgDecayPct) || 15)) / 100;
 
+            // Totalmente direccional hacia el ángulo del disparo (del más cercano al más lejano dentro del cono)
             const candidates = collectValidTargetsInRadius(p, p.x, p.y, effRange, state);
-            let primary = null;
-            if (data.targetId) {
-                primary = candidates.find(c => (c.isPvP ? c.entity.socketId : c.entity.id) === String(data.targetId)) || null;
-            }
-            if (!primary && candidates.length > 0) {
-                let bestScore = Infinity;
-                for (const cand of candidates) {
-                    const angTo = Math.atan2((cand.entity.y || 0) - p.y, (cand.entity.x || 0) - p.x);
-                    const diff = normalizeAngleDiff(angTo, angle);
-                    if (diff <= aimConeRad || cand.dist <= 90) {
-                        const score = (diff * 220) + cand.dist;
-                        if (score < bestScore) {
-                            bestScore = score;
-                            primary = cand;
-                        }
-                    }
+            const inCone = [];
+            for (const cand of candidates) {
+                const angTo = Math.atan2((cand.entity.y || 0) - p.y, (cand.entity.x || 0) - p.x);
+                const diff = normalizeAngleDiff(angTo, angle);
+                if (diff <= aimConeRad || cand.dist <= 65) {
+                    inCone.push(cand);
                 }
             }
+            inCone.sort((a, b) => a.dist - b.dist);
+            const primary = inCone[0] || null;
 
             const chainTargets = [];
             if (primary) {
@@ -1176,12 +1170,14 @@ function registerBasicAttackHandlers(socket, io, state) {
                     });
 
                     if (hop >= totalBounces) break;
+                    // collectValidTargetsInRadius ya ordena por distancia ascendente desde curr.entity
                     const nextCands = collectValidTargetsInRadius(p, curr.entity.x, curr.entity.y, bounceRadius, state);
                     curr = nextCands.find(nc => !visited.has(nc.isPvP ? nc.entity.socketId : nc.entity.id)) || null;
                     curDamage = Math.max(1, Math.round(curDamage * (1.0 - decayPct)));
                 }
             }
             broadcastPayload.range = effRange;
+            broadcastPayload.aimConeDeg = aimConeDeg;
             broadcastPayload.chainTargets = chainTargets;
         } else if (styleCfg.category === 'boomerang') {
             const effRange = Math.max(120, Number(styleCfg.range) || 540);

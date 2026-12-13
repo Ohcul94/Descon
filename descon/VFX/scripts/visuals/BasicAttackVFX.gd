@@ -645,8 +645,9 @@ func _spawn_tesla_chain(ctx: Dictionary, origin2d: Vector2, origin_y: float, ang
 				points2d.append(h_pos)
 				points_y.append(h_y)
 	else:
-		var miss_r: float = minf(260.0, float(data.get("range", 420.0)) * 0.55)
-		points2d.append(origin2d + Vector2(cos(angle), sin(angle)) * miss_r)
+		# Proyectar el rayo al rango completo configurado en AdminDash
+		var full_r: float = maxf(60.0, float(data.get("range", 460.0)))
+		points2d.append(origin2d + Vector2(cos(angle), sin(angle)) * full_r)
 		points_y.append(origin_y)
 
 	var root := Node3D.new()
@@ -687,10 +688,8 @@ func _orient_segment_3d(mi: MeshInstance3D, p_from: Vector3, p_to: Vector3) -> v
 		return
 	mi.position = (p_from + p_to) * 0.5
 	var dir: Vector3 = vec / dist
-	if absf(dir.dot(Vector3.UP)) > 0.98:
-		mi.look_at_from_position(mi.position, p_to, Vector3.FORWARD)
-	else:
-		mi.look_at_from_position(mi.position, p_to, Vector3.UP)
+	var up_v: Vector3 = Vector3.FORWARD if absf(dir.dot(Vector3.UP)) > 0.98 else Vector3.UP
+	mi.transform.basis = Basis.looking_at(dir, up_v)
 
 func _build_jagged_bolt_segment(parent: Node3D, p_from: Vector3, p_to: Vector3, mat: StandardMaterial3D, core_mat: StandardMaterial3D, is_finisher: bool, with_branch: bool) -> void:
 	var segs: int = 6
