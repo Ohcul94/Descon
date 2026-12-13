@@ -304,7 +304,8 @@ func execute_skill():
 		"skill_id": current_skill.id,
 		"angle": 0.0,
 		"target": null,
-		"pos": Vector2.ZERO
+		"pos": Vector2.ZERO,
+		"is_mobile_tap": is_mobile and (external_aim_vector == Vector2.ZERO)
 	}
 	
 	var s_name = current_skill.get("skill_name", "")
@@ -570,8 +571,9 @@ func _draw():
 		var end_proj = _proj.call(end_point, aim_y)
 		var origin_local = to_local(origin_vis) if use_perspective else Vector2.ZERO
 		
-		# v2.9: Ocultar línea para habilidades de teletransporte o minas
-		if s_name != "BLINK" and s_name != "REGENERACIÓN ALFA" and s_name != "DIMENSIÓN EXTRAÑA" and current_skill.id != "mine" and current_skill.id != "emp" and s_name != "BARRERA DE VIENTO":
+		# v2.9: Ocultar línea central para teletransporte, minas, barrera o ataques melee (solo mostrar cono/dirección)
+		var is_basic_melee: bool = (current_skill.id == "basic_attack" and str(current_skill.get("basicCategory", "")) == "melee")
+		if s_name != "BLINK" and s_name != "REGENERACIÓN ALFA" and s_name != "DIMENSIÓN EXTRAÑA" and current_skill.id != "mine" and current_skill.id != "emp" and current_skill.id != "melee" and s_name != "BARRERA DE VIENTO" and not is_basic_melee:
 			draw_line(origin_local, end_proj, Color(color.r, color.g, color.b, 0.6), 3.0)
 		
 		if current_skill.id == "emp":
@@ -654,6 +656,21 @@ func _draw():
 			draw_line(pt_a_proj, _proj.call(pt_a_raw + push_dir * 18.0, aim_y), Color(0.3, 0.9, 1.0, 0.4), 2.0)
 			draw_line(pt_b_proj, _proj.call(pt_b_raw + push_dir * 18.0, aim_y), Color(0.3, 0.9, 1.0, 0.4), 2.0)
 			draw_line(end_proj, _proj.call(end_point + push_dir * 25.0, aim_y), Color(0.3, 0.9, 1.0, 0.6), 2.0)
+		elif is_basic_melee:
+			var dir = aim_vec.normalized()
+			if aim_vec.length() < 0.1:
+				dir = Vector2.RIGHT
+			var half_arc = deg_to_rad(clampf(float(current_skill.get("arcDeg", 120.0)), 20.0, 360.0)) * 0.5
+			var arc_steps = 22
+			var pts_arc = PackedVector2Array()
+			pts_arc.append(origin_local)
+			for k in range(arc_steps + 1):
+				var ang = dir.angle() + lerpf(-half_arc, half_arc, float(k) / float(arc_steps))
+				pts_arc.append(_proj.call(Vector2(cos(ang), sin(ang)) * range_val, aim_y))
+			pts_arc.append(origin_local)
+			draw_polyline(pts_arc, Color(color.r, color.g, color.b, 0.8), 2.5)
+			# Marca discreta en el borde exterior para indicar hacia dónde apunta el arco sin línea central
+			draw_circle(_proj.call(dir * range_val, aim_y), 5.0, Color(color.r, color.g, color.b, 0.85))
 		else:
 			draw_circle(end_proj, 8.0, color)
 		

@@ -1002,9 +1002,8 @@ func _handle_input():
 		var s_id = "sphere_" + str(i)
 		_handle_slot_input(slot_name, s_id, -1)
 	
-	# Ataque Básico dedicado (por defecto tecla A; soporta pulsación o mantener presionado)
-	if InputMap.has_action("basic_attack") and Input.is_action_pressed("basic_attack"):
-		trigger_basic_attack()
+	# Ataque Básico dedicado (por defecto tecla A; 1 pulsación = 1 ataque y respeta CastMode: Quick / On Release / Normal)
+	_handle_slot_input("basic_attack", "basic_attack", -1)
 	
 	# Quedarse quieto: cancela la navegación por click/autopilot
 	if Input.is_action_just_pressed("stay_still"):
@@ -1046,8 +1045,8 @@ func trigger_skill_by_id(skill_id: String, type: int = -1):
 	if is_polymorphed and not poly_can_use_skills:
 		return
 
-	# SILENCIO: bloquea habilidades/casteos, pero NO el movimiento.
-	if is_silenced:
+	# SILENCIO: bloquea habilidades/casteos, pero permite el ataque básico.
+	if is_silenced and skill_id != "basic_attack":
 		return
 	
 	# ==== DIMENSIÓN EXTRAÑA: Bloquear uso de habilidades normales (CC check) ====
@@ -1110,14 +1109,32 @@ func trigger_skill_by_id(skill_id: String, type: int = -1):
 			_notify_skill_block("SIN MUNICIÓN (" + _ammo_display_name(skill_id) + ") EN INVENTARIO")
 			return
 		
-	var cd = cooldowns.get(skill_id, 0.0)
+	var cd = basic_attack_cd if skill_id == "basic_attack" else cooldowns.get(skill_id, 0.0)
 	if cd <= 0:
 		var r_val = 600.0 # Default
 		var filters = {}
 		var s_name = skill_id # Fallback para armas base (laser, missile, mine)
 		var s_type = type
 		
-		if skill_id.begins_with("sphere_"):
+		if skill_id == "basic_attack":
+			var b_cfg: Dictionary = get_basic_style_cfg()
+			if not bool(b_cfg.get("enabled", true)):
+				return
+			r_val = float(b_cfg.get("range", 500.0))
+			s_type = 0
+			s_name = str(b_cfg.get("name", "Ataque Básico"))
+			var b_payload = {
+				"id": "basic_attack",
+				"type": s_type,
+				"range": r_val,
+				"filters": {},
+				"skill_name": s_name,
+				"basicCategory": str(b_cfg.get("category", "ranged")),
+				"arcDeg": float(b_cfg.get("arcDeg", 120.0))
+			}
+			_skill_controller.start_aiming(b_payload)
+			return
+		elif skill_id.begins_with("sphere_"):
 			var s_idx = int(skill_id.replace("sphere_", ""))
 			var sm = get_node_or_null("SpheresManager")
 			if sm:
@@ -1224,6 +1241,10 @@ func _on_skill_executed(p_data: Dictionary):
 		_use_sphere_skill(s_idx, p_data) # v260.91: Integración con lógica de esferas y targeting
 	elif id == "ultimate":
 		_execute_ultimate(p_data)
+	elif id == "basic_attack":
+		var b_angle: Variant = null if bool(p_data.get("is_mobile_tap", false)) else p_data.get("angle", null)
+		var b_target: Node2D = p_data.get("target") as Node2D if (p_data.get("target") is Node2D) else null
+		trigger_basic_attack(b_angle, b_target)
 
 func is_in_combat() -> bool:
 	if (Time.get_ticks_msec() - last_combat_time) < 10000:
@@ -2945,12 +2966,17 @@ func _on_basic_attack_performed(data):
 		return
 	if str(data.get("id", "")) != entity_id:
 		return
-	basic_combo_step = int(data.get("step", basic_combo_step))
+	var new_step: int = int(data.get("step", basic_combo_step))
 	basic_combo_length = max(1, int(data.get("comboLength", basic_combo_length)))
 	var cd_ms: float = float(data.get("cooldownMs", 450.0))
 	var reset_ms: int = int(data.get("comboResetMs", 2500))
 	basic_attack_max_cd = maxf(0.1, cd_ms / 1000.0)
-	basic_combo_expires_at_ms = Time.get_ticks_msec() + reset_ms
+	if bool(data.get("isFinisher", false)) or new_step >= basic_combo_length:
+		basic_combo_step = 0
+		basic_combo_expires_at_ms = 0
+	else:
+		basic_combo_step = new_step
+		basic_combo_expires_at_ms = Time.get_ticks_msec() + reset_ms
 
 func _on_basic_attack_hit(data):
 	if typeof(data) != TYPE_DICTIONARY:
@@ -2959,8 +2985,6 @@ func _on_basic_attack_hit(data):
 		var refund_ms: float = float(data.get("refundMs", 0.0))
 		if refund_ms > 0.0:
 			basic_attack_cd = maxf(0.0, basic_attack_cd - (refund_ms / 1000.0))
-		if has_method("_spawn_damage_text"):
-			_spawn_damage_text("🪃 ATRAPADO", Color("#ffd166"))
 	elif data.has("label") and str(data.get("label", "")) != "":
 		basic_passive_trigger_label = str(data.get("label", ""))
 		basic_passive_trigger_until_ms = Time.get_ticks_msec() + 1400
@@ -3056,7 +3080,9 @@ func _execute_basic_attack_immediate(aim_angle: float, t_id: String, was_moving:
 	if not is_moving:
 		rotation = aim_angle
 
-	var cd_ms: float = maxf(100.0, float(style_cfg.get("cooldownMs", 480.0)))
+	var next_is_finisher: bool = (basic_combo_length <= 1) or (basic_combo_step >= basic_combo_length - 1 and basic_combo_step > 0 and (basic_combo_expires_at_ms <= 0 or Time.get_ticks_msec() < basic_combo_expires_at_ms))
+	var base_cd_ms: float = float(style_cfg.get("finisherCooldownMs", style_cfg.get("cooldownMs", 480.0))) if next_is_finisher else float(style_cfg.get("cooldownMs", 480.0))
+	var cd_ms: float = maxf(100.0, base_cd_ms)
 	var ts: Node = get_tree().get_first_node_in_group("talent_system")
 	if is_instance_valid(ts) and ts.has_method("get_bonuses"):
 		var b_dict: Variant = ts.call("get_bonuses")

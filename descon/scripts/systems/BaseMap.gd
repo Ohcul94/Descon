@@ -1014,6 +1014,12 @@ func _fix_scene_floor_to_black(root: Node):
 						if ResourceLoader.exists("res://assets/Mapas/Mapa3/Terreno/Rocas de arena costeras/Normal + Albedo/packed_normal_roughness.png"):
 							nrm_tex = load("res://assets/Mapas/Mapa3/Terreno/Rocas de arena costeras/Normal + Albedo/packed_normal_roughness.png")
 						ground_mat.uv1_scale = Vector3(150, 150, 1)
+					elif z_id == "4":
+						if ResourceLoader.exists("res://assets/Mapas/Mapa4/Terreno/Placa Metalica Poly/Normal + Albedo/packed_albedo_height.png"):
+							alb_tex = load("res://assets/Mapas/Mapa4/Terreno/Placa Metalica Poly/Normal + Albedo/packed_albedo_height.png")
+						if ResourceLoader.exists("res://assets/Mapas/Mapa4/Terreno/Placa Metalica Poly/Normal + Albedo/packed_normal_roughness.png"):
+							nrm_tex = load("res://assets/Mapas/Mapa4/Terreno/Placa Metalica Poly/Normal + Albedo/packed_normal_roughness.png")
+						ground_mat.uv1_scale = Vector3(85, 85, 1)
 					else:
 						if ResourceLoader.exists("res://assets/Mapas/Mapa2/Terreno/rock023_alb_ht.png"):
 							alb_tex = load("res://assets/Mapas/Mapa2/Terreno/rock023_alb_ht.png")
@@ -3761,7 +3767,10 @@ func _setup_terrain_2d_colliders():
 			correction_z,
 			max_ship_terrain_height, # Umbral de altura predeterminado (montañas)
 			1.0, # Paso de muestreo
-			400.0 # Área mínima
+			400.0, # Área mínima
+			2.0,
+			map_min_x,
+			map_min_y
 		)
 		if polys.size() > 0:
 			TerrainCollisionBaker2D.spawn_2d_colliders(self, polys, "MapWall_Terrain")
@@ -3870,7 +3879,8 @@ func _spawn_objects_from_custom_scene():
 			for sub_child in child.get_children():
 				if is_instance_valid(sub_child) and sub_child is Node:
 					var sub_obj_type = get_flexible_obj_type.call(sub_child)
-					var is_collider = sub_child is CSGBox3D or sub_child is CSGCylinder3D or sub_child is CollisionPolygon3D or sub_child is CollisionShape3D or sub_child.name.to_lower().contains("collider") or sub_child.name.to_lower().contains("pared") or sub_obj_type != ""
+					var is_mesh_child = sub_child is MeshInstance3D
+					var is_collider = sub_child is CSGBox3D or sub_child is CSGCylinder3D or sub_child is CollisionPolygon3D or sub_child is CollisionShape3D or sub_child.name.to_lower().contains("collider") or (not is_mesh_child and sub_child.name.to_lower().contains("pared")) or sub_obj_type != ""
 					if is_collider:
 						nodes_stack.append(sub_child)
 			

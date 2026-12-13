@@ -115,6 +115,7 @@ window.createNewBasicStylePrompt = function() {
         color: '#00e5ff',
         damagePct: 95,
         cooldownMs: 450,
+        finisherCooldownMs: 750,
         castTimeMs: 100,
         range: 600,
         bulletSpeed: 1300,
@@ -124,6 +125,9 @@ window.createNewBasicStylePrompt = function() {
         finisherSpeedMult: 1.2,
         finisherPierce: true,
         pierceCount: 2,
+        finisherColor: '#ffd166',
+        finisherIconPath: '',
+        finisherVfxScene: 'res://VFX/scenes/VFX_Hadouken.tscn',
         comboResetMs: 2500,
         allowMoveWhileAttacking: true,
         critBonusPct: 0,
@@ -276,6 +280,10 @@ function _renderPassiveEffectFields(pId, pas) {
             return `
                 <div class="field"><label>Pool de Cargas Destino</label><select onchange="config.basicAttacksConfig.passives['${pId}'].effectParams.poolId = this.value">${poolOpts(false)}</select></div>
                 <div class="field"><label>Cargas Generadas (uds)</label><input type="number" min="1" max="10" value="${ep.stacks ?? 1}" onchange="config.basicAttacksConfig.passives['${pId}'].effectParams.stacks = parseInt(this.value) || 1"></div>
+                <div class="field"><label>Duración de Stacks (ms, 0 = del Pool)</label><input type="number" min="0" step="250" value="${ep.durationMs ?? 0}" onchange="config.basicAttacksConfig.passives['${pId}'].effectParams.durationMs = Math.max(0, parseInt(this.value) || 0)"></div>
+                <div class="field" style="display:flex; align-items:flex-end;">
+                    <button type="button" class="btn btn-secondary" style="width:100%; padding:7px 10px; font-size:0.7rem;" onclick="setSkillTab('Combos', null); showTab('skills');">⚡ Ver Pools en Combos</button>
+                </div>
             `;
         case 'cdr_spheres':
             return `
@@ -300,13 +308,13 @@ function _renderPassiveEffectFields(pId, pas) {
         case 'speed_buff':
             return `
                 <div class="field"><label>Velocidad por Carga (%)</label><input type="number" value="${ep.speedPct ?? 6}" onchange="config.basicAttacksConfig.passives['${pId}'].effectParams.speedPct = parseFloat(this.value) || 0"></div>
-                <div class="field"><label>Duración (ms)</label><input type="number" value="${ep.durationMs ?? 3000}" onchange="config.basicAttacksConfig.passives['${pId}'].effectParams.durationMs = parseInt(this.value) || 1000"></div>
+                <div class="field"><label>Duración de Stacks (ms)</label><input type="number" min="250" step="250" value="${ep.durationMs ?? 3000}" onchange="config.basicAttacksConfig.passives['${pId}'].effectParams.durationMs = Math.max(250, parseInt(this.value) || 1000)"></div>
                 <div class="field"><label>Cargas Máximas (uds)</label><input type="number" min="1" value="${ep.maxStacks ?? 4}" onchange="config.basicAttacksConfig.passives['${pId}'].effectParams.maxStacks = parseInt(this.value) || 1"></div>
             `;
         case 'attack_speed_ramp':
             return `
                 <div class="field"><label>Cadencia por Carga (%)</label><input type="number" value="${ep.fireRatePct ?? 8}" onchange="config.basicAttacksConfig.passives['${pId}'].effectParams.fireRatePct = parseFloat(this.value) || 0"></div>
-                <div class="field"><label>Duración (ms)</label><input type="number" value="${ep.durationMs ?? 3500}" onchange="config.basicAttacksConfig.passives['${pId}'].effectParams.durationMs = parseInt(this.value) || 1000"></div>
+                <div class="field"><label>Duración de Stacks (ms)</label><input type="number" min="250" step="250" value="${ep.durationMs ?? 3500}" onchange="config.basicAttacksConfig.passives['${pId}'].effectParams.durationMs = Math.max(250, parseInt(this.value) || 1000)"></div>
                 <div class="field"><label>Cargas Máximas (uds)</label><input type="number" min="1" value="${ep.maxStacks ?? 5}" onchange="config.basicAttacksConfig.passives['${pId}'].effectParams.maxStacks = parseInt(this.value) || 1"></div>
             `;
         case 'apply_vulnerable':
@@ -398,7 +406,7 @@ window.renderBasicAttacksSection = function(grid) {
                 <span style="font-size:1.35rem;">${st.icon || '⚔️'}</span>
                 <div style="flex:1; min-width:0;">
                     <div style="font-weight:700; color:#fff;">${st.name || sId} ${st.enabled === false ? '<span style="color:#ef4444; font-size:0.7rem;">[INACTIVO]</span>' : ''}</div>
-                    <div style="font-size:0.68rem; color:${acc}; opacity:0.85;">${(st.category || 'ranged').toUpperCase()} · ${st.damagePct ?? 100}% DMG · ${st.range ?? 220} px · CD ${st.cooldownMs ?? 450} ms · Casteo ${st.castTimeMs ?? 100} ms</div>
+                    <div style="font-size:0.68rem; color:${acc}; opacity:0.85;">${(st.category || 'ranged').toUpperCase()} · ${st.damagePct ?? 100}% DMG · ${st.range ?? 220} px · CD ${st.cooldownMs ?? 450}/${st.finisherCooldownMs ?? st.cooldownMs ?? 450} ms · Casteo ${st.castTimeMs ?? 100} ms · Stacks ${st.comboResetMs ?? 2500} ms</div>
                 </div>
             </div>
             <div id="ba-body-${domId}" class="mech-card-body ${isCol ? 'collapsed' : ''}">
@@ -423,15 +431,46 @@ window.renderBasicAttacksSection = function(grid) {
                             </div>
                         </div>
                         <div class="field"><label>Daño Base (%)</label><input type="number" value="${st.damagePct ?? 100}" onchange="config.basicAttacksConfig.styles['${sId}'].damagePct = parseFloat(this.value) || 100"></div>
-                        <div class="field"><label>Cooldown / Cadencia (ms)</label><input type="number" min="100" value="${st.cooldownMs ?? 480}" onchange="config.basicAttacksConfig.styles['${sId}'].cooldownMs = parseInt(this.value) || 400"></div>
+                        <div class="field"><label>CD entre Ataques (ms)</label><input type="number" min="100" value="${st.cooldownMs ?? 480}" onchange="config.basicAttacksConfig.styles['${sId}'].cooldownMs = parseInt(this.value) || 400"></div>
+                        <div class="field"><label>CD Post-Combo (ms)</label><input type="number" min="100" value="${st.finisherCooldownMs ?? st.cooldownMs ?? 480}" onchange="config.basicAttacksConfig.styles['${sId}'].finisherCooldownMs = Math.max(100, parseInt(this.value) || 400)"></div>
                         <div class="field"><label>Casteo (ms)</label><input type="number" min="0" max="5000" step="25" value="${st.castTimeMs ?? 100}" onchange="config.basicAttacksConfig.styles['${sId}'].castTimeMs = Math.max(0, parseInt(this.value) || 0)"></div>
                         <div class="field"><label>Rango Máximo (px)</label><input type="number" min="60" value="${st.range ?? 220}" onchange="config.basicAttacksConfig.styles['${sId}'].range = parseInt(this.value) || 200"></div>
                         <div class="field"><label>Golpes del Combo (uds)</label><input type="number" min="1" max="8" value="${st.comboLength ?? 3}" onchange="config.basicAttacksConfig.styles['${sId}'].comboLength = parseInt(this.value) || 3"></div>
                         <div class="field"><label>Mult. de Remate (x)</label><input type="number" step="0.05" value="${st.finisherMult ?? 1.4}" onchange="config.basicAttacksConfig.styles['${sId}'].finisherMult = parseFloat(this.value) || 1"></div>
-                        <div class="field"><label>Reset de Combo (ms)</label><input type="number" min="500" value="${st.comboResetMs ?? 2500}" onchange="config.basicAttacksConfig.styles['${sId}'].comboResetMs = parseInt(this.value) || 2500"></div>
+                        <div class="field"><label>Duración de Stacks (ms)</label><input type="number" min="250" step="250" value="${st.comboResetMs ?? 2500}" onchange="config.basicAttacksConfig.styles['${sId}'].comboResetMs = Math.max(250, parseInt(this.value) || 2500)"></div>
                         <div class="field"><label>Crítico Extra (%)</label><input type="number" step="1" value="${st.critBonusPct ?? 0}" onchange="config.basicAttacksConfig.styles['${sId}'].critBonusPct = parseFloat(this.value) || 0"></div>
                         <div class="field"><label>Moverse al Atacar (Sí/No)</label><input type="checkbox" ${st.allowMoveWhileAttacking !== false ? 'checked' : ''} onchange="config.basicAttacksConfig.styles['${sId}'].allowMoveWhileAttacking = this.checked"></div>
                         ${_renderStyleCategoryFields(sId, st)}
+                        <div class="field full" style="margin-top:0.35rem; padding:0.65rem; border-radius:8px; background:rgba(255,209,102,0.06); border:1px solid rgba(255,209,102,0.22);">
+                            <strong style="display:block; font-size:0.75rem; color:#ffd166; margin-bottom:0.5rem;">🌟 VISUALES Y ASSET DEL ATAQUE MEJORADO (REMATE)</strong>
+                            <div class="form-grid" style="gap:0.6rem;">
+                                <div class="field"><label>Color del Ataque Mejorado</label><input type="color" value="${st.finisherColor || '#ffd166'}" onchange="config.basicAttacksConfig.styles['${sId}'].finisherColor = this.value"></div>
+                                <div class="field"><label>Asset VFX 3D (Remate)</label>
+                                    <select onchange="config.basicAttacksConfig.styles['${sId}'].finisherVfxScene = this.value; renderSkills();">
+                                        ${[
+                                            ['', '— Procedural Mejorado (Sin escena extra) —'],
+                                            ['res://VFX/scenes/VFX_Hadouken.tscn', '💥 VFX_Hadouken (Haz/Esfera de Energía)'],
+                                            ['res://VFX/scenes/VFX_Laser_projectile.tscn', '🔷 VFX_Laser_projectile (Proyectil Láser)'],
+                                            ['res://VFX/scenes/VFX_Fire_strike.tscn', '🔥 VFX_Fire_strike (Impacto Ígneo)'],
+                                            ['res://VFX/scenes/VFX_Electric_strike.tscn', '⚡ VFX_Electric_strike (Descarga Eléctrica)'],
+                                            ['res://VFX/scenes/VFX_Hit_blue_wild.tscn', '💠 VFX_Hit_blue_wild (Estallido Azul)'],
+                                            ['res://VFX/scenes/VFX_Fire_ball_standar.tscn', '☄️ VFX_Fire_ball_standar (Orbe Ígneo)'],
+                                            ['res://VFX/scenes/VFX_Fire_ball_type_B.tscn', '🌟 VFX_Fire_ball_type_B (Orbe Solar B)'],
+                                            ['res://VFX/scenes/VFX_Darkness_projectile.tscn', '🌑 VFX_Darkness_projectile (Orbe Oscuro)'],
+                                            ['res://VFX/scenes/VFX_Siphon_projectile.tscn', '🧪 VFX_Siphon_projectile (Vórtice Sifón)'],
+                                            ['res://VFX/scenes/VFX_Cube_projectile.tscn', '🟩 VFX_Cube_projectile (Cubo Cuántico)']
+                                        ].map(([val, lbl]) => `<option value="${val}" ${(st.finisherVfxScene || '') === val ? 'selected' : ''}>${lbl}</option>`).join('')}
+                                    </select>
+                                </div>
+                                <div class="field full"><label>Ruta Escena VFX 3D Custom (res://)</label><input type="text" placeholder="res://VFX/scenes/..." value="${st.finisherVfxScene || ''}" onchange="config.basicAttacksConfig.styles['${sId}'].finisherVfxScene = this.value.trim()"></div>
+                                <div class="field full"><label>Ícono HUD cuando Remate está Listo (opcional, res://)</label>
+                                    <div style="display:flex; gap:6px;">
+                                        <input type="text" placeholder="Dejar vacío para usar ícono base + aura dorada" value="${st.finisherIconPath || ''}" onchange="config.basicAttacksConfig.styles['${sId}'].finisherIconPath = this.value" style="flex:1;">
+                                        <button class="btn btn-secondary" style="padding:6px 10px; font-size:0.7rem;" onclick="triggerAssetUpload('${sId}', 'basic_finisher_icon')">🖼️ ÍCONO REMATE</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                         <div class="field"><label>Activo (Sí/No)</label><input type="checkbox" ${st.enabled !== false ? 'checked' : ''} onchange="config.basicAttacksConfig.styles['${sId}'].enabled = this.checked"></div>
                         <div class="field full"><label>Sonido (res://)</label>
                             <div style="display:flex; gap:6px;">

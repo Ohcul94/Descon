@@ -24,6 +24,8 @@ var active_ascensions = {} # Saltos de Ascensión Telúrica {enemy_id: {node, tw
 var enemy_cast_visuals = {} # Casteo generico enemigo {enemyId: {mId: {visual3D, bg, fg, label, startTime, duration, enemyNode}}}
 var boss_action_handler: BossActionHandler = null
 var basic_attack_vfx: Node = null
+var _recently_dead_enemy_pos: Dictionary = {}
+const _DAMAGE_TEXT_SCRIPT = preload("res://scripts/ui/DamageText.gd")
 var zone_cleanup_timer = 0.0
 const ZONE_CLEANUP_INTERVAL = 1.0
 var is_in_strange_dimension: bool = false
@@ -3439,6 +3441,15 @@ func _on_enemy_dead(data: Dictionary):
 	_clear_all_enemy_cast_visuals_for(id)
 	var enemy = enemies.get(id)
 	if is_instance_valid(enemy):
+		_recently_dead_enemy_pos[id] = {
+			"pos": _get_entity_visual_position(enemy),
+			"at": Time.get_ticks_msec()
+		}
+		if _recently_dead_enemy_pos.size() > 60:
+			var now_d: int = Time.get_ticks_msec()
+			for dk in _recently_dead_enemy_pos.keys():
+				if (now_d - int(_recently_dead_enemy_pos[dk].get("at", 0))) > 2500:
+					_recently_dead_enemy_pos.erase(dk)
 		var indicator = enemy.get_node_or_null("ConeIndicator_" + id)
 		if is_instance_valid(indicator):
 			indicator.queue_free()
@@ -3446,9 +3457,42 @@ func _on_enemy_dead(data: Dictionary):
 		enemy.deactivate_for_pooling()
 	if enemies.has(id): enemies.erase(id)
 
+func _spawn_dead_enemy_damage_popup(world_pos: Vector2, data: Dictionary):
+	if not is_instance_valid(world):
+		return
+	var dmg_val: int = roundi(float(data.get("damage", 0.0)))
+	if dmg_val <= 0:
+		return
+	var host: Node = world.get("entities_node") if is_instance_valid(world.get("entities_node")) else world
+	if not is_instance_valid(host):
+		return
+	var layer := host.get_node_or_null("WorldDamageTextLayer") as Node2D
+	if not is_instance_valid(layer):
+		layer = Node2D.new()
+		layer.name = "WorldDamageTextLayer"
+		layer.z_index = 250
+		host.add_child(layer)
+	var dt := _DAMAGE_TEXT_SCRIPT.acquire(_DAMAGE_TEXT_SCRIPT)
+	dt.z_index = 100
+	layer.add_child(dt)
+	dt.position = layer.to_local(world_pos + Vector2(0.0, -14.0))
+	var is_crit: bool = bool(data.get("isCrit", false))
+	var txt: String = (str(dmg_val) + "!") if is_crit else str(dmg_val)
+	var clr: Color = Color(1.0, 0.85, 0.25) if is_crit else Color.RED
+	if dt.has_method("setup"):
+		dt.setup(txt, clr, null, 0, false)
+	if dt.has_method("configure_motion"):
+		dt.configure_motion(Vector2(0.0, -105.0), 1.12 if is_crit else 1.0, 25 if is_crit else 22, 0.0, 0.94, 0.90, 1.28 if is_crit else 1.18)
+
 func _on_enemy_damaged(data: Dictionary):
 	var id = str(data.get("enemyId", data.get("id", "")))
-	if id == "" or not enemies.has(id): return
+	if id == "": return
+	if not enemies.has(id):
+		if _recently_dead_enemy_pos.has(id) and data.has("damage"):
+			var entry: Dictionary = _recently_dead_enemy_pos[id]
+			if (Time.get_ticks_msec() - int(entry.get("at", 0))) < 2500:
+				_spawn_dead_enemy_damage_popup(entry.get("pos", Vector2.ZERO) as Vector2, data)
+		return
 	var en = enemies[id]
 	if is_instance_valid(en):
 		if en.has_method("update_stats"):

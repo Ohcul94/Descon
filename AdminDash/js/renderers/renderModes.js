@@ -1695,7 +1695,7 @@ window.triggerAssetUpload = function(idx, type = 'resource') {
     input.type = 'file';
 
     // Tipos que NO deben copiar el archivo — solo resuelven la ruta res://
-    const resolveOnlyTypes = ['resource', 'resource_glb', 'recipe', 'ship_glb', 'ship_icon', 'housing_glb', 'skill_icon', 'skill_sound', 'basic_style_icon', 'basic_style_sound', 'talent_icon', 'weapon_icon', 'shield_icon', 'engine_icon', 'sphere_icon', 'slot_expander_icon', 'ammo_icon', 'ammo_sound', 'enemy_icon', 'enemy_glb', 'mechanic_sound', 'defense_sound', 'movement_sound', 'mechanic_instance_sound'];
+    const resolveOnlyTypes = ['resource', 'resource_glb', 'recipe', 'ship_glb', 'ship_icon', 'housing_glb', 'skill_icon', 'skill_sound', 'basic_style_icon', 'basic_finisher_icon', 'basic_style_sound', 'talent_icon', 'weapon_icon', 'shield_icon', 'engine_icon', 'sphere_icon', 'slot_expander_icon', 'ammo_icon', 'ammo_sound', 'enemy_icon', 'enemy_glb', 'mechanic_sound', 'defense_sound', 'movement_sound', 'mechanic_instance_sound'];
     const isResolveOnly = resolveOnlyTypes.includes(type);
 
     if (type.endsWith('_glb')) {
@@ -1756,6 +1756,8 @@ window.triggerAssetUpload = function(idx, type = 'resource') {
                         config.skillsData[idx].sound = result.path;
                     } else if (type === 'basic_style_icon') {
                         if (config.basicAttacksConfig?.styles?.[idx]) config.basicAttacksConfig.styles[idx].iconPath = result.path;
+                    } else if (type === 'basic_finisher_icon') {
+                        if (config.basicAttacksConfig?.styles?.[idx]) config.basicAttacksConfig.styles[idx].finisherIconPath = result.path;
                     } else if (type === 'basic_style_sound') {
                         if (config.basicAttacksConfig?.styles?.[idx]) config.basicAttacksConfig.styles[idx].sound = result.path;
                     } else if (type === 'mechanic_sound') {
@@ -1801,7 +1803,7 @@ window.triggerAssetUpload = function(idx, type = 'resource') {
                         renderSkills();
                     } else if (type === 'skill_sound') {
                         renderSkills();
-                    } else if (type === 'basic_style_icon' || type === 'basic_style_sound') {
+                    } else if (type === 'basic_style_icon' || type === 'basic_finisher_icon' || type === 'basic_style_sound') {
                         renderSkills();
                     } else if (type === 'mechanic_sound' || type === 'defense_sound' || type === 'movement_sound') {
                         renderMechanicsLib();

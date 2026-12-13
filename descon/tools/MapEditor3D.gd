@@ -158,6 +158,155 @@ const ASSET_COLLIDER_PRESETS = {
 	"Piso_Peque_o_Musgo": {
 		"obj_type": "decor",
 		"colType": "none"
+	},
+	# --- MAPA 4: INDIVIDUALES (ceñidos a la base real, estilo Mapa 3) ---
+	"Cables": {
+		"obj_type": "decor",
+		"colType": "none"
+	},
+	"Piedras": {
+		"obj_type": "decor",
+		"colType": "none"
+	},
+	"Domo_Roto": {
+		"obj_type": "wall",
+		"colType": "circle",
+		"radius_3d": 0.068,
+		"height_3d": 0.01,
+		"col_y": 0.0,
+		"colWidth": 6.8,
+		"colHeight": 4.81
+	},
+	"Torre_Rota_1": {
+		"obj_type": "wall",
+		"colType": "circle",
+		"radius_3d": 0.034,
+		"height_3d": 0.01,
+		"col_y": 0.0,
+		"colWidth": 3.4,
+		"colHeight": 2.4
+	},
+	"Torre_Rota_2": {
+		"obj_type": "wall",
+		"colType": "circle",
+		"radius_3d": 0.037,
+		"height_3d": 0.01,
+		"col_y": 0.0,
+		"colWidth": 3.7,
+		"colHeight": 2.62
+	},
+	"Monticulos": {
+		"obj_type": "wall",
+		"colType": "circle",
+		"radius_3d": 0.048,
+		"height_3d": 0.01,
+		"col_y": 0.0,
+		"colWidth": 4.8,
+		"colHeight": 3.39
+	},
+	"Robot": {
+		"obj_type": "wall",
+		"colType": "circle",
+		"radius_3d": 0.025,
+		"height_3d": 0.01,
+		"col_y": 0.0,
+		"colWidth": 2.5,
+		"colHeight": 1.77
+	},
+	"Estructura_Rota": {
+		"obj_type": "wall",
+		"colliders": [{"type": "rect", "width": 5.05, "height": 5.98, "offsetX": 0.06, "offsetY": -0.06, "y": 0.0, "h": 0.01, "rot": -48.5}]
+	},
+	"Estructura_Rara": {
+		"obj_type": "wall",
+		"colliders": [
+			{"type": "rect", "width": 5.96, "height": 0.73, "offsetX": -0.03, "offsetY": 0.0, "y": 0.0, "h": 0.01},
+			{"type": "rect", "width": 1.11, "height": 3.94, "offsetX": -0.02, "offsetY": 0.07, "y": 0.0, "h": 0.01},
+			{"type": "circle", "width": 3.0, "height": 2.12, "offsetX": 0.0, "offsetY": 0.0, "y": 0.0, "h": 0.01}
+		]
+	},
+	"Nave_1": {
+		"obj_type": "wall",
+		"colliders": [
+			{"type": "rect", "width": 3.14, "height": 7.94, "offsetX": -0.43, "offsetY": 0.34, "y": 0.0, "h": 0.01, "rot": -37.0},
+			{"type": "rect", "width": 6.5, "height": 2.44, "offsetX": 2.62, "offsetY": -2.91, "y": 0.0, "h": 0.01, "rot": -37.0}
+		]
+	},
+	"Nave_2": {
+		"obj_type": "wall",
+		"colliders": [
+			{"type": "rect", "width": 2.36, "height": 8.38, "offsetX": -0.53, "offsetY": 0.59, "y": 0.0, "h": 0.01, "rot": -34.3},
+			{"type": "rect", "width": 5.51, "height": 2.92, "offsetX": -2.81, "offsetY": -3.57, "y": 0.0, "h": 0.01, "rot": -38.0},
+			{"type": "rect", "width": 4.44, "height": 2.69, "offsetX": 4.54, "offsetY": 0.3, "y": 0.0, "h": 0.01, "rot": -41.5}
+		]
+	},
+	"Nave_3": {
+		"obj_type": "wall",
+		"colliders": [
+			{"type": "rect", "width": 4.65, "height": 9.32, "offsetX": -0.07, "offsetY": 0.14, "y": 0.0, "h": 0.01, "rot": -21.0},
+			{"type": "rect", "width": 7.22, "height": 3.12, "offsetX": -0.29, "offsetY": 0.25, "y": 0.0, "h": 0.01, "rot": -21.0}
+		]
+	},
+	"Pared_Larga": {
+		"obj_type": "wall",
+		"colliders": [
+			{"type": "rect", "width": 4.56, "height": 0.85, "offsetX": -7.88, "offsetY": 1.91, "y": 0.0, "h": 0.01, "rot": 34.7},
+			{"type": "rect", "width": 5.3, "height": 0.85, "offsetX": -3.75, "offsetY": 0.0, "y": 0.0, "h": 0.01, "rot": 31.9},
+			{"type": "rect", "width": 4.58, "height": 0.85, "offsetX": 0.62, "offsetY": -1.59, "y": 0.0, "h": 0.01, "rot": 21.8},
+			{"type": "rect", "width": 7.23, "height": 0.85, "offsetX": 6.33, "offsetY": -2.58, "y": 0.0, "h": 0.01, "rot": 8.7}
+		]
+	},
+	"Pared_Dividida": {
+		"obj_type": "wall",
+		"colliders": [
+			{"type": "rect", "width": 9.08, "height": 0.78, "offsetX": -5.42, "offsetY": 0.83, "y": 0.0, "h": 0.01, "rot": 17.6},
+			{"type": "rect", "width": 5.73, "height": 0.78, "offsetX": 2.3, "offsetY": -1.27, "y": 0.0, "h": 0.01, "rot": 12.1},
+			{"type": "rect", "width": 4.88, "height": 0.85, "offsetX": 8.0, "offsetY": -0.71, "y": 0.0, "h": 0.01, "rot": -35.0}
+		]
+	},
+	"Portal_Roto_1": {
+		"obj_type": "wall",
+		"colliders": [
+			{"type": "rect", "width": 0.47, "height": 1.47, "offsetX": -1.08, "offsetY": -0.04, "y": 0.0, "h": 0.01, "rot": -26.0},
+			{"type": "rect", "width": 1.85, "height": 0.48, "offsetX": 0.27, "offsetY": 0.18, "y": 0.0, "h": 0.01, "rot": -26.0}
+		]
+	},
+	"Portal_Roto_2": {
+		"obj_type": "wall",
+		"colliders": [
+			{"type": "rect", "width": 0.84, "height": 2.87, "offsetX": -0.03, "offsetY": 0.05, "y": 0.0, "h": 0.01, "rot": -28.4},
+			{"type": "rect", "width": 2.1, "height": 0.52, "offsetX": 0.14, "offsetY": 0.0, "y": 0.0, "h": 0.01, "rot": -28.4}
+		]
+	},
+	"Raro_1": {
+		"obj_type": "wall",
+		"colliders": [{"type": "rect", "width": 2.65, "height": 0.99, "offsetX": 0.04, "offsetY": 0.05, "y": 0.0, "h": 0.01, "rot": 24.5}]
+	},
+	"Raro_2": {
+		"obj_type": "wall",
+		"colliders": [{"type": "rect", "width": 1.28, "height": 2.32, "offsetX": -0.04, "offsetY": -0.04, "y": 0.0, "h": 0.01, "rot": -57.0}]
+	},
+	"Asteroides": {
+		"obj_type": "wall",
+		"colliders": [{"type": "rect", "width": 33.0, "height": 9.6, "offsetX": -1.46, "offsetY": 0.0, "y": 0.0, "h": 0.01}]
+	},
+	"Pilar1": {
+		"obj_type": "wall",
+		"colType": "circle",
+		"radius_3d": 0.145,
+		"height_3d": 0.01,
+		"col_y": 0.0,
+		"colWidth": 14.5,
+		"colHeight": 10.25
+	},
+	"Pilar2": {
+		"obj_type": "wall",
+		"colType": "circle",
+		"radius_3d": 0.145,
+		"height_3d": 0.01,
+		"col_y": 0.0,
+		"colWidth": 14.5,
+		"colHeight": 10.25
 	}
 }
 
@@ -269,6 +418,64 @@ func _apply_asset_preset_collider(child: Node3D):
 	if obj_type == "decor":
 		return
 		
+	# Verificar si ya existe collider hijo
+	for sub in child.get_children():
+		if sub.name.to_lower().contains("collider") or sub is CSGCylinder3D or sub is CSGBox3D or sub is CollisionShape3D:
+			return # Ya tiene collider configurado
+
+	var scene_root = get_tree().edited_scene_root if (Engine.is_editor_hint() and get_tree()) else null
+	if not scene_root and is_inside_tree():
+		scene_root = owner if owner else self
+
+	if preset.has("colliders") and preset["colliders"] is Array:
+		var multi_cols: Array = preset["colliders"]
+		if multi_cols.is_empty():
+			return
+		var first_c: Dictionary = multi_cols[0]
+		child.set_meta("colType", str(first_c.get("type", "rect")))
+		child.set_meta("colWidth", float(first_c.get("width", 10.0)))
+		child.set_meta("colHeight", float(first_c.get("height", 10.0)))
+		child.set_meta("colOffsetX", float(first_c.get("offsetX", 0.0)))
+		child.set_meta("colOffsetY", float(first_c.get("offsetY", 0.0)))
+		child.set_meta("colRot", float(first_c.get("rot", 0.0)))
+		child.set_meta("colY", float(first_c.get("y", 0.005)))
+		child.set_meta("colH", float(first_c.get("h", 0.01)))
+		var idx := 1
+		for c_def in multi_cols:
+			var sub_type := str(c_def.get("type", "rect"))
+			var sub_w := float(c_def.get("width", 10.0))
+			var sub_h := float(c_def.get("height", 10.0))
+			var sub_ox := float(c_def.get("offsetX", 0.0))
+			var sub_oy := float(c_def.get("offsetY", 0.0))
+			var sub_rot := float(c_def.get("rot", 0.0))
+			var sub_y := float(c_def.get("y", 0.005))
+			var sub_ch := float(c_def.get("h", 0.01))
+			var helper: Node3D = null
+			if sub_type == "circle":
+				var cyl = CSGCylinder3D.new()
+				cyl.name = "ColliderCircle" + str(idx)
+				cyl.radius = (sub_w * scale_factor) * 0.5
+				cyl.height = sub_ch
+				helper = cyl
+			else:
+				var box = CSGBox3D.new()
+				box.name = "Collider" + str(idx)
+				box.size = Vector3(sub_w * scale_factor, sub_ch, sub_h * scale_factor * correction_z)
+				helper = box
+			var mat_m = StandardMaterial3D.new()
+			mat_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat_m.albedo_color = Color(0.0, 0.8, 0.0, 0.35)
+			mat_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			helper.material = mat_m
+			helper.position = Vector3(sub_ox * scale_factor, sub_y, sub_oy * scale_factor * correction_z)
+			helper.rotation_degrees = Vector3(0.0, sub_rot, 0.0)
+			child.add_child(helper)
+			if scene_root:
+				helper.owner = scene_root
+			idx += 1
+		print("[MapEditor3D] Multi-collider (%d) asignado a: %s" % [multi_cols.size(), child.name])
+		return
+			
 	var c_type = str(preset.get("colType", "circle"))
 	var c_w = float(preset.get("colWidth", 100.0))
 	var c_h = float(preset.get("colHeight", 20.0))
@@ -284,11 +491,6 @@ func _apply_asset_preset_collider(child: Node3D):
 	child.set_meta("colRot", 0.0)
 	child.set_meta("colY", col_y)
 	child.set_meta("colH", h_3d)
-	
-	# Verificar si ya existe collider hijo
-	for sub in child.get_children():
-		if sub.name.to_lower().contains("collider") or sub is CSGCylinder3D or sub is CSGBox3D or sub is CollisionShape3D:
-			return # Ya tiene collider configurado
 			
 	var col_helper: Node3D = null
 	if c_type == "circle":
@@ -311,10 +513,6 @@ func _apply_asset_preset_collider(child: Node3D):
 	col_helper.position = Vector3(0, col_y, 0)
 	
 	child.add_child(col_helper)
-	
-	var scene_root = get_tree().edited_scene_root if (Engine.is_editor_hint() and get_tree()) else null
-	if not scene_root and is_inside_tree():
-		scene_root = owner if owner else self
 	if scene_root:
 		col_helper.owner = scene_root
 		
@@ -890,6 +1088,8 @@ func bake_terrain_collisions():
 		
 	var map_w = 10000.0
 	var map_h = 10000.0
+	var map_min_x = 0.0
+	var map_min_y = 0.0
 	var gc = get_node_or_null("/root/GameConstants")
 	var full_cfg = gc.MAPS_CONFIG if is_instance_valid(gc) and "MAPS_CONFIG" in gc else {}
 	if full_cfg.has(zone_id):
@@ -899,6 +1099,21 @@ func bake_terrain_collisions():
 			map_h = float(cfg.width)
 		if cfg.has("height") and float(cfg.height) > 0:
 			map_h = float(cfg.height)
+		map_min_x = float(cfg.get("minX", 0.0))
+		map_min_y = float(cfg.get("minY", 0.0))
+	elif FileAccess.file_exists("res://../Server/config.json"):
+		var f_cfg = FileAccess.open("res://../Server/config.json", FileAccess.READ)
+		if f_cfg:
+			var jp = JSON.new()
+			if jp.parse(f_cfg.get_as_text()) == OK:
+				var cd = jp.get_data()
+				if cd is Dictionary and cd.has("mapsConfig") and cd.mapsConfig.has(zone_id):
+					var zc = cd.mapsConfig[zone_id]
+					map_w = float(zc.get("width", map_w))
+					map_h = float(zc.get("height", map_h))
+					map_min_x = float(zc.get("minX", 0.0))
+					map_min_y = float(zc.get("minY", 0.0))
+			f_cfg.close()
 			
 	var success = TerrainCollisionBaker2D.bake_to_editor_scene(
 		self,
@@ -909,7 +1124,10 @@ func bake_terrain_collisions():
 		correction_z,
 		terrain_height_threshold,
 		terrain_grid_step,
-		terrain_min_polygon_area
+		terrain_min_polygon_area,
+		2.0,
+		map_min_x,
+		map_min_y
 	)
 	if success:
 		print("MapEditor3D: ¡Colisiones de terreno 3D horneadas con éxito para la zona %s!" % zone_id)

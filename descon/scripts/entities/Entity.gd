@@ -1007,10 +1007,22 @@ func _process(delta):
 			var nm = get_node_or_null("/root/NetworkManager")
 			var hud_behind = false
 			if has_projected and is_instance_valid(_cached_camera_3d):
-				hud_behind = _cached_camera_3d.is_position_behind(hud_3d_pos)
+				if _cached_camera_3d.is_position_behind(hud_3d_pos):
+					hud_behind = true
+				elif is_instance_valid(_cached_sub_viewport) and _cached_sub_viewport.size.x > 0 and _cached_sub_viewport.size.y > 0:
+					var sv_px = _cached_camera_3d.unproject_position(hud_3d_pos)
+					var vp_sz = Vector2(_cached_sub_viewport.size)
+					if sv_px.x < -120.0 or sv_px.x > vp_sz.x + 120.0 or sv_px.y < -80.0 or sv_px.y > vp_sz.y + 10.0:
+						hud_behind = true
 			if nm and not nm.is_logged_in:
 				_ui_wrapper.visible = false
 			elif get_meta("is_pooled", false):
+				_ui_wrapper.visible = false
+			elif is_burrowed or _burrow_emerging:
+				_ui_wrapper.visible = false
+			elif in_strange_dimension and not is_in_group("player"):
+				_ui_wrapper.visible = false
+			elif (_is_currently_invisible or _is_currently_camouflaged) and not _is_ally:
 				_ui_wrapper.visible = false
 			elif is_in_group("enemies") and (current_hp <= 0.0 or username == "" or username == "Unknown"):
 				_ui_wrapper.visible = false
@@ -1196,8 +1208,10 @@ func _process(delta):
 		visible = false
 		return
 
-	visible = true; show()
-	if _ui_wrapper: _ui_wrapper.visible = true
+	if is_in_group("player"):
+		var nm_p = get_node_or_null("/root/NetworkManager")
+		if not nm_p or nm_p.is_logged_in:
+			visible = true; show()
 	
 	# Sigilo: mantener el HUD al día cada frame. Se recalcula quién puede verme
 	# (por si entré a un grupo/flota después) y se re-aplica la opacidad plena
@@ -1855,31 +1869,13 @@ func update_stats(data):
 		if current_shield > max_shield: max_shield = current_shield
 		if current_hp > max_hp: max_hp = current_hp
 	
-	# v186.16: Sincronía de Resurrección Crítica
-	if data.has("isDead"):
-		var dead_on_server = bool(data.isDead)
-		if is_dead and not dead_on_server:
-			_resurrect(data)
-		elif not is_dead and dead_on_server:
-			# v_fix_dead: El jugador LOCAL no muere por señal de red — solo entidades remotas/enemigos.
-			# El jugador local maneja su propia muerte en Player.gd::_physics_process.
-			if not is_in_group("player"):
-				die()
-	elif current_hp > 0 and is_dead:
-		_resurrect(data)
-	elif current_hp <= 0 and not is_dead:
-		# v307.1 / v_fix_dead: Solo forzar die() por hp=0 si es entidad remota o enemigo.
-		# El jugador local ya tiene la lógica en _physics_process y en environmentDamage.
-		if not is_in_group("player"):
-			die()
-	
-	
 	# v166.75: Capado de Seguridad (No exceder máximos sincronizados)
 	current_hp = min(current_hp, max_hp)
 	current_shield = min(current_shield, max_shield)
 	
 	var new_total = current_hp + current_shield
 	var damage_taken = old_total - new_total
+	var dying_now: bool = (data.has("isDead") and bool(data.isDead)) or (current_hp <= 0.0)
 	
 	var suppress_popup = bool(data.get("suppressDamagePopup", false))
 
@@ -1894,11 +1890,35 @@ func update_stats(data):
 			_spawn_damage_text(str(debuff_dmg), clr)
 		suppress_popup = true
 
-	# v240.69: Solo emitir daño visual en el sync si es un daño no predicho GRANDE (Evitar falsos sangrados por regen)
-	# v410: suppressDamagePopup -> el robo de escudo ya muestra su popup celeste via environmentDamage
-	if not suppress_popup and damage_taken >= max(10.0, max_hp * 0.05) and old_total > 0: 
-		# No reseteamos el combat_timer aquí porque el ataque real ya lo reseteó en take_damage
-		_spawn_damage_text(str(int(damage_taken)), Color.RED)
+	# Mostrar SIEMPRE el daño real completo (data.damage) aunque exceda la vida restante o oneshotee al objetivo
+	if not suppress_popup:
+		var raw_srv_dmg: float = float(data.get("damage", 0.0)) if data.has("damage") else 0.0
+		var local_hit_recent: bool = (Time.get_ticks_msec() - _last_local_hit_ms) < 220
+		var bullet_tag: String = str(data.get("bulletId", ""))
+		var is_srv_explicit: bool = bullet_tag.begins_with("basic") or bullet_tag.begins_with("sphere") or bullet_tag.begins_with("ult") or bullet_tag.begins_with("combo")
+		if raw_srv_dmg > 0.0 and (not local_hit_recent or is_srv_explicit):
+			var show_dmg: int = roundi(raw_srv_dmg)
+			var is_crit_dmg: bool = bool(data.get("isCrit", false))
+			var dmg_txt: String = (str(show_dmg) + "!") if is_crit_dmg else str(show_dmg)
+			var dmg_clr: Color = Color(1.0, 0.85, 0.25) if is_crit_dmg else Color.RED
+			_spawn_damage_text(dmg_txt, dmg_clr)
+		elif damage_taken >= max(10.0, max_hp * 0.05) and old_total > 0 and (not local_hit_recent or dying_now):
+			_spawn_damage_text(str(int(damage_taken)), Color.RED)
+
+	# v186.16: Sincronía de Resurrección Crítica (evaluar muerte DESPUÉS de emitir el popup de daño)
+	if data.has("isDead"):
+		var dead_on_server = bool(data.isDead)
+		if is_dead and not dead_on_server:
+			_resurrect(data)
+		elif not is_dead and dead_on_server:
+			# v_fix_dead: El jugador LOCAL no muere por señal de red — solo entidades remotas/enemigos.
+			if not is_in_group("player"):
+				die()
+	elif current_hp > 0 and is_dead:
+		_resurrect(data)
+	elif current_hp <= 0 and not is_dead:
+		if not is_in_group("player"):
+			die()
 	
 	# v400.15: Detección y visualización de Curación local (Vida en verde, Escudo en celeste) para TODOS
 	var dh_int = roundi(current_hp) - roundi(old_hp)
@@ -2774,15 +2794,34 @@ func _classify_combat_text(txt: String, side_badge: bool) -> String:
 		return "heal"
 	return "main"
 
+func _get_world_damage_layer() -> Node2D:
+	if not is_inside_tree():
+		return null
+	var w: Node = get_tree().get_first_node_in_group("world_node")
+	if not is_instance_valid(w):
+		return null
+	var host: Node = w.get("entities_node") if is_instance_valid(w.get("entities_node")) else w
+	var existing := host.get_node_or_null("WorldDamageTextLayer") as Node2D
+	if is_instance_valid(existing):
+		return existing
+	var layer := Node2D.new()
+	layer.name = "WorldDamageTextLayer"
+	layer.z_index = 250
+	host.add_child(layer)
+	return layer
+
 func _spawn_damage_text(txt: String, clr: Color, icon_tex: Texture2D = null, side_badge: bool = false, action_tag: String = "", stacks: int = 0, is_max: bool = false):
 	var dt_script = DamageTextScript
 	if not dt_script:
 		return
 
 	var use_body_origin := is_instance_valid(_combat_text_layer)
-	var target_parent = _combat_text_layer if use_body_origin else (_ui_wrapper if is_instance_valid(_ui_wrapper) else self)
 	var is_boss := entity_type >= 101 and not is_in_group("player") and not is_in_group("remote_players")
 	var is_enemy_ent := is_in_group("enemies")
+	var detach_to_world := is_enemy_ent or is_dead or current_hp <= 0.0
+	var world_layer: Node2D = _get_world_damage_layer() if detach_to_world else null
+	var use_world_layer := is_instance_valid(world_layer)
+	var target_parent: Node = world_layer if use_world_layer else (_combat_text_layer if use_body_origin else (_ui_wrapper if is_instance_valid(_ui_wrapper) else self))
 
 	var spawn_y := -6.0 if use_body_origin else -35.0
 	if not use_body_origin:
@@ -2790,6 +2829,11 @@ func _spawn_damage_text(txt: String, clr: Color, icon_tex: Texture2D = null, sid
 			spawn_y = minf(name_tag.position.y - 12.0, -35.0)
 		elif is_instance_valid(_ui_wrapper):
 			spawn_y = -35.0
+
+	if use_body_origin:
+		_sync_combat_text_layer(true)
+	var origin_world: Vector2 = _combat_text_layer.global_position if use_body_origin else global_position
+	var local_base: Vector2 = world_layer.to_local(origin_world) if use_world_layer else Vector2.ZERO
 
 	var active_dts := []
 	var recent_main := []
@@ -2800,6 +2844,9 @@ func _spawn_damage_text(txt: String, clr: Color, icon_tex: Texture2D = null, sid
 
 	for child in target_parent.get_children():
 		if child.get_script() == dt_script and child.visible:
+			if use_world_layer:
+				if absf(child.position.x - local_base.x) > 120.0 or absf(child.position.y - (local_base.y + spawn_y)) > 65.0:
+					continue
 			# Evitar duplicar un badge de skill si acaba de aparecer hace <350ms para la misma textura
 			if side_badge and icon_tex != null and child.get("is_side_badge") == true:
 				if (now_ms - int(child.get("spawned_at_ms"))) < 350 and child.get("icon_rect") and child.icon_rect.texture == icon_tex:
@@ -2816,7 +2863,7 @@ func _spawn_damage_text(txt: String, clr: Color, icon_tex: Texture2D = null, sid
 					return
 
 			active_dts.append(child)
-			var ref_y := (-10.0 if side_badge else spawn_y) if use_body_origin else spawn_y
+			var ref_y := (local_base.y + ((-10.0 if side_badge else spawn_y) if use_body_origin else spawn_y)) if use_world_layer else ((-10.0 if side_badge else spawn_y) if use_body_origin else spawn_y)
 			if abs(child.position.y - ref_y) < 30.0:
 				if child.get("is_side_badge") == true:
 					recent_badges.append(child)
@@ -2835,8 +2882,6 @@ func _spawn_damage_text(txt: String, clr: Color, icon_tex: Texture2D = null, sid
 	dt.action_tag = action_tag
 
 	var offset_x := 0.0
-	if use_body_origin:
-		_sync_combat_text_layer(true)
 	if side_badge:
 		var lanes = [78.0, -78.0, 118.0, -118.0] if (use_body_origin and is_boss) else [54.0, -54.0, 92.0, -92.0]
 		var idx = recent_badges.size() % lanes.size()
@@ -2848,17 +2893,17 @@ func _spawn_damage_text(txt: String, clr: Color, icon_tex: Texture2D = null, sid
 		var pair_sep := 24.0
 		var triple_sep := 34.0
 		if recent_main.size() == 1:
-			recent_main[0].position.x = -pair_sep
+			recent_main[0].position.x = local_base.x - pair_sep
 			offset_x = pair_sep
 		elif recent_main.size() == 2:
-			recent_main[0].position.x = -triple_sep
-			recent_main[1].position.x = 0.0
+			recent_main[0].position.x = local_base.x - triple_sep
+			recent_main[1].position.x = local_base.x
 			offset_x = triple_sep
 		elif recent_main.size() >= 3:
 			spawn_y -= 18.0 * float(recent_main.size() % 3)
 
 	target_parent.add_child(dt)
-	dt.position = Vector2(offset_x, spawn_y)
+	dt.position = local_base + Vector2(offset_x, spawn_y)
 
 	if dt.has_method("setup"):
 		dt.setup(txt, clr, icon_tex, stacks, is_max)

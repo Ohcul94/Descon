@@ -1187,7 +1187,7 @@ socket.on('playerFire', (fireData) => {
             }
             recordPlayerCombat(p, state);
 
-            socket.emit('enemyDamaged', { id: enemyId, hp: Math.max(0, enemy.hp), shield: enemy.shield, bulletId: data.bulletId });
+            socket.emit('enemyDamaged', { id: enemyId, hp: Math.max(0, enemy.hp), shield: enemy.shield, bulletId: data.bulletId, damage: hookDmg });
 
             if (enemy.hp <= 0 && !enemy.isDeadProcessed) {
                 handleEnemyDeath(enemyId, io, state, socket.id);

@@ -3497,7 +3497,7 @@ func _update_target_frame():
 			spd = roundi(float(ent.speed))
 		var se = ent.status_effects if ("status_effects" in ent and typeof(ent.status_effects) == TYPE_DICTIONARY) else {}
 		var is_immobilized = (spd <= 0) or bool(se.get("stunned", false)) or bool(se.get("frozen", false)) or bool(se.get("rooted", false))
-		var is_slowed = bool(se.get("slowed", false)) or (ent.get("slow_timer") != null and float(ent.get("slow_timer")) > 0.0) or (ent.get("_freeze_slow_val") != null and float(ent.get("_freeze_slow_val")) > 0.5) or ("debuffs" in ent and ent.debuffs.has("slow"))
+		var is_slowed = bool(se.get("slowed", false)) or (ent.get("slow_timer") != null and float(ent.get("slow_timer")) > 0.0) or (ent.get("slow_points") != null and float(ent.get("slow_points")) > 0.0) or (ent.get("_freeze_slow_val") != null and float(ent.get("_freeze_slow_val")) > 0.5) or ("debuffs" in ent and ent.debuffs.has("slow"))
 		if is_immobilized:
 			_target_speed_lbl.text = "🚀 0"
 			_target_speed_lbl.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))

@@ -21,26 +21,30 @@ static func generate_terrain_polygons(
 	height_threshold: float = 0.8,
 	grid_step_3d: float = 1.0,
 	min_polygon_area: float = 400.0,
-	simplification_epsilon: float = 2.0
+	simplification_epsilon: float = 2.0,
+	min_x_2d: float = 0.0,
+	min_y_2d: float = 0.0
 ) -> Array:
 	var result: Array = []
 	if not is_instance_valid(terrain_node):
 		push_warning("[TerrainCollisionBaker2D] Nodo Terrain3D inválido o nulo.")
 		return result
 		
-	# 1. Definir los límites del mundo 3D a muestrear
-	var max_x_3d = map_width_2d * scale_factor
-	var max_z_3d = map_height_2d * scale_factor * correction_z
+	# 1. Definir los límites del mundo 3D a muestrear (soportando min_x_2d / min_y_2d negativos)
+	var min_x_3d = min_x_2d * scale_factor
+	var min_z_3d = min_y_2d * scale_factor * correction_z
+	var span_x_3d = map_width_2d * scale_factor
+	var span_z_3d = map_height_2d * scale_factor * correction_z
 	
-	if max_x_3d <= 0.0 or max_z_3d <= 0.0:
+	if span_x_3d <= 0.0 or span_z_3d <= 0.0:
 		push_warning("[TerrainCollisionBaker2D] Dimensiones de mapa inválidas: %sx%s" % [map_width_2d, map_height_2d])
 		return result
 		
 	var step_x = max(0.2, grid_step_3d)
 	var step_z = max(0.2, grid_step_3d)
 	
-	var grid_w = int(ceil(max_x_3d / step_x))
-	var grid_h = int(ceil(max_z_3d / step_z))
+	var grid_w = int(ceil(span_x_3d / step_x))
+	var grid_h = int(ceil(span_z_3d / step_z))
 	
 	if grid_w <= 1 or grid_h <= 1:
 		return result
@@ -54,9 +58,9 @@ static func generate_terrain_polygons(
 	
 	var blocked_cells = 0
 	for gz in range(grid_h):
-		var pos_z = float(gz) * step_z
+		var pos_z = min_z_3d + float(gz) * step_z
 		for gx in range(grid_w):
-			var pos_x = float(gx) * step_x
+			var pos_x = min_x_3d + float(gx) * step_x
 			var pos_3d = Vector3(pos_x, 0.0, pos_z)
 			
 			var h = get_height_at_3d_pos(terrain_node, pos_3d)
@@ -73,17 +77,60 @@ static func generate_terrain_polygons(
 		
 	# 3. Extraer contornos poligonales usando la función nativa de Godot BitMap.opaque_to_polygons
 	var raw_polygons = bitmap.opaque_to_polygons(Rect2(0, 0, grid_w, grid_h), simplification_epsilon)
-	print("[TerrainCollisionBaker2D] Contornos vectorizados brutos: %d" % raw_polygons.size())
+	# Si un contorno rodea un área hueca interior (ej. murallas perimetrales alrededor de un mapa abierto),
+	# opaque_to_polygons rellena el hueco. Dividir en 4 cuadrantes para obtener polígonos sin huecos internos.
+	var final_grid_polys: Array = []
+	var has_hollow_ring := false
+	for poly in raw_polygons:
+		if poly.size() >= 3:
+			var p_arr := poly as PackedVector2Array
+			var bb_min: Vector2 = p_arr[0]
+			var bb_max: Vector2 = p_arr[0]
+			for pt: Vector2 in p_arr:
+				bb_min = bb_min.min(pt)
+				bb_max = bb_max.max(pt)
+			var mid_gx := clampi(int(round((bb_min.x + bb_max.x) * 0.5)), 0, grid_w - 1)
+			var mid_gy := clampi(int(round((bb_min.y + bb_max.y) * 0.5)), 0, grid_h - 1)
+			if not bitmap.get_bit(mid_gx, mid_gy) and (bb_max.x - bb_min.x) > grid_w * 0.4 and (bb_max.y - bb_min.y) > grid_h * 0.4:
+				has_hollow_ring = true
+				break
+	if has_hollow_ring:
+		var hx := int(grid_w * 0.5)
+		var hy := int(grid_h * 0.5)
+		var rects := [
+			Rect2i(0, 0, hx + 1, hy + 1),
+			Rect2i(hx, 0, grid_w - hx, hy + 1),
+			Rect2i(0, hy, hx + 1, grid_h - hy),
+			Rect2i(hx, hy, grid_w - hx, grid_h - hy),
+		]
+		for r: Rect2i in rects:
+			var sub_bm := BitMap.new()
+			sub_bm.create(r.size)
+			for sy in range(r.size.y):
+				for sx in range(r.size.x):
+					if bitmap.get_bit(r.position.x + sx, r.position.y + sy):
+						sub_bm.set_bit(sx, sy, true)
+			var sub_polys = sub_bm.opaque_to_polygons(Rect2(Vector2.ZERO, Vector2(r.size)), simplification_epsilon)
+			for sp: PackedVector2Array in sub_polys:
+				var shifted := PackedVector2Array()
+				var off_v := Vector2(r.position)
+				for pt: Vector2 in sp:
+					shifted.append(pt + off_v)
+				final_grid_polys.append(shifted)
+		print("[TerrainCollisionBaker2D] Anillo perimetral hueco detectado -> dividido en %d polígonos sin rellenar el centro." % final_grid_polys.size())
+	else:
+		final_grid_polys = raw_polygons
+	print("[TerrainCollisionBaker2D] Contornos vectorizados brutos: %d" % final_grid_polys.size())
 	
 	# 4. Proyectar cada vértice al espacio lógico 2D del juego
-	for poly in raw_polygons:
+	for poly in final_grid_polys:
 		if poly.size() < 3:
 			continue
 			
 		var world_points_2d = PackedVector2Array()
 		for pt in poly:
-			var world_x_3d = pt.x * step_x
-			var world_z_3d = pt.y * step_z
+			var world_x_3d = min_x_3d + pt.x * step_x
+			var world_z_3d = min_z_3d + pt.y * step_z
 			
 			var logic_x_2d = world_x_3d / scale_factor
 			var logic_y_2d = world_z_3d / (scale_factor * correction_z)
@@ -163,7 +210,9 @@ static func bake_to_editor_scene(
 	height_threshold: float = 0.8,
 	grid_step: float = 1.0,
 	min_area: float = 400.0,
-	simplification_epsilon: float = 2.0
+	simplification_epsilon: float = 2.0,
+	min_x_2d: float = 0.0,
+	min_y_2d: float = 0.0
 ) -> bool:
 	if not is_instance_valid(scene_root) or not is_instance_valid(terrain_node):
 		push_error("[TerrainCollisionBaker2D] scene_root o terrain_node nulo.")
@@ -179,7 +228,9 @@ static func bake_to_editor_scene(
 		height_threshold,
 		grid_step,
 		min_area,
-		simplification_epsilon
+		simplification_epsilon,
+		min_x_2d,
+		min_y_2d
 	)
 	
 	# Buscar o crear nodo contenedor "TerrainColliders"

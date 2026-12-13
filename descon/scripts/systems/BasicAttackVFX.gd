@@ -22,6 +22,7 @@ static var _tex_flare: Texture2D = null
 static var _tex_glow: Texture2D = null
 static var _tex_sparks: Texture2D = null
 static var _assets_loaded: bool = false
+static var _vfx_scene_cache: Dictionary = {}
 
 func setup(p_em: Node) -> void:
 	em = p_em
@@ -252,7 +253,7 @@ func _on_basic_attack_performed(data: Variant) -> void:
 	var is_finisher: bool = bool(ev.get("isFinisher", false))
 	var base_col: Color = _parse_color(str(ev.get("color", "")), Color(0.0, 0.9, 1.0))
 	if is_finisher:
-		base_col = base_col.lerp(Color(1.0, 0.85, 0.25), 0.35)
+		base_col = _parse_color(str(ev.get("finisherColor", "")), base_col.lerp(Color(1.0, 0.85, 0.25), 0.55))
 
 	match category:
 		"melee":
@@ -296,6 +297,18 @@ func _on_basic_attack_hit(data: Variant) -> void:
 	var is_crit: bool = bool(ev.get("isCrit", false))
 	var proj_id: String = str(ev.get("projId", ""))
 	var y_3d: float = float(_proj_heights.get(proj_id, 1.0)) if (proj_id != "" and _proj_heights.has(proj_id)) else _get_entity_3d_y(get_tree().get_first_node_in_group("player"), 1.0)
+
+	# Si el impacto pertenece a un proyectil ranged que terminó o a un bumerán recién atrapado en server, cerrar su visual
+	var hit_cat: String = str(ev.get("category", ""))
+	if proj_id != "" and ((hit_cat == "ranged" and bool(ev.get("finished", true))) or (hit_cat == "boomerang" and bool(ev.get("caught", false)))):
+		for idx in range(_active_projectiles.size() - 1, -1, -1):
+			var p_item: Dictionary = _active_projectiles[idx]
+			if str(p_item.get("proj_id", "")) == proj_id:
+				var p_n: Node3D = p_item.get("node") as Node3D
+				if is_instance_valid(p_n):
+					p_n.queue_free()
+				_active_projectiles.remove_at(idx)
+				break
 
 	_spawn_spark_burst(ctx, pos2d, y_3d, col, 1.45 if is_crit else 1.0)
 
@@ -342,6 +355,51 @@ func _build_slash_arc_mesh(radius_px: float, arc_deg: float, ctx: Dictionary, in
 
 	return st.commit()
 
+func _sanitize_vfx_subtree(n: Node) -> void:
+	if n is AnimationPlayer:
+		(n as AnimationPlayer).stop()
+		n.queue_free()
+		return
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if n is GPUParticles3D:
+		(n as GPUParticles3D).emitting = true
+	elif n is CPUParticles3D:
+		(n as CPUParticles3D).emitting = true
+	for ch in n.get_children():
+		_sanitize_vfx_subtree(ch)
+
+func _vfx_forward_yaw(angle_rad: float, ctx: Dictionary) -> float:
+	var sf: float = float(ctx.get("sf", 0.02))
+	var cz: float = float(ctx.get("cz", 1.41421356))
+	var dx: float = cos(angle_rad) * sf
+	var dz: float = sin(angle_rad) * sf * cz
+	return atan2(-dx, -dz)
+
+func _attach_finisher_vfx_scene(parent: Node3D, scene_path: String, uniform_scale: float, angle_rad: float = 0.0, ctx: Dictionary = {}) -> Node3D:
+	if scene_path == "" or not ResourceLoader.exists(scene_path):
+		return null
+	var packed: PackedScene = null
+	if _vfx_scene_cache.has(scene_path):
+		packed = _vfx_scene_cache[scene_path] as PackedScene
+	else:
+		packed = load(scene_path) as PackedScene
+		if packed != null:
+			_vfx_scene_cache[scene_path] = packed
+	if packed == null:
+		return null
+	var inst_raw: Node = packed.instantiate()
+	if not (inst_raw is Node3D):
+		if is_instance_valid(inst_raw):
+			inst_raw.queue_free()
+		return null
+	var inst := inst_raw as Node3D
+	_sanitize_vfx_subtree(inst)
+	inst.rotation.y = _vfx_forward_yaw(angle_rad, ctx)
+	inst.scale = Vector3.ONE * uniform_scale
+	parent.add_child(inst)
+	return inst
+
 func _spawn_melee_slash(ctx: Dictionary, origin2d: Vector2, origin_y: float, angle: float, step: int, is_finisher: bool, col: Color, data: Dictionary) -> void:
 	var sub_vp: SubViewport = ctx["sub_vp"]
 	var range_px: float = float(data.get("range", 220.0))
@@ -372,14 +430,22 @@ func _spawn_melee_slash(ctx: Dictionary, origin2d: Vector2, origin_y: float, ang
 	var fin_pivot: Node3D = null
 	var fin_mat: StandardMaterial3D = null
 	if is_finisher:
-		fin_mat = _make_add_mat(Color(1.0, 0.88, 0.35), 7.5, 0.9)
-		var fin_mi: MeshInstance3D = _make_mesh_inst(_build_slash_arc_mesh(range_px * 1.06, arc_deg * 1.1, ctx, 0.56), fin_mat)
+		fin_mat = _make_add_mat(col, 8.0, 0.92, _tex_glow)
+		var fin_mi: MeshInstance3D = _make_mesh_inst(_build_slash_arc_mesh(range_px * 1.08, arc_deg * 1.12, ctx, 0.50), fin_mat)
 		fin_pivot = Node3D.new()
-		fin_pivot.rotation.y = -angle - (0.55 * sweep_dir)
-		fin_pivot.rotation.x = -0.14 * sweep_dir
+		fin_pivot.rotation.y = -angle - (0.58 * sweep_dir)
+		fin_pivot.rotation.x = -0.16 * sweep_dir
 		fin_pivot.add_child(fin_mi)
 		root.add_child(fin_pivot)
-		_spawn_shock_ring(ctx, origin2d, origin_y, range_px * 0.82, col, 0.24)
+		_spawn_shock_ring(ctx, origin2d, origin_y, range_px * 0.9, col, 0.28)
+		var fin_scene: String = str(data.get("finisherVfxScene", ""))
+		if fin_scene != "":
+			var front2d: Vector2 = origin2d + Vector2(cos(angle), sin(angle)) * (range_px * 0.55)
+			var burst_root := Node3D.new()
+			burst_root.position = _to_3d_y(front2d, ctx, origin_y)
+			sub_vp.add_child(burst_root)
+			_attach_finisher_vfx_scene(burst_root, fin_scene, 0.9, angle, ctx)
+			_transient_fx.append({"node": burst_root, "kind": "vfx_node", "elapsed": 0.0, "duration": 0.55})
 
 	var hits: Variant = data.get("hitTargets", [])
 	if typeof(hits) == TYPE_ARRAY:
@@ -414,29 +480,39 @@ func _spawn_ranged_proj(ctx: Dictionary, origin2d: Vector2, origin_y: float, ang
 	root.position = _to_3d_y(launch2d, ctx, origin_y)
 	sub_vp.add_child(root)
 
-	var s_len: float = 1.95 if is_finisher else 1.28
-	var s_w: float = 0.26 if is_finisher else 0.16
+	var fin_scene_r: String = str(data.get("finisherVfxScene", "")) if is_finisher else ""
+	var attached_r: Node3D = _attach_finisher_vfx_scene(root, fin_scene_r, 0.95, angle, ctx) if is_finisher else null
+	if attached_r == null:
+		var s_len: float = 2.05 if is_finisher else 1.28
+		var s_w: float = 0.28 if is_finisher else 0.16
 
-	var core_mi: MeshInstance3D = _make_mesh_inst(_box_mesh, _make_add_mat(Color.WHITE, 10.0, 0.96))
-	core_mi.scale = Vector3(s_len, 0.12, s_w * 0.72)
-	core_mi.rotation.y = -angle
-	root.add_child(core_mi)
+		var core_mi: MeshInstance3D = _make_mesh_inst(_box_mesh, _make_add_mat(Color.WHITE, 10.0, 0.96))
+		core_mi.scale = Vector3(s_len, 0.12, s_w * 0.72)
+		core_mi.rotation.y = -angle
+		root.add_child(core_mi)
 
-	var aura_mi: MeshInstance3D = _make_mesh_inst(_box_mesh, _make_add_mat(col, 6.2 if is_finisher else 4.5, 0.75))
-	aura_mi.scale = Vector3(s_len * 1.32, 0.18, s_w * 1.9)
-	aura_mi.rotation.y = -angle
-	root.add_child(aura_mi)
+		var aura_mi: MeshInstance3D = _make_mesh_inst(_box_mesh, _make_add_mat(col, 6.2 if is_finisher else 4.5, 0.75))
+		aura_mi.scale = Vector3(s_len * 1.32, 0.18, s_w * 1.9)
+		aura_mi.rotation.y = -angle
+		root.add_child(aura_mi)
 
-	var head_flare: MeshInstance3D = _make_mesh_inst(_quad_mesh, _make_add_mat(col, 6.8 if is_finisher else 4.8, 0.92, _tex_flare, true))
-	var flare_sz: float = 1.55 if is_finisher else 1.05
-	head_flare.scale = Vector3(flare_sz, flare_sz, flare_sz)
-	head_flare.position = Vector3(cos(angle) * (s_len * 0.45), 0.0, sin(angle) * (s_len * 0.45))
-	root.add_child(head_flare)
+		var head_flare: MeshInstance3D = _make_mesh_inst(_quad_mesh, _make_add_mat(col, 6.8 if is_finisher else 4.8, 0.92, _tex_flare, true))
+		var flare_sz: float = 1.65 if is_finisher else 1.05
+		head_flare.scale = Vector3(flare_sz, flare_sz, flare_sz)
+		head_flare.position = Vector3(cos(angle) * (s_len * 0.45), 0.0, sin(angle) * (s_len * 0.45))
+		root.add_child(head_flare)
+	else:
+		var halo_fin: MeshInstance3D = _make_mesh_inst(_quad_mesh, _make_add_mat(col, 7.0, 0.85, _tex_flare, true))
+		halo_fin.scale = Vector3(2.1, 2.1, 2.1)
+		root.add_child(halo_fin)
 
-	_spawn_spark_burst(ctx, launch2d, origin_y, col, 0.8 if is_finisher else 0.55)
+	_spawn_spark_burst(ctx, launch2d, origin_y, col, 1.05 if is_finisher else 0.55)
+	if is_finisher:
+		_spawn_shock_ring(ctx, launch2d, origin_y, 75.0, col, 0.18)
 
 	_active_projectiles.append({
 		"kind": "ranged",
+		"proj_id": str(data.get("projId", "")),
 		"node": root,
 		"pos2d": launch2d,
 		"y3d": origin_y,
@@ -455,7 +531,7 @@ func _spawn_boomerang_proj(ctx: Dictionary, sender_id: String, origin2d: Vector2
 	var range_px: float = maxf(120.0, float(data.get("range", 540.0)))
 	var out_speed: float = maxf(200.0, float(data.get("bulletSpeed", 980.0)))
 	var ret_speed: float = maxf(250.0, float(data.get("returnSpeed", 1180.0)))
-	var launch2d: Vector2 = origin2d + Vector2(cos(angle), sin(angle)) * 20.0
+	var launch2d: Vector2 = origin2d
 
 	var root := Node3D.new()
 	root.position = _to_3d_y(launch2d, ctx, origin_y)
@@ -477,15 +553,25 @@ func _spawn_boomerang_proj(ctx: Dictionary, sender_id: String, origin2d: Vector2
 	inner_ring.scale = Vector3(1.0, 0.45, 1.0)
 	disc_pivot.add_child(inner_ring)
 
-	# 3 Hojas curvas de chakram espaciadas 120°
-	var blade_col: Color = col.lerp(Color.WHITE, 0.4)
-	var blade_mat: StandardMaterial3D = _make_add_mat(blade_col, 7.5 if is_finisher else 5.8, 0.95, _tex_glow)
-	for b_idx in range(3):
+	# 3 Hojas curvas de chakram (en Remate pasa a 6 hojas dobles contrarrotantes + escena VFX 3D)
+	var blade_count: int = 6 if is_finisher else 3
+	var blade_col: Color = col.lerp(Color.WHITE, 0.45 if is_finisher else 0.35)
+	var blade_mat: StandardMaterial3D = _make_add_mat(blade_col, 8.2 if is_finisher else 5.8, 0.95, _tex_glow)
+	for b_idx in range(blade_count):
 		var b_pivot := Node3D.new()
-		b_pivot.rotation.y = (TAU / 3.0) * float(b_idx)
+		b_pivot.rotation.y = (TAU / float(blade_count)) * float(b_idx)
+		if is_finisher and b_idx % 2 == 1:
+			b_pivot.position.y = 0.08
+			b_pivot.scale = Vector3(1.18, 1.0, 1.18)
 		var blade_mi: MeshInstance3D = _make_mesh_inst(_glaive_blade_mesh, blade_mat)
 		b_pivot.add_child(blade_mi)
 		disc_pivot.add_child(b_pivot)
+
+	var attached_b_vfx: Node3D = null
+	if is_finisher:
+		var fin_scene_b: String = str(data.get("finisherVfxScene", ""))
+		attached_b_vfx = _attach_finisher_vfx_scene(root, fin_scene_b, 0.65, angle, ctx)
+		_spawn_shock_ring(ctx, launch2d, origin_y, 85.0, col, 0.20)
 
 	# Núcleo brillante + Flare billboard
 	var hub: MeshInstance3D = _make_mesh_inst(_sphere_mesh, _make_add_mat(Color.WHITE, 9.5, 0.96))
@@ -500,8 +586,10 @@ func _spawn_boomerang_proj(ctx: Dictionary, sender_id: String, origin2d: Vector2
 
 	_active_projectiles.append({
 		"kind": "boomerang",
+		"proj_id": str(data.get("projId", "")),
 		"node": root,
 		"spin_node": disc_pivot,
+		"fin_vfx": attached_b_vfx,
 		"sender_id": sender_id,
 		"origin2d": origin2d,
 		"pos2d": launch2d,
@@ -516,7 +604,6 @@ func _spawn_boomerang_proj(ctx: Dictionary, sender_id: String, origin2d: Vector2
 		"trail_cd": 0.0,
 		"col": col,
 		"is_finisher": is_finisher,
-		"curve_side": 1.0 if (randi() % 2 == 0) else -1.0,
 		"ctx": ctx
 	})
 
@@ -567,13 +654,22 @@ func _spawn_tesla_chain(ctx: Dictionary, origin2d: Vector2, origin_y: float, ang
 	var mat_outer: StandardMaterial3D = _make_add_mat(col, 8.2 if is_finisher else 6.0, 0.96)
 	var mat_core: StandardMaterial3D = _make_add_mat(Color.WHITE, 12.0, 0.98)
 
-	_spawn_spark_burst(ctx, origin2d, origin_y, col, 0.65)
+	_spawn_spark_burst(ctx, origin2d, origin_y, col, 0.85 if is_finisher else 0.65)
+	var fin_scene_t: String = str(data.get("finisherVfxScene", "")) if is_finisher else ""
 	for i in range(points2d.size() - 1):
 		var a3: Vector3 = _to_3d_y(points2d[i], ctx, points_y[i])
 		var b3: Vector3 = _to_3d_y(points2d[i + 1], ctx, points_y[i + 1])
 		_build_jagged_bolt_segment(root, a3, b3, mat_outer, mat_core, is_finisher, true)
+		if is_finisher:
+			_build_jagged_bolt_segment(root, a3, b3, mat_outer, mat_core, true, false)
 		if i > 0 or (typeof(chain) == TYPE_ARRAY and not (chain as Array).is_empty()):
-			_spawn_spark_burst(ctx, points2d[i + 1], points_y[i + 1], col, 1.35 if is_finisher else 1.0)
+			_spawn_spark_burst(ctx, points2d[i + 1], points_y[i + 1], col, 1.5 if is_finisher else 1.0)
+			if is_finisher and i == 0 and fin_scene_t != "":
+				var strike_root := Node3D.new()
+				strike_root.position = b3
+				sub_vp.add_child(strike_root)
+				_attach_finisher_vfx_scene(strike_root, fin_scene_t, 0.75, angle, ctx)
+				_transient_fx.append({"node": strike_root, "kind": "vfx_node", "elapsed": 0.0, "duration": 0.5})
 
 	_transient_fx.append({
 		"node": root,
@@ -714,8 +810,9 @@ func _process(delta: float) -> void:
 
 			var tcd_r: float = float(p.get("trail_cd", 0.0)) - delta
 			if tcd_r <= 0.0:
+				var fin_r: bool = bool(p.get("is_finisher", false))
 				p["trail_cd"] = 0.016
-				_spawn_trail_slice(ctx, next_pos, y_r, ang, p.get("col", Color.CYAN) as Color, 0.75, 0.16, 0.12)
+				_spawn_trail_slice(ctx, next_pos, y_r, ang, p.get("col", Color.CYAN) as Color, 1.25 if fin_r else 0.75, 0.32 if fin_r else 0.16, 0.16 if fin_r else 0.12)
 			else:
 				p["trail_cd"] = tcd_r
 
@@ -744,8 +841,9 @@ func _process(delta: float) -> void:
 
 				var tcd_o: float = float(p.get("trail_cd", 0.0)) - delta
 				if tcd_o <= 0.0:
+					var fin_b: bool = bool(p.get("is_finisher", false))
 					p["trail_cd"] = 0.02
-					_spawn_trail_slice(ctx, b_pos, b_y, ang_out, b_col, 0.9, 0.42, 0.18)
+					_spawn_trail_slice(ctx, b_pos, b_y, ang_out, b_col, 1.35 if fin_b else 0.9, 0.68 if fin_b else 0.42, 0.22 if fin_b else 0.18)
 				else:
 					p["trail_cd"] = tcd_o
 
@@ -762,26 +860,29 @@ func _process(delta: float) -> void:
 				var to_owner: Vector2 = target2d - b_pos
 				var dist: float = to_owner.length()
 				var step_ret: float = float(p.get("ret_speed", 1180.0)) * delta
-				if dist <= maxf(48.0, step_ret + 14.0) or float(p["life"]) >= 5.0:
+				if dist <= maxf(55.0, step_ret + 18.0) or float(p["life"]) >= 5.0:
 					_spawn_spark_burst(ctx, target2d, target_y, b_col, 1.05)
 					_spawn_shock_ring(ctx, target2d, target_y, 85.0, b_col, 0.20)
 					p_node.queue_free()
 					_active_projectiles.remove_at(i)
 					continue
 
-				# Ligera curvatura lateral en regreso que se cierra suavemente al acercarse al dueño
-				var forward_dir: Vector2 = to_owner / dist
-				var side_dir := Vector2(-forward_dir.y, forward_dir.x)
-				var curve_weight: float = clampf(dist / maxf(180.0, float(p.get("range", 540.0))), 0.0, 0.42) * float(p.get("curve_side", 1.0))
-				var move_dir: Vector2 = (forward_dir + side_dir * curve_weight).normalized()
+				# Regreso en línea directa hacia la nave para coincidir 100% con el hitbox del servidor
+				var move_dir: Vector2 = to_owner / dist
+				var ret_ang: float = move_dir.angle()
 				b_pos += move_dir * step_ret
 				p["pos2d"] = b_pos
 				p_node.position = _to_3d_y(b_pos, ctx, b_y)
 
+				var fin_vfx_n: Node3D = p.get("fin_vfx") as Node3D
+				if is_instance_valid(fin_vfx_n):
+					fin_vfx_n.rotation.y = _vfx_forward_yaw(ret_ang, ctx)
+
 				var tcd_ret: float = float(p.get("trail_cd", 0.0)) - delta
 				if tcd_ret <= 0.0:
+					var fin_ret: bool = bool(p.get("is_finisher", false))
 					p["trail_cd"] = 0.018
-					_spawn_trail_slice(ctx, b_pos, b_y, move_dir.angle(), b_col.lerp(Color.WHITE, 0.25), 0.95, 0.46, 0.20)
+					_spawn_trail_slice(ctx, b_pos, b_y, ret_ang, b_col.lerp(Color.WHITE, 0.25), 1.35 if fin_ret else 0.95, 0.68 if fin_ret else 0.46, 0.22 if fin_ret else 0.20)
 				else:
 					p["trail_cd"] = tcd_ret
 

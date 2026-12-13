@@ -349,7 +349,9 @@ func update_ui() -> void:
 			["💥 Daño estimado: %s (%s%%)" % [_fmt_num(est_dmg), _fmt_num(dmg_pct)], Color(1.0, 0.52, 0.52)],
 			["🔥 Remate (Golpe %d): %s (x%s)" % [int(cur_style.get("comboLength", 3)), _fmt_num(est_fin), _fmt_num(fin_m)], Color(1.0, 0.85, 0.35)],
 			["🎯 Alcance: %s px" % _fmt_num(cur_style.get("range", 220)), Color(0.4, 0.9, 1.0)],
-			["⏱️ Cadencia base: %s" % _fmt_ms(cur_style.get("cooldownMs", 480)), Color(0.45, 1.0, 0.6)],
+			["⏱️ CD entre ataques: %s" % _fmt_ms(cur_style.get("cooldownMs", 480)), Color(0.45, 1.0, 0.6)],
+			["⏲️ CD post-combo: %s" % _fmt_ms(cur_style.get("finisherCooldownMs", cur_style.get("cooldownMs", 480))), Color(1.0, 0.72, 0.4)],
+			["⚡ Duración de stacks: %s" % _fmt_ms(cur_style.get("comboResetMs", 2400)), Color(1.0, 0.88, 0.45)],
 			["⏳ Casteo: %s" % cast_txt, Color(0.75, 0.85, 1.0)]
 		]
 		for line_data in stat_lines:
@@ -520,10 +522,11 @@ func _build_style_card(s_id: String, st: Dictionary, is_eq: bool, cur_passive_id
 	top.add_child(lbl)
 
 	var meta := Label.new()
-	meta.text = "%s%% DMG · %s px · %s · ⏳ %s" % [
+	meta.text = "%s%% DMG · %s px · CD %s/%s · ⏳ %s" % [
 		_fmt_num(st.get("damagePct", 100)),
 		_fmt_num(st.get("range", 220)),
 		_fmt_ms(st.get("cooldownMs", 480)),
+		_fmt_ms(st.get("finisherCooldownMs", st.get("cooldownMs", 480))),
 		_fmt_cast_ms(st.get("castTimeMs", 100))
 	]
 	meta.add_theme_font_size_override("font_size", 10)

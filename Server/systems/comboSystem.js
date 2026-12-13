@@ -1202,7 +1202,7 @@ function refreshChargePools(player, { poolId = '*', resetDuration = true, bonusM
         if (poolId && poolId !== '*' && id !== poolId) continue;
         const poolCfg = poolsCfg[id];
         if (!entry || entry.stacks <= 0 || !entry.expiresAt || now >= entry.expiresAt || !poolCfg || poolCfg.enabled === false) continue;
-        const durationMs = Math.max(500, Number(poolCfg.durationMs) || 8000);
+        const durationMs = Math.max(250, Number(poolCfg.durationMs) || 8000);
         if (resetDuration) {
             entry.expiresAt = Math.max(entry.expiresAt, now + durationMs);
         } else {
@@ -1217,7 +1217,7 @@ function refreshChargePools(player, { poolId = '*', resetDuration = true, bonusM
     return refreshed;
 }
 
-function grantChargePoolStacks(player, poolId, stacks = 1, state, socket, io) {
+function grantChargePoolStacks(player, poolId, stacks = 1, state, socket, io, durationOverrideMs = 0) {
     if (!player || !poolId) return false;
     const cfg = getCombosConfig(state);
     const poolCfg = (cfg.chargePools || {})[poolId];
@@ -1229,7 +1229,9 @@ function grantChargePoolStacks(player, poolId, stacks = 1, state, socket, io) {
     }
     const now = Date.now();
     const maxStacks = Math.max(1, Math.min(20, Number(poolCfg.maxStacks) || 5));
-    const durationMs = Math.max(500, Number(poolCfg.durationMs) || 8000);
+    const baseDuration = Math.max(250, Number(poolCfg.durationMs) || 8000);
+    const customDur = Number(durationOverrideMs) || 0;
+    const durationMs = customDur > 0 ? Math.max(250, customDur) : baseDuration;
     const inc = Math.max(1, Number(stacks) || 1);
 
     const prev = player._comboCharges[poolId];

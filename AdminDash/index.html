@@ -75,6 +75,79 @@
             z-index: 1;
             pointer-events: none;
         }
+        .nav-section-header {
+            font-size: 0.64rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: rgba(148, 163, 184, 0.58);
+            padding: 1rem 1.25rem 0.35rem 1.25rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            margin-top: 0.35rem;
+        }
+        .nav-section-header.first {
+            border-top: none;
+            margin-top: 0;
+            padding-top: 0.45rem;
+        }
+        .combat-ribbon {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 0.75rem 0.95rem;
+            margin-bottom: 1.25rem;
+            background: rgba(10, 16, 30, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+        }
+        .combat-ribbon-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+        .combat-ribbon-pill {
+            padding: 6px 11px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            color: rgba(226, 232, 240, 0.82);
+            transition: all 0.15s ease;
+        }
+        .combat-ribbon-pill:hover {
+            border-color: rgba(0, 210, 255, 0.45);
+            color: #fff;
+            background: rgba(255, 255, 255, 0.08);
+        }
+        .combat-ribbon-pill.active {
+            background: rgba(0, 210, 255, 0.16);
+            border-color: var(--primary);
+            color: #00e5ff;
+            box-shadow: 0 0 12px rgba(0, 210, 255, 0.18);
+        }
+        .combat-ribbon-subpill {
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: rgba(203, 213, 225, 0.78);
+            transition: all 0.15s ease;
+        }
+        .combat-ribbon-subpill:hover {
+            border-color: rgba(255, 209, 102, 0.45);
+            color: #fff;
+        }
+        .combat-ribbon-subpill.active {
+            background: rgba(255, 209, 102, 0.16);
+            border-color: #ffd166;
+            color: #ffd166;
+        }
     </style>
 </head>
 <body>
@@ -274,9 +347,87 @@
             </div>
             
             <div id="sidebar-scroll">
+                <div class="nav-section-header first">Piloto y Progresión</div>
                 <div class="nav-group">
                     <div class="nav-link active" onclick="showTab('pilot')">👨‍🚀 Perfil del Piloto</div>
                     <div class="nav-link" onclick="showTab('ships')">🚀 Naves Estelares</div>
+                    <div class="nav-folder" onclick="toggleFolder('folder-talents'); showTab('talent-creator')">🌳 Talentos <span class="chevron">▶</span></div>
+                    <div id="folder-talents" class="folder-content">
+                        <div class="nav-link sub" onclick="showTab('talent-creator')">🛠️ Creador de Talentos</div>
+                        <div class="nav-link sub" onclick="showTab('talent-mapper')">🕸️ Mapa de Talentos</div>
+                    </div>
+                    <div class="nav-link" onclick="showTab('quests')">📜 Sistema de Misiones</div>
+                    <div class="nav-link" onclick="showTab('battlepass')">🎟️ Pase de Batalla</div>
+                </div>
+
+                <div class="nav-section-header">Combate y Habilidades</div>
+                <div class="nav-group">
+                    <div class="nav-folder" onclick="toggleFolder('folder-skills'); showTab('skills')">⚔️ Kit de Combate <span class="chevron">▶</span></div>
+                    <div id="folder-skills" class="folder-content">
+                        <div class="nav-link sub" onclick="setSkillTab('AtaquesBasicos', this); showTab('skills')">⚔️ Ataques Básicos (A)</div>
+                        <div class="nav-link sub" onclick="toggleFolder('subfolder-ammo', event); setAmmoTab(currentAmmoTab || 'laser', this); showTab('ammo')" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                            <span>💥 Municiones (Q / W)</span>
+                            <span class="chevron" style="font-size: 0.65rem; transition: transform 0.2s;">▶</span>
+                        </div>
+                        <div id="subfolder-ammo" class="folder-content" style="padding-left: 1rem; border-left: 1px solid #333; margin-left: 0.5rem;">
+                            <div class="nav-link sub" onclick="setAmmoTab('laser', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Láser</span></div>
+                            <div class="nav-link sub" onclick="setAmmoTab('missile', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Misil</span></div>
+                            <div class="nav-link sub" onclick="setAmmoTab('mine', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Mina</span></div>
+                            <div class="nav-link sub" onclick="setAmmoTab('melee', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Melee</span></div>
+                            <div class="nav-link sub" onclick="setAmmoTab('heal', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Curativa</span></div>
+                            <div class="nav-link sub" onclick="setAmmoTab('siphon', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Robo de Vida</span></div>
+                            <div class="nav-link sub" onclick="setAmmoTab('emp', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Pulso EMP</span></div>
+                            <div class="nav-link sub" onclick="setAmmoTab('electron', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Electrón</span></div>
+                        </div>
+                        <div class="nav-link sub" onclick="setSkillTab('Definitivas', this); showTab('skills')">👑 Definitivas (1 / Slot 3)</div>
+                        <div class="nav-link sub" onclick="toggleFolder('subfolder-spheres-active', event)" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                            <span>🌀 Esferas (E / R / D / F)</span>
+                            <span class="chevron" style="font-size: 0.65rem; transition: transform 0.2s;">▶</span>
+                        </div>
+                        <div id="subfolder-spheres-active" class="folder-content" style="padding-left: 1rem; border-left: 1px solid #333; margin-left: 0.5rem;">
+                            <div class="nav-link sub" onclick="setSkillTab('Ataque', this); showTab('skills')">🔴 Esfera Alfa (Ataque)</div>
+                            <div class="nav-link sub" onclick="setSkillTab('Defensa', this); showTab('skills')">🔵 Esfera Beta (Defensa)</div>
+                            <div class="nav-link sub" onclick="setSkillTab('Utilidad', this); showTab('skills')">🟡 Esfera Gamma (Utilidad)</div>
+                            <div class="nav-link sub" onclick="setSkillTab('Curación', this); showTab('skills')">🟢 Esfera Delta (Curación)</div>
+                        </div>
+                        <div class="nav-link sub" onclick="setSkillTab('Combos', this); showTab('skills')">⚡ Combos y Sinergias</div>
+                    </div>
+
+                    <div class="nav-folder" onclick="toggleFolder('folder-mechanics'); showTab('mechanics')">⚙️ Mecánicas Base <span class="chevron">▶</span></div>
+                    <div id="folder-mechanics" class="folder-content">
+                        <div class="nav-link sub" onclick="setMechTab('attack', this); showTab('mechanics')">⚔️ Ataque</div>
+                        <div class="nav-link sub" onclick="setMechTab('defense', this); showTab('mechanics')">🛡️ Defensa</div>
+                        <div class="nav-link sub" onclick="setMechTab('movement', this); showTab('mechanics')">🏃 Movimiento</div>
+                        <div class="nav-link sub" onclick="setMechTab('ammo', this); showTab('mechanics')">💥 Efectos de Impacto</div>
+                        <div class="nav-link sub" onclick="setMechTab('ambience', this); showTab('mechanics')">🌍 Ambiente</div>
+                        <div class="nav-link sub" onclick="setMechTab('aggro', this); showTab('mechanics')">👑 Sistema de Agro</div>
+                    </div>
+                </div>
+
+                <div class="nav-section-header">Equipamiento e Ítems</div>
+                <div class="nav-group">
+                    <div class="nav-folder" onclick="toggleFolder('folder-equipment'); showTab('weapons')">🛡️ Equipamiento de Nave <span class="chevron">▶</span></div>
+                    <div id="folder-equipment" class="folder-content">
+                        <div class="nav-link sub" onclick="showTab('weapons')">🔫 Armamento (Láseres)</div>
+                        <div class="nav-link sub" onclick="showTab('shields')">🛡️ Escudos</div>
+                        <div class="nav-link sub" onclick="showTab('engines')">🚀 Motores</div>
+                        <div class="nav-link sub" onclick="showTab('spheres')">🔮 Esferas (Ítems)</div>
+                        <div class="nav-link sub" onclick="showTab('slot-expanders')">🧩 Expansores de Slots</div>
+                        <div class="nav-link sub" onclick="showTab('modifiers')">🧪 Modificadores</div>
+                    </div>
+
+                    <div class="nav-folder" id="folder-crafting-header" onclick="toggleFolder('folder-crafting'); showTab('crafting-recipes')">⚒️ Crafteo y Creación <span class="chevron">▶</span></div>
+                    <div id="folder-crafting" class="folder-content">
+                        <div class="nav-link sub" onclick="showTab('crafting-recipes')">⚒️ Recetas</div>
+                        <div class="nav-link sub" onclick="showTab('crafting-materials')">📦 Materiales</div>
+                        <div class="nav-link sub" onclick="showTab('crafting-categories')">🏷️ Categorías</div>
+                    </div>
+
+                    <div class="nav-folder" onclick="toggleFolder('folder-market'); showTab('market')">💎 Mercado <span class="chevron">▶</span></div>
+                    <div id="folder-market" class="folder-content">
+                        <div class="nav-link sub" onclick="showTab('market')">🏪 Regulador de Mercado</div>
+                    </div>
+
                     <div class="nav-folder" onclick="toggleFolder('folder-loot'); showTab('loot')">🎁 Sistema de Botín <span class="chevron">▶</span></div>
                     <div id="folder-loot" class="folder-content">
                         <div class="nav-link sub" onclick="showTab('loot')">⚙️ Config. Global</div>
@@ -291,6 +442,7 @@
                     </div>
                 </div>
 
+                <div class="nav-section-header">Mundo y Modos</div>
                 <div class="nav-group">
                     <div class="nav-folder" onclick="toggleFolder('folder-enemies'); showTab('enemies')">👾 Amenazas (IA) <span class="chevron">▶</span></div>
                     <div id="folder-enemies" class="folder-content">
@@ -303,81 +455,12 @@
                             <div id="sidebar-bosses-list"></div>
                         </div>
                     </div>
-                </div>
 
-                <div class="nav-group">
                     <div class="nav-folder" onclick="toggleFolder('folder-maps'); showTab('maps')">🗺️ Cartografía <span class="chevron">▶</span></div>
                     <div id="folder-maps" class="folder-content">
                         <div id="sidebar-maps-list"></div>
                     </div>
-                </div>
 
-                <div class="nav-group">
-                    <div class="nav-folder" onclick="toggleFolder('folder-mechanics'); showTab('mechanics')">⚙️ Mecánicas <span class="chevron">▶</span></div>
-                    <div id="folder-mechanics" class="folder-content">
-                        <div class="nav-link sub" onclick="setMechTab('attack', this); showTab('mechanics')">⚔️ Ataque</div>
-                        <div class="nav-link sub" onclick="setMechTab('defense', this); showTab('mechanics')">🛡️ Defensa</div>
-                        <div class="nav-link sub" onclick="setMechTab('movement', this); showTab('mechanics')">🏃 Movimiento</div>
-                        <div class="nav-link sub" onclick="setMechTab('ammo', this); showTab('mechanics')">💥 Efectos de Impacto</div>
-                        <div class="nav-link sub" onclick="setMechTab('ambience', this); showTab('mechanics')">🌍 Ambiente</div>
-                        <div class="nav-link sub" onclick="setMechTab('aggro', this); showTab('mechanics')">👑 Sistema de Agro</div>
-                    </div>
-                </div>
-
-                <div class="nav-group">
-                    <div class="nav-folder" onclick="toggleFolder('folder-equipment'); showTab('ammo')">🛡️ Equipamiento <span class="chevron">▶</span></div>
-                    <div id="folder-equipment" class="folder-content">
-                        <div class="nav-link sub" onclick="toggleFolder('subfolder-ammo', event)" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
-                            <span>📦 Municiones</span>
-                            <span class="chevron" style="font-size: 0.65rem; transition: transform 0.2s;">▶</span>
-                        </div>
-                        <div id="subfolder-ammo" class="folder-content" style="padding-left: 1rem; border-left: 1px solid #333; margin-left: 0.5rem;">
-                            <div class="nav-link sub" onclick="setAmmoTab('laser', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Láser</span></div>
-                            <div class="nav-link sub" onclick="setAmmoTab('missile', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Misil</span></div>
-                            <div class="nav-link sub" onclick="setAmmoTab('mine', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Mina</span></div>
-                            <div class="nav-link sub" onclick="setAmmoTab('melee', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Melee</span></div>
-                            <div class="nav-link sub" onclick="setAmmoTab('heal', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Curativa</span></div>
-                            <div class="nav-link sub" onclick="setAmmoTab('siphon', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Robo de Vida</span></div>
-                            <div class="nav-link sub" onclick="setAmmoTab('emp', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Pulso EMP</span></div>
-                            <div class="nav-link sub" onclick="setAmmoTab('electron', this); showTab('ammo')" style="cursor: pointer;"><span class="sidebar-ammo-label">Electrón</span></div>
-                        </div>
-                        <div class="nav-link sub" onclick="showTab('weapons')">⚔️ Armamento</div>
-                        <div class="nav-link sub" onclick="showTab('shields')">🛡️ Escudos</div>
-                        <div class="nav-link sub" onclick="showTab('engines')">🚀 Motores</div>
-                        <div class="nav-link sub" onclick="showTab('spheres')">🔮 Esferas</div>
-                        <div class="nav-link sub" onclick="showTab('slot-expanders')">🧩 Expansores de Slots</div>
-                        <div class="nav-link sub" onclick="showTab('modifiers')">🧪 Modificadores</div>
-                    </div>
-                </div>
-
-                <div class="nav-group">
-                    <div class="nav-folder" onclick="toggleFolder('folder-market'); showTab('market')">💎 Mercado <span class="chevron">▶</span></div>
-                    <div id="folder-market" class="folder-content">
-                        <div class="nav-link sub" onclick="showTab('market')">🏪 Regulador de Mercado</div>
-                    </div>
-                </div>
-                <div class="nav-group">
-                    <div class="nav-folder" onclick="toggleFolder('folder-skills'); showTab('skills')">🌀 Habilidades <span class="chevron">▶</span></div>
-                    <div id="folder-skills" class="folder-content">
-                        <div class="nav-link sub" onclick="setSkillTab('Ataque', this); showTab('skills')">🔴 Esfera Alfa (Ataque)</div>
-                        <div class="nav-link sub" onclick="setSkillTab('Defensa', this); showTab('skills')">🔵 Esfera Beta (Defensa)</div>
-                        <div class="nav-link sub" onclick="setSkillTab('Utilidad', this); showTab('skills')">🟡 Esfera Gamma (Utilidad)</div>
-                        <div class="nav-link sub" onclick="setSkillTab('Curación', this); showTab('skills')">🟢 Esfera Delta (Curación)</div>
-                        <div class="nav-link sub" onclick="setSkillTab('Definitivas', this); showTab('skills')">👑 Definitivas (Slot 3)</div>
-                        <div class="nav-link sub" onclick="setSkillTab('AtaquesBasicos', this); showTab('skills')">⚔️ Ataques Básicos (A)</div>
-                        <div class="nav-link sub" onclick="setSkillTab('Combos', this); showTab('skills')">⚡ Combos y Sinergias</div>
-                    </div>
-                </div>
-
-                <div class="nav-group">
-                    <div class="nav-folder" onclick="toggleFolder('folder-talents'); showTab('talent-creator')">🌳 Talentos <span class="chevron">▶</span></div>
-                    <div id="folder-talents" class="folder-content">
-                        <div class="nav-link sub" onclick="showTab('talent-creator')">🛠️ Creador de Talentos</div>
-                        <div class="nav-link sub" onclick="showTab('talent-mapper')">🕸️ Mapa de Talentos</div>
-                    </div>
-                </div>
-
-                <div class="nav-group">
                     <div class="nav-folder" onclick="toggleFolder('folder-modes'); showTab('modes')">🎮 Modos de Juego <span class="chevron">▶</span></div>
                     <div id="folder-modes" class="folder-content">
                         <div class="nav-link sub" onclick="setModeTab('hunting', this); showTab('modes')">🔫 Cacería</div>
@@ -385,42 +468,15 @@
                         <div class="nav-link sub" onclick="setModeTab('altar_defense', this); showTab('modes')">🛡️ Defensa del Altar</div>
                         <div class="nav-link sub" onclick="setModeTab('arenas', this); showTab('modes')">⚔️ Arenas</div>
                     </div>
-                </div>
 
-                <div class="nav-group">
-                    <div class="nav-folder" id="folder-crafting-header" onclick="toggleFolder('folder-crafting'); showTab('crafting-recipes')">⚒️ Crafteo o Creación <span class="chevron">▶</span></div>
-                    <div id="folder-crafting" class="folder-content">
-                        <div class="nav-link sub" onclick="showTab('crafting-recipes')">⚒️ Recetas</div>
-                        <div class="nav-link sub" onclick="showTab('crafting-materials')">📦 Materiales</div>
-                        <div class="nav-link sub" onclick="showTab('crafting-categories')">🏷️ Categorías</div>
-                    </div>
-                </div>
-                
-                <div class="nav-group">
-                    <div class="nav-link" onclick="showTab('quests')">📜 Sistema de Misiones</div>
-                </div>
-
-                <div class="nav-group">
                     <div class="nav-link" onclick="showTab('housing')">🏠 Sistema de Housing</div>
                 </div>
 
-                <div class="nav-group">
-                    <div class="nav-link" onclick="showTab('battlepass')">🎟️ Pase de Batalla</div>
-                </div>
-
+                <div class="nav-section-header">Comunidad y Sistema</div>
                 <div class="nav-group">
                     <div class="nav-link" onclick="showTab('ranking')">🏆 Clasificación</div>
-                </div>
-
-                <div class="nav-group">
                     <div class="nav-link" onclick="showTab('chat-global')">💬 Chat Global</div>
-                </div>
-
-                <div class="nav-group">
                     <div class="nav-link" onclick="showTab('bugreports')">🐛 Reportes de Bugs</div>
-                </div>
-
-                <div class="nav-group">
                     <div class="nav-link" onclick="showTab('json')">📄 Ver JSON</div>
                     <div class="nav-folder" onclick="toggleFolder('folder-audit')">🕒 Auditoría <span class="chevron">▶</span></div>
                     <div id="folder-audit" class="folder-content">
@@ -434,7 +490,7 @@
                         <div class="nav-link sub" id="nav-sessions-users" onclick="setSessionSubTab('users', this)">👥 Gestión de Pilotos</div>
                     </div>
                 </div>
-                
+
                 <div class="nav-group" style="margin-top: 2rem; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 1rem;">
                     <div class="nav-link sub" onclick="logout()" style="color: var(--danger);">🚪 Cerrar Sesión</div>
                 </div>
@@ -579,6 +635,7 @@
             </div>
 
             <div id="view-ammo" class="view">
+                <div id="combat-ribbon-ammo" class="combat-ribbon"></div>
                 <div id="ammo-grid" class="grid"></div>
             </div>
 
@@ -621,6 +678,7 @@
             </div>
 
             <div id="view-skills" class="view">
+                <div id="combat-ribbon-skills" class="combat-ribbon"></div>
                 <div id="skills-grid" class="grid"></div>
             </div>
 
@@ -691,6 +749,7 @@
             </div>
 
             <div id="view-mechanics" class="view">
+                <div id="combat-ribbon-mechanics" class="combat-ribbon"></div>
                 <div id="mechanics-lib-grid" class="grid"></div>
             </div>
 

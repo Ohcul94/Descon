@@ -9,6 +9,7 @@ var inv_main = null
 var _built = false
 var _structure_sig = ""
 var _status_tick = 0.0
+var _speed_tick = 0.0
 var _content_v = null
 var _equip_box = null
 var _last_equip_sig = ""
@@ -64,25 +65,26 @@ func _force_rebuild():
 	update_ui()
 
 func _process(delta):
-	if not visible or not _built:
+	if not is_visible_in_tree() or not _built:
 		return
+	var player = get_tree().get_first_node_in_group("player")
+	if not is_instance_valid(player):
+		return
+	_speed_tick += delta
+	if _speed_tick >= 0.1:
+		_speed_tick = 0.0
+		if is_instance_valid(_lbl_speed):
+			var spd_val = float(player.get_effective_move_speed()) if player.has_method("get_effective_move_speed") else float(player.get("speed") if player.get("speed") != null else 0.0)
+			var spd_state = _get_speed_display_state(player, spd_val)
+			_lbl_speed.text = _fmt_final(spd_state.speed, 0.0)
+			_lbl_speed.modulate = spd_state.color
 	_status_tick += delta
 	if _status_tick >= 1.0:
 		_status_tick = 0.0
-		var player = get_tree().get_first_node_in_group("player")
-		if not is_instance_valid(player):
-			return
 		# Solo secciones con timers vivos (evita parpadeo de munición)
 		if is_instance_valid(_status_box):
 			_clear_children(_status_box)
 			_add_status_effects(_status_box, player)
-		if is_instance_valid(_lbl_speed):
-			var ship_base = _get_ship_base(player)
-			var equip_mods = _get_equipment_modifiers(player)
-			var sphere_mods = _get_sphere_modifiers(player)
-			var talent_bonuses = _get_talent_bonuses(player)
-			var final_stats = _calculate_final(player, ship_base, equip_mods, sphere_mods, talent_bonuses)
-			_lbl_speed.text = _fmt_final(final_stats.speed, 0.0)
 
 func _invalidate():
 	_built = false
@@ -154,7 +156,9 @@ func _refresh_values(player):
 	if is_instance_valid(_lbl_shield):
 		_lbl_shield.text = _fmt_final(final_stats.shield, player.current_shield)
 	if is_instance_valid(_lbl_speed):
-		_lbl_speed.text = _fmt_final(final_stats.speed, 0.0)
+		var spd_state = _get_speed_display_state(player, final_stats.speed)
+		_lbl_speed.text = _fmt_final(spd_state.speed, 0.0)
+		_lbl_speed.modulate = spd_state.color
 	if is_instance_valid(_lbl_dmg):
 		_lbl_dmg.text = _fmt_final(final_stats.damage, 0.0)
 	if is_instance_valid(_lbl_vision):
@@ -320,7 +324,8 @@ func _build_ui(player):
 
 	_lbl_hp = _add_final_stat_row(content_v, "❤️ Vida Máxima", final_stats.hp, player.current_hp, Color(0.2, 1.0, 0.3))
 	_lbl_shield = _add_final_stat_row(content_v, "🛡️ Escudo Máximo", final_stats.shield, player.current_shield, Color(0.3, 0.7, 1.0))
-	_lbl_speed = _add_final_stat_row(content_v, "🚀 Velocidad Final", final_stats.speed, 0.0, Color(1.0, 0.9, 0.2))
+	var spd_state = _get_speed_display_state(player, final_stats.speed)
+	_lbl_speed = _add_final_stat_row(content_v, "🚀 Velocidad Final", spd_state.speed, 0.0, spd_state.color)
 	_lbl_dmg = _add_final_stat_row(content_v, "💥 Daño", final_stats.damage, 0.0, Color(1.0, 0.3, 0.2))
 	_lbl_vision = _add_stat_row(content_v, "👁️ Rango de Visión", final_stats.vision, Color(0.6, 0.6, 0.8))
 
@@ -629,6 +634,23 @@ func _calculate_final(player, ship_base: Dictionary, equip_mods: Dictionary, sph
 
 	return result
 
+func _get_speed_display_state(player, fallback_speed: float) -> Dictionary:
+	var spd := fallback_speed
+	if is_instance_valid(player) and player.has_method("get_effective_move_speed"):
+		spd = float(player.get_effective_move_speed())
+	var se = player.status_effects if ("status_effects" in player and typeof(player.status_effects) == TYPE_DICTIONARY) else {}
+	var is_immobilized = (spd <= 0.0) or bool(se.get("stunned", false)) or bool(se.get("frozen", false)) or bool(se.get("rooted", false)) or bool(player.get("is_dead")) or bool(player.get("is_stunned")) or bool(player.get("is_rooted"))
+	if is_immobilized:
+		return {"speed": 0.0, "color": Color(1.0, 0.35, 0.35)}
+	var is_slowed = bool(se.get("slowed", false)) \
+		or (player.get("slow_timer") != null and float(player.get("slow_timer")) > 0.0) \
+		or (player.get("slow_points") != null and float(player.get("slow_points")) > 0.0) \
+		or (player.get("_freeze_slow_val") != null and float(player.get("_freeze_slow_val")) > 0.5) \
+		or ("debuffs" in player and player.debuffs.has("slow"))
+	if is_slowed:
+		return {"speed": spd, "color": Color(0.0, 0.78, 1.0)}
+	return {"speed": spd, "color": Color(1.0, 0.9, 0.2)}
+
 
 # ═══════════════════════════════════════════════════════
 # COMPONENTES DE UI
@@ -897,11 +919,14 @@ func _add_status_effects(parent, player):
 	if player.is_polymorphed:
 		_add_info_row(parent, "  🟦 Polimorfia", str(int(player.poly_timer)) + "s", Color(0.2, 0.8, 1.0))
 		has_effects = true
-	if player.slow_points > 0.0:
-		var slow_str = str(int(player.slow_points))
-		if player.slow_is_percentage:
-			slow_str += "%"
-		_add_info_row(parent, "  ❄️ Ralentización", slow_str, Color(0.3, 0.7, 1.0))
+	var freeze_val = float(player.get("_freeze_slow_val")) if player.get("_freeze_slow_val") != null else 0.0
+	if player.slow_points > 0.0 or freeze_val > 0.5:
+		var slow_parts = []
+		if player.slow_points > 0.0:
+			slow_parts.append(str(int(player.slow_points)) + ("%" if player.slow_is_percentage else ""))
+		if freeze_val > 0.5:
+			slow_parts.append("-" + str(roundi(freeze_val)) + " vel.")
+		_add_info_row(parent, "  ❄️ Ralentización", " | ".join(slow_parts), Color(0.3, 0.7, 1.0))
 		has_effects = true
 	if player.heal_timer > 0.0:
 		_add_info_row(parent, "  💚 Curación Activa", str(int(player.heal_timer)) + "s (x" + str(player.heal_stacks) + ")", Color(0.2, 1.0, 0.3))

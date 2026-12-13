@@ -338,7 +338,8 @@ function triggerBasicPassiveEffect({ attacker, target, isPvP, dealtDamage, isFin
         case 'generate_charge_pool': {
             const poolId = String(params.poolId || '').trim();
             const stacks = Math.max(1, Number(params.stacks) || 1);
-            if (poolId && comboSystem.grantChargePoolStacks(attacker, poolId, stacks, state, socket, io)) {
+            const durOverride = Math.max(0, Number(params.durationMs) || 0);
+            if (poolId && comboSystem.grantChargePoolStacks(attacker, poolId, stacks, state, socket, io, durOverride)) {
                 notifyPayload = { passiveId: passiveCfg.id, icon: passiveCfg.icon || '⚡', label: `${passiveCfg.icon || '⚡'} +${stacks} CARGA`, color: passiveCfg.color || '#ffd166' };
             }
             break;
@@ -408,7 +409,7 @@ function triggerBasicPassiveEffect({ attacker, target, isPvP, dealtDamage, isFin
         }
         case 'speed_buff': {
             const maxStacks = Math.max(1, Number(params.maxStacks) || 4);
-            const dur = Math.max(500, Number(params.durationMs) || 3000);
+            const dur = Math.max(250, Number(params.durationMs) || 3000);
             const pctPerStack = Math.max(1, Number(params.speedPct) || 5);
             const prev = attacker._basicAttackSpeedBuff;
             const curStacks = (prev && now < prev.expiresAt) ? prev.stacks : 0;
@@ -696,30 +697,62 @@ function applyBasicDamageToTarget({ attacker, target, isPvP, rawDamage, isCrit, 
     return { applied: true, damage: dmg, isKill };
 }
 
-function tickBasicProjectiles(io, state, now) {
-    if (!state.activeBasicProjectiles) return;
-    const keys = Object.keys(state.activeBasicProjectiles);
-    if (keys.length === 0) return;
+function _checkBoomerangCollisions(projId, proj, owner, ownerSock, phase, hitSet, dmgAmount, bulletSuffix, io, state) {
+    const candidates = collectValidTargetsInRadius(owner, proj.x, proj.y, proj.hitRadius, state);
+    for (const cand of candidates) {
+        const tid = cand.isPvP ? cand.entity.socketId : cand.entity.id;
+        if (hitSet.has(tid) || hitSet.size >= proj.maxTargetsPerLeg) continue;
+        hitSet.add(tid);
 
-    const dt = 0.033;
-    for (const projId of keys) {
-        const proj = state.activeBasicProjectiles[projId];
-        if (!proj) { delete state.activeBasicProjectiles[projId]; continue; }
+        applyBasicDamageToTarget({
+            attacker: owner,
+            target: cand.entity,
+            isPvP: cand.isPvP,
+            rawDamage: dmgAmount,
+            isCrit: proj.isCrit,
+            isFinisher: proj.isFinisher,
+            isMoving: proj.isMoving,
+            styleCfg: proj.styleCfg,
+            passiveCfg: proj.passiveCfg,
+            bulletTag: `${projId}_${bulletSuffix}`,
+            io,
+            state,
+            socket: ownerSock
+        });
 
-        const owner = state.players[proj.ownerId];
-        if (!owner || owner.isDead || !isSameZone(owner.zone, proj.zone)) {
-            delete state.activeBasicProjectiles[projId];
-            continue;
-        }
-        const ownerSock = io.sockets.sockets.get(owner.socketId) || null;
+        emitToZoneAOI(ownerSock, io, state, owner, 'basicAttackHit', {
+            projId,
+            styleId: proj.styleCfg.id,
+            category: 'boomerang',
+            phase,
+            x: Math.round(cand.entity.x || proj.x),
+            y: Math.round(cand.entity.y || proj.y),
+            isCrit: proj.isCrit,
+            color: proj.styleCfg.color || '#ffd166'
+        });
+    }
+}
 
-        if (proj.kind === 'ranged') {
-            const step = proj.speed * dt;
+function _advanceSingleBasicProjectile(projId, proj, io, state, now, dt) {
+    const owner = state.players[proj.ownerId];
+    if (!owner || owner.isDead || !isSameZone(owner.zone, proj.zone)) {
+        delete state.activeBasicProjectiles[projId];
+        return;
+    }
+    const ownerSock = io.sockets.sockets.get(owner.socketId) || null;
+
+    if (proj.kind === 'ranged') {
+        const totalStep = proj.speed * dt;
+        const subSteps = Math.max(1, Math.ceil(totalStep / 24));
+        const step = totalStep / subSteps;
+
+        for (let s = 0; s < subSteps; s++) {
             proj.x += Math.cos(proj.angle) * step;
             proj.y += Math.sin(proj.angle) * step;
             proj.traveled += step;
 
             const candidates = collectValidTargetsInRadius(owner, proj.x, proj.y, proj.hitRadius, state);
+            let finished = false;
             for (const cand of candidates) {
                 const tid = cand.isPvP ? cand.entity.socketId : cand.entity.id;
                 if (proj.hitIds.has(tid)) continue;
@@ -741,10 +774,12 @@ function tickBasicProjectiles(io, state, now) {
                     socket: ownerSock
                 });
 
+                const projFinished = proj.hitIds.size >= proj.maxHits;
                 emitToZoneAOI(ownerSock, io, state, owner, 'basicAttackHit', {
                     projId,
                     styleId: proj.styleCfg.id,
                     category: 'ranged',
+                    finished: projFinished,
                     x: Math.round(cand.entity.x || proj.x),
                     y: Math.round(cand.entity.y || proj.y),
                     isCrit: proj.isCrit,
@@ -752,132 +787,109 @@ function tickBasicProjectiles(io, state, now) {
                     color: proj.styleCfg.color || '#00e5ff'
                 });
 
-                if (proj.hitIds.size >= proj.maxHits) {
+                if (projFinished) {
                     delete state.activeBasicProjectiles[projId];
+                    finished = true;
                     break;
                 }
             }
+            if (finished) return;
+        }
 
-            if (state.activeBasicProjectiles[projId] && (proj.traveled >= proj.range || now >= proj.expiresAt)) {
-                delete state.activeBasicProjectiles[projId];
+        if (state.activeBasicProjectiles[projId] && (proj.traveled >= proj.range || now >= proj.expiresAt)) {
+            delete state.activeBasicProjectiles[projId];
+        }
+        return;
+    }
+
+    if (proj.kind === 'boomerang') {
+        let remDt = dt;
+        if (proj.phase === 'out') {
+            const totalOut = proj.outSpeed * remDt;
+            const remainRange = Math.max(0, proj.range - proj.traveled);
+            const usedOut = Math.min(totalOut, remainRange);
+            const outSub = Math.max(1, Math.ceil(usedOut / 24));
+            const outStep = usedOut / outSub;
+
+            for (let s = 0; s < outSub; s++) {
+                if (outStep > 0) {
+                    proj.x += Math.cos(proj.angle) * outStep;
+                    proj.y += Math.sin(proj.angle) * outStep;
+                    proj.traveled += outStep;
+                }
+                _checkBoomerangCollisions(projId, proj, owner, ownerSock, 'out', proj.outHitIds, proj.outDamage, 'out', io, state);
             }
-        } else if (proj.kind === 'boomerang') {
-            if (proj.phase === 'out') {
-                const step = proj.outSpeed * dt;
-                proj.x += Math.cos(proj.angle) * step;
-                proj.y += Math.sin(proj.angle) * step;
-                proj.traveled += step;
 
-                const candidates = collectValidTargetsInRadius(owner, proj.x, proj.y, proj.hitRadius, state);
-                for (const cand of candidates) {
-                    const tid = cand.isPvP ? cand.entity.socketId : cand.entity.id;
-                    if (proj.outHitIds.has(tid) || proj.outHitIds.size >= proj.maxTargetsPerLeg) continue;
-                    proj.outHitIds.add(tid);
-
-                    applyBasicDamageToTarget({
-                        attacker: owner,
-                        target: cand.entity,
-                        isPvP: cand.isPvP,
-                        rawDamage: proj.outDamage,
-                        isCrit: proj.isCrit,
-                        isFinisher: proj.isFinisher,
-                        isMoving: proj.isMoving,
-                        styleCfg: proj.styleCfg,
-                        passiveCfg: proj.passiveCfg,
-                        bulletTag: `${projId}_out`,
-                        io,
-                        state,
-                        socket: ownerSock
-                    });
-
-                    emitToZoneAOI(ownerSock, io, state, owner, 'basicAttackHit', {
-                        projId,
-                        styleId: proj.styleCfg.id,
-                        category: 'boomerang',
-                        phase: 'out',
-                        x: Math.round(cand.entity.x || proj.x),
-                        y: Math.round(cand.entity.y || proj.y),
-                        isCrit: proj.isCrit,
-                        color: proj.styleCfg.color || '#ffd166'
-                    });
-                }
-
-                if (proj.traveled >= proj.range) {
-                    proj.phase = 'return';
-                }
+            if (proj.traveled >= proj.range) {
+                proj.phase = 'return';
+                const usedTime = proj.outSpeed > 0 ? (usedOut / proj.outSpeed) : remDt;
+                remDt = Math.max(0, remDt - usedTime);
             } else {
+                remDt = 0;
+            }
+        }
+
+        if (proj.phase === 'return' && remDt >= 0) {
+            const totalRet = proj.returnSpeed * remDt;
+            const retSub = Math.max(1, Math.ceil(Math.max(1, totalRet) / 24));
+            const retStep = totalRet / retSub;
+
+            for (let s = 0; s < retSub; s++) {
                 const dx = (owner.x || 0) - proj.x;
                 const dy = (owner.y || 0) - proj.y;
                 const distToOwner = Math.hypot(dx, dy);
-                const step = proj.returnSpeed * dt;
 
-                if (distToOwner <= Math.max(55, step + 18)) {
-                    // Disco atrapado: devolver porcentaje de cooldown restante del básico
+                if (distToOwner <= Math.max(55, retStep + 18)) {
                     const refundPct = Math.max(0, Math.min(80, Number(proj.styleCfg.catchCdRefundPct) || 0));
+                    let refundMs = 0;
                     if (refundPct > 0 && owner._basicAttackNextAt && owner._basicAttackNextAt > now) {
                         const rem = owner._basicAttackNextAt - now;
-                        const refundMs = Math.round(rem * (refundPct / 100));
+                        refundMs = Math.round(rem * (refundPct / 100));
                         owner._basicAttackNextAt = Math.max(now, owner._basicAttackNextAt - refundMs);
-                        if (ownerSock) {
-                            ownerSock.emit('basicAttackHit', {
-                                projId,
-                                styleId: proj.styleCfg.id,
-                                category: 'boomerang',
-                                caught: true,
-                                refundMs,
-                                x: Math.round(owner.x),
-                                y: Math.round(owner.y),
-                                color: proj.styleCfg.color || '#ffd166'
-                            });
-                        }
+                    }
+                    if (ownerSock) {
+                        ownerSock.emit('basicAttackHit', {
+                            projId,
+                            styleId: proj.styleCfg.id,
+                            category: 'boomerang',
+                            caught: true,
+                            refundMs,
+                            x: Math.round(owner.x),
+                            y: Math.round(owner.y),
+                            color: proj.styleCfg.color || '#ffd166'
+                        });
                     }
                     delete state.activeBasicProjectiles[projId];
-                    continue;
+                    return;
                 }
 
-                const retAngle = Math.atan2(dy, dx);
-                proj.x += Math.cos(retAngle) * step;
-                proj.y += Math.sin(retAngle) * step;
-
-                const candidates = collectValidTargetsInRadius(owner, proj.x, proj.y, proj.hitRadius, state);
-                for (const cand of candidates) {
-                    const tid = cand.isPvP ? cand.entity.socketId : cand.entity.id;
-                    if (proj.retHitIds.has(tid) || proj.retHitIds.size >= proj.maxTargetsPerLeg) continue;
-                    proj.retHitIds.add(tid);
-
-                    applyBasicDamageToTarget({
-                        attacker: owner,
-                        target: cand.entity,
-                        isPvP: cand.isPvP,
-                        rawDamage: proj.returnDamage,
-                        isCrit: proj.isCrit,
-                        isFinisher: proj.isFinisher,
-                        isMoving: proj.isMoving,
-                        styleCfg: proj.styleCfg,
-                        passiveCfg: proj.passiveCfg,
-                        bulletTag: `${projId}_ret`,
-                        io,
-                        state,
-                        socket: ownerSock
-                    });
-
-                    emitToZoneAOI(ownerSock, io, state, owner, 'basicAttackHit', {
-                        projId,
-                        styleId: proj.styleCfg.id,
-                        category: 'boomerang',
-                        phase: 'return',
-                        x: Math.round(cand.entity.x || proj.x),
-                        y: Math.round(cand.entity.y || proj.y),
-                        isCrit: proj.isCrit,
-                        color: proj.styleCfg.color || '#ffd166'
-                    });
+                if (retStep > 0) {
+                    const retAngle = Math.atan2(dy, dx);
+                    proj.x += Math.cos(retAngle) * retStep;
+                    proj.y += Math.sin(retAngle) * retStep;
                 }
+                _checkBoomerangCollisions(projId, proj, owner, ownerSock, 'return', proj.retHitIds, proj.returnDamage, 'ret', io, state);
+            }
 
-                if (now >= proj.expiresAt) {
-                    delete state.activeBasicProjectiles[projId];
-                }
+            if (now >= proj.expiresAt) {
+                delete state.activeBasicProjectiles[projId];
             }
         }
+    }
+}
+
+function tickBasicProjectiles(io, state, now) {
+    if (!state.activeBasicProjectiles) return;
+    const keys = Object.keys(state.activeBasicProjectiles);
+    if (keys.length === 0) return;
+
+    for (const projId of keys) {
+        const proj = state.activeBasicProjectiles[projId];
+        if (!proj) { delete state.activeBasicProjectiles[projId]; continue; }
+        const elapsedMs = proj.lastTickAt ? Math.max(1, now - proj.lastTickAt) : 33;
+        proj.lastTickAt = now;
+        const dt = Math.min(0.12, elapsedMs / 1000);
+        _advanceSingleBasicProjectile(projId, proj, io, state, now, dt);
     }
 }
 
@@ -977,8 +989,9 @@ function registerBasicAttackHandlers(socket, io, state) {
 
         const fireRateMult = getEffectiveFireRateMult(p, now);
         const rawCdMs = Math.max(100, Number(styleCfg.cooldownMs) || 450);
-        const effectiveCdMs = Math.max(90, Math.round(rawCdMs * fireRateMult));
-        const toleranceMs = Math.min(80, Math.round(effectiveCdMs * 0.12));
+        const rawFinCdMs = Math.max(100, Number(styleCfg.finisherCooldownMs !== undefined ? styleCfg.finisherCooldownMs : rawCdMs) || rawCdMs);
+        const preCheckCdMs = Math.max(90, Math.round(rawCdMs * fireRateMult));
+        const toleranceMs = Math.min(80, Math.round(preCheckCdMs * 0.12));
 
         if (p._basicAttackNextAt && now + toleranceMs < p._basicAttackNextAt && !p.isAdmin) {
             return;
@@ -1011,10 +1024,8 @@ function registerBasicAttackHandlers(socket, io, state) {
             clearBasicPendingCast(p);
         }
 
-        p._basicAttackNextAt = now + effectiveCdMs;
-
         const comboLength = Math.max(1, Number(styleCfg.comboLength) || 3);
-        const comboResetMs = Math.max(500, Number(styleCfg.comboResetMs) || 2500);
+        const comboResetMs = Math.max(250, Number(styleCfg.comboResetMs) || 2500);
         if (!p._basicComboLastAt || (now - p._basicComboLastAt) > comboResetMs) {
             p._basicComboStep = 0;
         }
@@ -1024,6 +1035,15 @@ function registerBasicAttackHandlers(socket, io, state) {
 
         const step = p._basicComboStep;
         const isFinisher = step >= comboLength;
+        if (isFinisher) {
+            // Al ejecutar el remate termina el combo y se limpian los stacks de combo
+            p._basicComboStep = 0;
+            p._basicComboLastAt = 0;
+        }
+
+        // Aplicar CD entre ataques vs CD post-combo según corresponda
+        const effectiveCdMs = Math.max(90, Math.round((isFinisher ? rawFinCdMs : rawCdMs) * fireRateMult));
+        p._basicAttackNextAt = now + effectiveCdMs;
         const angle = Number.isFinite(Number(data.angle)) ? Number(data.angle) : (Number(p.rotation) || 0);
         const isMoving = !!data.isMoving;
 
@@ -1045,6 +1065,8 @@ function registerBasicAttackHandlers(socket, io, state) {
             cooldownMs: effectiveCdMs,
             comboResetMs,
             color: styleCfg.color || '#00e5ff',
+            finisherColor: styleCfg.finisherColor || '#ffd166',
+            finisherVfxScene: isFinisher ? (styleCfg.finisherVfxScene || '') : '',
             passiveId: passiveCfg ? passiveCfg.id : ''
         };
 
@@ -1192,6 +1214,7 @@ function registerBasicAttackHandlers(socket, io, state) {
                 retHitIds: new Set(),
                 styleCfg,
                 passiveCfg,
+                lastTickAt: now,
                 expiresAt: now + 5500
             };
             broadcastPayload.range = effRange;
@@ -1225,6 +1248,7 @@ function registerBasicAttackHandlers(socket, io, state) {
                 hitIds: new Set(),
                 styleCfg,
                 passiveCfg,
+                lastTickAt: now,
                 expiresAt: now + Math.ceil((effRange / effSpeed) * 1000) + 400
             };
             broadcastPayload.range = effRange;
@@ -1233,6 +1257,11 @@ function registerBasicAttackHandlers(socket, io, state) {
         }
 
         emitToZoneAOI(socket, io, state, p, 'basicAttackPerformed', broadcastPayload);
+
+        // Evaluar colisión inmediata a quemarropa en 0ms para que no espere al siguiente tick
+        if (state.activeBasicProjectiles[projId]) {
+            _advanceSingleBasicProjectile(projId, state.activeBasicProjectiles[projId], io, state, now, 0);
+        }
     });
 }
 

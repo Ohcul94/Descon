@@ -110,9 +110,9 @@ function showTab(tabId) {
         'maps': 'folder-maps', 'map-detail': 'folder-maps',
         'enemies': 'folder-enemies', 'enemy-detail': 'folder-enemies',
         'mechanics': 'folder-mechanics',
-        'ammo': 'folder-equipment', 'weapons': 'folder-equipment', 'shields': 'folder-equipment', 'engines': 'folder-equipment', 'spheres': 'folder-equipment', 'slot-expanders': 'folder-equipment', 'modifiers': 'folder-equipment',
+        'ammo': 'folder-skills', 'skills': 'folder-skills',
+        'weapons': 'folder-equipment', 'shields': 'folder-equipment', 'engines': 'folder-equipment', 'spheres': 'folder-equipment', 'slot-expanders': 'folder-equipment', 'modifiers': 'folder-equipment',
         'market': 'folder-market',
-        'skills': 'folder-skills',
         'modes': 'folder-modes',
         'loot': 'folder-loot',
         'enemy-loot': 'folder-loot',
@@ -153,21 +153,32 @@ function showTab(tabId) {
             }
         }
     }
+    if (tabId === 'skills' && ['Ataque', 'Defensa', 'Utilidad', 'Curación'].includes(currentSkillTab)) {
+        const subSph = document.getElementById('subfolder-spheres-active');
+        if (subSph && 'subfolder-spheres-active' !== folderToggledThisClick) {
+            subSph.classList.add('show');
+            const subSphHeader = document.querySelector('[onclick*="subfolder-spheres-active"]');
+            if (subSphHeader) {
+                const chev = subSphHeader.querySelector('.chevron');
+                if (chev) chev.innerText = '▼';
+            }
+        }
+    }
 
     // Resetear flag al final del procesamiento de navegación
     folderToggledThisClick = null;
 
     const titles = {
         'ships': 'Configuración de Naves', 'enemies': 'Gestión de Amenazas',
-        'ammo': `Equipamiento: Munición ${(window.AMMO_NAMES && window.AMMO_NAMES[currentAmmoTab]) || (currentAmmoTab ? (currentAmmoTab.charAt(0).toUpperCase() + currentAmmoTab.slice(1)) : 'Láser')}`,
+        'ammo': `Combate: Munición ${(window.AMMO_NAMES && window.AMMO_NAMES[currentAmmoTab]) || (currentAmmoTab ? (currentAmmoTab.charAt(0).toUpperCase() + currentAmmoTab.slice(1)) : 'Láser')} (Q/W)`,
         'weapons': 'Equipamiento: Armamento',
         'shields': 'Equipamiento: Escudos',
         'engines': 'Equipamiento: Motores',
-        'spheres': 'Equipamiento: Esferas',
+        'spheres': 'Equipamiento: Esferas (Ítems)',
         'slot-expanders': 'Equipamiento: Expansores de Slots',
         'modifiers': 'Equipamiento: Modificadores',
         'market': 'Regulador de Mercado',
-        'skills': 'Protocolos de Combate', 'mechanics': 'Librería de Mecánicas',
+        'skills': _getCombatSkillTitle(currentSkillTab), 'mechanics': _getMechanicsTitle(currentMechTab),
         'maps': 'Cartografía Estelar', 'json': 'Núcleo del Sistema',
         'sessions': 'Auditoría de Sesiones Estelares',
         'users': 'Gestión de Pilotos Registrados',
@@ -205,6 +216,9 @@ function showTab(tabId) {
 
     // Refrescar tab actual
     refreshCurrentTab();
+    if (tabId === 'skills' || tabId === 'ammo' || tabId === 'mechanics') {
+        renderCombatUnifiedRibbon(tabId);
+    }
 
     // v2.1: Si es el mapa de talentos, garantizar sincronización de resolución y centrado
     if (tabId === 'talent-mapper') {
@@ -635,6 +649,89 @@ function selectMap(id) {
     renderMapDetail();
 }
 
+function _getCombatSkillTitle(skillTab) {
+    const map = {
+        'AtaquesBasicos': 'Combate: Ataques Básicos (A)',
+        'Definitivas': 'Combate: Definitivas (1 / Slot 3)',
+        'Ataque': 'Combate: Esfera Alfa · Ataque (E)',
+        'Defensa': 'Combate: Esfera Beta · Defensa (R)',
+        'Utilidad': 'Combate: Esfera Gamma · Utilidad (D)',
+        'Curación': 'Combate: Esfera Delta · Curación (F)',
+        'Combos': 'Combate: Combos y Sinergias'
+    };
+    return map[skillTab] || 'Combate y Habilidades';
+}
+
+function _getMechanicsTitle(mechTab) {
+    const map = {
+        'attack': 'Combate: Mecánicas de Ataque',
+        'defense': 'Combate: Mecánicas de Defensa',
+        'movement': 'Combate: Mecánicas de Movimiento',
+        'ammo': 'Combate: Efectos de Impacto',
+        'ambience': 'Combate: Mecánicas de Ambiente',
+        'aggro': 'Combate: Sistema de Agro'
+    };
+    return map[mechTab] || 'Combate: Librería de Mecánicas';
+}
+
+function renderCombatUnifiedRibbon(activeViewTab) {
+    const viewTab = activeViewTab || currentTab;
+    const containerMap = {
+        'skills': document.getElementById('combat-ribbon-skills'),
+        'ammo': document.getElementById('combat-ribbon-ammo'),
+        'mechanics': document.getElementById('combat-ribbon-mechanics')
+    };
+    const el = containerMap[viewTab];
+    if (!el) return;
+
+    const mainTabs = [
+        { label: '⚔️ Básicos (A)', active: viewTab === 'skills' && currentSkillTab === 'AtaquesBasicos', onclick: "setSkillTab('AtaquesBasicos', null); showTab('skills');" },
+        { label: '💥 Municiones (Q/W)', active: viewTab === 'ammo', onclick: "setAmmoTab(currentAmmoTab || 'laser', null); showTab('ammo');" },
+        { label: '👑 Definitivas (1)', active: viewTab === 'skills' && currentSkillTab === 'Definitivas', onclick: "setSkillTab('Definitivas', null); showTab('skills');" },
+        { label: '🔴 Alfa (E)', active: viewTab === 'skills' && currentSkillTab === 'Ataque', onclick: "setSkillTab('Ataque', null); showTab('skills');" },
+        { label: '🔵 Beta (R)', active: viewTab === 'skills' && currentSkillTab === 'Defensa', onclick: "setSkillTab('Defensa', null); showTab('skills');" },
+        { label: '🟡 Gamma (D)', active: viewTab === 'skills' && currentSkillTab === 'Utilidad', onclick: "setSkillTab('Utilidad', null); showTab('skills');" },
+        { label: '🟢 Delta (F)', active: viewTab === 'skills' && currentSkillTab === 'Curación', onclick: "setSkillTab('Curación', null); showTab('skills');" },
+        { label: '⚡ Combos', active: viewTab === 'skills' && currentSkillTab === 'Combos', onclick: "setSkillTab('Combos', null); showTab('skills');" },
+        { label: '⚙️ Mecánicas', active: viewTab === 'mechanics', onclick: "setMechTab(currentMechTab || 'attack', null); showTab('mechanics');" }
+    ];
+
+    let subRowHtml = '';
+    if (viewTab === 'ammo') {
+        const ammos = [
+            ['laser', 'Láser'], ['missile', 'Misil'], ['mine', 'Mina'], ['melee', 'Melee'],
+            ['heal', 'Curativa'], ['siphon', 'Robo de Vida'], ['emp', 'Pulso EMP'], ['electron', 'Electrón']
+        ];
+        subRowHtml = `<div class="combat-ribbon-row" style="padding-top:6px; border-top:1px solid rgba(255,255,255,0.06);">
+            <span style="font-size:0.68rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.06em; margin-right:4px;">Munición:</span>
+            ${ammos.map(([id, defName]) => {
+                const lbl = (window.AMMO_NAMES && window.AMMO_NAMES[id]) || defName;
+                const isAct = (currentAmmoTab || 'laser') === id;
+                return `<button type="button" class="combat-ribbon-subpill ${isAct ? 'active' : ''}" onclick="setAmmoTab('${id}', null)">${lbl}</button>`;
+            }).join('')}
+        </div>`;
+    } else if (viewTab === 'mechanics') {
+        const mechs = [
+            ['attack', '⚔️ Ataque'], ['defense', '🛡️ Defensa'], ['movement', '🏃 Movimiento'],
+            ['ammo', '💥 Efectos de Impacto'], ['ambience', '🌍 Ambiente'], ['aggro', '👑 Agro']
+        ];
+        subRowHtml = `<div class="combat-ribbon-row" style="padding-top:6px; border-top:1px solid rgba(255,255,255,0.06);">
+            <span style="font-size:0.68rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.06em; margin-right:4px;">Categoría:</span>
+            ${mechs.map(([id, lbl]) => {
+                const isAct = (currentMechTab || 'attack') === id;
+                return `<button type="button" class="combat-ribbon-subpill ${isAct ? 'active' : ''}" onclick="setMechTab('${id}', null)">${lbl}</button>`;
+            }).join('')}
+        </div>`;
+    }
+
+    el.innerHTML = `
+        <div class="combat-ribbon-row">
+            ${mainTabs.map(t => `<button type="button" class="combat-ribbon-pill ${t.active ? 'active' : ''}" onclick="${t.onclick}">${t.label}</button>`).join('')}
+        </div>
+        ${subRowHtml}
+    `;
+}
+
 function setAmmoTab(tab, btn) {
     currentAmmoTab = tab;
     window.currentAmmoTab = tab;
@@ -651,9 +748,12 @@ function setAmmoTab(tab, btn) {
     const ammoName = (window.AMMO_NAMES && window.AMMO_NAMES[tab]) || (tab ? (tab.charAt(0).toUpperCase() + tab.slice(1)) : 'Láser');
     const titleEl = document.getElementById('current-view-title');
     if (titleEl && (typeof currentTab === 'undefined' || currentTab === 'ammo')) {
-        titleEl.innerText = `Equipamiento: Munición ${ammoName}`;
+        titleEl.innerText = `Combate: Munición ${ammoName} (Q/W)`;
     }
     renderAmmo();
+    if (typeof currentTab === 'undefined' || currentTab === 'ammo') {
+        renderCombatUnifiedRibbon('ammo');
+    }
 }
 
 function setEnemySubTab(tab, btn) {
@@ -678,20 +778,42 @@ function setModeTab(tab, btn) {
 function setSkillTab(tab, btn) {
     currentSkillTab = tab;
     localStorage.setItem('admin_last_skill_tab', tab);
-    if (btn) {
-        document.querySelectorAll('.nav-link.sub').forEach(l => l.classList.remove('active'));
-        btn.classList.add('active');
+    document.querySelectorAll('.nav-link[onclick*="setSkillTab"]').forEach(l => {
+        const onclickStr = l.getAttribute('onclick') || '';
+        if (onclickStr.includes("'" + tab + "'") || onclickStr.includes('"' + tab + '"')) {
+            l.classList.add('active');
+        } else {
+            l.classList.remove('active');
+        }
+    });
+    const titleEl = document.getElementById('current-view-title');
+    if (titleEl && currentTab === 'skills') {
+        titleEl.innerText = _getCombatSkillTitle(tab);
     }
     renderSkills();
+    if (currentTab === 'skills') {
+        renderCombatUnifiedRibbon('skills');
+    }
 }
 
 function setMechTab(tab, btn) {
     currentMechTab = tab;
-    if (btn) {
-        document.querySelectorAll('.nav-link.sub').forEach(l => l.classList.remove('active'));
-        btn.classList.add('active');
+    document.querySelectorAll('.nav-link[onclick*="setMechTab"]').forEach(l => {
+        const onclickStr = l.getAttribute('onclick') || '';
+        if (onclickStr.includes("'" + tab + "'") || onclickStr.includes('"' + tab + '"')) {
+            l.classList.add('active');
+        } else {
+            l.classList.remove('active');
+        }
+    });
+    const titleEl = document.getElementById('current-view-title');
+    if (titleEl && currentTab === 'mechanics') {
+        titleEl.innerText = _getMechanicsTitle(tab);
     }
     renderMechanicsLib();
+    if (currentTab === 'mechanics') {
+        renderCombatUnifiedRibbon('mechanics');
+    }
 }
 
 function selectEnemy(id) {

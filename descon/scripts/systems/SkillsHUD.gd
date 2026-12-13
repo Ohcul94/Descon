@@ -252,7 +252,7 @@ func _sync_hud_keys():
 				if child.name == "Key" or child.name == "ammo-q" or child.name == "ammo-w" or child.name == "ammo-e":
 					child.visible = false
 					continue
-				if child.name == "UltEmojiLabel":
+				if child.name in ["UltEmojiLabel", "BasicEmojiLabel", "BasicPassiveBadge", "BasicFinisherStar"]:
 					continue
 				if slot.name == "MineSlot" and child.name == "Label":
 					child.visible = false
@@ -947,6 +947,9 @@ func _update_ultimate_slot_ui(ref, slot):
 			emoji_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			emoji_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			slot.add_child(emoji_lbl)
+			var fill_node_e = slot.get_node_or_null("Fill")
+			if is_instance_valid(fill_node_e):
+				slot.move_child(emoji_lbl, fill_node_e.get_index() + 1)
 			slot.move_child(emoji_lbl, _cooldown_overlay_index(slot))
 		emoji_lbl.visible = true
 		if ult_key == "":
@@ -987,8 +990,22 @@ func _update_basic_attack_ui(ref, slot):
 	else:
 		slot.modulate = Color(1, 1, 1, 1)
 
-	# Icono del estilo equipado
+	var c_len: int = maxi(1, int(ref.get("basic_combo_length")) if ref.get("basic_combo_length") != null else 3)
+	var c_step: int = int(ref.get("basic_combo_step")) if ref.get("basic_combo_step") != null else 0
+	var c_expires_ms: int = int(ref.get("basic_combo_expires_at_ms")) if ref.get("basic_combo_expires_at_ms") != null else 0
+	var now_ticks: int = Time.get_ticks_msec()
+	var stacks_alive: bool = c_step > 0 and (c_expires_ms <= 0 or now_ticks < c_expires_ms)
+	if not stacks_alive:
+		c_step = 0
+	var finisher_ready: bool = (c_len == 1) or (stacks_alive and c_step == c_len - 1)
+	var fin_col_str: String = str(style_cfg.get("finisherColor", "#ffd166"))
+	var fin_col: Color = Color(fin_col_str) if Color.html_is_valid(fin_col_str) else Color(1.0, 0.85, 0.25)
+
+	# Icono del estilo equipado (cambia a finisherIconPath cuando el Ataque Mejorado está listo)
 	var icon_path: String = str(style_cfg.get("iconPath", ""))
+	var fin_icon_path: String = str(style_cfg.get("finisherIconPath", ""))
+	if finisher_ready and fin_icon_path != "" and ResourceLoader.exists(fin_icon_path):
+		icon_path = fin_icon_path
 	var icon_tex: Texture2D = null
 	if icon_path != "" and ResourceLoader.exists(icon_path):
 		icon_tex = load(icon_path) as Texture2D
@@ -1007,10 +1024,12 @@ func _update_basic_attack_ui(ref, slot):
 			icon_rect.offset_left = 8; icon_rect.offset_top = 8
 			icon_rect.offset_right = -8; icon_rect.offset_bottom = -12
 			slot.add_child(icon_rect)
+			var fill_node_b = slot.get_node_or_null("Fill")
+			if is_instance_valid(fill_node_b):
+				slot.move_child(icon_rect, fill_node_b.get_index() + 1)
 		icon_rect.texture = icon_tex
 		icon_rect.visible = true
-		var col_s: String = str(style_cfg.get("color", "#ffd166"))
-		icon_rect.modulate = Color(col_s) if Color.html_is_valid(col_s) else Color.WHITE
+		icon_rect.modulate = fin_col.lerp(Color.WHITE, 0.35) if finisher_ready else Color.WHITE
 		if is_instance_valid(emoji_lbl): emoji_lbl.visible = false
 	else:
 		if is_instance_valid(icon_rect): icon_rect.visible = false
@@ -1022,19 +1041,23 @@ func _update_basic_attack_ui(ref, slot):
 			emoji_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			emoji_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			slot.add_child(emoji_lbl)
+			var fill_node_e = slot.get_node_or_null("Fill")
+			if is_instance_valid(fill_node_e):
+				slot.move_child(emoji_lbl, fill_node_e.get_index() + 1)
 		emoji_lbl.text = str(style_cfg.get("icon", "⚔️"))
-		emoji_lbl.add_theme_font_size_override("font_size", 24)
+		emoji_lbl.modulate = fin_col if finisher_ready else Color.WHITE
+		emoji_lbl.add_theme_font_size_override("font_size", 26 if finisher_ready else 24)
 		emoji_lbl.visible = true
 
 	for ch in slot.get_children():
-		if ch is Label and not (ch.name in ["BindingLabel", "CD", "BasicEmojiLabel", "BasicPassiveBadge"]):
+		if ch is Label and not (ch.name in ["BindingLabel", "CD", "BasicEmojiLabel", "BasicPassiveBadge", "BasicFinisherStar"]):
 			ch.visible = false
 
-	# Cooldown overlay oscuro
+	# Cooldown overlay oscuro + numeritos de CD idénticos a habilidades y municiones
 	var rv: float = float(ref.get("basic_attack_cd")) if ref.get("basic_attack_cd") != null else 0.0
 	var max_cd: float = maxf(0.1, float(ref.get("basic_attack_max_cd")) if ref.get("basic_attack_max_cd") != null else 0.5)
 	var overlay := slot.get_node_or_null("CooldownOverlay") as ColorRect
-	if rv > 0.04:
+	if rv > 0.05:
 		var progress: float = clampf(rv / max_cd, 0.0, 1.0)
 		if not is_instance_valid(overlay):
 			overlay = ColorRect.new()
@@ -1053,49 +1076,106 @@ func _update_basic_attack_ui(ref, slot):
 	elif is_instance_valid(overlay):
 		overlay.visible = false
 
-	var l_cd = slot.get_node_or_null("CD")
-	if l_cd:
-		l_cd.visible = rv > 0.12
-		l_cd.text = str(snapped(rv, 0.1))
+	var l_cd := slot.get_node_or_null("CD") as Label
+	if not is_instance_valid(l_cd):
+		l_cd = Label.new()
+		l_cd.name = "CD"
+		l_cd.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		l_cd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l_cd.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l_cd.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(l_cd)
+	l_cd.visible = rv > 0.05
+	l_cd.text = str(snapped(rv, 0.1))
+	l_cd.modulate = Color.WHITE
+	l_cd.add_theme_color_override("font_color", Color.WHITE)
+	l_cd.add_theme_color_override("font_outline_color", Color.BLACK)
+	l_cd.add_theme_constant_override("outline_size", 4)
+	l_cd.add_theme_font_size_override("font_size", 12)
+	# Asegurar que CD siempre quede por encima del CooldownOverlay y del icono
+	if is_instance_valid(overlay):
+		var target_cd_idx: int = clampi(overlay.get_index() + 1, 0, slot.get_child_count() - 1)
+		if l_cd.get_index() < target_cd_idx:
+			slot.move_child(l_cd, target_cd_idx)
+	else:
+		slot.move_child(l_cd, slot.get_child_count() - 1)
 
-	# Indicadores de paso de combo (1 · 2 · 3) en la parte inferior del slot
+	# Barra finita de duración restante de los stacks del combo (comboResetMs)
+	var timer_bg := slot.get_node_or_null("BasicComboTimerBg") as ColorRect
+	var timer_fill: ColorRect = null
+	if not is_instance_valid(timer_bg):
+		timer_bg = ColorRect.new()
+		timer_bg.name = "BasicComboTimerBg"
+		timer_bg.color = Color(0.05, 0.08, 0.14, 0.85)
+		timer_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		timer_bg.anchor_left = 0.0; timer_bg.anchor_right = 1.0
+		timer_bg.anchor_top = 1.0; timer_bg.anchor_bottom = 1.0
+		timer_bg.offset_left = 8; timer_bg.offset_right = -8
+		timer_bg.offset_top = -14; timer_bg.offset_bottom = -11
+		slot.add_child(timer_bg)
+		timer_fill = ColorRect.new()
+		timer_fill.name = "BasicComboTimerFill"
+		timer_fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		timer_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		timer_bg.add_child(timer_fill)
+	else:
+		timer_fill = timer_bg.get_node_or_null("BasicComboTimerFill") as ColorRect
+
+	var reset_total_ms: float = maxf(250.0, float(style_cfg.get("comboResetMs", 2500.0)))
+	if stacks_alive and c_expires_ms > now_ticks:
+		var rem_ratio: float = clampf(float(c_expires_ms - now_ticks) / reset_total_ms, 0.0, 1.0)
+		timer_bg.visible = true
+		if is_instance_valid(timer_fill):
+			timer_fill.anchor_right = rem_ratio
+			timer_fill.color = fin_col if finisher_ready else Color(0.3, 0.9, 1.0, 0.95)
+		slot.move_child(timer_bg, slot.get_child_count() - 1)
+	else:
+		timer_bg.visible = false
+
+	# Indicadores de cargas acumuladas hacia el Remate (N - 1 puntitos para combo de N golpes)
+	var prep_count: int = maxi(0, c_len - 1)
 	var pips_box := slot.get_node_or_null("BasicComboPips") as HBoxContainer
-	var c_len: int = maxi(1, int(ref.get("basic_combo_length")) if ref.get("basic_combo_length") != null else 3)
-	var c_step: int = int(ref.get("basic_combo_step")) if ref.get("basic_combo_step") != null else 0
 	if not is_instance_valid(pips_box):
 		pips_box = HBoxContainer.new()
 		pips_box.name = "BasicComboPips"
 		pips_box.alignment = BoxContainer.ALIGNMENT_CENTER
-		pips_box.add_theme_constant_override("separation", 3)
+		pips_box.add_theme_constant_override("separation", 4)
 		pips_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pips_box.anchor_left = 0.0; pips_box.anchor_right = 1.0
-		pips_box.anchor_top = 1.0; pips_box.anchor_bottom = 1.0
+		pips_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 		pips_box.offset_left = 6; pips_box.offset_right = -6
-		pips_box.offset_top = -10; pips_box.offset_bottom = -4
+		pips_box.offset_top = -9; pips_box.offset_bottom = -3
 		slot.add_child(pips_box)
-	while pips_box.get_child_count() < c_len:
-		var pip := ColorRect.new()
-		pip.custom_minimum_size = Vector2(9, 4)
-		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pips_box.add_child(pip)
-	var accent_str: String = str(style_cfg.get("color", "#00e5ff"))
-	var accent_c: Color = Color(accent_str) if Color.html_is_valid(accent_str) else Color.CYAN
-	for i in range(pips_box.get_child_count()):
-		var p_rect := pips_box.get_child(i) as ColorRect
-		p_rect.visible = i < c_len
-		if i < c_step:
-			p_rect.color = Color(1.0, 0.85, 0.25, 1.0) if (i == c_len - 1) else accent_c
-		else:
-			p_rect.color = Color(0.25, 0.3, 0.38, 0.65)
-	slot.move_child(pips_box, slot.get_child_count() - 1)
+	if c_step > 0 and prep_count > 0:
+		pips_box.visible = true
+		while pips_box.get_child_count() < prep_count:
+			var pip := ColorRect.new()
+			pip.custom_minimum_size = Vector2(11, 4)
+			pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pips_box.add_child(pip)
+		var accent_str: String = str(style_cfg.get("color", "#00e5ff"))
+		var accent_c: Color = Color(accent_str) if Color.html_is_valid(accent_str) else Color.CYAN
+		for i in range(pips_box.get_child_count()):
+			var p_rect := pips_box.get_child(i) as ColorRect
+			p_rect.visible = i < prep_count
+			if i < c_step:
+				p_rect.color = fin_col if finisher_ready else accent_c
+			else:
+				p_rect.color = Color(0.25, 0.3, 0.38, 0.65)
+		slot.move_child(pips_box, slot.get_child_count() - 1)
+	else:
+		pips_box.visible = false
+
+	# Eliminar estrella residual si existiera (el slot se ilumina amarillo al estar listo el remate)
+	var old_star: Node = slot.get_node_or_null("BasicFinisherStar") as Node
+	if is_instance_valid(old_star):
+		old_star.queue_free()
 
 	# Mini badge de pasiva equipada (esquina inferior derecha)
 	var pas_lbl := slot.get_node_or_null("BasicPassiveBadge") as Label
 	if not is_instance_valid(pas_lbl):
 		pas_lbl = Label.new()
 		pas_lbl.name = "BasicPassiveBadge"
-		pas_lbl.anchor_left = 1.0; pas_lbl.anchor_right = 1.0
-		pas_lbl.anchor_top = 1.0; pas_lbl.anchor_bottom = 1.0
+		pas_lbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 		pas_lbl.offset_left = -22; pas_lbl.offset_right = -2
 		pas_lbl.offset_top = -24; pas_lbl.offset_bottom = -6
 		pas_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -1155,10 +1235,12 @@ func _update_basic_attack_popup_content(ref) -> bool:
 	var est_fin: float = round(est_dmg * fin_mult)
 	add_lbl.call("💥 Daño: %s (%s%%) · Remate: %s (x%s)" % [_fmt_num(est_dmg), _fmt_num(dmg_pct), _fmt_num(est_fin), _fmt_num(fin_mult)], Color(1.0, 0.5, 0.5))
 	var raw_cast_ms: float = float(style_cfg.get("castTimeMs", 0.0))
+	var cd_txt: String = _fmt_time_ms(style_cfg.get("cooldownMs", 480))
+	var fin_cd_txt: String = _fmt_time_ms(style_cfg.get("finisherCooldownMs", style_cfg.get("cooldownMs", 480)))
 	if raw_cast_ms > 0.0:
-		add_lbl.call("🎯 Alcance: %s px · ⏱️ Cadencia: %s · ⏳ Casteo: %s" % [_fmt_num(style_cfg.get("range", 220)), _fmt_time_ms(style_cfg.get("cooldownMs", 480)), _fmt_time_ms(raw_cast_ms)], Color(0.45, 0.92, 1.0))
+		add_lbl.call("🎯 Alcance: %s px · ⏱️ CD: %s / %s · ⏳ Casteo: %s" % [_fmt_num(style_cfg.get("range", 220)), cd_txt, fin_cd_txt, _fmt_time_ms(raw_cast_ms)], Color(0.45, 0.92, 1.0))
 	else:
-		add_lbl.call("🎯 Alcance: %s px · ⏱️ Cadencia: %s" % [_fmt_num(style_cfg.get("range", 220)), _fmt_time_ms(style_cfg.get("cooldownMs", 480))], Color(0.45, 0.92, 1.0))
+		add_lbl.call("🎯 Alcance: %s px · ⏱️ CD: %s / %s" % [_fmt_num(style_cfg.get("range", 220)), cd_txt, fin_cd_txt], Color(0.45, 0.92, 1.0))
 
 	if not passive_cfg.is_empty():
 		var p_col_str: String = str(passive_cfg.get("color", "#ffd166"))
@@ -1640,13 +1722,23 @@ func _make_clickable(node: Control, callback: Callable):
 
 func _on_basic_slot_gui_input(event: InputEvent):
 	var p = get_tree().get_first_node_in_group("player")
-	if not is_instance_valid(p) or not p.has_method("trigger_basic_attack"):
+	if not is_instance_valid(p):
 		return
 	if event == null:
-		p.trigger_basic_attack()
+		if p.has_method("trigger_skill_by_id"):
+			p.trigger_skill_by_id("basic_attack")
+		elif p.has_method("trigger_basic_attack"):
+			p.trigger_basic_attack()
 		return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		p.trigger_basic_attack()
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			if p.has_method("trigger_skill_by_id"):
+				p.trigger_skill_by_id("basic_attack")
+		else:
+			var sc = p._skill_controller
+			if is_instance_valid(sc) and sc.is_aiming and sc.current_skill.get("id") == "basic_attack":
+				if sc.config.get("cast_mode") == 1:
+					sc.execute_skill()
 
 func _on_sphere_slot_gui_input(event: InputEvent, id: int):
 	if event == null: 
