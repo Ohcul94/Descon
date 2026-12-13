@@ -8,6 +8,8 @@
  * NO toca colliders: solo muestrea puntos y rechaza los que caen dentro
  * de rects/elipses/polígonos generados desde mapsConfig.objects.
  */
+const fs = require('fs');
+const path = require('path');
 const Logger = require('./logger');
 
 const CORRECTION_Z = 1.41421356; // BaseMap.gd:54
@@ -81,6 +83,52 @@ function _pointInPolygon(px, py, polyWorld, margin = 0) {
         return Math.sqrt(minDistSq) <= margin;
     }
     return false;
+}
+
+// Cache de polígonos de terreno horneados en MapEditor3D_*.tscn por zoneId base
+const _terrainPolyCache = new Map();
+
+function _loadBakedTerrainPolygons(zoneId) {
+    const zid = String(zoneId).replace(/^(extract_|arena_)/, '').split('_')[0];
+    if (_terrainPolyCache.has(zid)) return _terrainPolyCache.get(zid);
+
+    const polys = [];
+    try {
+        const toolsDir = path.resolve(__dirname, '../../descon/tools');
+        if (fs.existsSync(toolsDir)) {
+            const prefix = `MapEditor3D_${zid}_`;
+            const files = fs.readdirSync(toolsDir);
+            const matchFile = files.find(f => f.startsWith(prefix) && f.endsWith('.tscn'));
+            if (matchFile) {
+                const raw = fs.readFileSync(path.join(toolsDir, matchFile), 'utf8');
+                const metaMatch = raw.match(/metadata\/terrain_polygons\s*=\s*\[([\s\S]*?)\]\s*\r?\n/);
+                if (metaMatch) {
+                    const polyMatches = metaMatch[1].matchAll(/PackedVector2Array\(([^)]+)\)/g);
+                    for (const pm of polyMatches) {
+                        const nums = pm[1].split(',').map(s => parseFloat(s.trim()));
+                        const pts = [];
+                        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+                        for (let i = 0; i + 1 < nums.length; i += 2) {
+                            const x = nums[i], y = nums[i + 1];
+                            if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+                            pts.push({ x, y });
+                            if (x < minX) minX = x;
+                            if (x > maxX) maxX = x;
+                            if (y < minY) minY = y;
+                            if (y > maxY) maxY = y;
+                        }
+                        if (pts.length >= 3) {
+                            polys.push({ kind: 'poly', polyWorld: pts, minX, maxX, minY, maxY, label: 'TerrainCollider' });
+                        }
+                    }
+                }
+            }
+        }
+    } catch (e) {
+        Logger.warn('SPAWN-VALIDATOR', `Error leyendo terrain_polygons zona ${zid}: ${e.message}`);
+    }
+    _terrainPolyCache.set(zid, polys);
+    return polys;
 }
 
 // --- Construcción de obstáculos desde mapsConfig ---
@@ -262,6 +310,10 @@ function _buildObstaclesForZone(zoneId, state) {
     // BaseMap.gd:enable_physical_border = false por defecto (fantasma). No bloquea.
     // Si tu mapa los activa, se añadirían 4 rects. Aquí los ignoramos para no encerrar spawns,
     // pero sí validamos límites del mapa (0..width, 0..height) con margen.
+    // Incluir polígonos de terreno horneados en MapEditor3D (ej. Dungeon 1 y Dungeon 2)
+    const bakedPolys = _loadBakedTerrainPolygons(zoneId);
+    for (const bp of bakedPolys) obstacles.push(bp);
+
     return obstacles;
 }
 
@@ -301,6 +353,7 @@ function isPointBlocked(px, py, zoneId, state, enemyRadius = DEFAULT_ENEMY_RADIU
         } else if (obs.kind === 'ellipse') {
             if (_pointInRotatedEllipse(px, py, obs.cx, obs.cy, obs.rx, obs.ry, obs.rot, margin)) return true;
         } else if (obs.kind === 'poly') {
+            if (obs.minX !== undefined && (px < obs.minX - margin || px > obs.maxX + margin || py < obs.minY - margin || py > obs.maxY + margin)) continue;
             if (_pointInPolygon(px, py, obs.polyWorld, margin)) return true;
         }
     }

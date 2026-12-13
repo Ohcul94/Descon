@@ -2716,6 +2716,655 @@
             "regenDelayMs": 15000,
             "regenIntervalMs": 3000
         },
+        "16": {
+            "name": "Avispa Silvana",
+            "assetPath": "res://assets/Enemigos/3D/Enemigo13/Enemigo13.glb",
+            "icon": "res://assets/Enemigos/2D/Enemigo13/Enemigo13.png",
+            "rotX": 0,
+            "rotY": 90,
+            "rotZ": 0,
+            "scale": 2,
+            "posY": 2,
+            "canFloat": true,
+            "aggressive": true,
+            "chaseUntilDeath": false,
+            "stopOnOutOfSight": false,
+            "hp": 260,
+            "shield": 160,
+            "hpRegenPercent": 3,
+            "shieldRegenPercent": 5,
+            "regenDelayMs": 15000,
+            "regenIntervalMs": 3000,
+            "visionRange": 850,
+            "leashRange": 1400,
+            "rewardExp": 320,
+            "rewardHubs": 1100,
+            "rewardOhcu": 30,
+            "chestDropChance": 0.3,
+            "rankingPoints": 18,
+            "movementPhases": [
+                {
+                    "type": "sniper",
+                    "speed": 210,
+                    "idealDist": 360,
+                    "stopDist": 160,
+                    "startDelay": 0
+                }
+            ],
+            "mechanics": [
+                {
+                    "type": "laser",
+                    "activationMode": "time",
+                    "activationIntervalMs": 0,
+                    "bulletDamage": 4,
+                    "bulletSpeed": 1000,
+                    "burstShots": 1,
+                    "fireRange": 750,
+                    "fireRate": 2200,
+                    "startDelay": 0,
+                    "castTimeMs": 0,
+                    "castInterruptible": true
+                },
+                {
+                    "type": "wind_wall",
+                    "activationMode": "time",
+                    "activationIntervalMs": 0,
+                    "castTimeMs": 1500,
+                    "castInterruptible": true,
+                    "wallStartOffset": 50,
+                    "wallWidth": 160,
+                    "bulletSpeed": 520,
+                    "fireRange": 650,
+                    "bulletDamage": 10,
+                    "pushForce": 300,
+                    "debuffsList": [],
+                    "cooldown": 9000,
+                    "startDelay": 2500
+                }
+            ],
+            "defenseMechanics": [],
+            "lootDrops": [
+                {
+                    "itemId": "mat_linfis2",
+                    "chance": 0.55,
+                    "amount": 1
+                },
+                {
+                    "itemId": "mat_celi2",
+                    "chance": 0.4,
+                    "amount": 1
+                },
+                {
+                    "itemId": "rec_recolectable_hongo",
+                    "chance": 0.35,
+                    "amount": 1
+                }
+            ]
+        },
+        "17": {
+            "name": "Tejedor de Raíces",
+            "assetPath": "res://assets/Enemigos/3D/Enemigo12/Enemigo12.glb",
+            "icon": "res://assets/Enemigos/2D/Enemigo12/Enemigo12.png",
+            "rotX": 0,
+            "rotY": 0,
+            "rotZ": 0,
+            "scale": 2.1,
+            "posY": 1.5,
+            "canFloat": true,
+            "aggressive": true,
+            "chaseUntilDeath": false,
+            "stopOnOutOfSight": false,
+            "hp": 380,
+            "shield": 240,
+            "hpRegenPercent": 3,
+            "shieldRegenPercent": 5,
+            "regenDelayMs": 15000,
+            "regenIntervalMs": 3000,
+            "visionRange": 850,
+            "leashRange": 1400,
+            "rewardExp": 420,
+            "rewardHubs": 1400,
+            "rewardOhcu": 35,
+            "chestDropChance": 0.35,
+            "rankingPoints": 22,
+            "movementPhases": [
+                {
+                    "type": "orbit",
+                    "speed": 170,
+                    "orbitRadius": 270,
+                    "stopDist": 150,
+                    "startDelay": 0
+                }
+            ],
+            "mechanics": [
+                {
+                    "type": "enraizada",
+                    "activationMode": "time",
+                    "activationIntervalMs": 0,
+                    "cooldown": 11000,
+                    "startDelay": 2000,
+                    "castTimeMs": 1400,
+                    "castInterruptible": true,
+                    "fireRange": 700,
+                    "trapRadius": 120,
+                    "rootDuration": 3000,
+                    "trapDamage": 8,
+                    "rootDps": 3,
+                    "rootTickInterval": 1000,
+                    "targetCount": 1,
+                    "targetMode": "random"
+                },
+                {
+                    "type": "worm_boomerang",
+                    "activationMode": "time",
+                    "activationIntervalMs": 0,
+                    "projectileCount": 3,
+                    "spreadAngle": 45,
+                    "bulletSpeed": 420,
+                    "fireRange": 700,
+                    "parkTimeMs": 800,
+                    "bulletDamage": 6,
+                    "returnDamage": 8,
+                    "debuffsList": [],
+                    "cooldown": 8500,
+                    "startDelay": 3500,
+                    "castTimeMs": 1200,
+                    "castInterruptible": true
+                }
+            ],
+            "defenseMechanics": [],
+            "lootDrops": [
+                {
+                    "itemId": "mat_rotuk2",
+                    "chance": 0.5,
+                    "amount": 1
+                },
+                {
+                    "itemId": "mat_linfis2",
+                    "chance": 0.5,
+                    "amount": 1
+                },
+                {
+                    "itemId": "rec_recolectable_madera",
+                    "chance": 0.35,
+                    "amount": 1
+                }
+            ]
+        },
+        "18": {
+            "name": "Orbe de Esporas",
+            "assetPath": "res://assets/Enemigos/3D/Enemigo10/Enemigo10.glb",
+            "icon": "res://assets/Enemigos/2D/Enemigo10/Enemigo10.png",
+            "rotX": 0,
+            "rotY": 0,
+            "rotZ": 0,
+            "scale": 2,
+            "posY": 1.5,
+            "canFloat": true,
+            "aggressive": true,
+            "chaseUntilDeath": false,
+            "stopOnOutOfSight": false,
+            "hp": 420,
+            "shield": 320,
+            "hpRegenPercent": 4,
+            "shieldRegenPercent": 6,
+            "regenDelayMs": 15000,
+            "regenIntervalMs": 3000,
+            "visionRange": 850,
+            "leashRange": 1400,
+            "rewardExp": 480,
+            "rewardHubs": 1600,
+            "rewardOhcu": 40,
+            "chestDropChance": 0.4,
+            "rankingPoints": 25,
+            "movementPhases": [
+                {
+                    "type": "zigzag",
+                    "speed": 145,
+                    "stopDist": 230,
+                    "amplitude": 150,
+                    "frequency": 0.25,
+                    "startDelay": 0
+                }
+            ],
+            "mechanics": [
+                {
+                    "type": "laser",
+                    "activationMode": "time",
+                    "activationIntervalMs": 0,
+                    "bulletDamage": 3,
+                    "bulletSpeed": 850,
+                    "fireRange": 750,
+                    "fireRate": 2500,
+                    "startDelay": 0,
+                    "castTimeMs": 0,
+                    "castInterruptible": true
+                },
+                {
+                    "type": "aura_damage",
+                    "activationMode": "time",
+                    "activationIntervalMs": 0,
+                    "radius": 210,
+                    "damage": 4,
+                    "intervalMs": 1000,
+                    "duration": 5000,
+                    "cooldown": 9500,
+                    "startDelay": 2000,
+                    "castTimeMs": 0,
+                    "castInterruptible": true
+                }
+            ],
+            "defenseMechanics": [
+                {
+                    "type": "aura_heal",
+                    "activationMode": "time",
+                    "activationIntervalMs": 0,
+                    "radius": 380,
+                    "healAmount": 25,
+                    "intervalMs": 1200,
+                    "duration": 5000,
+                    "cooldown": 9500,
+                    "startDelay": 2500,
+                    "affectsEnemies": true,
+                    "affectsBosses": false,
+                    "castTimeMs": 0,
+                    "castInterruptible": true
+                },
+                {
+                    "type": "wall_dome",
+                    "activationMode": "hp",
+                    "activationHPs": [
+                        55
+                    ],
+                    "cooldown": 18000,
+                    "duration": 6000,
+                    "radius": 240,
+                    "startDelay": 0,
+                    "castTimeMs": 0,
+                    "castInterruptible": true
+                }
+            ],
+            "lootDrops": [
+                {
+                    "itemId": "mat_celi3",
+                    "chance": 0.35,
+                    "amount": 1
+                },
+                {
+                    "itemId": "mat_esfera_curacion",
+                    "chance": 0.2,
+                    "amount": 1
+                },
+                {
+                    "itemId": "rec_recolectable_hongo",
+                    "chance": 0.45,
+                    "amount": 2
+                }
+            ]
+        },
+        "19": {
+            "name": "Acechador del Umbral",
+            "assetPath": "res://assets/Enemigos/3D/Enemigo11/Enemigo11.glb",
+            "icon": "res://assets/Enemigos/2D/Enemigo11/Enemigo11.png",
+            "rotX": 0,
+            "rotY": 180,
+            "rotZ": 0,
+            "scale": 2.2,
+            "posY": 1.5,
+            "canFloat": true,
+            "aggressive": true,
+            "chaseUntilDeath": false,
+            "stopOnOutOfSight": false,
+            "hp": 540,
+            "shield": 320,
+            "hpRegenPercent": 3,
+            "shieldRegenPercent": 5,
+            "regenDelayMs": 15000,
+            "regenIntervalMs": 3000,
+            "visionRange": 900,
+            "leashRange": 1500,
+            "rewardExp": 550,
+            "rewardHubs": 1850,
+            "rewardOhcu": 45,
+            "chestDropChance": 0.4,
+            "rankingPoints": 28,
+            "movementPhases": [
+                {
+                    "type": "chase",
+                    "speed": 235,
+                    "stopDist": 140,
+                    "startDelay": 0
+                },
+                {
+                    "type": "charger",
+                    "speed": 300,
+                    "chargeCooldown": 5000,
+                    "conditions": [
+                        {
+                            "hpPercentBelow": 55
+                        }
+                    ]
+                }
+            ],
+            "mechanics": [
+                {
+                    "type": "hook",
+                    "activationMode": "time",
+                    "activationIntervalMs": 0,
+                    "bulletDamage": 8,
+                    "bulletSpeed": 760,
+                    "fireRange": 650,
+                    "fireRate": 9500,
+                    "stunDuration": 1100,
+                    "pullSpeed": 650,
+                    "postHookWaitMs": 600,
+                    "hookMissWaitMs": 600,
+                    "isHoming": false,
+                    "turnSpeed": 0,
+                    "startDelay": 1500,
+                    "castTimeMs": 0,
+                    "castInterruptible": true
+                },
+                {
+                    "type": "melee_slash",
+                    "activationMode": "time",
+                    "activationIntervalMs": 0,
+                    "bulletDamage": 12,
+                    "fireRange": 210,
+                    "cooldown": 3200,
+                    "startDelay": 0,
+                    "castTimeMs": 850,
+                    "castInterruptible": true,
+                    "arcAngle": 120,
+                    "fullCircle": false,
+                    "pushForce": 140,
+                    "debuffsList": []
+                }
+            ],
+            "defenseMechanics": [
+                {
+                    "type": "life_steal",
+                    "activationMode": "hp",
+                    "activationHPs": [
+                        65
+                    ],
+                    "cooldown": 15000,
+                    "fireRange": 650,
+                    "bulletSpeed": 700,
+                    "duration": 4000,
+                    "startDelay": 0,
+                    "stealMode": "flat",
+                    "stealAmount": 6,
+                    "stealIntervalMs": 1000,
+                    "targetMode": "highest_threat",
+                    "giveToEnemy": true,
+                    "bulletDamage": 5,
+                    "isPointAndClick": false,
+                    "castTimeMs": 0,
+                    "castInterruptible": true
+                }
+            ],
+            "lootDrops": [
+                {
+                    "itemId": "mat_linfis3",
+                    "chance": 0.35,
+                    "amount": 1
+                },
+                {
+                    "itemId": "mat_esfera_ataque",
+                    "chance": 0.2,
+                    "amount": 1
+                },
+                {
+                    "itemId": "rec_recolectable_cristal",
+                    "chance": 0.4,
+                    "amount": 1
+                }
+            ]
+        },
+        "20": {
+            "name": "Centinela de la Corteza",
+            "assetPath": "res://assets/Enemigos/3D/Enemigo9/Enemigo9.glb",
+            "icon": "res://assets/Enemigos/2D/Enemigo9/Enemigo9.png",
+            "rotX": 0,
+            "rotY": 90,
+            "rotZ": 0,
+            "scale": 2.4,
+            "posY": 1.5,
+            "canFloat": true,
+            "aggressive": true,
+            "chaseUntilDeath": false,
+            "stopOnOutOfSight": false,
+            "hp": 950,
+            "shield": 550,
+            "hpRegenPercent": 4,
+            "shieldRegenPercent": 6,
+            "regenDelayMs": 15000,
+            "regenIntervalMs": 3000,
+            "visionRange": 900,
+            "leashRange": 1500,
+            "rewardExp": 780,
+            "rewardHubs": 2400,
+            "rewardOhcu": 60,
+            "chestDropChance": 0.5,
+            "rankingPoints": 35,
+            "movementPhases": [
+                {
+                    "type": "chase",
+                    "speed": 185,
+                    "stopDist": 160,
+                    "startDelay": 0
+                },
+                {
+                    "type": "charger",
+                    "speed": 240,
+                    "chargeCooldown": 6000,
+                    "conditions": [
+                        {
+                            "hpPercentBelow": 50
+                        }
+                    ]
+                }
+            ],
+            "mechanics": [
+                {
+                    "type": "choque_devastador",
+                    "activationMode": "time",
+                    "activationIntervalMs": 0,
+                    "cooldown": 9500,
+                    "damage": 18,
+                    "range": 500,
+                    "castTimeMs": 1400,
+                    "castInterruptible": true,
+                    "speed": 660,
+                    "duration": 900,
+                    "radius": 110,
+                    "pushOnHit": true,
+                    "pushForce": 260,
+                    "warnTimeMs": 1400,
+                    "startDelay": 2000
+                },
+                {
+                    "type": "cone_cast",
+                    "activationMode": "time",
+                    "activationIntervalMs": 0,
+                    "cooldown": 8500,
+                    "castTimeMs": 1700,
+                    "castInterruptible": true,
+                    "damage": 14,
+                    "stunDuration": 1400,
+                    "castSpeed": 0,
+                    "coneAngle": 75,
+                    "fireRange": 440,
+                    "coneFollow": false,
+                    "lockTimeMs": 600,
+                    "aimDelayMs": 200,
+                    "startDelay": 4500
+                }
+            ],
+            "defenseMechanics": [
+                {
+                    "type": "sobrecarga",
+                    "activationMode": "hp",
+                    "activationHPs": [
+                        45
+                    ],
+                    "startDelay": 0,
+                    "castTimeMs": 2400,
+                    "castInterruptible": true,
+                    "healMode": "percent",
+                    "healAmount": 15,
+                    "healAlliesEnabled": true,
+                    "healRange": 350,
+                    "affectsEnemies": true,
+                    "affectsBosses": false,
+                    "damageEnabled": true,
+                    "explosionRadius": 230,
+                    "damage": 14,
+                    "cooldown": 18000
+                }
+            ],
+            "lootDrops": [
+                {
+                    "itemId": "mat_rotuk3",
+                    "chance": 0.4,
+                    "amount": 1
+                },
+                {
+                    "itemId": "mat_esfera_defensa",
+                    "chance": 0.25,
+                    "amount": 1
+                },
+                {
+                    "itemId": "mat_nave_4",
+                    "chance": 0.15,
+                    "amount": 1
+                }
+            ]
+        },
+        "21": {
+            "name": "Tunelador Abisal",
+            "assetPath": "res://assets/Enemigos/3D/Enemigo14/Enemigo14.glb",
+            "icon": "res://assets/Enemigos/2D/Enemigo7/Enemy7Map2.png",
+            "rotX": 0,
+            "rotY": 90,
+            "rotZ": 0,
+            "scale": 2.1,
+            "posY": 1.2,
+            "canFloat": true,
+            "aggressive": true,
+            "chaseUntilDeath": false,
+            "stopOnOutOfSight": false,
+            "hp": 620,
+            "shield": 380,
+            "hpRegenPercent": 3,
+            "shieldRegenPercent": 5,
+            "regenDelayMs": 15000,
+            "regenIntervalMs": 3000,
+            "visionRange": 850,
+            "leashRange": 1400,
+            "rewardExp": 640,
+            "rewardHubs": 2000,
+            "rewardOhcu": 50,
+            "chestDropChance": 0.45,
+            "rankingPoints": 30,
+            "movementPhases": [
+                {
+                    "type": "prowler",
+                    "speed": 160,
+                    "patrolRange": 240,
+                    "changeTrigger": "time",
+                    "changeInterval": 3500,
+                    "changeType": "random",
+                    "startDelay": 0
+                },
+                {
+                    "type": "chase",
+                    "speed": 225,
+                    "stopDist": 170,
+                    "conditions": [
+                        {
+                            "engagement": "combat"
+                        }
+                    ]
+                }
+            ],
+            "mechanics": [
+                {
+                    "type": "burrow",
+                    "activationMode": "time",
+                    "activationIntervalMs": 0,
+                    "cooldown": 11000,
+                    "castTimeMs": 1100,
+                    "castInterruptible": true,
+                    "burrowSpeed": 540,
+                    "fireRange": 750,
+                    "radius": 150,
+                    "bulletDamage": 14,
+                    "undergroundMs": 1400,
+                    "warnTimeMs": 1100,
+                    "burstMode": "zone",
+                    "zoneDuration": 4500,
+                    "zoneTickMs": 1000,
+                    "zoneDamage": 4,
+                    "targetMode": "random",
+                    "debuffsList": [
+                        {
+                            "type": "slow",
+                            "duration": 2000,
+                            "amount": 30
+                        }
+                    ],
+                    "startDelay": 2000
+                },
+                {
+                    "type": "ice_missile",
+                    "activationMode": "time",
+                    "activationIntervalMs": 0,
+                    "bulletDamage": 5,
+                    "bulletSpeed": 680,
+                    "fireRange": 750,
+                    "fireRate": 3400,
+                    "slowAmount": 30,
+                    "slowDuration": 2000,
+                    "startDelay": 0,
+                    "castTimeMs": 0,
+                    "castInterruptible": true
+                }
+            ],
+            "defenseMechanics": [
+                {
+                    "type": "reflect",
+                    "activationMode": "hp",
+                    "activationHPs": [
+                        50
+                    ],
+                    "cooldown": 16000,
+                    "duration": 3500,
+                    "reflect_mult": 0.4,
+                    "startDelay": 0,
+                    "castTimeMs": 0,
+                    "castInterruptible": true
+                }
+            ],
+            "lootDrops": [
+                {
+                    "itemId": "mat_celi3",
+                    "chance": 0.45,
+                    "amount": 1
+                },
+                {
+                    "itemId": "mat_linfis3",
+                    "chance": 0.35,
+                    "amount": 1
+                },
+                {
+                    "itemId": "rec_recolectable_mineral",
+                    "chance": 0.4,
+                    "amount": 2
+                }
+            ]
+        },
         "101": {
             "chaseIdleTimeout": 10000,
             "chaseUntilDeath": false,
@@ -3875,6 +4524,277 @@
                 }
             ],
             "useCustomAggro": false
+        },
+        "111": {
+            "id": "111",
+            "name": "Devorador de Raíces",
+            "assetPath": "res://assets/Enemigos/3D/Bosses/Boss11/Gusano+Interdimensional.glb",
+            "icon": "res://assets/Enemigos/2D/Bosses/Boss11/Gusano Interdimensional.jpg",
+            "rotX": 0,
+            "rotY": 180,
+            "rotZ": 0,
+            "scale": 3.3,
+            "posY": 0.1,
+            "hitboxRadius": 56,
+            "canFloat": false,
+            "isBoss": true,
+            "aggressive": false,
+            "chaseUntilDeath": false,
+            "stopOnOutOfSight": false,
+            "chaseIdleTimeout": 10000,
+            "hp": 5500,
+            "shield": 3500,
+            "hpRegenPercent": 3,
+            "shieldRegenPercent": 5,
+            "regenDelayMs": 18000,
+            "regenIntervalMs": 3000,
+            "visionRange": 1050,
+            "leashRange": 1900,
+            "rewardExp": 4500,
+            "rewardHubs": 12000,
+            "rewardOhcu": 350,
+            "chestDropChance": 1,
+            "rankingPoints": 250,
+            "movementPhases": [
+                {
+                    "type": "chase",
+                    "speed": 175,
+                    "stopDist": 170,
+                    "startDelay": 0
+                },
+                {
+                    "type": "chase",
+                    "speed": 215,
+                    "stopDist": 160,
+                    "conditions": [
+                        {
+                            "hpPercentBelow": 50
+                        }
+                    ]
+                }
+            ],
+            "mechanics": [
+                {
+                    "type": "laser",
+                    "activationMode": "time",
+                    "activationIntervalMs": 0,
+                    "bulletDamage": 6,
+                    "bulletSpeed": 1050,
+                    "burstShots": 2,
+                    "fireRange": 950,
+                    "fireRate": 2400,
+                    "startDelay": 0,
+                    "castTimeMs": 0,
+                    "castInterruptible": true
+                },
+                {
+                    "type": "enraizada",
+                    "activationMode": "time",
+                    "activationIntervalMs": 4000,
+                    "cooldown": 14000,
+                    "startDelay": 3000,
+                    "castTimeMs": 1200,
+                    "castInterruptible": false,
+                    "fireRange": 850,
+                    "trapRadius": 130,
+                    "rootDuration": 3500,
+                    "trapDamage": 8,
+                    "rootDps": 3,
+                    "rootTickInterval": 1000,
+                    "targetCount": 2,
+                    "targetMode": "random"
+                },
+                {
+                    "type": "meteor",
+                    "activationMode": "time",
+                    "activationIntervalMs": 6000,
+                    "cooldown": 15000,
+                    "startDelay": 5000,
+                    "meteorCount": 3,
+                    "fallHeight": 800,
+                    "fallSpeed": 650,
+                    "meteorSize": 60,
+                    "explosionRadius": 140,
+                    "bulletDamage": 16,
+                    "warnTimeMs": 1500,
+                    "targetMode": "random",
+                    "debuffsList": [
+                        {
+                            "type": "bleed",
+                            "duration": 4000,
+                            "damagePerSecond": 3
+                        }
+                    ],
+                    "persistentZone": false,
+                    "castTimeMs": 0,
+                    "castInterruptible": false
+                },
+                {
+                    "type": "tank_judgment",
+                    "activationMode": "time",
+                    "activationIntervalMs": 8000,
+                    "cooldown": 26000,
+                    "startDelay": 6000,
+                    "castTimeMs": 5500,
+                    "castInterruptible": false,
+                    "fireRange": 1200,
+                    "anchorMode": "random",
+                    "randomAnchorRadius": 270,
+                    "zoneRadius": 170,
+                    "tankDamageMode": "percent",
+                    "tankDamageValue": 35,
+                    "vulnerabilityDuration": 8000,
+                    "vulnerabilityMultiplier": 40,
+                    "failDamagePercent": 70,
+                    "requireAlone": true,
+                    "requireParty": true
+                },
+                {
+                    "type": "healer_totems",
+                    "activationMode": "hp",
+                    "activationHPs": [
+                        80,
+                        45,
+                        20
+                    ],
+                    "cooldown": 24000,
+                    "startDelay": 0,
+                    "castTimeMs": 1500,
+                    "castInterruptible": false,
+                    "fireRange": 1200,
+                    "totemCount": 4,
+                    "totemRadius": 220,
+                    "totemMaxHp": 120,
+                    "healSourceMode": "either",
+                    "healRequiredMode": "percent",
+                    "healRequiredValue": 100,
+                    "totemHealRadius": 140,
+                    "timeLimitMs": 12000,
+                    "failMode": "damage",
+                    "failTargetCount": 5,
+                    "failDamageMode": "percent",
+                    "failDamagePercent": 55,
+                    "successMode": "buff",
+                    "successValue": 25,
+                    "buffDurationMs": 10000,
+                    "requireParty": true
+                },
+                {
+                    "type": "survival_dome",
+                    "activationMode": "hp",
+                    "activationHPs": [
+                        60,
+                        25
+                    ],
+                    "fireRange": 950,
+                    "safeRadius": 155,
+                    "maxOffset": 270,
+                    "castTimeMs": 3800,
+                    "castInterruptible": false,
+                    "cooldown": 25000,
+                    "damage": 45,
+                    "postCastWaitMs": 1000,
+                    "startDelay": 0,
+                    "debuffsList": [
+                        {
+                            "type": "slow",
+                            "duration": 3000,
+                            "amount": 35
+                        }
+                    ]
+                }
+            ],
+            "defenseMechanics": [
+                {
+                    "type": "boss_pillars",
+                    "activationMode": "hp",
+                    "activationHPs": [
+                        65,
+                        30
+                    ],
+                    "pillarCount": 3,
+                    "pillarType": 200,
+                    "pillarHp": 350,
+                    "pillarShield": 150,
+                    "pillarName": "Raíz Ancestral",
+                    "spawnRadius": 270,
+                    "duration": 18000,
+                    "healIntervalMs": 2500,
+                    "healPercentPerTick": 1.5,
+                    "healPercentPerPillarOnExpiry": 5,
+                    "cooldown": 30000,
+                    "castTimeMs": 0,
+                    "castInterruptible": false
+                },
+                {
+                    "type": "strange_dimension",
+                    "activationMode": "hp",
+                    "activationHPs": [
+                        50,
+                        20
+                    ],
+                    "duration": 6000,
+                    "cooldown": 28000,
+                    "targetCount": 1,
+                    "targetMode": "random",
+                    "startDelay": 0,
+                    "castTimeMs": 1200,
+                    "castInterruptible": false,
+                    "fireRange": 1000
+                }
+            ],
+            "lootDrops": [
+                {
+                    "itemId": "mat_celi4",
+                    "chance": 0.75,
+                    "amount": 2
+                },
+                {
+                    "itemId": "mat_linfis4",
+                    "chance": 0.75,
+                    "amount": 2
+                },
+                {
+                    "itemId": "mat_rotuk4",
+                    "chance": 0.6,
+                    "amount": 1
+                },
+                {
+                    "itemId": "mat_esfera_ataque",
+                    "chance": 0.45,
+                    "amount": 1
+                },
+                {
+                    "itemId": "mat_esfera_defensa",
+                    "chance": 0.45,
+                    "amount": 1
+                },
+                {
+                    "itemId": "mat_esfera_curacion",
+                    "chance": 0.45,
+                    "amount": 1
+                },
+                {
+                    "itemId": "mat_esfera_utilidad",
+                    "chance": 0.45,
+                    "amount": 1
+                },
+                {
+                    "itemId": "exp_slot_w",
+                    "chance": 0.15,
+                    "amount": 1
+                },
+                {
+                    "itemId": "exp_slot_s",
+                    "chance": 0.15,
+                    "amount": 1
+                },
+                {
+                    "itemId": "exp_slot_e",
+                    "chance": 0.15,
+                    "amount": 1
+                }
+            ]
         },
         "1-A": {
             "aggressive": true,
@@ -12278,7 +13198,7 @@
         },
         "13": {
             "name": "Dungeon 2",
-            "desc": "Dungeon 2 - Bosque Antiguo y Tuneles de Raices",
+            "desc": "Dungeon 2 - Bosque Antiguo y Tuneles de Raices (Minimo 3 jugadores recomendado)",
             "minX": 0,
             "minY": 0,
             "width": 9000,
@@ -12292,8 +13212,458 @@
             "color": "#2d6e3a",
             "friendlyFire": false,
             "ambience": [],
-            "spawns": [],
-            "resources": [],
+            "spawns": [
+                {
+                    "id": "d2_z1_avispa",
+                    "type": "16",
+                    "count": 2,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 7200,
+                    "y": 6400,
+                    "radius": 220
+                },
+                {
+                    "id": "d2_z1_tejedor",
+                    "type": "17",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 7200,
+                    "y": 6400,
+                    "radius": 180
+                },
+                {
+                    "id": "d2_z1_orbe",
+                    "type": "18",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 7200,
+                    "y": 6400,
+                    "radius": 150
+                },
+                {
+                    "id": "d2_z2_acechador",
+                    "type": "19",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 6750,
+                    "y": 5650,
+                    "radius": 170
+                },
+                {
+                    "id": "d2_z2_tunelador",
+                    "type": "21",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 6750,
+                    "y": 5650,
+                    "radius": 170
+                },
+                {
+                    "id": "d2_z2_avispa",
+                    "type": "16",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 6750,
+                    "y": 5650,
+                    "radius": 170
+                },
+                {
+                    "id": "d2_z3_centinela",
+                    "type": "20",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 5500,
+                    "y": 4900,
+                    "radius": 260
+                },
+                {
+                    "id": "d2_z3_orbe",
+                    "type": "18",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 5500,
+                    "y": 4900,
+                    "radius": 220
+                },
+                {
+                    "id": "d2_z3_tejedor",
+                    "type": "17",
+                    "count": 2,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 5500,
+                    "y": 4900,
+                    "radius": 320
+                },
+                {
+                    "id": "d2_z3_avispa",
+                    "type": "16",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 5500,
+                    "y": 4900,
+                    "radius": 320
+                },
+                {
+                    "id": "d2_e1_centinela",
+                    "type": "20",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 7600,
+                    "y": 4000,
+                    "radius": 260
+                },
+                {
+                    "id": "d2_e1_acechador",
+                    "type": "19",
+                    "count": 2,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 7600,
+                    "y": 4000,
+                    "radius": 320
+                },
+                {
+                    "id": "d2_e1_orbe",
+                    "type": "18",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 7600,
+                    "y": 4000,
+                    "radius": 220
+                },
+                {
+                    "id": "d2_e2_tunelador",
+                    "type": "21",
+                    "count": 2,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 7500,
+                    "y": 2650,
+                    "radius": 220
+                },
+                {
+                    "id": "d2_e2_avispa",
+                    "type": "16",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 7500,
+                    "y": 2650,
+                    "radius": 200
+                },
+                {
+                    "id": "d2_e3_centinela",
+                    "type": "20",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 6400,
+                    "y": 1800,
+                    "radius": 200
+                },
+                {
+                    "id": "d2_e3_orbe",
+                    "type": "18",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 6400,
+                    "y": 1800,
+                    "radius": 180
+                },
+                {
+                    "id": "d2_e3_tejedor",
+                    "type": "17",
+                    "count": 2,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 6400,
+                    "y": 1800,
+                    "radius": 240
+                },
+                {
+                    "id": "d2_n1_acechador",
+                    "type": "19",
+                    "count": 2,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 4900,
+                    "y": 1100,
+                    "radius": 220
+                },
+                {
+                    "id": "d2_n1_tunelador",
+                    "type": "21",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 4900,
+                    "y": 1100,
+                    "radius": 200
+                },
+                {
+                    "id": "d2_n1_avispa",
+                    "type": "16",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 3500,
+                    "y": 2050,
+                    "radius": 220
+                },
+                {
+                    "id": "d2_s1_tejedor",
+                    "type": "17",
+                    "count": 2,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 4600,
+                    "y": 7100,
+                    "radius": 220
+                },
+                {
+                    "id": "d2_s1_avispa",
+                    "type": "16",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 4600,
+                    "y": 7100,
+                    "radius": 200
+                },
+                {
+                    "id": "d2_s1_acechador",
+                    "type": "19",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 4600,
+                    "y": 7100,
+                    "radius": 200
+                },
+                {
+                    "id": "d2_s2_centinela",
+                    "type": "20",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 3000,
+                    "y": 7600,
+                    "radius": 240
+                },
+                {
+                    "id": "d2_s2_orbe",
+                    "type": "18",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 3000,
+                    "y": 7600,
+                    "radius": 220
+                },
+                {
+                    "id": "d2_s2_tunelador",
+                    "type": "21",
+                    "count": 2,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 3000,
+                    "y": 7600,
+                    "radius": 280
+                },
+                {
+                    "id": "d2_sw_centinela",
+                    "type": "20",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 1150,
+                    "y": 7950,
+                    "radius": 180
+                },
+                {
+                    "id": "d2_sw_acechador",
+                    "type": "19",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 1150,
+                    "y": 7950,
+                    "radius": 180
+                },
+                {
+                    "id": "d2_sw_orbe",
+                    "type": "18",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 1150,
+                    "y": 7950,
+                    "radius": 160
+                },
+                {
+                    "id": "d2_w1_avispa",
+                    "type": "16",
+                    "count": 2,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 1300,
+                    "y": 4600,
+                    "radius": 220
+                },
+                {
+                    "id": "d2_w1_tejedor",
+                    "type": "17",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 1300,
+                    "y": 4600,
+                    "radius": 200
+                },
+                {
+                    "id": "d2_w1_tunelador",
+                    "type": "21",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 1850,
+                    "y": 5850,
+                    "radius": 220
+                },
+                {
+                    "id": "d2_pre_centinela",
+                    "type": "20",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 2900,
+                    "y": 3000,
+                    "radius": 320
+                },
+                {
+                    "id": "d2_pre_orbe",
+                    "type": "18",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 2900,
+                    "y": 3000,
+                    "radius": 280
+                },
+                {
+                    "id": "d2_pre_acechador",
+                    "type": "19",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 2900,
+                    "y": 3000,
+                    "radius": 320
+                },
+                {
+                    "id": "d2_pre_tejedor",
+                    "type": "17",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 2900,
+                    "y": 3000,
+                    "radius": 340
+                },
+                {
+                    "id": "d2_pre_avispa",
+                    "type": "16",
+                    "count": 1,
+                    "intervalMs": 60000,
+                    "spawnMode": "random",
+                    "x": 2900,
+                    "y": 3000,
+                    "radius": 340
+                },
+                {
+                    "id": "d2_miniboss",
+                    "type": "111",
+                    "count": 1,
+                    "intervalMs": 120000,
+                    "spawnMode": "fixed",
+                    "x": 2150,
+                    "y": 1650,
+                    "radius": 0
+                }
+            ],
+            "resources": [
+                {
+                    "resourceId": "rec_recolectable_hongo",
+                    "count": 3,
+                    "intervalMs": 45000,
+                    "amount": 2,
+                    "stacksMode": "variable",
+                    "stacksMin": 2,
+                    "stacksMax": 3,
+                    "spawnMode": "random",
+                    "x": 5500,
+                    "y": 4900,
+                    "radius": 360,
+                    "rotY": 0,
+                    "yOffset": 0.4
+                },
+                {
+                    "resourceId": "rec_recolectable_madera",
+                    "count": 3,
+                    "intervalMs": 45000,
+                    "amount": 2,
+                    "stacksMode": "fixed",
+                    "stacks": 2,
+                    "spawnMode": "random",
+                    "x": 7600,
+                    "y": 4000,
+                    "radius": 350,
+                    "rotY": 0,
+                    "yOffset": 0.4
+                },
+                {
+                    "resourceId": "rec_recolectable_cristal",
+                    "count": 3,
+                    "intervalMs": 60000,
+                    "amount": 2,
+                    "stacksMode": "variable",
+                    "stacksMin": 2,
+                    "stacksMax": 4,
+                    "spawnMode": "random",
+                    "x": 1150,
+                    "y": 7950,
+                    "radius": 220,
+                    "rotY": 0,
+                    "yOffset": 0.4
+                },
+                {
+                    "resourceId": "rec_recolectable_cristal",
+                    "count": 2,
+                    "intervalMs": 60000,
+                    "amount": 3,
+                    "stacksMode": "fixed",
+                    "stacks": 3,
+                    "spawnMode": "random",
+                    "x": 1350,
+                    "y": 1150,
+                    "radius": 180,
+                    "rotY": 0,
+                    "yOffset": 0.4
+                }
+            ],
             "objects": [
                 {
                     "label": "Salida Dungeon 2",
@@ -12305,8 +13675,8 @@
                     "scale": 5,
                     "rotY": 0,
                     "targetZoneId": "1",
-                    "targetX": 5000,
-                    "targetY": 5000
+                    "targetX": 1500,
+                    "targetY": 1000
                 }
             ],
             "music": {
@@ -12314,7 +13684,11 @@
                 "path": "",
                 "volumePercent": 60
             },
-            "terrainImage": "assets/maps/terrain_zone_13.png"
+            "terrainImage": "assets/maps/terrain_zone_13.png",
+            "giveInvulnerabilityOnEntry": true,
+            "invulnerabilityDuration": 4000,
+            "friendlyFireClan": false,
+            "dropMultiplier": 1.5
         }
     },
     "marketConfig": {
