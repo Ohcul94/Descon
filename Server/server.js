@@ -663,11 +663,13 @@ app.use(express.static(path.join(__dirname, 'public'), {
     maxAge: '7d',
     etag: true,
     setHeaders: (res, filePath) => {
-        if (filePath.endsWith('.html')) {
-            // El HTML siempre se revalida para detectar parches o actualizaciones al instante
+        if (/\.(html|pck|wasm|js)$/i.test(filePath)) {
+            // HTML y build web (Descon.pck/.wasm/.js) tienen nombre fijo: siempre revalidar con ETag.
+            // Si no cambiaron el navegador recibe un 304 (sin re-descarga); si se re-exportó, baja la versión nueva.
+            // (Antes quedaban 'immutable' 7 días y los jugadores seguían con la build vieja tras actualizar).
             res.setHeader('Cache-Control', 'no-cache');
         } else {
-            // Los archivos pesados (.pck, .wasm, .png) quedan guardados en disco del cliente
+            // Imágenes y demás estáticos quedan guardados en disco del cliente
             res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
         }
     }

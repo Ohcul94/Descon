@@ -41,6 +41,7 @@ window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/stretch/scale=1.35
+window/dpi/allow_hidpi.web=false
 
 [editor]
 

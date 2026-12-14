@@ -104,6 +104,31 @@ var bold_font: SystemFont = null
 static func is_mobile_platform() -> bool:
 	return OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
 
+# --- PERFIL WEB OBLIGATORIO ---
+# En navegador (WebGL2, un solo hilo) el juego corre con un perfil fijo de máximo rendimiento:
+# calidad Baja, 30 FPS, sin estrellas ni efectos de cielo y escala 3D reducida (con tope).
+const WEB_FPS_LIMIT := 30
+const WEB_RENDER_SCALE_DEFAULT := 0.5
+const WEB_RENDER_SCALE_MIN := 0.3
+const WEB_RENDER_SCALE_MAX := 0.6
+
+static func is_web_platform() -> bool:
+	return OS.has_feature("web")
+
+func apply_web_profile() -> void:
+	if not is_web_platform():
+		return
+	graphics_quality = 0
+	fps_limit = WEB_FPS_LIMIT
+	show_stars = false
+	show_sky_effects = false
+	# Primera vez en web: arrancar en la escala por defecto; luego se respeta el slider (dentro del tope)
+	if not config_file.has_section_key("graphics", "web_profile_v1"):
+		render_scale_3d = WEB_RENDER_SCALE_DEFAULT
+		config_file.set_value("graphics", "web_profile_v1", true)
+	render_scale_3d = clampf(render_scale_3d, WEB_RENDER_SCALE_MIN, WEB_RENDER_SCALE_MAX)
+	print("[SETTINGS] Perfil Web aplicado: calidad Baja, ", WEB_FPS_LIMIT, " FPS, sin estrellas, escala 3D ", render_scale_3d)
+
 func _ready():
 	# v303.01: Soporte para argumentos de lanzamiento (--mobile) o plataforma móvil nativa (Android/iOS)
 	if is_mobile_platform():
@@ -117,6 +142,9 @@ func _ready():
 	load_settings()
 	if is_mobile_platform():
 		mobile_mode = true
+	if is_web_platform():
+		apply_web_profile()
+		save_settings()
 	apply_fps_limit(fps_limit)
 	cam_use_orthogonal = camera_use_orthogonal
 	
@@ -201,6 +229,11 @@ func reset_to_factory():
 	window_mode = 0
 	screen_resolution = "1280x720"
 	render_scale_3d = 0.60 if is_mobile_platform() else 0.75
+	if is_web_platform():
+		# Reiniciar también la escala web a su valor por defecto
+		if config_file.has_section_key("graphics", "web_profile_v1"):
+			config_file.erase_section_key("graphics", "web_profile_v1")
+		apply_web_profile()
 	apply_window_mode(0)
 	apply_resolution("1280x720")
 	apply_fps_limit(fps_limit)
@@ -464,6 +497,8 @@ func load_settings():
 		print("[SETTINGS] Usando configuración por defecto.")
 
 func apply_fps_limit(limit: int):
+	if is_web_platform():
+		limit = WEB_FPS_LIMIT # En web el límite es fijo (el navegador ya sincroniza con requestAnimationFrame)
 	fps_limit = limit
 	Engine.max_fps = limit
 	# Si es de 90 o 120 FPS y estamos en PC, desactivar vsync para poder superar los 60 hz si es que la pantalla no da más
@@ -548,6 +583,8 @@ func get_cast_mode() -> int:
 	return cast_mode_cache
 
 func get_graphics_quality() -> int:
+	if is_web_platform():
+		return 0 # Web: siempre calidad Baja
 	return graphics_quality
 
 # v420.900: Aplicar en vivo los ajustes de música (volumen/mute) al AudioManager

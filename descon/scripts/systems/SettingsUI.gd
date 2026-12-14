@@ -460,6 +460,17 @@ func _setup_ui():
 	gfx_vbox.add_theme_constant_override("separation", 12)
 	margin_gfx.add_child(gfx_vbox)
 	
+	# Versión Web: perfil de rendimiento fijo (ver SettingsManager.apply_web_profile)
+	var is_web_ui = OS.has_feature("web")
+	var web_lock_tip = "Fijado en la versión Web para máximo rendimiento en el navegador."
+	if is_web_ui:
+		var web_note = Label.new()
+		web_note.text = "VERSIÓN WEB: calidad Baja, 30 FPS y cielo sin estrellas están fijados para que el juego corra fluido en el navegador. Para máxima calidad, descargá la versión de PC."
+		web_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		web_note.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
+		gfx_vbox.add_child(web_note)
+		gfx_vbox.add_child(HSeparator.new())
+	
 	# --- MODO DE PANTALLA ---
 	var win_mode_lbl = Label.new()
 	win_mode_lbl.text = "MODO DE PANTALLA:"
@@ -478,6 +489,9 @@ func _setup_ui():
 			SettingsManager.apply_window_mode(idx)
 			SettingsManager.save_settings()
 	)
+	if is_web_ui:
+		win_mode_option.disabled = true
+		win_mode_option.tooltip_text = "En el navegador usá F11 para pantalla completa."
 	gfx_vbox.add_child(win_mode_option)
 	
 	# --- RESOLUCIÓN DE PANTALLA ---
@@ -520,6 +534,9 @@ func _setup_ui():
 			SettingsManager.apply_resolution(selected_text)
 			SettingsManager.save_settings()
 	)
+	if is_web_ui:
+		res_option.disabled = true
+		res_option.tooltip_text = "En el navegador la resolución la define la ventana."
 	gfx_vbox.add_child(res_option)
 	
 	gfx_vbox.add_child(HSeparator.new())
@@ -539,6 +556,10 @@ func _setup_ui():
 		gfx_option.selected = SettingsManager.get_graphics_quality()
 	
 	gfx_option.item_selected.connect(_on_graphics_quality_changed)
+	if is_web_ui:
+		gfx_option.selected = 0
+		gfx_option.disabled = true
+		gfx_option.tooltip_text = web_lock_tip
 	gfx_vbox.add_child(gfx_option)
 	
 	gfx_vbox.add_child(HSeparator.new())
@@ -556,6 +577,9 @@ func _setup_ui():
 	scale3d_slider.min_value = 0.3
 	scale3d_slider.max_value = 1.0
 	scale3d_slider.step = 0.05
+	if is_web_ui and get_node_or_null("/root/SettingsManager"):
+		scale3d_slider.min_value = SettingsManager.WEB_RENDER_SCALE_MIN
+		scale3d_slider.max_value = SettingsManager.WEB_RENDER_SCALE_MAX
 	scale3d_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	
 	var scale3d_val_lbl = Label.new()
@@ -614,6 +638,10 @@ func _setup_ui():
 			120: fps_idx = 3
 	fps_option.selected = fps_idx
 	fps_option.item_selected.connect(_on_fps_limit_changed)
+	if is_web_ui:
+		fps_option.selected = 0
+		fps_option.disabled = true
+		fps_option.tooltip_text = web_lock_tip
 	gfx_vbox.add_child(fps_option)
 	
 	gfx_vbox.add_child(HSeparator.new())
@@ -786,6 +814,10 @@ func _setup_ui():
 			world_node.update_stars_visibility()
 	)
 	row_stars.add_child(stars_check)
+	if is_web_ui:
+		stars_check.button_pressed = false
+		stars_check.disabled = true
+		stars_check.tooltip_text = web_lock_tip
 
 	var stars_lbl = Label.new()
 	stars_lbl.text = "ACTIVAR ESTRELLAS EN EL CIELO"
@@ -817,6 +849,10 @@ func _setup_ui():
 			vfx_sys.update_login_cinematic_quality()
 	)
 	row_sky_fx.add_child(sky_fx_check)
+	if is_web_ui:
+		sky_fx_check.button_pressed = false
+		sky_fx_check.disabled = true
+		sky_fx_check.tooltip_text = web_lock_tip
 
 	var sky_fx_lbl = Label.new()
 	sky_fx_lbl.text = "EFECTOS AVANZADOS DE CIELO (3D / AURORAS / NEBULOSA)"
@@ -1510,6 +1546,8 @@ func _on_cast_mode_changed(idx: int):
 		SettingsManager.save_settings()
 
 func _on_graphics_quality_changed(idx: int):
+	if OS.has_feature("web"):
+		return # Web: calidad fija en Baja
 	if get_node_or_null("/root/SettingsManager"):
 		SettingsManager.graphics_quality = idx
 		
