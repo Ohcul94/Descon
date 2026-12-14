@@ -405,6 +405,18 @@ func _on_environment_damaged(data: Dictionary):
 			else:
 				_trigger_hit_flash()
 
+		if not is_debuff and AudioManager and AudioManager.has_method("play_impact_sound"):
+			var now_ms: int = Time.get_ticks_msec()
+			if now_ms - _last_local_hit_ms > 150:
+				var imp_kind: String = "hull"
+				if is_true_damage:
+					imp_kind = "crit"
+				elif isLifeSteal or isShieldDrain:
+					imp_kind = "siphon"
+				elif current_shield > 0.0:
+					imp_kind = "shield"
+				AudioManager.play_impact_sound(imp_kind, global_position, false)
+
 		if current_hp <= 0:
 			die()
 
@@ -1906,7 +1918,7 @@ func _do_shoot_immediate(p_type: String, p_angle: float, p_target_pos: Vector2 =
 				ammo_vol = linear_to_db(clamp(ammo_pct / 100.0, 0.0001, 1.0))
 				ammo_maxd = float(ammo_cfg[t_idx].get("soundMaxDist", 1000.0))
 		if not ammo_sfx_path.is_empty():
-			AudioManager.play_sfx_path(ammo_sfx_path, global_position, ammo_vol, ammo_maxd)
+			AudioManager.play_sfx_path(ammo_sfx_path, global_position, ammo_vol, ammo_maxd, "SFX", 1.0, 0.05, 55, "ammo_local_" + p_type, 3)
 		# Si no hay sonido configurado (AdminDash -> sound vacío) silencio intencional, sin fallback ni warning
 	
 	is_moving = false
@@ -3146,11 +3158,14 @@ func _execute_basic_attack_immediate(aim_angle: float, t_id: String, was_moving:
 	basic_attack_cd = basic_attack_max_cd
 	last_combat_time = Time.get_ticks_msec()
 
-	var snd_path: String = str(style_cfg.get("sound", ""))
-	if not snd_path.is_empty() and AudioManager and AudioManager.has_method("play_sfx_path"):
-		var pct: float = float(style_cfg.get("soundVolumePercent", 75.0))
-		var vol_db: float = linear_to_db(clampf(pct / 100.0, 0.0001, 1.0))
-		AudioManager.play_sfx_path(snd_path, global_position, vol_db, float(style_cfg.get("soundMaxDist", 1000.0)))
+	if AudioManager and AudioManager.has_method("play_basic_attack_sound"):
+		AudioManager.play_basic_attack_sound(style_cfg, global_position, next_is_finisher, basic_combo_step + 1, false)
+	else:
+		var snd_path: String = str(style_cfg.get("sound", ""))
+		if not snd_path.is_empty() and AudioManager and AudioManager.has_method("play_sfx_path"):
+			var pct: float = float(style_cfg.get("soundVolumePercent", 75.0))
+			var vol_db: float = linear_to_db(clampf(pct / 100.0, 0.0001, 1.0))
+			AudioManager.play_sfx_path(snd_path, global_position, vol_db, float(style_cfg.get("soundMaxDist", 1000.0)))
 
 	if NetworkManager:
 		NetworkManager.send_event("playerBasicAttack", {

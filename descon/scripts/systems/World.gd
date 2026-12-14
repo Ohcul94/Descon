@@ -853,6 +853,9 @@ func _on_login_success(data):
 	# Retirar el telón de carga suavemente para revelar el mapa y nave limpios
 	await _hide_warp_transition()
 
+	if is_instance_valid(ui_hud) and ui_hud.has_method("try_start_tutorial"):
+		ui_hud.try_start_tutorial()
+
 func _unhandled_input(event):
 	if not NetworkManager or not NetworkManager.is_logged_in: return
 	
@@ -866,6 +869,8 @@ func route_chat_bubble(data: Dictionary):
 
 func _on_local_shoot(d): 
 	if combat_system: combat_system.handle_local_shoot(d)
+	if is_instance_valid(ui_hud) and ui_hud.has_method("notify_tutorial_event"):
+		ui_hud.notify_tutorial_event("player_fire")
 
 func _save_game_progress():
 	if not is_instance_valid(local_player): return

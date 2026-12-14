@@ -3,6 +3,7 @@ extends Control
 # MainHUD.gd (Omni-HUD Coordinator v200.0)
 
 const MinimapScript = preload("res://scripts/ui/Minimap.gd")
+const TutorialGuideScript = preload("res://scripts/ui/TutorialGuideUI.gd")
 
 # Referencias a Componentes Principales
 @onready var center_stats = $CenterStats
@@ -42,6 +43,7 @@ var _cooldown_shader: Shader = null
 var _last_applied_layout: Dictionary = {}
 var _last_applied_config: Dictionary = {}
 var _combat_meter: Control = null
+var _tutorial_ui = null
 
 func _ready():
 	add_to_group("hud")
@@ -1255,6 +1257,18 @@ func _create_esc_menu():
 	mail_btn.modulate = Color(0.0, 0.85, 1.0)
 	mail_btn.pressed.connect(_open_support_mailbox)
 	vbox.add_child(mail_btn)
+
+	var allow_replay := true
+	var constants = get_node_or_null("/root/Constants")
+	if is_instance_valid(constants) and "TUTORIAL_CONFIG" in constants and typeof(constants.TUTORIAL_CONFIG) == TYPE_DICTIONARY:
+		allow_replay = bool(constants.TUTORIAL_CONFIG.get("allowReplayFromMenu", true))
+	if allow_replay:
+		var tut_btn = Button.new()
+		tut_btn.name = "TutorialReplayButton"
+		tut_btn.text = "🎓 GUÍA / TUTORIAL"
+		tut_btn.modulate = Color(0.3, 0.95, 0.75)
+		tut_btn.pressed.connect(_on_esc_tutorial_pressed)
+		vbox.add_child(tut_btn)
 	
 	var logout_btn = Button.new()
 	logout_btn.text = "CERRAR SESIÓN"
@@ -1337,6 +1351,33 @@ func _open_settings():
 		var canvas = _settings_menu.get_parent()
 		if canvas is CanvasLayer:
 			canvas.visible = true
+
+# --- GUÍA DE JUEGO / TUTORIAL ---
+func _ensure_tutorial_ui() -> void:
+	if is_instance_valid(_tutorial_ui):
+		return
+	_tutorial_ui = TutorialGuideScript.new()
+	_tutorial_ui.name = "TutorialGuideUI"
+	_tutorial_ui.set_hud_ref(self)
+	add_child(_tutorial_ui)
+
+func try_start_tutorial() -> void:
+	_ensure_tutorial_ui()
+	if is_instance_valid(_tutorial_ui):
+		_tutorial_ui.try_start_on_login()
+
+func replay_tutorial() -> void:
+	_ensure_tutorial_ui()
+	if is_instance_valid(_tutorial_ui):
+		_tutorial_ui.start_tutorial(0, true)
+
+func notify_tutorial_event(event_name: String) -> void:
+	if is_instance_valid(_tutorial_ui):
+		_tutorial_ui.notify_tutorial_event(event_name)
+
+func _on_esc_tutorial_pressed() -> void:
+	_close_esc_menu()
+	replay_tutorial()
 
 # --- v1.0: MODAL DE REPORTE DE BUGS (Menú ESC) ---
 func _open_bug_report():
@@ -2539,6 +2580,8 @@ func toggle_player_inventory():
 		else:
 			_player_inventory.visible = !_player_inventory.visible
 		_update_icon_state("Inventory", _player_inventory.visible)
+		if _player_inventory.visible:
+			notify_tutorial_event("open_inventory")
 
 var _player_map = null
 
@@ -2568,6 +2611,8 @@ func toggle_player_map():
 		else:
 			_player_map.visible = !_player_map.visible
 		_update_icon_state("Map", _player_map.visible)
+		if _player_map.visible:
+			notify_tutorial_event("open_map")
 
 var _player_talents = null
 
@@ -2636,6 +2681,8 @@ func toggle_player_clan():
 		else:
 			_player_clan.visible = !_player_clan.visible
 		_update_icon_state("Clan", _player_clan.visible)
+		if _player_clan.visible:
+			notify_tutorial_event("open_clan")
 
 var _player_stats = null
 
@@ -2685,6 +2732,8 @@ func toggle_player_party():
 			_player_party.visible = !_player_party.visible
 		_update_icon_state("Squad", _player_party.visible)
 		_update_icon_state("Party", _player_party.visible)
+		if _player_party.visible:
+			notify_tutorial_event("open_party")
 
 var _player_inspect = null
 
@@ -2710,6 +2759,8 @@ func toggle_player_inspect():
 			_player_inspect.inspect_current_target()
 		else:
 			_player_inspect.visible = !_player_inspect.visible
+		if _player_inspect.visible:
+			notify_tutorial_event("open_inspect")
 
 var _player_quests = null
 
@@ -2734,6 +2785,8 @@ func toggle_player_quests():
 		else:
 			_player_quests.visible = !_player_quests.visible
 		_update_icon_state("Quests", _player_quests.visible)
+		if _player_quests.visible:
+			notify_tutorial_event("open_quests")
 
 func toggle_logistics_menu():
 	var inv = get_tree().get_first_node_in_group("main_inventory_ui")

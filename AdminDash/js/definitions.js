@@ -323,3 +323,108 @@ const DEFAULT_RANKING_CONFIG = {
         }
     ]
 };
+
+const DEFAULT_TUTORIAL_CONFIG = {
+    enabled: true,
+    companionName: "K.O.B.I.",
+    companionTitle: "Asistente Táctico Orbital",
+    companionGlb: "",
+    companionScale: 1.0,
+    companionRotY: 0,
+    companionOffsetY: 0.0,
+    skipDelaySeconds: 2.0,
+    showOnFirstLogin: true,
+    allowReplayFromMenu: true,
+    steps: [
+        {
+            id: "welcome",
+            title: "Bienvenida al Sector",
+            trigger: "on_login",
+            dialogue: "¡Hola, piloto! Soy K.O.B.I., tu asistente orbital. Te voy a explicar paso a paso todos los sistemas de tu nave para que domines la galaxia.",
+            emotion: "happy",
+            actionLabel: "Listo para despegar",
+            highlightHud: ""
+        },
+        {
+            id: "movement",
+            title: "Propulsores y Navegación",
+            trigger: "player_move",
+            dialogue: "Hacé click derecho en cualquier punto del mapa (o usá el joystick táctil en móvil) para pilotar tu nave. Si querés frenar en seco, presioná la tecla S. ¡Probá moverte ahora!",
+            emotion: "explain",
+            actionLabel: "Mové tu nave",
+            highlightHud: ""
+        },
+        {
+            id: "minimap_fog",
+            title: "Minimapa (TAB) y Niebla de Guerra",
+            trigger: "open_sector_map",
+            dialogue: "Abajo a la derecha tenés el Minimapa: podés hacer click derecho directo ahí para viajar en autopiloto. Con la tecla TAB abrís el mapa completo del sector. Las zonas oscuras tienen Niebla de Guerra: se despejan a medida que explorás y tu progreso queda guardado. ¡Presioná TAB para verlo!",
+            emotion: "explain",
+            actionLabel: "Abrí el Mapa (TAB)",
+            highlightHud: "RadarWindow"
+        },
+        {
+            id: "galaxy_warp",
+            title: "Navegación Galáctica y Saltos (M)",
+            trigger: "open_map",
+            dialogue: "Con la tecla M abrís la Navegación Galáctica. Desde ahí ves todos los sectores del universo, el nivel recomendado y el costo para hacer un salto espacial directo a otro mapa (también podés viajar cruzando los portales con ESPACIO). ¡Abrilo con M!",
+            emotion: "explain",
+            actionLabel: "Abrí Navegación (M)",
+            highlightHud: ""
+        },
+        {
+            id: "ambience",
+            title: "Peligros y Mecánicas de Ambiente",
+            trigger: "manual_next",
+            dialogue: "¡Mantenete alerta al cambiar de sector! Muchos mapas tienen mecánicas de ambiente activas como Radiación (daño continuo), Nebulosa (ralentiza tu nave), Gravedad Alta, Vórtices que te succionan, Ceguera, Interferencia o Congelación. Revisá siempre las alertas al entrar.",
+            emotion: "alert",
+            actionLabel: "Entendido",
+            highlightHud: ""
+        },
+        {
+            id: "combat",
+            title: "Combate, Municiones y Esferas",
+            trigger: "player_fire",
+            dialogue: "Hacé click izquierdo sobre un enemigo para fijarlo como objetivo. Usá A para ataque básico, Q / W / E para municiones, 1 para tu habilidad Definitiva y E / R / D / F para tus esferas (o tocá los botones de la barra inferior). ¡Realizá un disparo ahora!",
+            emotion: "alert",
+            actionLabel: "Realizá un disparo",
+            highlightHud: "Skills"
+        },
+        {
+            id: "inspect",
+            title: "Inspeccionar Objetivos (Y)",
+            trigger: "manual_next",
+            dialogue: "¿Querés revisar las estadísticas, vida o equipamiento de otro piloto, un enemigo o un Jefe? Fijalo haciendo click izquierdo encima y presioná la tecla Y para abrir la ventana de Inspección.",
+            emotion: "explain",
+            actionLabel: "Siguiente",
+            highlightHud: ""
+        },
+        {
+            id: "inventory_quests",
+            title: "Inventario (V), Talentos y Misiones (L)",
+            trigger: "open_inventory",
+            dialogue: "Presioná V (o usá la barra de íconos) para abrir tu Inventario y Hangar: ahí equipás armas, escudos, motores, naves y crafteo. Además, con T abrís Talentos y con L tus Misiones activas. ¡Abrí el Inventario con V!",
+            emotion: "explain",
+            actionLabel: "Abrí Inventario (V)",
+            highlightHud: "ControlBar"
+        },
+        {
+            id: "social_clan_party",
+            title: "Escuadrón (P) y Clan (G)",
+            trigger: "manual_next",
+            dialogue: "Volar en equipo te da ventaja. Presioná P para abrir Escuadrón e invitar pilotos a cazar juntos compartiendo objetivos cercanos. Presioná G para abrir el panel de Clan: podés crear o unirte a una flota, chatear y coordinar batallas.",
+            emotion: "happy",
+            actionLabel: "Siguiente",
+            highlightHud: ""
+        },
+        {
+            id: "complete",
+            title: "¡Listo para el Combate!",
+            trigger: "manual_next",
+            dialogue: "¡Excelente trabajo, piloto! Ya dominás todos los controles principales. Si en algún momento querés repasar esta guía, podés volver a abrirla desde el menú ESC → Guía / Tutorial.",
+            emotion: "celebrate",
+            actionLabel: "Finalizar Guía",
+            highlightHud: ""
+        }
+    ]
+};

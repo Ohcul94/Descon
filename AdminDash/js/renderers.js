@@ -65,6 +65,7 @@ function refreshCurrentTab() {
         'crafting-categories': renderCrafting,
         'housing': renderHousing,
         'quests': renderQuests,
+        'tutorial': renderTutorial,
         'battlepass': renderBattlePass,
         'talent-creator': renderTalentCreator,
         'talent-mapper': renderTalentMapper,
@@ -86,6 +87,7 @@ function renderAll() {
     renderCrafting();
     renderHousing();
     renderQuests();
+    if (typeof renderTutorial === 'function') renderTutorial();
     renderBattlePass();
     renderRanking();
     renderMarket();

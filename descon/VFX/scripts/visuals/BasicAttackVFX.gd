@@ -266,16 +266,18 @@ func _on_basic_attack_performed(data: Variant) -> void:
 			_spawn_ranged_proj(ctx, origin2d, origin_y, angle, is_finisher, base_col, ev)
 
 	# Sonido remoto si el atacante es otro jugador y el estilo tiene sonido configurado
-	if AudioManager and AudioManager.has_method("play_sfx_path"):
-		var lp_node: Node = get_tree().get_first_node_in_group("player")
-		var is_local: bool = is_instance_valid(lp_node) and str(lp_node.get("entity_id")) == sender_id
-		if not is_local:
-			var style_id: String = str(ev.get("styleId", ""))
-			var ba_cfg: Dictionary = GameConstants.BASIC_ATTACKS_CONFIG if GameConstants else {}
-			var styles: Variant = ba_cfg.get("styles", {})
-			if typeof(styles) == TYPE_DICTIONARY and (styles as Dictionary).has(style_id):
-				var sc: Variant = (styles as Dictionary)[style_id]
-				if typeof(sc) == TYPE_DICTIONARY:
+	var lp_node: Node = get_tree().get_first_node_in_group("player")
+	var is_local_basic: bool = is_instance_valid(lp_node) and str(lp_node.get("entity_id")) == sender_id
+	if not is_local_basic and AudioManager:
+		var style_id: String = str(ev.get("styleId", ""))
+		var ba_cfg: Dictionary = GameConstants.BASIC_ATTACKS_CONFIG if GameConstants else {}
+		var styles: Variant = ba_cfg.get("styles", {})
+		if typeof(styles) == TYPE_DICTIONARY and (styles as Dictionary).has(style_id):
+			var sc: Variant = (styles as Dictionary)[style_id]
+			if typeof(sc) == TYPE_DICTIONARY:
+				if AudioManager.has_method("play_basic_attack_sound"):
+					AudioManager.play_basic_attack_sound(sc as Dictionary, origin2d, is_finisher, step, true)
+				elif AudioManager.has_method("play_sfx_path"):
 					var sp: String = str((sc as Dictionary).get("sound", ""))
 					if not sp.is_empty():
 						var pct: float = float((sc as Dictionary).get("soundVolumePercent", 75.0))
@@ -319,6 +321,27 @@ func _on_basic_attack_hit(data: Variant) -> void:
 	if aoe_r > 0.0:
 		var aoe_pos := Vector2(float(ev.get("aoeX", pos2d.x)), float(ev.get("aoeY", pos2d.y)))
 		_spawn_shock_ring(ctx, aoe_pos, y_3d, aoe_r, col, 0.28)
+
+	if AudioManager and AudioManager.has_method("play_impact_sound"):
+		var lp_hit: Node = get_tree().get_first_node_in_group("player")
+		var lp_id: String = str(lp_hit.get("entity_id")) if is_instance_valid(lp_hit) else ""
+		var atk_id: String = str(ev.get("attackerId", ev.get("id", "")))
+		var tgt_id: String = str(ev.get("targetId", ""))
+		var is_remote_hit: bool = (lp_id != "" and atk_id != "" and atk_id != lp_id and tgt_id != lp_id)
+		var imp_kind: String = "hull"
+		if bool(ev.get("caught", false)):
+			imp_kind = "catch"
+		elif is_crit:
+			imp_kind = "crit"
+		elif bool(ev.get("isFinisher", false)):
+			imp_kind = "finisher"
+		elif tgt_id != "":
+			var tgt_node: Node2D = _find_any_entity(tgt_id)
+			if is_instance_valid(tgt_node):
+				var sh_val: Variant = tgt_node.get("current_shield")
+				if (sh_val is float or sh_val is int) and float(sh_val) > 0.0:
+					imp_kind = "shield"
+		AudioManager.play_impact_sound(imp_kind, pos2d, is_remote_hit)
 
 func _build_slash_arc_mesh(radius_px: float, arc_deg: float, ctx: Dictionary, inner_ratio: float = 0.42) -> ArrayMesh:
 	var sf: float = float(ctx.get("sf", 0.02))

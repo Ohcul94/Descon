@@ -245,6 +245,10 @@ func _precache_world_map_texture() -> void:
 func toggle_world_map(zone_id_to_show: String = ""):
 	_ensure_world_map_dialog()
 	world_map_dialog.toggle(zone_id_to_show)
+	if is_instance_valid(world_map_dialog) and world_map_dialog.visible:
+		var hud = get_tree().get_first_node_in_group("hud")
+		if is_instance_valid(hud) and hud.has_method("notify_tutorial_event"):
+			hud.notify_tutorial_event("open_sector_map")
 
 func open_world_map(zone_id_to_show: String = ""):
 	_ensure_world_map_dialog()

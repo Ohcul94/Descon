@@ -138,8 +138,8 @@ const DEFAULT_BASIC_ATTACK_STYLES = {
         maxTargets: 6,
         allowMoveWhileAttacking: true,
         critBonusPct: 0,
-        sound: '',
-        soundVolumePercent: 75,
+        sound: 'res://Sonido/sfx/Basicos/basico_sable_orbital.ogg',
+        soundVolumePercent: 45,
         soundMaxDist: 1000,
         requirements: []
     },
@@ -172,8 +172,8 @@ const DEFAULT_BASIC_ATTACK_STYLES = {
         comboResetMs: 2600,
         allowMoveWhileAttacking: true,
         critBonusPct: 0,
-        sound: '',
-        soundVolumePercent: 70,
+        sound: 'res://Sonido/sfx/Basicos/basico_canon_cinetico.ogg',
+        soundVolumePercent: 42,
         soundMaxDist: 1000,
         requirements: []
     },
@@ -207,8 +207,8 @@ const DEFAULT_BASIC_ATTACK_STYLES = {
         comboResetMs: 3200,
         allowMoveWhileAttacking: true,
         critBonusPct: 0,
-        sound: '',
-        soundVolumePercent: 75,
+        sound: 'res://Sonido/sfx/Basicos/basico_disco_bumeran.ogg',
+        soundVolumePercent: 45,
         soundMaxDist: 1100,
         requirements: []
     },
@@ -241,8 +241,8 @@ const DEFAULT_BASIC_ATTACK_STYLES = {
         comboResetMs: 2600,
         allowMoveWhileAttacking: true,
         critBonusPct: 0,
-        sound: '',
-        soundVolumePercent: 75,
+        sound: 'res://Sonido/sfx/Basicos/basico_arco_voltaico.ogg',
+        soundVolumePercent: 45,
         soundMaxDist: 1100,
         requirements: []
     }

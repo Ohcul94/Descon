@@ -2139,6 +2139,14 @@ func _on_body_entered(body):
 				if is_instance_valid(_owner_node):
 					_predict_local_heal(_owner_node, damage)
 					
+		if AudioManager and AudioManager.has_method("play_impact_sound"):
+			if type == "siphon" or type == "shield_steal" or type == "life_steal":
+				AudioManager.play_impact_sound("siphon", global_position, owner_type != "player")
+			elif type == "heal":
+				AudioManager.play_impact_sound("heal", global_position, owner_type != "player")
+			elif type == "mine" or type == "orbital_mine":
+				AudioManager.play_impact_sound("explosion", global_position, owner_type != "player")
+
 		if type != "shield_steal" and type != "life_steal" and type != "execution":
 			if not is_enemy_on_enemy:
 				var local_hit_dmg = roundf(dmg_to_deal * _ult_dmg_mult) if _ult_dmg_mult > 1.0 else dmg_to_deal
@@ -2205,6 +2213,8 @@ func _explode():
 	_is_exploding = true
 	
 	if type == "electron" or type == "bomb":
+		if AudioManager and AudioManager.has_method("play_impact_sound"):
+			AudioManager.play_impact_sound("explosion", global_position, owner_type != "player")
 		_has_hit = true
 		var radius = _bomb_radius if _bomb_radius > 1.0 else (float(get_meta("explosionRadius", 120.0)) if has_meta("explosionRadius") else 120.0)
 		

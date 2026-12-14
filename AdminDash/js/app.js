@@ -191,6 +191,7 @@ function showTab(tabId) {
         'crafting-materials': 'Materiales de Crafteo',
         'crafting-categories': 'Categorías de Crafteo',
         'quests': 'Misiones de la Galaxia',
+        'tutorial': 'Guía de Juego y Mascota 3D',
         'battlepass': 'Pase de Batalla',
         'chat-global': 'Transmisión y Chat Global',
         'ranking': 'Sistema de Clasificación',
@@ -516,6 +517,9 @@ function connect() {
             // v500.0: Inicializar configuración de la Casa de Subastas (Mercado)
             if (!config.marketConfig) {
                 config.marketConfig = JSON.parse(JSON.stringify(DEFAULT_MARKET_CONFIG));
+            }
+            if (!config.tutorialConfig && typeof DEFAULT_TUTORIAL_CONFIG !== 'undefined') {
+                config.tutorialConfig = JSON.parse(JSON.stringify(DEFAULT_TUTORIAL_CONFIG));
             }
 
             patchMechanicsLib();
@@ -2302,6 +2306,9 @@ function patchMechanicsLib() {
 
     if (!config.housingConfig) {
         config.housingConfig = JSON.parse(JSON.stringify(DEFAULT_HOUSING_CONFIG));
+    }
+    if (!config.tutorialConfig && typeof DEFAULT_TUTORIAL_CONFIG !== 'undefined') {
+        config.tutorialConfig = JSON.parse(JSON.stringify(DEFAULT_TUTORIAL_CONFIG));
     }
 
     if (!config.talentsConfig) {

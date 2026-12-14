@@ -4636,7 +4636,7 @@ func _on_player_fired(d):
 				var sp = str(cfg[tier].get("sound", ""))
 				if not sp.is_empty():
 					var ammo_pct = float(cfg[tier].get("soundVolumePercent", cfg[tier].get("soundVolume", 100.0)))
-					AudioManager.play_sfx_path(sp, pos, linear_to_db(clamp(ammo_pct / 100.0, 0.0001, 1.0)), float(cfg[tier].get("soundMaxDist", 1000.0)))
+					AudioManager.play_sfx_path(sp, pos, linear_to_db(clamp(ammo_pct / 100.0, 0.0001, 1.0)) - 3.5, minf(float(cfg[tier].get("soundMaxDist", 1000.0)), 950.0), "SFX", 1.0, 0.06, 95, "ammo_remote_" + btype, 1)
 
 func _on_enemy_fired(d): 
 	if is_in_strange_dimension: return
@@ -4669,17 +4669,19 @@ func _on_remote_skill_used(data):
 	
 	var sender_id = str(data.get("id", ""))
 	var skill_name = data.get("skillName", "")
-	# v900.0: sonido de habilidad remota (2D)
+	# v900.0: sonido de habilidad remota/ultimate (2D)
 	if AudioManager and AudioManager.has_method("play_skill_sound") and not skill_name.is_empty():
 		var em_sound = null
-		if remote_players.has(sender_id):
-			em_sound = remote_players[sender_id]
-		elif is_instance_valid(world) and is_instance_valid(world.local_player) and world.local_player.entity_id == sender_id:
+		var is_local_caster: bool = false
+		if is_instance_valid(world) and is_instance_valid(world.local_player) and world.local_player.entity_id == sender_id:
 			em_sound = world.local_player
+			is_local_caster = true
+		elif remote_players.has(sender_id):
+			em_sound = remote_players[sender_id]
 		elif enemies.has(sender_id):
 			em_sound = enemies[sender_id]
 		var spos = em_sound.global_position if is_instance_valid(em_sound) else Vector2.INF
-		AudioManager.play_skill_sound(skill_name, spos)
+		AudioManager.play_skill_sound(skill_name, spos, not is_local_caster)
 	
 	if bool(data.get("isUltimate", false)):
 		var ult_emisor = null

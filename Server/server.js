@@ -217,8 +217,116 @@ const CLIENT_CONFIG_KEYS = [
     'rankingConfig',
     'marketConfig', // v500.0: Casa de Subastas
     'combatCombosConfig',
-    'basicAttacksConfig'
+    'basicAttacksConfig',
+    'tutorialConfig'
 ];
+
+const DEFAULT_TUTORIAL_STEPS = [
+    {
+        id: 'welcome',
+        title: 'Bienvenida al Sector',
+        trigger: 'on_login',
+        dialogue: '¡Hola, piloto! Soy K.O.B.I., tu asistente orbital. Te voy a explicar paso a paso todos los sistemas de tu nave para que domines la galaxia.',
+        emotion: 'happy',
+        actionLabel: 'Listo para despegar',
+        highlightHud: ''
+    },
+    {
+        id: 'movement',
+        title: 'Propulsores y Navegación',
+        trigger: 'player_move',
+        dialogue: 'Hacé click derecho en cualquier punto del mapa (o usá el joystick táctil en móvil) para pilotar tu nave. Si querés frenar en seco, presioná la tecla S. ¡Probá moverte ahora!',
+        emotion: 'explain',
+        actionLabel: 'Mové tu nave',
+        highlightHud: ''
+    },
+    {
+        id: 'minimap_fog',
+        title: 'Minimapa (TAB) y Niebla de Guerra',
+        trigger: 'open_sector_map',
+        dialogue: 'Abajo a la derecha tenés el Minimapa: podés hacer click derecho directo ahí para viajar en autopiloto. Con la tecla TAB abrís el mapa completo del sector. Las zonas oscuras tienen Niebla de Guerra: se despejan a medida que explorás y tu progreso queda guardado. ¡Presioná TAB para verlo!',
+        emotion: 'explain',
+        actionLabel: 'Abrí el Mapa (TAB)',
+        highlightHud: 'RadarWindow'
+    },
+    {
+        id: 'galaxy_warp',
+        title: 'Navegación Galáctica y Saltos (M)',
+        trigger: 'open_map',
+        dialogue: 'Con la tecla M abrís la Navegación Galáctica. Desde ahí ves todos los sectores del universo, el nivel recomendado y el costo para hacer un salto espacial directo a otro mapa (también podés viajar cruzando los portales con ESPACIO). ¡Abrilo con M!',
+        emotion: 'explain',
+        actionLabel: 'Abrí Navegación (M)',
+        highlightHud: ''
+    },
+    {
+        id: 'ambience',
+        title: 'Peligros y Mecánicas de Ambiente',
+        trigger: 'manual_next',
+        dialogue: '¡Mantenete alerta al cambiar de sector! Muchos mapas tienen mecánicas de ambiente activas como Radiación (daño continuo), Nebulosa (ralentiza tu nave), Gravedad Alta, Vórtices que te succionan, Ceguera, Interferencia o Congelación. Revisá siempre las alertas al entrar.',
+        emotion: 'alert',
+        actionLabel: 'Entendido',
+        highlightHud: ''
+    },
+    {
+        id: 'combat',
+        title: 'Combate, Municiones y Esferas',
+        trigger: 'player_fire',
+        dialogue: 'Hacé click izquierdo sobre un enemigo para fijarlo como objetivo. Usá A para ataque básico, Q / W / E para municiones, 1 para tu habilidad Definitiva y E / R / D / F para tus esferas (o tocá los botones de la barra inferior). ¡Realizá un disparo ahora!',
+        emotion: 'alert',
+        actionLabel: 'Realizá un disparo',
+        highlightHud: 'Skills'
+    },
+    {
+        id: 'inspect',
+        title: 'Inspeccionar Objetivos (Y)',
+        trigger: 'manual_next',
+        dialogue: '¿Querés revisar las estadísticas, vida o equipamiento de otro piloto, un enemigo o un Jefe? Fijalo haciendo click izquierdo encima y presioná la tecla Y para abrir la ventana de Inspección.',
+        emotion: 'explain',
+        actionLabel: 'Siguiente',
+        highlightHud: ''
+    },
+    {
+        id: 'inventory_quests',
+        title: 'Inventario (V), Talentos y Misiones (L)',
+        trigger: 'open_inventory',
+        dialogue: 'Presioná V (o usá la barra de íconos) para abrir tu Inventario y Hangar: ahí equipás armas, escudos, motores, naves y crafteo. Además, con T abrís Talentos y con L tus Misiones activas. ¡Abrí el Inventario con V!',
+        emotion: 'explain',
+        actionLabel: 'Abrí Inventario (V)',
+        highlightHud: 'ControlBar'
+    },
+    {
+        id: 'social_clan_party',
+        title: 'Escuadrón (P) y Clan (G)',
+        trigger: 'manual_next',
+        dialogue: 'Volar en equipo te da ventaja. Presioná P para abrir Escuadrón e invitar pilotos a cazar juntos compartiendo objetivos cercanos. Presioná G para abrir el panel de Clan: podés crear o unirte a una flota, chatear y coordinar batallas.',
+        emotion: 'happy',
+        actionLabel: 'Siguiente',
+        highlightHud: ''
+    },
+    {
+        id: 'complete',
+        title: '¡Listo para el Combate!',
+        trigger: 'manual_next',
+        dialogue: '¡Excelente trabajo, piloto! Ya dominás todos los controles principales. Si en algún momento querés repasar esta guía, podés volver a abrirla desde el menú ESC → Guía / Tutorial.',
+        emotion: 'celebrate',
+        actionLabel: 'Finalizar Guía',
+        highlightHud: ''
+    }
+];
+
+const getDefaultTutorialConfig = () => ({
+    enabled: true,
+    companionName: 'K.O.B.I.',
+    companionTitle: 'Asistente Táctico Orbital',
+    companionGlb: '',
+    companionScale: 1.0,
+    companionRotY: 0,
+    companionOffsetY: 0.0,
+    skipDelaySeconds: 2.0,
+    showOnFirstLogin: true,
+    allowReplayFromMenu: true,
+    steps: JSON.parse(JSON.stringify(DEFAULT_TUTORIAL_STEPS))
+});
 
 const buildClientConfig = (config) => {
     if (!config || typeof config !== 'object') return config;
@@ -243,6 +351,9 @@ const buildClientConfig = (config) => {
     const { getCombosConfig } = require('./systems/comboSystem');
     clientConfig.combatCombosConfig = getCombosConfig({ SERVER_CONFIG: config });
     clientConfig.basicAttacksConfig = getBasicAttacksConfig(config);
+    clientConfig.tutorialConfig = (config.tutorialConfig && typeof config.tutorialConfig === 'object')
+        ? config.tutorialConfig
+        : getDefaultTutorialConfig();
     return clientConfig;
 };
 
@@ -358,7 +469,7 @@ app.use('/mapas', (req, res, next) => {
 
 app.post('/api/upload-asset', express.json({ limit: '20mb' }), async (req, res) => {
     try {
-        const { fileName, fileData } = req.body;
+        const { fileName, fileData, folder } = req.body;
         if (!fileName || !fileData) {
             return res.status(400).json({ error: 'Faltan parámetros fileName o fileData' });
         }
@@ -372,13 +483,17 @@ app.post('/api/upload-asset', express.json({ limit: '20mb' }), async (req, res) 
         if (!allowedExtensions.includes(ext)) {
             return res.status(400).json({ error: 'Extensión de archivo no permitida por seguridad' });
         }
+
+        // SEGURIDAD: Whitelist de carpetas de destino permitidas
+        const allowedFolders = ['Crafteo', 'Tutorial'];
+        const targetFolder = allowedFolders.includes(folder) ? folder : 'Crafteo';
         
-        const targetDir = path.join(__dirname, '../descon/assets/Crafteo');
+        const targetDir = path.join(__dirname, '../descon/assets', targetFolder);
         await fs.ensureDir(targetDir);
         const filePath = path.join(targetDir, safeFileName);
         const buffer = Buffer.from(fileData, 'base64');
         await fs.writeFile(filePath, buffer);
-        const godotPath = `res://assets/Crafteo/${safeFileName}`;
+        const godotPath = `res://assets/${targetFolder}/${safeFileName}`;
         console.log(`[ASSET UPLOAD] Guardado asset local de forma segura en ${filePath}`);
         return res.json({ success: true, path: godotPath });
     } catch (err) {
@@ -882,7 +997,13 @@ const handleUserLogin = async (socket, user, username) => {
             if (!ea) return {};
             if (ea instanceof Map) { const obj={}; ea.forEach((v,k)=>{ obj[k]=v; }); return obj; }
             return { ...ea };
-        })()
+        })(),
+        tutorial: {
+            completed: !!(user.gameData.tutorial && user.gameData.tutorial.completed),
+            skipped: !!(user.gameData.tutorial && user.gameData.tutorial.skipped),
+            lastStepIndex: Number(user.gameData.tutorial?.lastStepIndex || 0),
+            completedAt: user.gameData.tutorial?.completedAt || null
+        }
     };
 
     const p_ref = players[socket.id];
@@ -941,7 +1062,8 @@ const handleUserLogin = async (socket, user, username) => {
             equippedByShip: JSON.parse(JSON.stringify(eByShipObj)),
             equipped: JSON.parse(JSON.stringify(user.gameData.equipped || { w: [], s: [], e: [], x: [] })),
             basicAttack: p_ref.basicAttack,
-            supportMailbox: JSON.parse(JSON.stringify(user.gameData.supportMailbox || []))
+            supportMailbox: JSON.parse(JSON.stringify(user.gameData.supportMailbox || [])),
+            tutorial: JSON.parse(JSON.stringify(p_ref.tutorial))
         } : visibilityGuard.sanitizeGameDataForClient({
             ...JSON.parse(JSON.stringify(user.gameData)),
             hudPositions: p_ref.hudPositions,
@@ -952,7 +1074,8 @@ const handleUserLogin = async (socket, user, username) => {
             equippedByShip: JSON.parse(JSON.stringify(eByShipObj)),
             equipped: JSON.parse(JSON.stringify(user.gameData.equipped || { w: [], s: [], e: [], x: [] })),
             basicAttack: p_ref.basicAttack,
-            supportMailbox: JSON.parse(JSON.stringify(user.gameData.supportMailbox || []))
+            supportMailbox: JSON.parse(JSON.stringify(user.gameData.supportMailbox || [])),
+            tutorial: JSON.parse(JSON.stringify(p_ref.tutorial))
         }, state.SERVER_CONFIG),
         adminConfig: isAdminSocket(socket) ? (adminConfig ? normalizeShipConfig(adminConfig) : adminConfig) : buildClientConfig(adminConfig)
     };
@@ -1454,7 +1577,9 @@ const savePlayerToDB = async (socketId) => {
                     "gameData.marketMailbox": p.marketMailbox || [],
                     // v800.0: Niebla de Guerra persistente
                     "gameData.exploredMaps": p.exploredMaps || {},
-                    "gameData.exploredAt": p.exploredAt || {}
+                    "gameData.exploredAt": p.exploredAt || {},
+                    // Guía de juego / Tutorial
+                    "gameData.tutorial": p.tutorial || { completed: false, skipped: false, lastStepIndex: 0, completedAt: null }
                 }
             }
         );
@@ -2981,6 +3106,40 @@ io.on('connection', (socket) => {
                 }
             }
         }
+    });
+
+    socket.on('tutorialUpdate', async (data) => {
+        const p = players[socket.id];
+        if (!p) return;
+        const action = String(data?.action || 'advance');
+        const stepIdx = Math.max(0, parseInt(data?.stepIndex || 0) || 0);
+        if (!p.tutorial) {
+            p.tutorial = { completed: false, skipped: false, lastStepIndex: 0, completedAt: null };
+        }
+        p.tutorial.lastStepIndex = stepIdx;
+        if (action === 'complete') {
+            p.tutorial.completed = true;
+            p.tutorial.skipped = false;
+            p.tutorial.completedAt = new Date();
+        } else if (action === 'skip') {
+            p.tutorial.completed = true;
+            p.tutorial.skipped = true;
+            p.tutorial.completedAt = new Date();
+        } else if (action === 'reset') {
+            p.tutorial.completed = false;
+            p.tutorial.skipped = false;
+            p.tutorial.lastStepIndex = 0;
+            p.tutorial.completedAt = null;
+        }
+        const targetId = p.id || (socket.dbUser ? socket.dbUser._id : null);
+        if (targetId) {
+            try {
+                await User.updateOne({ _id: targetId }, { $set: { 'gameData.tutorial': p.tutorial } });
+            } catch (e) {
+                Logger.error('TUTORIAL-SAVE', e.message);
+            }
+        }
+        socket.emit('tutorialStateUpdated', p.tutorial);
     });
 
     socket.on('saveHUD', async (data) => {

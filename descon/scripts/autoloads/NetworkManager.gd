@@ -127,6 +127,7 @@ signal market_purchase_result(data)
 signal market_mailbox_updated(data)
 signal support_mailbox_updated(data)
 signal fog_data(data) # v800.0: Niebla de guerra persistente
+signal tutorial_state_updated(data)
 signal socket_event_received(event_name, data)
 
 signal status_effects_sync(data)
@@ -548,6 +549,11 @@ func _dispatch_event(e_name: String, e_data: Variant):
 				unlocks_updated.emit(unlocks_cache)
 		"fogData":
 			fog_data.emit(e_data)
+			socket_event_received.emit(e_name, e_data)
+		"tutorialStateUpdated":
+			if typeof(e_data) == TYPE_DICTIONARY and current_user_data.has("gameData") and typeof(current_user_data["gameData"]) == TYPE_DICTIONARY:
+				current_user_data["gameData"]["tutorial"] = e_data
+			tutorial_state_updated.emit(e_data)
 			socket_event_received.emit(e_name, e_data)
 		_:
 			socket_event_received.emit(e_name, e_data)

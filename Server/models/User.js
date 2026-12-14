@@ -125,7 +125,14 @@ const UserSchema = new mongoose.Schema({
         // v800.0: NIEBLA DE GUERRA - Mapas explorados por zona (grilla persistente)
         // Formato Map<String zoneId, Number[] cellIndices> donde cell = y*GRID_RES + x, GRID_RES=64
         exploredMaps: { type: Map, of: [Number], default: {} },
-        exploredAt: { type: Map, of: Date, default: {} }
+        exploredAt: { type: Map, of: Date, default: {} },
+        // Guía de juego / Tutorial interactivo
+        tutorial: {
+            completed: { type: Boolean, default: false },
+            skipped: { type: Boolean, default: false },
+            lastStepIndex: { type: Number, default: 0 },
+            completedAt: { type: Date, default: null }
+        }
     }
 });
 

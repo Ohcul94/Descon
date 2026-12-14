@@ -1902,6 +1902,9 @@ func update_stats(data):
 			var dmg_txt: String = (str(show_dmg) + "!") if is_crit_dmg else str(show_dmg)
 			var dmg_clr: Color = Color(1.0, 0.85, 0.25) if is_crit_dmg else Color.RED
 			_spawn_damage_text(dmg_txt, dmg_clr)
+			if not local_hit_recent and not bullet_tag.begins_with("basic") and AudioManager and AudioManager.has_method("play_impact_sound"):
+				var srv_imp_kind: String = "crit" if is_crit_dmg else ("shield" if old_shield > 0.0 else "hull")
+				AudioManager.play_impact_sound(srv_imp_kind, global_position, not is_in_group("player"))
 		elif damage_taken >= max(10.0, max_hp * 0.05) and old_total > 0 and (not local_hit_recent or dying_now):
 			_spawn_damage_text(str(int(damage_taken)), Color.RED)
 
@@ -2427,8 +2430,9 @@ func take_damage(amt: float, attacker_pos: Vector2 = Vector2.ZERO, attacker_id: 
 				if dist > radius:
 					amt = 0.0
 	
+	var was_reflected: bool = reflect_timer > 0
 	# v235.20: REFLEJO TOTAL (Prioridad absoluta sobre invulnerabildiad)
-	if reflect_timer > 0:
+	if was_reflected:
 		var r_amt = int(amt * 0.8)
 		if r_amt < 1: r_amt = 1
 		
@@ -2472,6 +2476,8 @@ func take_damage(amt: float, attacker_pos: Vector2 = Vector2.ZERO, attacker_id: 
 	
 	if original_amt <= 0.0:
 		_spawn_damage_text("0", Color.RED)
+		if AudioManager and AudioManager.has_method("play_impact_sound"):
+			AudioManager.play_impact_sound("reflect" if was_reflected else "blocked", global_position, false)
 		return
 		
 	reset_combat_timer() # Bloqueo local de regen
@@ -2484,10 +2490,26 @@ func take_damage(amt: float, attacker_pos: Vector2 = Vector2.ZERO, attacker_id: 
 
 	# v235.31: Daño Local (Visual) para TODOS (incluyendo player)
 	_last_local_hit_ms = Time.get_ticks_msec()
+	var absorbed_by_shield: bool = current_shield >= amt and amt > 0.0
 	if current_shield >= amt: current_shield -= amt
 	else:
 		var d = amt - current_shield
 		current_hp -= d; current_shield = 0
+
+	if AudioManager and AudioManager.has_method("play_impact_sound"):
+		var lp_ref = get_tree().get_first_node_in_group("player")
+		var lp_eid: String = str(lp_ref.get("entity_id")) if is_instance_valid(lp_ref) else ""
+		var local_involved: bool = is_in_group("player") or (lp_eid != "" and attacker_id == lp_eid)
+		var hit_kind: String = "hull"
+		if was_reflected:
+			hit_kind = "reflect"
+		elif amt <= 0.0:
+			hit_kind = "blocked"
+		elif is_vuln_hit:
+			hit_kind = "crit"
+		elif absorbed_by_shield:
+			hit_kind = "shield"
+		AudioManager.play_impact_sound(hit_kind, global_position, not local_involved)
 
 	if is_vuln_hit:
 		_spawn_damage_text(str(roundi(amt)) + "!", Color(1.0, 0.86, 0.25))
@@ -2984,9 +3006,14 @@ func die():
 		
 	# 4. Spawnear la explosión (VFX) justo donde estaba la nave
 	_spawn_death_vfx()
-	
-	# Spawnear el marcador de restos (evitar para pilares y orbes de agua)
+
 	var is_special_defense = entity_type == 200 or entity_type == 201 or "pillar" in entity_id or "orb" in entity_id
+	if not is_in_group("player") and not is_in_group("remote_players") and not is_special_defense:
+		if AudioManager and AudioManager.has_method("play_enemy_death_sound"):
+			var is_boss_ent: bool = (entity_type >= 101 and entity_type < 200) or (has_meta("is_boss") and get_meta("is_boss") == true) or (get("is_boss") == true)
+			AudioManager.play_enemy_death_sound(global_position, is_boss_ent)
+
+	# Spawnear el marcador de restos (evitar para pilares y orbes de agua)
 	if not is_special_defense:
 		_spawn_wreckage_marker()
 	
