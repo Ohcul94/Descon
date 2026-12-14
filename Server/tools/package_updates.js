@@ -72,16 +72,48 @@ const PUBLIC_KEY_PEM = """${publicKeyPem.trim()}"""
     publicKeyPem = pubKeyObject.export({ type: 'spki', format: 'pem' });
 }
 
-// 3. Exportar PCKs usando Godot
-const exportPCK = (presetName, outputPath) => {
-    console.log(`[EXPORT] Exportando PCK para preset "${presetName}"...`);
+// Rutas de origen de exportación base del usuario (para generar parches diferenciales con --export-patch)
+const EXPORT_WINDOWS_DIR = path.resolve(SERVER_DIR, '../Ejecutable');
+const EXPORT_ANDROID_DIR = path.resolve(SERVER_DIR, '../Ejecutable Android');
+
+const findBasePackage = (candidates) => {
+    for (const candidate of candidates) {
+        if (fs.existsSync(candidate)) {
+            return candidate;
+        }
+    }
+    return null;
+};
+
+// 3. Exportar PCKs usando Godot (--export-patch contra el paquete base para incluir solo cambios sin romper uid_cache)
+const exportPCK = (presetName, outputPath, baseCandidates = []) => {
     const fullOutputPath = path.resolve(CDN_DIR, outputPath);
-    
+    const basePackage = findBasePackage(baseCandidates);
+
+    const args = ['--headless', '--path', GODOT_PROJECT_DIR];
+    if (basePackage) {
+        console.log(`[EXPORT] Exportando PATCH incremental para "${presetName}" contra base: ${basePackage}`);
+        args.push('--export-patch', presetName, fullOutputPath, '--patches', basePackage);
+    } else {
+        console.warn(`[EXPORT-WARN] No se encontró paquete base para "${presetName}". Exportando PCK completo con --export-pack...`);
+        args.push('--export-pack', presetName, fullOutputPath);
+    }
+
     try {
-        execFileSync(GODOT_BIN, ['--headless', '--path', GODOT_PROJECT_DIR, '--export-pack', presetName, fullOutputPath], { stdio: 'inherit' });
+        const out = execFileSync(GODOT_BIN, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+        if (out) process.stdout.write(out);
         console.log(`[EXPORT] PCK creado con éxito: ${outputPath}`);
-        return true;
+        return 'ok';
     } catch (err) {
+        const combined = `${err.stdout || ''}\n${err.stderr || ''}`;
+        if (combined.trim()) process.stdout.write(combined);
+        if (basePackage && /No hay archivos ni cambios para exportar|No files or changes to export/i.test(combined)) {
+            console.log(`[EXPORT] Sin cambios respecto a la base (${path.basename(basePackage)}). No se requiere nuevo parche para ${outputPath}.`);
+            if (fs.existsSync(fullOutputPath)) {
+                fs.unlinkSync(fullOutputPath);
+            }
+            return 'no_changes';
+        }
         console.error(`[ERROR] Falló la exportación de Godot por CLI usando: ${GODOT_BIN}`);
         console.error(`Detalle: ${err.message}`);
         console.error(`Por favor verifica que la ruta del ejecutable de Godot sea correcta y no esté bloqueado.`);
@@ -89,20 +121,25 @@ const exportPCK = (presetName, outputPath) => {
     }
 };
 
-// Intentar exportaciones por CLI
-const exportedWindows = exportPCK('Descon Windows Patch', 'Actualizacion_Windows.pck');
-const exportedAndroid = exportPCK('Descon V2 Patch', 'Actualizacion_Android.pck');
-
-// Rutas de origen de exportación del usuario
-const EXPORT_WINDOWS_DIR = path.resolve(SERVER_DIR, '../Ejecutable');
-const EXPORT_ANDROID_DIR = path.resolve(SERVER_DIR, '../Ejecutable Android');
+// Intentar exportaciones incrementales por CLI
+const exportedWindows = exportPCK('Descon Windows Patch', 'Actualizacion_Windows.pck', [
+    path.join(EXPORT_WINDOWS_DIR, 'Descon.pck')
+]);
+const exportedAndroid = exportPCK('Descon V2 Patch', 'Actualizacion_Android.pck', [
+    path.join(EXPORT_ANDROID_DIR, 'Descon.apk'),
+    path.join(EXPORT_ANDROID_DIR, 'Descon.pck')
+]);
 
 // Función para copiar PCKs desde las carpetas de exportación del usuario al CDN
 const copyPCKFromExports = () => {
     console.log('[EXPORT] Buscando archivos PCK en las carpetas de exportación del usuario...');
     
     // Windows
-    if (!exportedWindows) {
+    if (exportedWindows === 'ok') {
+        console.log('[EXPORT] PCK de Windows exportado por CLI con éxito. Omitiendo copia manual.');
+    } else if (exportedWindows === 'no_changes') {
+        console.log('[EXPORT] Windows sin cambios respecto al base. Omitiendo copia manual.');
+    } else {
         const winSources = [
             path.join(EXPORT_WINDOWS_DIR, 'Descon.pck'),
             path.join(EXPORT_WINDOWS_DIR, 'Actualizacion_Windows.pck'),
@@ -121,12 +158,14 @@ const copyPCKFromExports = () => {
         if (!winCopied) {
             console.log('[EXPORT] No se encontró un nuevo PCK en la carpeta Ejecutable/ (se usará el existente en CDN si hay).');
         }
-    } else {
-        console.log('[EXPORT] PCK de Windows exportado por CLI con éxito. Omitiendo copia manual.');
     }
 
     // Android
-    if (!exportedAndroid) {
+    if (exportedAndroid === 'ok') {
+        console.log('[EXPORT] PCK de Android exportado por CLI con éxito. Omitiendo copia manual.');
+    } else if (exportedAndroid === 'no_changes') {
+        console.log('[EXPORT] Android sin cambios respecto al base. Omitiendo copia manual.');
+    } else {
         const androidSources = [
             path.join(EXPORT_ANDROID_DIR, 'Descon.pck'),
             path.join(EXPORT_ANDROID_DIR, 'Actualizacion_Android.pck'),
@@ -145,8 +184,6 @@ const copyPCKFromExports = () => {
         if (!androidCopied) {
             console.log('[EXPORT] No se encontró un nuevo PCK en la carpeta Ejecutable Android/ (se usará el existente en CDN si hay).');
         }
-    } else {
-        console.log('[EXPORT] PCK de Android exportado por CLI con éxito. Omitiendo copia manual.');
     }
 };
 

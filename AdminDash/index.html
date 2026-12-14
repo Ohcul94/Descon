@@ -331,6 +331,15 @@
                 <div id="conn-dot" class="status-dot"></div>
                 <span id="conn-text">OFFLINE</span>
                 <button id="eye-toggle" class="eye-toggle" onclick="toggleUsernameVisibility()" title="Ocultar/Mostrar nombre">👁</button>
+                <div class="eye-dropdown" style="display:none; position:absolute; right:0; top:32px; background:var(--surface); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:8px; min-width:140px; z-index:1000;">
+                    <div style="display:flex; align-items:center; gap:8px; padding:4px 0; cursor:pointer;" onclick="toggleSkillsVis()" style="color:var(--text);">
+                        <span style="font-size:0.8rem; opacity:0.8;">👁 Habilidades</span>
+                    </div>
+                    <hr style="margin:4px 0; border:0; border-top:1px solid rgba(255,255,255,0.08);">
+                    <div style="display:flex; align-items:center; gap:8px; padding:4px 0; cursor:pointer;" onclick="toggleSkillsVis()" style="color:var(--text);">
+                        <span id="eye-skills-option" style="font-size:0.8rem; opacity:0.8;">Mostrar panel</span>
+                    </div>
+                </div>
             </div>
         </div>
     </header>

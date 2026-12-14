@@ -674,7 +674,7 @@ func _apply_hud_data(layout: Dictionary, config: Dictionary):
 	
 	# v531.3: Control de Visibilidad independiente del Layout
 	# Los layouts cambian posiciones/escala, NO determinan qué ventanas están activas.
-	var _default_wins = ["RadarWindow", "ChatUI", "PartyHUD", "ControlBar", "StatusEffects", "TargetFrame", "PortalBtnContainer", "CombatMeter", "TopLeft"]
+	var _default_wins = ["RadarWindow", "ChatUI", "PartyHUD", "ControlBar", "StatusEffects", "TargetFrame", "PortalBtnContainer", "CombatMeter", "TopLeft", "Skills"]
 	if SettingsManager and SettingsManager.mobile_mode:
 		_default_wins.append("CamEdit")
 		
@@ -886,7 +886,7 @@ func _on_icon_pressed(id: String):
 func _persist_hud_visibility():
 	if is_editing_layout:
 		return # No persistir estado ficticio del editor (todas forzadas visibles)
-	var wins = ["RadarWindow", "ChatUI", "PartyHUD", "ControlBar", "StatusEffects", "TargetFrame", "PortalBtnContainer", "CombatMeter", "TopLeft"]
+	var wins = ["RadarWindow", "ChatUI", "PartyHUD", "ControlBar", "StatusEffects", "TargetFrame", "PortalBtnContainer", "CombatMeter", "TopLeft", "Skills"]
 	if SettingsManager and SettingsManager.mobile_mode:
 		wins.append("CamEdit")
 	var config = {}
@@ -1755,7 +1755,7 @@ func toggle_hud_editing(slot_index: int = -1):
 				_make_node_draggable(child, child.name)
 		
 	# Ventanas Mayores
-	var wins = ["RadarWindow", "ChatUI", "PartyHUD", "ControlBar", "StatusEffects", "TargetFrame", "PortalBtnContainer", "CombatMeter", "TopLeft"]
+	var wins = ["RadarWindow", "ChatUI", "PartyHUD", "ControlBar", "StatusEffects", "TargetFrame", "PortalBtnContainer", "CombatMeter", "TopLeft", "Skills"]
 	if SettingsManager and SettingsManager.mobile_mode:
 		wins.append("CamEdit")
 		
@@ -1872,7 +1872,7 @@ func _sync_all_drag_overlays():
 			if child is Control and child.name != "DragOverlay":
 				_sync_overlay_for_node(child, child.name)
 				
-	var wins = ["RadarWindow", "ChatUI", "PartyHUD", "ControlBar", "StatusEffects", "TargetFrame", "PortalBtnContainer", "CombatMeter", "TopLeft"]
+	var wins = ["RadarWindow", "ChatUI", "PartyHUD", "ControlBar", "StatusEffects", "TargetFrame", "PortalBtnContainer", "CombatMeter", "TopLeft", "Skills"]
 	if SettingsManager and SettingsManager.mobile_mode:
 		wins.append("CamEdit")
 		
@@ -2118,7 +2118,7 @@ func _restore_layout_backup():
 
 func _capture_visibility_before_editing():
 	_visibility_before_editing.clear()
-	var wins = ["RadarWindow", "ChatUI", "PartyHUD", "ControlBar", "StatusEffects", "TargetFrame", "PortalBtnContainer", "CombatMeter", "TopLeft"]
+	var wins = ["RadarWindow", "ChatUI", "PartyHUD", "ControlBar", "StatusEffects", "TargetFrame", "PortalBtnContainer", "CombatMeter", "TopLeft", "Skills"]
 	if SettingsManager and SettingsManager.mobile_mode:
 		wins.append("CamEdit")
 		

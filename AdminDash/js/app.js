@@ -271,22 +271,50 @@ window.onload = () => {
     }
 };
 
-function toggleUsernameVisibility() {
+function toggleUsernameVis() {
     usernameHidden = !usernameHidden;
     const btn = document.getElementById('eye-toggle');
     const text = document.getElementById('conn-text');
+    const dropdown = document.querySelector('.eye-dropdown');
     if (usernameHidden) {
         btn.textContent = '🙈';
         btn.title = 'Mostrar nombre';
         const envLabel = activeEnv === 'cloud' ? '☁️ SERVER' : '💻 LOCAL';
         text.innerText = envLabel;
+        if (dropdown) dropdown.style.display = 'none';
     } else {
         btn.textContent = '👁';
         btn.title = 'Ocultar nombre';
         if (currentLoggedUser) {
-            const envLabel = activeEnv === 'cloud' ? `☁️ SERVER: ${currentLoggedUser.toUpperCase()}` : `💻 LOCAL: ${currentLoggedUser.toUpperCase()}`;
+            const envLabel = activeEnv === 'cloud' ? '☁️ SERVER' : '💻 LOCAL';
             text.innerText = envLabel;
         }
+        if (dropdown) dropdown.style.display = 'block';
+    }
+}
+
+function toggleSkillsVis() {
+    const skillsView = document.getElementById('view-skills');
+    const eyeBtn = document.getElementById('eye-toggle');
+    const skillsOption = document.getElementById('eye-skills-option');
+    
+    if (skillsView.classList.contains('active')) {
+        // Ocultar panel
+        skillsView.classList.remove('active');
+        eyeBtn.setAttribute('title', 'Mostrar panel de habilidades');
+        if (skillsOption) skillsOption.textContent = 'Mostrar panel';
+        if (dropdown) dropdown.style.display = 'block';
+        // Hide mini icons when panel is hidden
+        document.querySelectorAll('.mech-card-header .mini-icon').forEach(el => el.style.display = 'none');
+    } else {
+        // Mostrar panel
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        skillsView.classList.add('active');
+        eyeBtn.setAttribute('title', 'Ocultar panel de habilidades');
+        if (skillsOption) skillsOption.textContent = 'Ocultar panel';
+        if (dropdown) dropdown.style.display = 'none';
+        // Show mini icons when panel is visible
+        document.querySelectorAll('.mech-card-header .mini-icon').forEach(el => el.style.display = 'flex');
     }
 }
 

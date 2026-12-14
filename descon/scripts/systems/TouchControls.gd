@@ -21,8 +21,9 @@ const UI_PANEL_ITEMS: Array = [
 	{"id": "TargetFrame",     "icon": "🎯", "label": "Marco de Objetivo"},
 	{"id": "StatusEffects",   "icon": "✨", "label": "Estados Activos"},
 	{"id": "PortalBtnContainer", "icon": "🌀", "label": "Botón de Acción"},
+	{"id": "Skills",          "icon": "⚔️", "label": "Habilidades y Slots"},
 ]
-const UI_PANEL_IDS: Array = ["RadarWindow", "ChatUI", "PartyHUD", "CombatMeter", "TopLeft", "TargetFrame", "StatusEffects", "PortalBtnContainer"]
+const UI_PANEL_IDS: Array = ["RadarWindow", "ChatUI", "PartyHUD", "CombatMeter", "TopLeft", "TargetFrame", "StatusEffects", "PortalBtnContainer", "Skills"]
 
 var ui_list_btn: Button = null
 var ui_list_layer: CanvasLayer = null

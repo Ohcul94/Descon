@@ -75,51 +75,13 @@ static func generate_terrain_polygons(
 		print("[TerrainCollisionBaker2D] No se encontraron elevaciones de terreno por encima de %.2fm." % height_threshold)
 		return result
 		
-	# 3. Extraer contornos poligonales usando la función nativa de Godot BitMap.opaque_to_polygons
-	var raw_polygons = bitmap.opaque_to_polygons(Rect2(0, 0, grid_w, grid_h), simplification_epsilon)
-	# Si un contorno rodea un área hueca interior (ej. murallas perimetrales alrededor de un mapa abierto),
-	# opaque_to_polygons rellena el hueco. Dividir en 4 cuadrantes para obtener polígonos sin huecos internos.
-	var final_grid_polys: Array = []
-	var has_hollow_ring := false
-	for poly in raw_polygons:
-		if poly.size() >= 3:
-			var p_arr := poly as PackedVector2Array
-			var bb_min: Vector2 = p_arr[0]
-			var bb_max: Vector2 = p_arr[0]
-			for pt: Vector2 in p_arr:
-				bb_min = bb_min.min(pt)
-				bb_max = bb_max.max(pt)
-			var mid_gx := clampi(int(round((bb_min.x + bb_max.x) * 0.5)), 0, grid_w - 1)
-			var mid_gy := clampi(int(round((bb_min.y + bb_max.y) * 0.5)), 0, grid_h - 1)
-			if not bitmap.get_bit(mid_gx, mid_gy) and (bb_max.x - bb_min.x) > grid_w * 0.4 and (bb_max.y - bb_min.y) > grid_h * 0.4:
-				has_hollow_ring = true
-				break
-	if has_hollow_ring:
-		var hx := int(grid_w * 0.5)
-		var hy := int(grid_h * 0.5)
-		var rects := [
-			Rect2i(0, 0, hx + 1, hy + 1),
-			Rect2i(hx, 0, grid_w - hx, hy + 1),
-			Rect2i(0, hy, hx + 1, grid_h - hy),
-			Rect2i(hx, hy, grid_w - hx, grid_h - hy),
-		]
-		for r: Rect2i in rects:
-			var sub_bm := BitMap.new()
-			sub_bm.create(r.size)
-			for sy in range(r.size.y):
-				for sx in range(r.size.x):
-					if bitmap.get_bit(r.position.x + sx, r.position.y + sy):
-						sub_bm.set_bit(sx, sy, true)
-			var sub_polys = sub_bm.opaque_to_polygons(Rect2(Vector2.ZERO, Vector2(r.size)), simplification_epsilon)
-			for sp: PackedVector2Array in sub_polys:
-				var shifted := PackedVector2Array()
-				var off_v := Vector2(r.position)
-				for pt: Vector2 in sp:
-					shifted.append(pt + off_v)
-				final_grid_polys.append(shifted)
-		print("[TerrainCollisionBaker2D] Anillo perimetral hueco detectado -> dividido en %d polígonos sin rellenar el centro." % final_grid_polys.size())
-	else:
-		final_grid_polys = raw_polygons
+	# 3. Extraer contornos poligonales sin rellenar huecos transitables interiores (anillos/valles)
+	var final_grid_polys: Array = _extract_polys_without_hollow_fill(
+		bitmap,
+		Rect2i(0, 0, grid_w, grid_h),
+		simplification_epsilon,
+		0
+	)
 	print("[TerrainCollisionBaker2D] Contornos vectorizados brutos: %d" % final_grid_polys.size())
 	
 	# 4. Proyectar cada vértice al espacio lógico 2D del juego
@@ -143,6 +105,101 @@ static func generate_terrain_polygons(
 			
 	print("[TerrainCollisionBaker2D] Polígonos 2D finales generados: %d (tiempo total: %d ms)" % [result.size(), Time.get_ticks_msec() - start_time])
 	return result
+
+## Extrae polígonos de una región del BitMap subdividiendo en cuadrantes cuando un contorno
+## rellena un área transitable interior (ej. anillo de montañas con obstáculos en el centro).
+static func _extract_polys_without_hollow_fill(
+	bitmap: BitMap,
+	region: Rect2i,
+	simplification_epsilon: float,
+	depth: int
+) -> Array:
+	var bm_size := bitmap.get_size()
+	var is_full := (region.position == Vector2i.ZERO and region.size == bm_size)
+	var raw_polys: Array
+	if is_full:
+		raw_polys = bitmap.opaque_to_polygons(Rect2(Vector2.ZERO, Vector2(bm_size)), simplification_epsilon)
+	else:
+		var sub_bm := BitMap.new()
+		sub_bm.create(region.size)
+		for sy in range(region.size.y):
+			for sx in range(region.size.x):
+				if bitmap.get_bit(region.position.x + sx, region.position.y + sy):
+					sub_bm.set_bit(sx, sy, true)
+		raw_polys = sub_bm.opaque_to_polygons(Rect2(Vector2.ZERO, Vector2(region.size)), simplification_epsilon)
+
+	var shifted_polys: Array = []
+	var off_v := Vector2(region.position)
+	for sp in raw_polys:
+		if sp.size() < 3:
+			continue
+		if is_full:
+			shifted_polys.append(sp)
+		else:
+			var shifted := PackedVector2Array()
+			for pt: Vector2 in sp:
+				shifted.append(pt + off_v)
+			shifted_polys.append(shifted)
+
+	if depth >= 5 or region.size.x <= 16 or region.size.y <= 16:
+		return shifted_polys
+
+	var has_hollow := false
+	for poly in shifted_polys:
+		if _polygon_contains_walkable_interior(bitmap, poly as PackedVector2Array):
+			has_hollow = true
+			break
+
+	if not has_hollow:
+		return shifted_polys
+
+	var hx := int(region.size.x * 0.5)
+	var hy := int(region.size.y * 0.5)
+	var sub_rects := [
+		Rect2i(region.position.x, region.position.y, hx + 1, hy + 1),
+		Rect2i(region.position.x + hx, region.position.y, region.size.x - hx, hy + 1),
+		Rect2i(region.position.x, region.position.y + hy, hx + 1, region.size.y - hy),
+		Rect2i(region.position.x + hx, region.position.y + hy, region.size.x - hx, region.size.y - hy),
+	]
+	var combined: Array = []
+	for r: Rect2i in sub_rects:
+		if r.size.x <= 1 or r.size.y <= 1:
+			continue
+		combined.append_array(_extract_polys_without_hollow_fill(bitmap, r, simplification_epsilon, depth + 1))
+	return combined
+
+## Detecta si un polígono encierra un área transitable interior (celda libre rodeada de libres).
+static func _polygon_contains_walkable_interior(bitmap: BitMap, poly: PackedVector2Array) -> bool:
+	if poly.size() < 3:
+		return false
+	var bb_min: Vector2 = poly[0]
+	var bb_max: Vector2 = poly[0]
+	for pt: Vector2 in poly:
+		bb_min = bb_min.min(pt)
+		bb_max = bb_max.max(pt)
+	var span_x := bb_max.x - bb_min.x
+	var span_y := bb_max.y - bb_min.y
+	if span_x < 8.0 or span_y < 8.0:
+		return false
+
+	var bm_size := bitmap.get_size()
+	var step_x := maxf(2.0, span_x / 8.0)
+	var step_y := maxf(2.0, span_y / 8.0)
+	var y := bb_min.y + step_y * 0.5
+	while y < bb_max.y:
+		var gy := clampi(int(round(y)), 1, bm_size.y - 2)
+		var x := bb_min.x + step_x * 0.5
+		while x < bb_max.x:
+			var gx := clampi(int(round(x)), 1, bm_size.x - 2)
+			if not bitmap.get_bit(gx, gy):
+				# Exigir vecinos libres para ignorar celdas de borde por simplificación
+				if (not bitmap.get_bit(gx - 1, gy) and not bitmap.get_bit(gx + 1, gy)
+					and not bitmap.get_bit(gx, gy - 1) and not bitmap.get_bit(gx, gy + 1)):
+					if Geometry2D.is_point_in_polygon(Vector2(float(gx) + 0.5, float(gy) + 0.5), poly):
+						return true
+			x += step_x
+		y += step_y
+	return false
 
 ## Obtiene la altura real del Terrain3D de forma resiliente a versiones de Terrain3D (v0.9 a v1.0+)
 static func get_height_at_3d_pos(terrain_node: Node, pos_3d: Vector3) -> float:

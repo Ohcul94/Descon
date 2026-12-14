@@ -13291,7 +13291,6 @@
                 }
             ],
             "pvpMode": "partial_drop",
-            "spawnX": 2000,
             "spawnY": 200,
             "spawns": [
                 {
@@ -13505,7 +13504,8 @@
             ],
             "terrainImage": "assets/maps/terrain_zone_3.png",
             "warpCost": 0,
-            "width": 16000
+            "width": 16000,
+            "spawnX": 2000
         },
         "4": {
             "allowedHours": [

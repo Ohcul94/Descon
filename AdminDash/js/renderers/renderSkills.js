@@ -292,6 +292,8 @@ function renderSkills() {
             fallback: s.emojiIcon || (s.isUltimate ? '👑' : '🌀'),
             emptyHtml: `<div style="width:38px; height:38px; border:1px dashed rgba(255,255,255,0.16); border-radius:8px; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.85); font-size:${s.emojiIcon ? '1.35rem' : '0.95rem'}; flex-shrink:0; background:rgba(0,0,0,0.2);">${s.emojiIcon || (s.isUltimate ? '👑' : '🌀')}</div>`
         });
+        // Store the mini icon HTML with a class for toggling visibility
+        const miniIconWithClass = miniIconHtml.replace('<span', '<span class="mini-icon"').replace('<img', '<img class="mini-icon"');
 
         // Ícono actual (vista expandida)
         const iconPreviewHtml = assetIconHtml(s.icon || '', {
@@ -315,7 +317,7 @@ function renderSkills() {
         card.innerHTML = `
             <div class="mech-card-header" onclick="toggleSkillCard('${safeAttrKey}')" style="gap:12px;">
                 <span id="skill-chevron-${domId}" class="mech-card-chevron ${isCollapsed ? 'collapsed' : ''}" style="font-size:0.75rem; color:${accentCol};">▶</span>
-                <div style="flex-shrink:0; display:flex; align-items:center;">${miniIconHtml}</div>
+                <div style="flex-shrink:0; display:flex; align-items:center;">${miniIconWithClass}</div>
                 <div style="min-width:0; flex:1;">
                     <div style="font-weight:700; font-size:0.95rem; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.name || name}</div>
                     <div style="font-size:0.65rem; color:${accentCol}; opacity:0.8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.isUltimate ? '👑 Definitiva' : (s.type || 'Skill')} · ${name}</div>
