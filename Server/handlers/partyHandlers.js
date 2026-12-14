@@ -3,6 +3,34 @@ const Logger = require('../utils/logger');
 function registerPartyHandlers(socket, io, state) {
     const { players, parties, playerParty } = state;
 
+    // Envía el estado de la party SOLO a sus miembros online.
+    // Antes se usaba io.emit y cada actualización de una party borraba el
+    // estado local de los jugadores de otras parties.
+    function getMemberSocketIds(party) {
+        if (!party || !Array.isArray(party.members)) return [];
+        const memberSet = new Set(party.members.map(m => String(m)));
+        return Object.keys(players).filter(sid => {
+            const p = players[sid];
+            return p && p.dbId && memberSet.has(String(p.dbId));
+        });
+    }
+
+    function emitPartyUpdate(party) {
+        if (!party) return;
+        const seen = new Set();
+        getMemberSocketIds(party).forEach(sid => {
+            if (seen.has(sid)) return;
+            seen.add(sid);
+            io.to(sid).emit('partyUpdate', party);
+        });
+    }
+
+    function emitPartyCleared(uid) {
+        if (!uid) return;
+        const sid = Object.keys(players).find(s => players[s] && String(players[s].dbId) === String(uid));
+        if (sid) io.to(sid).emit('partyUpdate', null);
+    }
+
     // SISTEMA DE PARTIES (GRUPOS) v63.1 - Con guardas anti-crash
     socket.on('inviteToParty', (targetName) => {
         try {
@@ -48,7 +76,7 @@ function registerPartyHandlers(socket, io, state) {
             parties[partyId].names.push(socket.dbUser.username.toUpperCase());
             playerParty[myUid] = partyId;
 
-            io.emit('partyUpdate', parties[partyId]);
+            emitPartyUpdate(parties[partyId]);
             io.emit('chatMessage', {
                 sender: 'SYSTEM', msg: `${socket.dbUser.username.toUpperCase()} se ha unido al grupo.`, channel: 'team', senderId: 'server'
             });
@@ -76,11 +104,9 @@ function registerPartyHandlers(socket, io, state) {
                 const remaining = parties[partyId].members.slice();
                 remaining.forEach(m => {
                     delete playerParty[m];
-                    const sid = Object.keys(players).find(s => players[s].dbId === m);
-                    if (sid) io.to(sid).emit('partyUpdate', null);
+                    emitPartyCleared(m);
                 });
                 delete parties[partyId];
-                io.emit('partyUpdate', null);
             } else {
                 // Si el que salió era el líder, transferir liderazgo al primer miembro restante
                 if (partyId === myUid) {
@@ -92,15 +118,9 @@ function registerPartyHandlers(socket, io, state) {
                     partyData.members.forEach(m => {
                         playerParty[m] = newLeaderUid;
                     });
-                    partyData.members.forEach(m => {
-                        const sid = Object.keys(players).find(s => players[s].dbId === m);
-                        if (sid) io.to(sid).emit('partyUpdate', partyData);
-                    });
+                    emitPartyUpdate(partyData);
                 } else {
-                    parties[partyId].members.forEach(m => {
-                        const sid = Object.keys(players).find(s => players[s].dbId === m);
-                        if (sid) io.to(sid).emit('partyUpdate', parties[partyId]);
-                    });
+                    emitPartyUpdate(parties[partyId]);
                 }
             }
         } catch (e) {
@@ -127,24 +147,18 @@ function registerPartyHandlers(socket, io, state) {
             delete playerParty[targetUid];
 
             // Avisar específicamente al expulsado
-            const targetSocketId = Object.keys(players).find(sid => players[sid].dbId === targetUid);
-            if (targetSocketId) io.to(targetSocketId).emit('partyUpdate', null);
+            emitPartyCleared(targetUid);
 
             // Si queda 1 miembro o menos tras la expulsión, se disuelve el grupo
             if (parties[partyId].members.length <= 1) {
                 const remaining = parties[partyId].members.slice();
                 remaining.forEach(m => {
                     delete playerParty[m];
-                    const sid = Object.keys(players).find(s => players[s].dbId === m);
-                    if (sid) io.to(sid).emit('partyUpdate', null);
+                    emitPartyCleared(m);
                 });
                 delete parties[partyId];
-                io.emit('partyUpdate', null);
             } else {
-                parties[partyId].members.forEach(m => {
-                    const sid = Object.keys(players).find(s => players[s].dbId === m);
-                    if (sid) io.to(sid).emit('partyUpdate', parties[partyId]);
-                });
+                emitPartyUpdate(parties[partyId]);
             }
         } catch (e) {
             console.error("Error en kickFromParty:", e);
@@ -181,7 +195,7 @@ function registerPartyHandlers(socket, io, state) {
                 parties[partyId].roles[targetUid] = role;
             }
 
-            io.emit('partyUpdate', parties[partyId]);
+            emitPartyUpdate(parties[partyId]);
         } catch (e) {
             console.error("Error en setPartyRole:", e);
         }

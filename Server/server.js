@@ -1373,7 +1373,14 @@ const handleUserLogin = async (socket, user, username) => {
         const pid = playerParty[dbId];
         if (parties[pid]) {
             setTimeout(() => {
-                io.emit('partyUpdate', parties[pid]);
+                // Avisar solo a los miembros online de la party (no a todo el servidor)
+                const memberSet = new Set(parties[pid].members.map(String));
+                Object.keys(players).forEach(sid => {
+                    const pl = players[sid];
+                    if (pl && pl.dbId && memberSet.has(String(pl.dbId))) {
+                        io.to(sid).emit('partyUpdate', parties[pid]);
+                    }
+                });
                 io.emit('chatMessage', { sender: 'SYSTEM', msg: `${username.toUpperCase()} ha vuelto a la flota.`, channel: 'team', senderId: 'server' });
             }, 500);
         }
@@ -3263,11 +3270,22 @@ io.on('connection', (socket) => {
                                 parties[pid].names = parties[pid].names.filter(n => n !== name);
                                 
                                 if (parties[pid].members.length <= 1) {
-                                    parties[pid].members.forEach(m => delete playerParty[m]);
+                                    const remaining = parties[pid].members.slice();
+                                    remaining.forEach(m => {
+                                        delete playerParty[m];
+                                        const sid = Object.keys(players).find(s => players[s].dbId === m);
+                                        if (sid) io.to(sid).emit('partyUpdate', null);
+                                    });
                                     delete parties[pid];
-                                    io.emit('partyUpdate', null);
                                 } else {
-                                    io.emit('partyUpdate', parties[pid]);
+                                    // Solo avisar a los miembros online de esta party
+                                    const memberSet = new Set(parties[pid].members.map(String));
+                                    Object.keys(players).forEach(sid => {
+                                        const pl = players[sid];
+                                        if (pl && pl.dbId && memberSet.has(String(pl.dbId))) {
+                                            io.to(sid).emit('partyUpdate', parties[pid]);
+                                        }
+                                    });
                                 }
                                 delete playerParty[uid];
                                 Logger.info('PARTY', `Piloto ${p.user} removido del grupo por inactividad de reconexión.`);

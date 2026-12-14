@@ -19,6 +19,7 @@ Server/public/cdn/
 *.apk
 *.zip
 *.tmp
+*.bak
 deploy.bat
 .env.deploy
 

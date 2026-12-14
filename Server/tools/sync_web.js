@@ -193,12 +193,18 @@ async function main() {
   console.log('==============================================');
 
   console.log('Sincronizando archivos estáticos web...');
-  await syncSmallFile('index.html', 'index.html');
-  await syncSmallFile('Descon.html', 'Descon.html');
-  await syncSmallFile('Descon.js', 'Descon.js');
-  await syncSmallFile('Descon.wasm', 'Descon.wasm');
-  await syncSmallFile('Descon.side.wasm', 'Descon.side.wasm');
-  await syncSmallFile('libterrain.web.release.wasm32.wasm', 'libterrain.web.release.wasm32.wasm');
+  const publicDir = path.resolve(__dirname, '../public');
+  const staticFiles = fs.readdirSync(publicDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name)
+    .filter((name) => name !== 'Descon.pck') // se sincroniza aparte por bloques
+    .filter((name) => !name.startsWith('.'))
+    .filter((name) => !/\.(tmp|bak|log|map)$/i.test(name))
+    .sort();
+
+  for (const fileName of staticFiles) {
+    await syncSmallFile(fileName, fileName);
+  }
 
   await syncPCK();
 

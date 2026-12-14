@@ -74,9 +74,7 @@ func _on_party_updated(data):
 		
 		if is_member:
 			current_party = data
-		else:
-			if current_party != null:
-				current_party = null
+		# Si la actualización es de otra party, ignorarla (no borrar la nuestra).
 	else:
 		current_party = null
 

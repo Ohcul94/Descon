@@ -2029,8 +2029,29 @@ func _should_show_name_tag() -> bool:
 	if is_in_group("enemies"):
 		return SettingsManager.show_enemy_tags
 	if is_in_group("player"):
-		return SettingsManager.show_player_tags and SettingsManager.show_own_name_tag
+		if not SettingsManager.show_player_tags:
+			return false
+		# v1.56: El jugador local debe ver su propio rol de party aunque tenga
+		# oculto su nombre propio (show_own_name_tag = false).
+		if SettingsManager.show_own_name_tag:
+			return true
+		return _get_party_role() != ""
 	return SettingsManager.show_player_tags
+
+func _get_party_role() -> String:
+	if is_in_group("enemies"):
+		return ""
+	var pm = get_node_or_null("/root/PartyManager")
+	if not pm or not pm.current_party:
+		return ""
+	var role = ""
+	if db_id != "":
+		role = pm.get_member_role(db_id)
+	if role == "" and entity_id != "":
+		role = pm.get_member_role(entity_id)
+	if role == "" and username != "":
+		role = pm.get_member_role(username)
+	return role
 
 func _update_tags():
 	if not name_tag: return
@@ -2046,12 +2067,8 @@ func _update_tags():
 	
 	# Obtener rol de party si es un jugador aliado/party
 	var party_role = ""
-	if not is_enemy and has_node("/root/PartyManager"):
-		var pm = get_node("/root/PartyManager")
-		if db_id != "":
-			party_role = pm.get_member_role(db_id)
-		if party_role == "" and username != "":
-			party_role = pm.get_member_role(username)
+	if not is_enemy:
+		party_role = _get_party_role()
 
 	# Verificar si los valores de identificación cambiaron para evitar reconstruir innecesariamente
 	if (
@@ -2146,7 +2163,10 @@ func _update_tags():
 				var wrap_b_end = "[/b]" if name_bold else ""
 				name_str = wrap_b_start + "[color=" + tag_color + "][" + clan_tag + "][/color]" + wrap_b_end + " " + username
 			
-			if show_tag:
+			# v1.56: Si es el jugador local y ocultó su propio nombre, mostrar
+			# únicamente el ícono del rol de party (sin nick ni tag de flota).
+			var show_identity = show_tag and (not is_in_group("player") or SettingsManager.show_own_name_tag)
+			if show_identity:
 				var wrap_name_start = "[b]" if name_bold else ""
 				var wrap_name_end = "[/b]" if name_bold else ""
 				if is_rage: txt += wrap_name_start + "[wave amp=50 freq=2][color=" + n_color + "]" + name_str + "[/color][/wave]" + wrap_name_end
@@ -2169,8 +2189,11 @@ func _update_tags():
 					"dps": role_icon_str = "⚔️"
 			if role_icon_str != "":
 				name_str = role_icon_str + "\n" + name_str
-			if show_tag:
+			var show_identity = show_tag and (not is_in_group("player") or SettingsManager.show_own_name_tag)
+			if show_identity:
 				name_tag.text = name_str
+			elif show_tag:
+				name_tag.text = role_icon_str
 			else:
 				name_tag.text = ""
 			name_tag.visible = allow_tag_vis
