@@ -1815,7 +1815,12 @@ func _on_touch_button_input(event: InputEvent, node: Control, callback: Callable
 		_hide_ammo_popup()
 		_hover_timer = 0.0
 		_hover_triggered = false
-		if node == sb_slot:
+		# En Android el ataque básico debe seguir el mismo flujo que municiones y
+		# habilidades (press -> drag -> release). Antes se disparaba el callback y
+		# se salía sin marcar _aim_drag_active, por lo que el release nunca
+		# ejecutaba el ataque y el slot quedaba tildado apuntando para siempre.
+		# En PC se conserva el comportamiento anterior para no alterar el mouse.
+		if node == sb_slot and not is_mobile:
 			callback.call()
 			get_viewport().set_input_as_handled()
 			return
