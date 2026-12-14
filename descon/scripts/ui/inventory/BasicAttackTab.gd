@@ -116,10 +116,17 @@ func _process(delta: float) -> void:
 		if is_instance_valid(_combat_warn_lbl):
 			_combat_warn_lbl.text = "⚠️ BLOQUEADO EN COMBATE (%ds)" % rem_sec
 
-func _get_combat_lock_info(p_node: Node, cfg: Dictionary) -> Dictionary:
+func _get_combat_lock_info(p_node: Node, _cfg: Dictionary) -> Dictionary:
 	if not is_instance_valid(p_node):
 		return {"locked": false, "rem_sec": 0}
-	var lock_ms: float = maxf(0.0, float(cfg.get("combatLockMs", 10000.0)))
+	var lock_ms: float = 10000.0
+	if p_node.has_method("get_combat_lock_delay_ms"):
+		lock_ms = maxf(0.0, float(p_node.call("get_combat_lock_delay_ms")))
+	elif NetworkManager and typeof(NetworkManager.server_config) == TYPE_DICTIONARY:
+		var pc: Variant = NetworkManager.server_config.get("pilotConfig", {})
+		var pilot_cfg: Dictionary = pc as Dictionary if typeof(pc) == TYPE_DICTIONARY else {}
+		var is_safe: bool = GameConstants != null and GameConstants.is_safe_zone(p_node.get("current_zone"))
+		lock_ms = maxf(0.0, float(pilot_cfg.get("combatLockSafeZoneMs" if is_safe else "combatLockOtherZonesMs", 10000.0 if is_safe else 60000.0)))
 	if lock_ms <= 0.0:
 		return {"locked": false, "rem_sec": 0}
 
@@ -174,6 +181,180 @@ func _equip_selection(style_id: String, passive_id: String) -> void:
 			"styleId": style_id,
 			"passiveId": passive_id
 		})
+
+func _confirm_equip_unmatched_passive(style_id: String, passive_id: String, msg: String) -> void:
+	var dlg := ConfirmationDialog.new()
+	dlg.title = "⚠️ Pasiva sin skill activo"
+	dlg.dialog_text = msg
+	dlg.ok_button_text = "Equipar igual"
+	dlg.cancel_button_text = "Cancelar"
+	dlg.confirmed.connect(func():
+		_equip_selection(style_id, passive_id)
+		if is_instance_valid(dlg):
+			dlg.queue_free()
+	)
+	dlg.canceled.connect(func():
+		if is_instance_valid(dlg):
+			dlg.queue_free()
+	)
+	add_child(dlg)
+	dlg.popup_centered()
+
+func _normalize_skill_key(raw_name: String) -> String:
+	var s: String = raw_name.strip_edges().to_upper()
+	if s == "REFLECT":
+		return "REFLECT-OMEGA"
+	return s
+
+func _get_player_active_build(p_node: Node) -> Dictionary:
+	var skills: Array[String] = []
+	var sphere_count: int = 0
+	var has_ultimate: bool = false
+	var ammos: Array[String] = ["laser", "missile"]
+
+	if is_instance_valid(p_node):
+		var sm: Node = p_node.get_node_or_null("SpheresManager")
+		if is_instance_valid(sm) and sm.has_method("get_equipped_skill"):
+			for i in range(4):
+				var sk_v: Variant = sm.call("get_equipped_skill", i)
+				if typeof(sk_v) == TYPE_DICTIONARY:
+					var sk: Dictionary = sk_v as Dictionary
+					var sk_name: String = _normalize_skill_key(str(sk.get("skill_name", sk.get("name", ""))))
+					if sk_name != "":
+						sphere_count += 1
+						if not skills.has(sk_name):
+							skills.append(sk_name)
+		var ult_name: String = _normalize_skill_key(str(p_node.get("equipped_ultimate")))
+		if ult_name != "" and ult_name != "NULL":
+			has_ultimate = true
+			if not skills.has(ult_name):
+				skills.append(ult_name)
+		var raw_ammos: Variant = p_node.get("ammo_slots")
+		if typeof(raw_ammos) == TYPE_ARRAY and not (raw_ammos as Array).is_empty():
+			ammos.clear()
+			for a_v in raw_ammos as Array:
+				var a_str: String = str(a_v).strip_edges().to_lower()
+				if a_str != "" and not ammos.has(a_str):
+					ammos.append(a_str)
+	return {
+		"skills": skills,
+		"sphere_count": sphere_count,
+		"has_ultimate": has_ultimate,
+		"ammos": ammos
+	}
+
+func _check_pool_synergy(pool_id: String, active_build: Dictionary, charge_pools: Dictionary) -> Dictionary:
+	var pool_dict: Dictionary = _as_dict(charge_pools.get(pool_id, {}))
+	if pool_dict.is_empty() or not bool(pool_dict.get("enabled", true)):
+		return {"active": false, "matched": [], "required": [], "pool_name": pool_id}
+	var pool_name: String = str(pool_dict.get("name", pool_id))
+	var dets_v: Variant = pool_dict.get("detonators", [])
+	var matched: Array[String] = []
+	var required: Array[String] = []
+	var active_skills: Array = active_build.get("skills", [])
+	var active_ammos: Array = active_build.get("ammos", [])
+
+	if typeof(dets_v) == TYPE_ARRAY:
+		for d_v in dets_v as Array:
+			if typeof(d_v) != TYPE_DICTIONARY:
+				continue
+			var d: Dictionary = d_v as Dictionary
+			if not bool(d.get("enabled", true)):
+				continue
+			var t_type: String = str(d.get("triggerType", "skill")).to_lower()
+			var trigs_v: Variant = d.get("triggers", [])
+			if typeof(trigs_v) != TYPE_ARRAY:
+				continue
+			for tr_v in trigs_v as Array:
+				var tr_raw: String = str(tr_v).strip_edges()
+				if tr_raw == "":
+					continue
+				if t_type == "ammo":
+					var tr_low: String = tr_raw.to_lower()
+					if not required.has(tr_raw.to_upper()):
+						required.append(tr_raw.to_upper())
+					if active_ammos.has(tr_low) and not matched.has(tr_raw.to_upper()):
+						matched.append(tr_raw.to_upper())
+				else:
+					var tr_up: String = _normalize_skill_key(tr_raw)
+					if not required.has(tr_raw):
+						required.append(tr_raw)
+					if active_skills.has(tr_up) and not matched.has(tr_raw):
+						matched.append(tr_raw)
+	return {
+		"active": not matched.is_empty(),
+		"matched": matched,
+		"required": required,
+		"pool_name": pool_name
+	}
+
+func _evaluate_passive_synergy(pas: Dictionary, active_build: Dictionary) -> Dictionary:
+	var eff: String = str(pas.get("effectType", ""))
+	var ep: Dictionary = _as_dict(pas.get("effectParams", {}))
+	var pas_name: String = str(pas.get("name", "Pasiva"))
+	var combos_cfg: Dictionary = _as_dict(NetworkManager.server_config.get("combatCombosConfig", {})) if (NetworkManager and typeof(NetworkManager.server_config) == TYPE_DICTIONARY) else {}
+	var charge_pools: Dictionary = _as_dict(combos_cfg.get("chargePools", {}))
+
+	if eff == "generate_charge_pool":
+		var pool_id: String = str(ep.get("poolId", ""))
+		var p_chk: Dictionary = _check_pool_synergy(pool_id, active_build, charge_pools)
+		if bool(p_chk.get("active", false)):
+			var m_arr: Array = p_chk.get("matched", [])
+			return {"priority": 0, "needs_confirm": false, "status_text": "✓ Activo con: " + ", ".join(PackedStringArray(m_arr)), "confirm_msg": ""}
+		var req_arr: Array = p_chk.get("required", [])
+		var req_txt: String = ", ".join(PackedStringArray(req_arr)) if not req_arr.is_empty() else str(p_chk.get("pool_name", pool_id))
+		return {
+			"priority": 2,
+			"needs_confirm": true,
+			"status_text": "⚠️ Requiere skill activo: " + req_txt,
+			"confirm_msg": "La pasiva \"%s\" genera cargas de %s, pero no tenés equipado ningún skill o munición que las consuma (%s).\n\n¿Querés equiparla igual?" % [pas_name, str(p_chk.get("pool_name", pool_id)), req_txt]
+		}
+
+	if eff == "refresh_charge_pools":
+		var pid: String = str(ep.get("poolId", "*"))
+		if pid == "*" or pid == "":
+			var any_matched: Array[String] = []
+			for k in charge_pools.keys():
+				var sub_chk: Dictionary = _check_pool_synergy(str(k), active_build, charge_pools)
+				if bool(sub_chk.get("active", false)):
+					for m_item in sub_chk.get("matched", []):
+						if not any_matched.has(str(m_item)):
+							any_matched.append(str(m_item))
+			if not any_matched.is_empty():
+				return {"priority": 0, "needs_confirm": false, "status_text": "✓ Mantiene cargas de: " + ", ".join(PackedStringArray(any_matched)), "confirm_msg": ""}
+			return {
+				"priority": 2,
+				"needs_confirm": true,
+				"status_text": "⚠️ No tenés skills activos que usen cargas de combo",
+				"confirm_msg": "La pasiva \"%s\" refresca cargas de combo, pero actualmente no tenés equipado ningún skill que utilice cargas.\n\n¿Querés equiparla igual?" % pas_name
+			}
+		var sp_chk: Dictionary = _check_pool_synergy(pid, active_build, charge_pools)
+		if bool(sp_chk.get("active", false)):
+			var m2: Array = sp_chk.get("matched", [])
+			return {"priority": 0, "needs_confirm": false, "status_text": "✓ Mantiene cargas de: " + ", ".join(PackedStringArray(m2)), "confirm_msg": ""}
+		var req2: Array = sp_chk.get("required", [])
+		var req2_txt: String = ", ".join(PackedStringArray(req2)) if not req2.is_empty() else str(sp_chk.get("pool_name", pid))
+		return {
+			"priority": 2,
+			"needs_confirm": true,
+			"status_text": "⚠️ Requiere skill activo: " + req2_txt,
+			"confirm_msg": "La pasiva \"%s\" refresca cargas de %s, pero no tenés equipado ningún skill que las use (%s).\n\n¿Querés equiparla igual?" % [pas_name, str(sp_chk.get("pool_name", pid)), req2_txt]
+		}
+
+	if eff == "cdr_spheres":
+		var inc_ult: bool = bool(ep.get("includeUltimate", false))
+		var has_sp: bool = int(active_build.get("sphere_count", 0)) > 0 or (inc_ult and bool(active_build.get("has_ultimate", false)))
+		if has_sp:
+			return {"priority": 0, "needs_confirm": false, "status_text": "✓ Activo con tus habilidades equipadas", "confirm_msg": ""}
+		return {
+			"priority": 2,
+			"needs_confirm": true,
+			"status_text": "⚠️ No tenés habilidades equipadas para reducir CD",
+			"confirm_msg": "La pasiva \"%s\" reduce el enfriamiento de habilidades, pero actualmente no tenés ninguna habilidad equipada.\n\n¿Querés equiparla igual?" % pas_name
+		}
+
+	# Genéricas: funcionan con cualquier build
+	return {"priority": 1, "needs_confirm": false, "status_text": "", "confirm_msg": ""}
 
 func _passive_filter_category(eff: String) -> String:
 	if eff in ["refresh_charge_pools", "generate_charge_pool"]:
@@ -467,13 +648,37 @@ func update_ui() -> void:
 	pas_grid.add_theme_constant_override("v_separation", 10)
 	right_v.add_child(pas_grid)
 
+	var active_build: Dictionary = _get_player_active_build(p_node)
+	var pas_entries: Array[Dictionary] = []
 	for p_id in passives.keys():
 		var pas_dict: Dictionary = _as_dict(passives[p_id])
 		if pas_dict.is_empty() or not bool(pas_dict.get("enabled", true)):
 			continue
 		if _active_filter != "all" and _passive_filter_category(str(pas_dict.get("effectType", ""))) != _active_filter:
 			continue
-		pas_grid.add_child(_build_passive_card(str(p_id), pas_dict, str(p_id) == cur_passive_id, cur_style_id, cur_category, triggers_lib, is_comb))
+		var syn: Dictionary = _evaluate_passive_synergy(pas_dict, active_build)
+		pas_entries.append({
+			"id": str(p_id),
+			"pas": pas_dict,
+			"syn": syn,
+			"is_eq": (str(p_id) == cur_passive_id)
+		})
+
+	# Ordenar: primero skills activados (0) y genéricos (1), al final los sin skill activado (2)
+	pas_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var pa: int = int(_as_dict(a.get("syn", {})).get("priority", 1))
+		var pb: int = int(_as_dict(b.get("syn", {})).get("priority", 1))
+		if pa != pb:
+			return pa < pb
+		if bool(a.get("is_eq", false)) != bool(b.get("is_eq", false)):
+			return bool(a.get("is_eq", false))
+		var na: String = str(_as_dict(a.get("pas", {})).get("name", a.get("id", "")))
+		var nb: String = str(_as_dict(b.get("pas", {})).get("name", b.get("id", "")))
+		return na.nocasecmp_to(nb) < 0
+	)
+
+	for entry in pas_entries:
+		pas_grid.add_child(_build_passive_card(str(entry["id"]), _as_dict(entry["pas"]), bool(entry["is_eq"]), cur_style_id, cur_category, triggers_lib, is_comb, _as_dict(entry["syn"])))
 
 	if _saved_scroll > 0:
 		right_scroll.set_deferred("scroll_vertical", _saved_scroll)
@@ -559,13 +764,24 @@ func _build_style_card(s_id: String, st: Dictionary, is_eq: bool, cur_passive_id
 
 	return card
 
-func _build_passive_card(p_id: String, pas: Dictionary, is_eq: bool, cur_style_id: String, cur_category: String, triggers_lib: Dictionary, is_comb: bool) -> Control:
+func _build_passive_card(p_id: String, pas: Dictionary, is_eq: bool, cur_style_id: String, cur_category: String, triggers_lib: Dictionary, is_comb: bool, syn: Dictionary = {}) -> Control:
+	var syn_prio: int = int(syn.get("priority", 1))
+	var needs_confirm: bool = bool(syn.get("needs_confirm", false))
+	var status_txt: String = str(syn.get("status_text", ""))
+	var confirm_msg: String = str(syn.get("confirm_msg", ""))
 	var col: Color = _parse_color(str(pas.get("color", "#ffd166")), Color("#ffd166"))
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(col.r * 0.14, col.g * 0.14, col.b * 0.16, 0.92) if is_eq else Color(0.04, 0.07, 0.12, 0.88)
-	sb.border_color = col if is_eq else Color(1, 1, 1, 0.1)
+	if is_eq:
+		sb.bg_color = Color(col.r * 0.14, col.g * 0.14, col.b * 0.16, 0.92)
+		sb.border_color = col
+	elif needs_confirm:
+		sb.bg_color = Color(0.06, 0.05, 0.07, 0.78)
+		sb.border_color = Color(1.0, 0.58, 0.2, 0.28)
+	else:
+		sb.bg_color = Color(0.04, 0.07, 0.12, 0.88)
+		sb.border_color = Color(0.25, 0.95, 0.55, 0.35) if syn_prio == 0 else Color(1, 1, 1, 0.1)
 	sb.set_border_width_all(2 if is_eq else 1)
 	sb.set_corner_radius_all(8)
 	sb.content_margin_left = 10; sb.content_margin_right = 10
@@ -628,10 +844,23 @@ func _build_passive_card(p_id: String, pas: Dictionary, is_eq: bool, cur_style_i
 		r_lbl.modulate = Color(1.0, 0.35, 0.35)
 		vb.add_child(r_lbl)
 
+	if status_txt != "":
+		var syn_lbl := Label.new()
+		syn_lbl.text = status_txt
+		syn_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		syn_lbl.add_theme_font_size_override("font_size", 9)
+		syn_lbl.modulate = Color(1.0, 0.65, 0.28) if needs_confirm else Color(0.35, 0.96, 0.58)
+		vb.add_child(syn_lbl)
+
 	var btn := Button.new()
 	btn.text = "QUITAR PASIVA" if is_eq else "EQUIPAR PASIVA"
 	btn.disabled = is_comb or not cat_ok or not req_ok
-	btn.pressed.connect(_equip_selection.bind(cur_style_id, "" if is_eq else p_id))
+	if is_eq:
+		btn.pressed.connect(_equip_selection.bind(cur_style_id, ""))
+	elif needs_confirm:
+		btn.pressed.connect(_confirm_equip_unmatched_passive.bind(cur_style_id, p_id, confirm_msg))
+	else:
+		btn.pressed.connect(_equip_selection.bind(cur_style_id, p_id))
 	vb.add_child(btn)
 
 	return card

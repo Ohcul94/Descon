@@ -79,7 +79,9 @@ function ensureBasicAttacksConfig() {
     if (!ba.passives || typeof ba.passives !== 'object') ba.passives = {};
     if (!ba.defaultStyleId) ba.defaultStyleId = Object.keys(ba.styles)[0] || 'melee_sable';
     if (ba.defaultPassiveId === undefined) ba.defaultPassiveId = '';
-    if (ba.combatLockMs === undefined) ba.combatLockMs = 10000;
+    if (!config.pilotConfig) config.pilotConfig = {};
+    if (config.pilotConfig.combatLockSafeZoneMs === undefined) config.pilotConfig.combatLockSafeZoneMs = 10000;
+    if (config.pilotConfig.combatLockOtherZonesMs === undefined) config.pilotConfig.combatLockOtherZonesMs = 60000;
 }
 
 function _getAvailableChargePools() {
@@ -380,7 +382,8 @@ window.renderBasicAttacksSection = function(grid) {
         <div class="form-grid">
             <div class="field"><label>Estilo Inicial por Defecto</label><select onchange="config.basicAttacksConfig.defaultStyleId = this.value">${styleOptions}</select></div>
             <div class="field"><label>Pasiva Inicial por Defecto</label><select onchange="config.basicAttacksConfig.defaultPassiveId = this.value">${passiveOptions}</select></div>
-            <div class="field"><label>Bloqueo por Combate (ms)</label><input type="number" min="0" step="1000" value="${ba.combatLockMs ?? 10000}" onchange="config.basicAttacksConfig.combatLockMs = Math.max(0, parseInt(this.value) || 0)"></div>
+            <div class="field"><label>Salida de Combate · Zona Segura (ms)</label><input type="number" min="0" step="1000" value="${config.pilotConfig?.combatLockSafeZoneMs ?? 10000}" onchange="if(!config.pilotConfig) config.pilotConfig={}; config.pilotConfig.combatLockSafeZoneMs = Math.max(0, parseInt(this.value) || 0)"></div>
+            <div class="field"><label>Salida de Combate · Otras Zonas (ms)</label><input type="number" min="0" step="1000" value="${config.pilotConfig?.combatLockOtherZonesMs ?? 60000}" onchange="if(!config.pilotConfig) config.pilotConfig={}; config.pilotConfig.combatLockOtherZonesMs = Math.max(0, parseInt(this.value) || 0)"></div>
         </div>
     `;
     grid.appendChild(topCard);

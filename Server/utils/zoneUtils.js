@@ -53,8 +53,39 @@ const isSafeZone = (zoneOrPlayer, serverConfig) => {
     return Number(zNorm) === lobbyZoneId;
 };
 
+const getCombatLockDelayMs = (zoneOrPlayer, serverConfig) => {
+    const pilot = (serverConfig && serverConfig.pilotConfig && typeof serverConfig.pilotConfig === 'object')
+        ? serverConfig.pilotConfig
+        : {};
+    const safeMs = pilot.combatLockSafeZoneMs !== undefined
+        ? Math.max(0, Number(pilot.combatLockSafeZoneMs) || 0)
+        : 10000;
+    const otherMs = pilot.combatLockOtherZonesMs !== undefined
+        ? Math.max(0, Number(pilot.combatLockOtherZonesMs) || 0)
+        : 60000;
+    return isSafeZone(zoneOrPlayer, serverConfig) ? safeMs : otherMs;
+};
+
+const checkCombatLock = (p, serverConfig) => {
+    const delayMs = getCombatLockDelayMs(p, serverConfig);
+    const lastCombat = Number(p && p.lastCombatTime) || 0;
+    if (delayMs > 0 && lastCombat > 0) {
+        const diff = Date.now() - lastCombat;
+        if (diff < delayMs) {
+            return {
+                locked: true,
+                remaining: Math.ceil((delayMs - diff) / 1000),
+                delayMs
+            };
+        }
+    }
+    return { locked: false, delayMs };
+};
+
 module.exports = {
     normalizeZone,
     isSameZone,
-    isSafeZone
+    isSafeZone,
+    getCombatLockDelayMs,
+    checkCombatLock
 };

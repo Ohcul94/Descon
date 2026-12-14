@@ -224,6 +224,8 @@ function renderPilot() {
         while (existing.length < 4) existing.push({ name: `Slot ${existing.length + 1}`, requirements: [] });
         config.pilotConfig.sphereSlotRequirements = existing;
     }
+    if (config.pilotConfig.combatLockSafeZoneMs === undefined) config.pilotConfig.combatLockSafeZoneMs = 10000;
+    if (config.pilotConfig.combatLockOtherZonesMs === undefined) config.pilotConfig.combatLockOtherZonesMs = 60000;
     
     if (!config.vaultConfig) {
         config.vaultConfig = {
@@ -270,6 +272,14 @@ function renderPilot() {
                         ${Object.keys(config.mapsConfig).map(id => `<option value="${id}" ${config.pilotConfig.startingMapId == id ? 'selected' : ''}>${config.mapsConfig[id].name}</option>`).join('')}
                     </select>
                 </div>
+            </div>
+        </div>
+        <div class="card">
+            <h4 style="color:#ffd166; margin-bottom:0.45rem;">⚔️ SALIDA DE COMBATE PARA CAMBIOS</h4>
+            <div style="font-size:0.75rem; color:var(--text-dim); margin-bottom:0.85rem;">Tiempo tras el último combate para poder cambiar equipo, habilidades, municiones y ataques básicos.</div>
+            <div class="form-grid">
+                <div class="field"><label>Zona Segura / Lobby (ms)</label><input type="number" min="0" step="1000" value="${config.pilotConfig.combatLockSafeZoneMs ?? 10000}" onchange="config.pilotConfig.combatLockSafeZoneMs = Math.max(0, parseInt(this.value) || 0)"></div>
+                <div class="field"><label>Resto de Zonas (ms)</label><input type="number" min="0" step="1000" value="${config.pilotConfig.combatLockOtherZonesMs ?? 60000}" onchange="config.pilotConfig.combatLockOtherZonesMs = Math.max(0, parseInt(this.value) || 0)"></div>
             </div>
         </div>
         <div class="card">

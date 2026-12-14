@@ -1265,8 +1265,19 @@ func _on_skill_executed(p_data: Dictionary):
 		var b_target: Node2D = p_data.get("target") as Node2D if (p_data.get("target") is Node2D) else null
 		trigger_basic_attack(b_angle, b_target)
 
+func get_combat_lock_delay_ms() -> float:
+	var pilot_cfg: Dictionary = {}
+	if NetworkManager and typeof(NetworkManager.server_config) == TYPE_DICTIONARY:
+		var pc: Variant = NetworkManager.server_config.get("pilotConfig", {})
+		if typeof(pc) == TYPE_DICTIONARY:
+			pilot_cfg = pc as Dictionary
+	if _is_safe_zone():
+		return maxf(0.0, float(pilot_cfg.get("combatLockSafeZoneMs", 10000.0)))
+	return maxf(0.0, float(pilot_cfg.get("combatLockOtherZonesMs", 60000.0)))
+
 func is_in_combat() -> bool:
-	if (Time.get_ticks_msec() - last_combat_time) < 10000:
+	var lock_ms: float = get_combat_lock_delay_ms()
+	if lock_ms > 0.0 and last_combat_time > 0.0 and (Time.get_ticks_msec() - last_combat_time) < lock_ms:
 		return true
 	# Sincronía visual de Party: si algún compañero de party visible está en combate, consideramos combate activo
 	if PartyManager and PartyManager.current_party and PartyManager.current_party.has("members"):

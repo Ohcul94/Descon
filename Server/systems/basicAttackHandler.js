@@ -10,7 +10,7 @@ const Logger = require('../utils/logger');
 const { handleEnemyDeath } = require('./enemyLogic');
 const { applyHealTalentBonus } = require('./statCalculator');
 const { resolveShipModel } = require('../utils/shipUtils');
-const { isSafeZone, normalizeZone, isSameZone } = require('../utils/zoneUtils');
+const { isSafeZone, normalizeZone, isSameZone, checkCombatLock } = require('../utils/zoneUtils');
 const { checkAndProcessDeathDrop } = require('./deathDropHelper');
 const combatTracker = require('./combatTracker');
 const comboSystem = require('./comboSystem');
@@ -1056,12 +1056,9 @@ function registerBasicAttackHandlers(socket, io, state) {
             if (!p) return;
 
             const cfg = getBasicAttacksConfig(state.SERVER_CONFIG);
-            const now = Date.now();
-            const combatDelay = Math.max(0, Number(cfg.combatLockMs !== undefined ? cfg.combatLockMs : 10000));
-            const lastCombat = Number(p.lastCombatTime) || 0;
-            if (combatDelay > 0 && lastCombat > 0 && (now - lastCombat) < combatDelay && !p.isAdmin) {
-                const remSec = Math.ceil((combatDelay - (now - lastCombat)) / 1000);
-                socket.emit('gameNotification', { msg: `⚠️ No podés cambiar tu Ataque Básico en combate (${remSec}s).`, type: 'warning' });
+            const lock = checkCombatLock(p, state.SERVER_CONFIG);
+            if (lock.locked) {
+                socket.emit('gameNotification', { msg: `⚠️ No podés cambiar tu Ataque Básico en combate (${lock.remaining}s).`, type: 'warning' });
                 return;
             }
 

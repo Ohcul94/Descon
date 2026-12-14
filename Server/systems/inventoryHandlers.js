@@ -5,8 +5,8 @@ const { getMasterItemConfig: getMasterItemConfigFull, getSkillMasterConfig, chec
 const visibilityGuard = require('./visibilityGuard'); // v620.0: Ojito de visibilidad de ítems
 const security = require('../utils/security'); // v6.03 - Centralización de Admin
 const { resolveShipModel, getPlayerEffectiveSlots, canInstallSlotExpander, normalizeSlotLimits, getBaseShip } = require('../utils/shipUtils');
-const { isSafeZone } = require('../utils/zoneUtils');
-const { sanitizeBasicAttackSelection } = require('./basicAttackHandler');
+const { isSafeZone, checkCombatLock: checkCombatLockBase } = require('../utils/zoneUtils');
+const { sanitizeBasicAttackSelection } = require('./basicAttackConfig');
 
 /**
  * v262.450: HELPER DE CATEGORIZACIÓN ESTÁNDAR (Minúsculas para Godot)
@@ -137,20 +137,10 @@ function getShipEquip(user, shipKey) {
 
 let latestServerConfig = null;
 
-// v262.700: Helper Global de Validación de Combate
+// v262.700: Helper Global de Validación de Combate (configurable en AdminDash: Zona Segura vs Otras Zonas)
 function checkCombatLock(p, serverConfig) {
-    const now = Date.now();
     const cfg = serverConfig || latestServerConfig || global.__SERVER_CONFIG__;
-    const COMBAT_DELAY = isSafeZone(p.zone, cfg) ? 10000 : 60000;
-    const lastCombat = p.lastCombatTime || 0;
-    const diff = now - lastCombat;
-    if (diff < COMBAT_DELAY) {
-        return { 
-            locked: true, 
-            remaining: Math.ceil((COMBAT_DELAY - diff) / 1000) 
-        };
-    }
-    return { locked: false };
+    return checkCombatLockBase(p, cfg);
 }
 
 // v760.0: Etiqueta del tipo de habilidad permitido por color de esfera instalada
