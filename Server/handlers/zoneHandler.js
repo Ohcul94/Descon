@@ -46,8 +46,34 @@ function registerZoneHandlers(socket, io, state) {
         state.playersByZone[newZone][socket.id] = p;
 
         const destMapCfg = state.SERVER_CONFIG && state.SERVER_CONFIG.mapsConfig ? state.SERVER_CONFIG.mapsConfig[String(newZone)] : null;
-        const warpX = (destMapCfg && destMapCfg.spawnX !== undefined) ? Number(destMapCfg.spawnX) : 2000;
-        const warpY = (destMapCfg && destMapCfg.spawnY !== undefined) ? Number(destMapCfg.spawnY) : 2000;
+
+// 11 posiciones de spawn distintas alrededor del punto configurado
+// para evitar que jugadores se acumulen en el mismo lugar al warpear simultáneamente
+const spawnPositions = [
+    { dx: 0,   dy: 0 },      // 1. Centro (posición original)
+    { dx: 0,   dy: -150 }, // 2. Arriba
+    { dx: 0,   dy: 150 },  // 3. Abajo
+    { dx: -150, dy: 0 },   // 4. Izquierda
+    { dx: 150, dy: 0 },    // 5. Derecha
+    { dx: -106, dy: -106 }, // 6. Noroeste diagonal
+    { dx: 106, dy: -106 },  // 7. Noreste diagonal
+    { dx: -106, dy: 106 },  // 8. Suroeste diagonal
+    { dx: 106, dy: 106 },   // 9. Sureste diagonal
+    { dx: -150, dy: -150 },// 10. Arriba-izquierda diagonal
+    { dx: 150, dy: 150 }   // 11. Abajo-derecha diagonal
+];
+
+// Seleccionar posición aleatoria de las 11 disponibles
+const selectRandomSpawnPos = () => {
+    const randomIdx = Math.floor(Math.random() * spawnPositions.length);
+    return spawnPositions[randomIdx];
+};
+
+const selectedPos = selectRandomSpawnPos();
+const baseX = destMapCfg && destMapCfg.spawnX !== undefined ? Number(destMapCfg.spawnX) : 2000;
+const baseY = destMapCfg && destMapCfg.spawnY !== undefined ? Number(destMapCfg.spawnY) : 2000;
+const warpX = baseX + selectedPos.dx;
+const warpY = baseY + selectedPos.dy;
 
         p.zone = newZone;
         p.x = warpX;
@@ -409,21 +435,49 @@ function registerZoneHandlers(socket, io, state) {
             }
 
             const destSpawnCfg = state.SERVER_CONFIG && state.SERVER_CONFIG.mapsConfig && state.SERVER_CONFIG.mapsConfig[zoneId];
-            const hasSpawnCfg = destSpawnCfg && destSpawnCfg.spawnX !== undefined && destSpawnCfg.spawnY !== undefined;
 
-            if (doorCfg && doorCfg.targetX !== undefined && doorCfg.targetY !== undefined) {
-                p.x = Number(doorCfg.targetX);
-                p.y = Number(doorCfg.targetY);
-            } else if (requestedX !== null && requestedX !== undefined && requestedY !== null && requestedY !== undefined) {
-                p.x = Number(requestedX);
-                p.y = Number(requestedY);
-            } else if (hasSpawnCfg) {
-                p.x = Number(destSpawnCfg.spawnX);
-                p.y = Number(destSpawnCfg.spawnY);
-            } else {
-                p.x = newSize / 2;
-                p.y = newSize / 2;
-            }
+// 11 posiciones de spawn distintas alrededor del punto configurado
+// para evitar que jugadores se acumulen en el mismo lugar al warpear simultáneamente
+const spawnPositions = [
+    { dx: 0,   dy: 0 },      // 1. Centro (posición original)
+    { dx: 0,   dy: -150 }, // 2. Arriba
+    { dx: 0,   dy: 150 },  // 3. Abajo
+    { dx: -150, dy: 0 },   // 4. Izquierda
+    { dx: 150, dy: 0 },    // 5. Derecha
+    { dx: -106, dy: -106 }, // 6. Noroeste diagonal
+    { dx: 106, dy: -106 },  // 7. Noreste diagonal
+    { dx: -106, dy: 106 },  // 8. Suroeste diagonal
+    { dx: 106, dy: 106 },   // 9. Sureste diagonal
+    { dx: -150, dy: -150 },// 10. Arriba-izquierda diagonal
+    { dx: 150, dy: 150 }   // 11. Abajo-derecha diagonal
+];
+
+// Seleccionar posición aleatoria de las 11 disponibles
+const selectRandomSpawnPos = () => {
+    const randomIdx = Math.floor(Math.random() * spawnPositions.length);
+    return spawnPositions[randomIdx];
+};
+
+const selectedPos = selectRandomSpawnPos();
+const baseX = destSpawnCfg && destSpawnCfg.spawnX !== undefined ? Number(destSpawnCfg.spawnX) : null;
+const baseY = destSpawnCfg && destSpawnCfg.spawnY !== undefined ? Number(destSpawnCfg.spawnY) : null;
+
+const hasSpawnCfg = baseX !== null && baseY !== null;
+
+if (doorCfg && doorCfg.targetX !== undefined && doorCfg.targetY !== undefined) {
+    p.x = Number(doorCfg.targetX) + selectedPos.dx;
+    p.y = Number(doorCfg.targetY) + selectedPos.dy;
+} else if (requestedX !== null && requestedX !== undefined && requestedY !== null && requestedY !== undefined) {
+    p.x = Number(requestedX) + selectedPos.dx;
+    p.y = Number(requestedY) + selectedPos.dy;
+} else if (hasSpawnCfg) {
+    p.x = baseX + selectedPos.dx;
+    p.y = baseY + selectedPos.dy;
+} else {
+    const newSize = (Number(zoneId) === 1 ? 2000 : 4000);
+    p.x = newSize / 2 + selectedPos.dx;
+    p.y = newSize / 2 + selectedPos.dy;
+}
 
             p.lastPos = { x: p.x, y: p.y };
             p.lastMoveTime = Date.now();
