@@ -175,8 +175,13 @@ func _compare_versions():
 				
 	var packages = remote_manifest.get("packages", {})
 	if not packages.has(platform_key):
-		print("[Bootloader] No hay paquete para la plataforma actual: ", platform_key)
-		_load_existing_pck_if_any_and_start()
+		print("[Bootloader] No hay paquete de parche activo para la plataforma actual: ", platform_key)
+		if FileAccess.file_exists(PCK_SAVE_PATH):
+			DirAccess.remove_absolute(PCK_SAVE_PATH)
+			print("[Bootloader] Parche obsoleto eliminado: ", PCK_SAVE_PATH)
+		if FileAccess.file_exists(LOCAL_MANIFEST_PATH):
+			DirAccess.remove_absolute(LOCAL_MANIFEST_PATH)
+		_finish_bootloader_and_start()
 		return
 
 	var package_info = packages[platform_key]
