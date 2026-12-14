@@ -109,7 +109,7 @@ func update_occlusion(camera_pos: Vector3, target_pos: Vector3, delta: float) ->
 				var hit_obb := false
 				for mb in mesh_boxes:
 					var mi: MeshInstance3D = mb["mi"]
-					if not is_instance_valid(mi):
+					if not is_instance_valid(mi) or not mi.is_inside_tree():
 						continue
 					var inv: Transform3D = mi.global_transform.affine_inverse()
 					var gs: Vector3 = mi.global_transform.basis.get_scale()
@@ -406,6 +406,8 @@ func _calculate_aabb(node: Node3D) -> AABB:
 	if meshes.is_empty():
 		return total
 	for mi in meshes:
+		if not is_instance_valid(mi) or not mi.is_inside_tree():
+			continue
 		var local_aabb: AABB = mi.get_aabb()
 		var world_aabb := mi.global_transform * local_aabb
 		if first:

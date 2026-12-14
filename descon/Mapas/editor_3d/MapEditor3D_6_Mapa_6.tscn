@@ -1,40 +1,92 @@
-[gd_scene format=3 uid="uid://b0iolvo8k48wc"]
+[gd_scene format=3]
 
-[ext_resource type="Script" uid="uid://w6emtfjikvs8" path="res://tools/MapEditor3D.gd" id="1_editor_script"]
+[ext_resource type="Script" path="res://tools/MapEditor3D.gd" id="1_hpa5j"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/environment/VFX_Water_Fill.tscn" id="2_gc7jp"]
+[ext_resource type="Shader" path="res://VFX/shaders/custom/water_laguna.gdshader" id="3_em8i6"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa6/Islas/IslaFlotante_01.tscn" id="4_gdn6t"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa6/Cascadas/Cascada_Ancha.tscn" id="5_vfkwp"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa6/Islas/IslaFlotante_02.tscn" id="6_qx6rw"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa6/Cascadas/Cascada_Doble.tscn" id="7_50jfs"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa6/Islas/IslaFlotante_05.tscn" id="8_wweww"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa6/Cascadas/Cascada_Escalonada.tscn" id="9_8kjwn"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa6/Islas/IslaFlotante_03.tscn" id="10_ns8ne"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa6/Cascadas/Cascada_Delgada_Sinuosa.tscn" id="11_8ibp1"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa6/Islas/IslaFlotante_04.tscn" id="12_dktdh"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa6/Islas/IslaFlotante_06.tscn" id="13_gkfnk"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa6/Cascadas/Cascada_Cortina_Irregular.tscn" id="14_l4jg4"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa6/Islas/IslaFlotante_07.tscn" id="15_bmvdb"]
+[ext_resource type="Texture2D" path="res://Mapas/assets/Mapa6/Terreno/Terreno Rocoso/Normal + Albedo/packed_albedo_height.png" id="16_t3d_alb"]
+[ext_resource type="Texture2D" path="res://Mapas/assets/Mapa6/Terreno/Terreno Rocoso/Normal + Albedo/packed_normal_roughness.png" id="17_t3d_nrm"]
+[ext_resource type="Script" path="res://Mapas/assets/Mapa6/CriaturasAbisales.gd" id="18_criaturas"]
 
-[sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_1"]
-
-[sub_resource type="Environment" id="Environment_1"]
+[sub_resource type="Environment" id="Environment_cbijl"]
 background_mode = 1
-background_color = Color(0.08, 0.08, 0.12, 1)
-ambient_light_source = 3
-ambient_light_color = Color(0.3, 0.32, 0.4, 1)
-ambient_light_energy = 1.5
-tonemap_mode = 1
-tonemap_exposure = 1.02
+background_color = Color(0.03, 0.08, 0.05, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.28, 0.45, 0.31, 1)
+ambient_light_energy = 1.55
+tonemap_mode = 2
+tonemap_exposure = 1.05
+glow_enabled = true
+glow_intensity = 0.65
+glow_bloom = 0.22
+fog_enabled = true
 fog_mode = 1
-fog_light_color = Color(0.13009274, 0.14534974, 0.16909006, 1)
-fog_light_energy = 0.2
-fog_density = 1.0
+fog_light_color = Color(0.08, 0.2, 0.11, 1)
+fog_light_energy = 0.25
+fog_density = 0.85
 fog_sky_affect = 0.0
-fog_height = 29.68
-fog_depth_curve = 4.7568617
-fog_depth_begin = 40.0
-fog_depth_end = 193.3
-volumetric_fog_density = 0.0
-volumetric_fog_emission_energy = 0.0
-volumetric_fog_gi_inject = 0.64
-volumetric_fog_length = 60.0
-volumetric_fog_detail_spread = 2.1435478
+fog_depth_begin = 75.0
+fog_depth_end = 260.0
 adjustment_enabled = true
-adjustment_brightness = 1.1
-adjustment_contrast = 1.25
+adjustment_brightness = 1.08
+adjustment_contrast = 1.15
 
-[sub_resource type="Gradient" id="Gradient_uly35"]
+[sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_dshdx"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_iksqo"]
+albedo_color = Color(0.015, 0.07, 0.028, 1)
+roughness = 0.95
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_hy1gj"]
+size = Vector2(650, 650)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_fill"]
+size = Vector2(600, 600)
+subdivide_width = 48
+subdivide_depth = 48
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_vsv53"]
+render_priority = 0
+shader = ExtResource("3_em8i6")
+shader_parameter/deep_color = Color(0.015, 0.075, 0.04, 1)
+shader_parameter/shallow_color = Color(0.075, 0.24, 0.08, 1)
+shader_parameter/algae_color = Color(0.19, 0.44, 0.09, 1)
+shader_parameter/sky_tint = Color(0.48, 0.78, 0.56, 1)
+shader_parameter/foam_color = Color(0.56, 0.92, 0.44, 1)
+shader_parameter/wave_height = 0.16
+shader_parameter/wave_speed = 1.05
+shader_parameter/wave_scale = 0.72
+shader_parameter/algae_amount = 0.4
+shader_parameter/algae_scale = 58.0
+shader_parameter/ripple_strength = 0.38
+shader_parameter/fresnel_power = 3.0
+shader_parameter/roughness_val = 0.24
+shader_parameter/specular_val = 0.62
+shader_parameter/base_alpha = 0.65
+shader_parameter/shape_irregularity = null
+shader_parameter/use_rounded_shape = false
+shader_parameter/enable_bubbles = true
+shader_parameter/bubble_density = 0.9
+shader_parameter/bubble_speed = 0.55
+shader_parameter/bubble_ring_color = Color(0.62, 1, 0.48, 1)
+shader_parameter/enable_mutant_fish = true
+
+[sub_resource type="Gradient" id="Gradient_m6_t3d"]
 offsets = PackedFloat32Array(0.2, 1)
 colors = PackedColorArray(1, 1, 1, 1, 0, 0, 0, 1)
 
-[sub_resource type="FastNoiseLite" id="FastNoiseLite_ugjqf"]
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_m6_t3d"]
 noise_type = 2
 frequency = 0.03
 cellular_jitter = 3.0
@@ -46,33 +98,33 @@ domain_warp_fractal_type = 2
 domain_warp_fractal_lacunarity = 1.5
 domain_warp_fractal_gain = 1.0
 
-[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_05pry"]
-noise = SubResource("FastNoiseLite_ugjqf")
-color_ramp = SubResource("Gradient_uly35")
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_m6_t3d"]
+noise = SubResource("FastNoiseLite_m6_t3d")
+color_ramp = SubResource("Gradient_m6_t3d")
 seamless = true
 
-[sub_resource type="Terrain3DMaterial" id="Terrain3DMaterial_mcsl3"]
+[sub_resource type="Terrain3DMaterial" id="Terrain3DMaterial_m6"]
 _shader_parameters = {
-&"bias_distance": null,
-&"blend_sharpness": null,
-&"depth_blur": null,
-&"enable_macro_variation": null,
-&"enable_projection": null,
-&"flat_terrain_normals": null,
-&"macro_variation1": null,
-&"macro_variation2": null,
-&"macro_variation_slope": null,
-&"mipmap_bias": null,
-&"noise1_angle": null,
-&"noise1_offset": null,
-&"noise1_scale": null,
-&"noise2_scale": null,
-&"noise_texture": SubResource("NoiseTexture2D_05pry"),
-&"projection_threshold": null
+&"bias_distance": 512.0,
+&"blend_sharpness": 0.65,
+&"depth_blur": 0.0,
+&"enable_macro_variation": true,
+&"enable_projection": true,
+&"flat_terrain_normals": false,
+&"macro_variation1": Color(0.84, 0.94, 0.86, 1),
+&"macro_variation2": Color(0.88, 0.91, 0.90, 1),
+&"macro_variation_slope": 0.333,
+&"mipmap_bias": 0.5,
+&"noise1_angle": 0.35,
+&"noise1_offset": Vector2(0.5, 0.5),
+&"noise1_scale": 0.024,
+&"noise2_scale": 0.075,
+&"noise_texture": SubResource("NoiseTexture2D_m6_t3d"),
+&"projection_threshold": 0.87
 }
-show_checkered = true
+world_background = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_o4vjj"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_m6_mesh"]
 transparency = 4
 cull_mode = 2
 vertex_color_use_as_albedo = true
@@ -82,50 +134,600 @@ distance_fade_mode = 1
 distance_fade_min_distance = 128.0
 distance_fade_max_distance = 96.0
 
-[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_6nck4"]
+[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_m6"]
 generated_type = 1
 height_offset = 0.5
-material_override = SubResource("StandardMaterial3D_o4vjj")
+material_override = SubResource("StandardMaterial3D_m6_mesh")
 last_lod = 0
 last_shadow_lod = 0
 lod0_range = 128.0
 
-[sub_resource type="Terrain3DAssets" id="Terrain3DAssets_j180s"]
-mesh_list = Array[Terrain3DMeshAsset]([SubResource("Terrain3DMeshAsset_6nck4")])
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_m6_rock"]
+name = "Terreno Rocoso"
+albedo_color = Color(0.85, 0.9, 0.86, 1)
+albedo_texture = ExtResource("16_t3d_alb")
+normal_texture = ExtResource("17_t3d_nrm")
+normal_depth = 1.1
+ao_strength = 0.35
+roughness = 0.35
+uv_scale = 0.12
+detiling_rotation = 0.35
+detiling_shift = 0.45
 
-[node name="MapEditor3D" type="Node3D" unique_id=1417113861]
-script = ExtResource("1_editor_script")
+[sub_resource type="Terrain3DAssets" id="Terrain3DAssets_m6"]
+mesh_list = Array[Terrain3DMeshAsset]([SubResource("Terrain3DMeshAsset_m6")])
+texture_list = Array[Terrain3DTextureAsset]([SubResource("Terrain3DTextureAsset_m6_rock")])
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lirdc"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vpq01"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_86x0k"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_klrci"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_i4nfq"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nk4pa"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_o0mht"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5nqv8"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_f2hij"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5ysjd"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0qcwj"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_h6q23"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ugm16"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_oikuf"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 0.3)
+
+[node name="MapEditor3D" type="Node3D" unique_id=1994823511]
+script = ExtResource("1_hpa5j")
 zone_id = "6"
-json_to_import = "[]"
+json_to_import = "[{\"assetPath\":\"res://Mapas/assets/Mapa6/Islas/IslaFlotante_01.tscn\",\"colH\":0.35,\"colHeight\":219.5,\"colOffsetX\":78.4,\"colOffsetY\":-204.1,\"colType\":\"rect\",\"colWidth\":1491.9,\"colY\":0.0,\"colliders\":[{\"h\":0.35,\"height\":219.5,\"offsetX\":78.4,\"offsetY\":-204.1,\"type\":\"rect\",\"width\":1491.9,\"y\":0.0},{\"h\":0.35,\"height\":219.5,\"offsetX\":50.2,\"offsetY\":-0.9,\"type\":\"rect\",\"width\":1547.2,\"y\":0.0},{\"h\":0.35,\"height\":219.5,\"offsetX\":-93.1,\"offsetY\":202.3,\"type\":\"rect\",\"width\":1416.8,\"y\":0.0}],\"label\":\"Isla_Rect_Norte_Oeste\",\"rotY\":18.0,\"scale\":1.15,\"type\":\"wall\",\"x\":1150.0,\"y\":1150.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Cascadas/Cascada_Ancha.tscn\",\"label\":\"Cascada_01_ancha\",\"rotY\":18.0,\"scale\":1.09,\"type\":\"decor\",\"x\":1277.93,\"y\":1428.41,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Islas/IslaFlotante_02.tscn\",\"colH\":0.35,\"colHeight\":295.0,\"colOffsetX\":69.1,\"colOffsetY\":-235.5,\"colType\":\"rect\",\"colWidth\":1087.7,\"colY\":0.0,\"colliders\":[{\"h\":0.35,\"height\":295.0,\"offsetX\":69.1,\"offsetY\":-235.5,\"type\":\"rect\",\"width\":1087.7,\"y\":0.0},{\"h\":0.35,\"height\":295.0,\"offsetX\":-20.9,\"offsetY\":37.7,\"type\":\"rect\",\"width\":1264.1,\"y\":0.0},{\"h\":0.35,\"height\":295.0,\"offsetX\":-53.9,\"offsetY\":310.9,\"type\":\"rect\",\"width\":963.5,\"y\":0.0}],\"label\":\"Isla_Cuad_Norte_Centro\",\"rotY\":-22.0,\"scale\":1.1,\"type\":\"wall\",\"x\":4550.0,\"y\":1100.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Cascadas/Cascada_Doble.tscn\",\"label\":\"Cascada_02_doble\",\"rotY\":-11.2,\"scale\":1.21,\"type\":\"decor\",\"x\":4456.18,\"y\":1435.75,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Islas/IslaFlotante_05.tscn\",\"colH\":0.35,\"colHeight\":293.6,\"colOffsetX\":139.6,\"colOffsetY\":-292.6,\"colType\":\"rect\",\"colWidth\":1004.4,\"colY\":0.0,\"colliders\":[{\"h\":0.35,\"height\":293.6,\"offsetX\":139.6,\"offsetY\":-292.6,\"type\":\"rect\",\"width\":1004.4,\"y\":0.0},{\"h\":0.35,\"height\":293.6,\"offsetX\":13.8,\"offsetY\":-20.8,\"type\":\"rect\",\"width\":1372.8,\"y\":0.0},{\"h\":0.35,\"height\":293.6,\"offsetX\":-110.8,\"offsetY\":251.0,\"type\":\"rect\",\"width\":1113.9,\"y\":0.0}],\"label\":\"Isla_Cil_Norte_Este\",\"rotY\":35.0,\"scale\":1.2,\"type\":\"wall\",\"x\":8500.0,\"y\":1250.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Cascadas/Cascada_Escalonada.tscn\",\"label\":\"Cascada_03_escalonada\",\"rotY\":35.0,\"scale\":1.08,\"type\":\"decor\",\"x\":8778.76,\"y\":1531.5,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Islas/IslaFlotante_03.tscn\",\"colH\":0.35,\"colHeight\":190.3,\"colOffsetX\":28.5,\"colOffsetY\":-179.0,\"colType\":\"rect\",\"colWidth\":953.5,\"colY\":0.0,\"colliders\":[{\"h\":0.35,\"height\":190.3,\"offsetX\":28.5,\"offsetY\":-179.0,\"type\":\"rect\",\"width\":953.5,\"y\":0.0},{\"h\":0.35,\"height\":190.3,\"offsetX\":37.3,\"offsetY\":-2.8,\"type\":\"rect\",\"width\":936.3,\"y\":0.0},{\"h\":0.35,\"height\":190.3,\"offsetX\":-39.8,\"offsetY\":173.4,\"type\":\"rect\",\"width\":731.7,\"y\":0.0}],\"label\":\"Isla_Pilar_Norte\",\"rotY\":-45.0,\"scale\":1.05,\"type\":\"wall\",\"x\":6350.0,\"y\":2300.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Cascadas/Cascada_Delgada_Sinuosa.tscn\",\"label\":\"Cascada_04_delgada\",\"rotY\":-59.8,\"scale\":1.21,\"type\":\"decor\",\"x\":6046.7,\"y\":2424.69,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Islas/IslaFlotante_04.tscn\",\"colH\":0.35,\"colHeight\":218.9,\"colOffsetX\":140.0,\"colOffsetY\":-177.8,\"colType\":\"rect\",\"colWidth\":1566.8,\"colY\":0.0,\"colliders\":[{\"h\":0.35,\"height\":218.9,\"offsetX\":140.0,\"offsetY\":-177.8,\"type\":\"rect\",\"width\":1566.8,\"y\":0.0},{\"h\":0.35,\"height\":218.9,\"offsetX\":72.3,\"offsetY\":24.9,\"type\":\"rect\",\"width\":1594.4,\"y\":0.0},{\"h\":0.35,\"height\":218.9,\"offsetX\":-108.3,\"offsetY\":227.6,\"type\":\"rect\",\"width\":1298.9,\"y\":0.0}],\"label\":\"Isla_RectLargo_Oeste\",\"rotY\":12.0,\"scale\":1.15,\"type\":\"wall\",\"x\":1350.0,\"y\":4200.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Cascadas/Cascada_Ancha.tscn\",\"label\":\"Cascada_05_ancha\",\"rotY\":47.5,\"scale\":0.89,\"type\":\"decor\",\"x\":1667.31,\"y\":4405.5,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Islas/IslaFlotante_03.tscn\",\"colH\":0.35,\"colHeight\":190.3,\"colOffsetX\":28.5,\"colOffsetY\":-179.0,\"colType\":\"rect\",\"colWidth\":953.5,\"colY\":0.0,\"colliders\":[{\"h\":0.35,\"height\":190.3,\"offsetX\":28.5,\"offsetY\":-179.0,\"type\":\"rect\",\"width\":953.5,\"y\":0.0},{\"h\":0.35,\"height\":190.3,\"offsetX\":37.3,\"offsetY\":-2.8,\"type\":\"rect\",\"width\":936.3,\"y\":0.0},{\"h\":0.35,\"height\":190.3,\"offsetX\":-39.8,\"offsetY\":173.4,\"type\":\"rect\",\"width\":731.7,\"y\":0.0}],\"label\":\"Isla_Pilar_Central_Norte\",\"rotY\":110.0,\"scale\":0.95,\"type\":\"wall\",\"x\":3800.0,\"y\":3350.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Cascadas/Cascada_Delgada_Sinuosa.tscn\",\"label\":\"Cascada_06_delgada\",\"rotY\":95.2,\"scale\":1.09,\"type\":\"decor\",\"x\":4116.13,\"y\":3329.76,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Islas/IslaFlotante_06.tscn\",\"colH\":0.35,\"colHeight\":341.2,\"colOffsetX\":40.2,\"colOffsetY\":-303.1,\"colType\":\"rect\",\"colWidth\":1113.2,\"colY\":0.0,\"colliders\":[{\"h\":0.35,\"height\":341.2,\"offsetX\":40.2,\"offsetY\":-303.1,\"type\":\"rect\",\"width\":1113.2,\"y\":0.0},{\"h\":0.35,\"height\":341.2,\"offsetX\":21.1,\"offsetY\":12.8,\"type\":\"rect\",\"width\":1150.7,\"y\":0.0},{\"h\":0.35,\"height\":341.2,\"offsetX\":6.5,\"offsetY\":328.7,\"type\":\"rect\",\"width\":854.4,\"y\":0.0}],\"label\":\"Isla_Bloque_Este\",\"rotY\":-28.0,\"scale\":1.2,\"type\":\"wall\",\"x\":8650.0,\"y\":4450.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Cascadas/Cascada_Cortina_Irregular.tscn\",\"label\":\"Cascada_07_irregular\",\"rotY\":-47.6,\"scale\":1.26,\"type\":\"decor\",\"x\":8190.22,\"y\":4746.69,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Islas/IslaFlotante_07.tscn\",\"colH\":0.35,\"colHeight\":230.4,\"colOffsetX\":8.1,\"colOffsetY\":-178.3,\"colType\":\"rect\",\"colWidth\":1363.0,\"colY\":0.0,\"colliders\":[{\"h\":0.35,\"height\":230.4,\"offsetX\":8.1,\"offsetY\":-178.3,\"type\":\"rect\",\"width\":1363.0,\"y\":0.0},{\"h\":0.35,\"height\":230.4,\"offsetX\":-33.0,\"offsetY\":35.0,\"type\":\"rect\",\"width\":1282.6,\"y\":0.0},{\"h\":0.35,\"height\":230.4,\"offsetX\":-22.0,\"offsetY\":248.3,\"type\":\"rect\",\"width\":725.9,\"y\":0.0}],\"label\":\"Isla_Tri_Centro_Este\",\"rotY\":65.0,\"scale\":1.05,\"type\":\"wall\",\"x\":6750.0,\"y\":4850.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Islas/IslaFlotante_01.tscn\",\"colH\":0.35,\"colHeight\":219.5,\"colOffsetX\":78.4,\"colOffsetY\":-204.1,\"colType\":\"rect\",\"colWidth\":1491.9,\"colY\":0.0,\"colliders\":[{\"h\":0.35,\"height\":219.5,\"offsetX\":78.4,\"offsetY\":-204.1,\"type\":\"rect\",\"width\":1491.9,\"y\":0.0},{\"h\":0.35,\"height\":219.5,\"offsetX\":50.2,\"offsetY\":-0.9,\"type\":\"rect\",\"width\":1547.2,\"y\":0.0},{\"h\":0.35,\"height\":219.5,\"offsetX\":-93.1,\"offsetY\":202.3,\"type\":\"rect\",\"width\":1416.8,\"y\":0.0}],\"label\":\"Isla_Rect_Centro_Sur\",\"rotY\":165.0,\"scale\":1.15,\"type\":\"wall\",\"x\":4850.0,\"y\":6650.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Cascadas/Cascada_Doble.tscn\",\"label\":\"Cascada_08_doble\",\"rotY\":165.0,\"scale\":1.09,\"type\":\"decor\",\"x\":4957.15,\"y\":6367.23,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Islas/IslaFlotante_03.tscn\",\"colH\":0.35,\"colHeight\":190.3,\"colOffsetX\":28.5,\"colOffsetY\":-179.0,\"colType\":\"rect\",\"colWidth\":953.5,\"colY\":0.0,\"colliders\":[{\"h\":0.35,\"height\":190.3,\"offsetX\":28.5,\"offsetY\":-179.0,\"type\":\"rect\",\"width\":953.5,\"y\":0.0},{\"h\":0.35,\"height\":190.3,\"offsetX\":37.3,\"offsetY\":-2.8,\"type\":\"rect\",\"width\":936.3,\"y\":0.0},{\"h\":0.35,\"height\":190.3,\"offsetX\":-39.8,\"offsetY\":173.4,\"type\":\"rect\",\"width\":731.7,\"y\":0.0}],\"label\":\"Isla_Pilar_Oeste_Sur\",\"rotY\":-75.0,\"scale\":1.0,\"type\":\"wall\",\"x\":2850.0,\"y\":5850.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Cascadas/Cascada_Delgada_Sinuosa.tscn\",\"label\":\"Cascada_09_delgada\",\"rotY\":-89.8,\"scale\":1.15,\"type\":\"decor\",\"x\":2515.87,\"y\":5850.72,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Islas/IslaFlotante_06.tscn\",\"colH\":0.35,\"colHeight\":341.2,\"colOffsetX\":40.2,\"colOffsetY\":-303.1,\"colType\":\"rect\",\"colWidth\":1113.2,\"colY\":0.0,\"colliders\":[{\"h\":0.35,\"height\":341.2,\"offsetX\":40.2,\"offsetY\":-303.1,\"type\":\"rect\",\"width\":1113.2,\"y\":0.0},{\"h\":0.35,\"height\":341.2,\"offsetX\":21.1,\"offsetY\":12.8,\"type\":\"rect\",\"width\":1150.7,\"y\":0.0},{\"h\":0.35,\"height\":341.2,\"offsetX\":6.5,\"offsetY\":328.7,\"type\":\"rect\",\"width\":854.4,\"y\":0.0}],\"label\":\"Isla_Bloque_Sur_Oeste\",\"rotY\":42.0,\"scale\":1.15,\"type\":\"wall\",\"x\":1300.0,\"y\":8300.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Islas/IslaFlotante_02.tscn\",\"colH\":0.35,\"colHeight\":295.0,\"colOffsetX\":69.1,\"colOffsetY\":-235.5,\"colType\":\"rect\",\"colWidth\":1087.7,\"colY\":0.0,\"colliders\":[{\"h\":0.35,\"height\":295.0,\"offsetX\":69.1,\"offsetY\":-235.5,\"type\":\"rect\",\"width\":1087.7,\"y\":0.0},{\"h\":0.35,\"height\":295.0,\"offsetX\":-20.9,\"offsetY\":37.7,\"type\":\"rect\",\"width\":1264.1,\"y\":0.0},{\"h\":0.35,\"height\":295.0,\"offsetX\":-53.9,\"offsetY\":310.9,\"type\":\"rect\",\"width\":963.5,\"y\":0.0}],\"label\":\"Isla_Cuad_Sur\",\"rotY\":-35.0,\"scale\":1.22,\"type\":\"wall\",\"x\":5100.0,\"y\":8900.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Cascadas/Cascada_Ancha.tscn\",\"label\":\"Cascada_10_ancha\",\"rotY\":-24.2,\"scale\":1.34,\"type\":\"decor\",\"x\":4880.14,\"y\":9246.28,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Islas/IslaFlotante_04.tscn\",\"colH\":0.35,\"colHeight\":218.9,\"colOffsetX\":140.0,\"colOffsetY\":-177.8,\"colType\":\"rect\",\"colWidth\":1566.8,\"colY\":0.0,\"colliders\":[{\"h\":0.35,\"height\":218.9,\"offsetX\":140.0,\"offsetY\":-177.8,\"type\":\"rect\",\"width\":1566.8,\"y\":0.0},{\"h\":0.35,\"height\":218.9,\"offsetX\":72.3,\"offsetY\":24.9,\"type\":\"rect\",\"width\":1594.4,\"y\":0.0},{\"h\":0.35,\"height\":218.9,\"offsetX\":-108.3,\"offsetY\":227.6,\"type\":\"rect\",\"width\":1298.9,\"y\":0.0}],\"label\":\"Isla_RectLargo_Sur_Este\",\"rotY\":-140.0,\"scale\":1.15,\"type\":\"wall\",\"x\":8350.0,\"y\":8250.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Cascadas/Cascada_Escalonada.tscn\",\"label\":\"Cascada_11_escalonada\",\"rotY\":-104.5,\"scale\":0.89,\"type\":\"decor\",\"x\":7933.39,\"y\":8173.89,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Islas/IslaFlotante_05.tscn\",\"colH\":0.35,\"colHeight\":293.6,\"colOffsetX\":139.6,\"colOffsetY\":-292.6,\"colType\":\"rect\",\"colWidth\":1004.4,\"colY\":0.0,\"colliders\":[{\"h\":0.35,\"height\":293.6,\"offsetX\":139.6,\"offsetY\":-292.6,\"type\":\"rect\",\"width\":1004.4,\"y\":0.0},{\"h\":0.35,\"height\":293.6,\"offsetX\":13.8,\"offsetY\":-20.8,\"type\":\"rect\",\"width\":1372.8,\"y\":0.0},{\"h\":0.35,\"height\":293.6,\"offsetX\":-110.8,\"offsetY\":251.0,\"type\":\"rect\",\"width\":1113.9,\"y\":0.0}],\"label\":\"Isla_Cil_Canal_Este\",\"rotY\":15.0,\"scale\":0.9,\"type\":\"wall\",\"x\":7450.0,\"y\":6650.0,\"yOffset\":0.0},{\"assetPath\":\"res://Mapas/assets/Mapa6/Cascadas/Cascada_Cortina_Irregular.tscn\",\"label\":\"Cascada_12_irregular\",\"rotY\":15.0,\"scale\":0.81,\"type\":\"decor\",\"x\":7544.34,\"y\":6898.96,\"yOffset\":0.0}]"
 
-[node name="Camera3D" type="Camera3D" parent="." unique_id=1247235478]
-transform = Transform3D(1, 0, 0, 0, 0.70710695, 0.70710695, 0, -0.70710695, 0.70710695, 0, 40, 40)
+[node name="Camera3D" type="Camera3D" parent="." unique_id=2071958340]
+transform = Transform3D(1, 0, 0, 0, 0.70710677, 0.70710677, 0, -0.70710677, 0.70710677, 100, 58, 195)
 fov = 35.0
 near = 0.1
 far = 10000.0
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="Camera3D" unique_id=348657487]
-transform = Transform3D(0.7071068, -0.5, 0.5, 0.50000006, 0.8535535, 0.14644659, -0.50000006, 0.14644665, 0.8535534, 0, 0, -56.568546)
-light_color = Color(1, 0.95, 0.9, 1)
-light_energy = 2.0
-light_specular = 0.3
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=718203541]
+transform = Transform3D(0.8480481, 0.3938068, -0.35458517, 0, 0.66913056, 0.74314487, 0.52991927, -0.63022256, 0.5674549, 0, 0, 0)
+light_color = Color(0.88, 1, 0.88, 1)
+light_energy = 1.95
+light_specular = 0.45
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 0.5
 directional_shadow_mode = 0
-directional_shadow_max_distance = 200.0
+directional_shadow_max_distance = 260.0
 
-[node name="GroundPlane" type="StaticBody3D" parent="." unique_id=668256100]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1868861833]
+environment = SubResource("Environment_cbijl")
+
+[node name="GroundPlane" type="StaticBody3D" parent="." unique_id=1493879512]
 collision_mask = 0
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="GroundPlane" unique_id=579309716]
-shape = SubResource("WorldBoundaryShape3D_1")
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GroundPlane" unique_id=630858867]
+shape = SubResource("WorldBoundaryShape3D_dshdx")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1270978634]
-environment = SubResource("Environment_1")
+[node name="FondoMarino" type="MeshInstance3D" parent="GroundPlane" unique_id=1425351970]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 100, -7.5, 141.42)
+material_override = SubResource("StandardMaterial3D_iksqo")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_hy1gj")
 
-[node name="Terrain3D" type="Terrain3D" parent="WorldEnvironment" unique_id=811673188]
-material = SubResource("Terrain3DMaterial_mcsl3")
-assets = SubResource("Terrain3DAssets_j180s")
-show_checkered = true
+[node name="CriaturasAbisales" type="Node3D" parent="GroundPlane" unique_id=1955223344]
+script = ExtResource("18_criaturas")
+
+[node name="AguaOceano" parent="GroundPlane" unique_id=752037446 instance=ExtResource("2_gc7jp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 100, 0, 141.42)
+
+[node name="Agua" parent="GroundPlane/AguaOceano" index="0"]
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_fill")
+surface_material_override/0 = SubResource("ShaderMaterial_vsv53")
+
+[node name="Terrain3D" type="Terrain3D" parent="." unique_id=1955112233]
+data_directory = "res://Mapas/assets/Mapa6/Terreno"
+material = SubResource("Terrain3DMaterial_m6")
+assets = SubResource("Terrain3DAssets_m6")
+free_editor_textures = false
 top_level = true
+metadata/_edit_lock_ = true
+
+[node name="ObjectsRoot" type="Node3D" parent="." unique_id=777883802]
+
+[node name="Isla_Rect_Norte_Oeste" type="Node3D" parent="ObjectsRoot" unique_id=2125405752 instance=ExtResource("4_gdn6t")]
+transform = Transform3D(1.093715, 0, 0.35536954, 0, 1.15, 0, -0.35536954, 0, 1.093715, 23, 0, 32.526913)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Isla_Rect_Norte_Oeste"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Islas/IslaFlotante_01.tscn"
+metadata/scale_2d = 1.15
+metadata/rot_y_deg = 18.0
+
+[node name="Collider1" type="CSGBox3D" parent="ObjectsRoot/Isla_Rect_Norte_Oeste" unique_id=1730010243]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.568, 0, -5.7728195)
+size = Vector3(29.838, 0.35, 6.2083974)
+material = SubResource("StandardMaterial3D_lirdc")
+
+[node name="Collider2" type="CSGBox3D" parent="ObjectsRoot/Isla_Rect_Norte_Oeste" unique_id=717397873]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.004, 0, -0.025455844)
+size = Vector3(30.944, 0.35, 6.2083974)
+material = SubResource("StandardMaterial3D_lirdc")
+
+[node name="Collider3" type="CSGBox3D" parent="ObjectsRoot/Isla_Rect_Norte_Oeste" unique_id=455149539]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.862, 0, 5.721908)
+size = Vector3(28.336, 0.35, 6.2083974)
+material = SubResource("StandardMaterial3D_lirdc")
+
+[node name="Cascada_01_ancha" type="Node3D" parent="ObjectsRoot" unique_id=474796767 instance=ExtResource("5_vfkwp")]
+transform = Transform3D(1.0390292, 0, 0.33760107, 0, 1.0925, 0, -0.33760107, 0, 1.0390292, 25.55866, 0, 40.40166)
+metadata/editor_only = true
+metadata/obj_type = "decor"
+metadata/label = &"Cascada_01_ancha"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Cascadas/Cascada_Ancha.tscn"
+metadata/scale_2d = 1.0924999999999998
+metadata/rot_y_deg = 17.999999623724563
+
+[node name="Isla_Cuad_Norte_Centro" type="Node3D" parent="ObjectsRoot" unique_id=187780097 instance=ExtResource("6_qx6rw")]
+transform = Transform3D(1.0199022, 0, -0.41206723, 0, 1.1, 0, 0.41206723, 0, 1.0199022, 91, 0, 31.112698)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Isla_Cuad_Norte_Centro"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Islas/IslaFlotante_02.tscn"
+metadata/scale_2d = 1.1
+metadata/rot_y_deg = -22.0
+
+[node name="Collider1" type="CSGBox3D" parent="ObjectsRoot/Isla_Cuad_Norte_Centro" unique_id=1003559196]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.382, 0, -6.660946)
+size = Vector3(21.754, 0.35, 8.34386)
+material = SubResource("StandardMaterial3D_vpq01")
+
+[node name="Collider2" type="CSGBox3D" parent="ObjectsRoot/Isla_Cuad_Norte_Centro" unique_id=690626060]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.418, 0, 1.0663171)
+size = Vector3(25.282, 0.35, 8.34386)
+material = SubResource("StandardMaterial3D_vpq01")
+
+[node name="Collider3" type="CSGBox3D" parent="ObjectsRoot/Isla_Cuad_Norte_Centro" unique_id=1628602545]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.078, 0, 8.79358)
+size = Vector3(19.27, 0.35, 8.34386)
+material = SubResource("StandardMaterial3D_vpq01")
+
+[node name="Cascada_02_doble" type="Node3D" parent="ObjectsRoot" unique_id=2018969334 instance=ExtResource("7_50jfs")]
+transform = Transform3D(1.1870487, 0, -0.23455384, 0, 1.21, 0, 0.23455384, 0, 1.1870487, 89.12354, 0, 40.609226)
+metadata/editor_only = true
+metadata/obj_type = "decor"
+metadata/label = &"Cascada_02_doble"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Cascadas/Cascada_Doble.tscn"
+metadata/scale_2d = 1.2100000000000002
+metadata/rot_y_deg = -11.17732719772081
+
+[node name="Isla_Cil_Norte_Este" type="Node3D" parent="ObjectsRoot" unique_id=181040621 instance=ExtResource("8_wweww")]
+transform = Transform3D(0.9829825, 0, 0.6882918, 0, 1.2, 0, -0.6882918, 0, 0.9829825, 170, 0, 35.35534)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Isla_Cil_Norte_Este"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Islas/IslaFlotante_05.tscn"
+metadata/scale_2d = 1.2
+metadata/rot_y_deg = 35.0
+
+[node name="Collider1" type="CSGBox3D" parent="ObjectsRoot/Isla_Cil_Norte_Este" unique_id=1795843744]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.792, 0, -8.275978)
+size = Vector3(20.088, 0.35, 8.304262)
+material = SubResource("StandardMaterial3D_86x0k")
+
+[node name="Collider2" type="CSGBox3D" parent="ObjectsRoot/Isla_Cil_Norte_Este" unique_id=820746927]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.276, 0, -0.58831286)
+size = Vector3(27.456, 0.35, 8.304262)
+material = SubResource("StandardMaterial3D_86x0k")
+
+[node name="Collider3" type="CSGBox3D" parent="ObjectsRoot/Isla_Cil_Norte_Este" unique_id=357798596]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.216, 0, 7.099352)
+size = Vector3(22.278, 0.35, 8.304262)
+material = SubResource("StandardMaterial3D_86x0k")
+
+[node name="Cascada_03_escalonada" type="Node3D" parent="ObjectsRoot" unique_id=913695682 instance=ExtResource("9_8kjwn")]
+transform = Transform3D(0.88468426, 0, 0.6194626, 0, 1.08, 0, -0.6194626, 0, 0.88468426, 175.57516, 0, 43.317497)
+metadata/editor_only = true
+metadata/obj_type = "decor"
+metadata/label = &"Cascada_03_escalonada"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Cascadas/Cascada_Escalonada.tscn"
+metadata/scale_2d = 1.08
+metadata/rot_y_deg = 34.9999992094576
+
+[node name="Isla_Pilar_Norte" type="Node3D" parent="ObjectsRoot" unique_id=821694694 instance=ExtResource("10_ns8ne")]
+transform = Transform3D(0.7424621, 0, -0.7424621, 0, 1.05, 0, 0.7424621, 0, 0.7424621, 127, 0, 65.053825)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Isla_Pilar_Norte"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Islas/IslaFlotante_03.tscn"
+metadata/scale_2d = 1.05
+metadata/rot_y_deg = -45.0
+
+[node name="Collider1" type="CSGBox3D" parent="ObjectsRoot/Isla_Pilar_Norte" unique_id=455213512]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.57, 0, -5.0628843)
+size = Vector3(19.07, 0.35, 5.382497)
+material = SubResource("StandardMaterial3D_klrci")
+
+[node name="Collider2" type="CSGBox3D" parent="ObjectsRoot/Isla_Pilar_Norte" unique_id=606769024]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.746, 0, -0.07919596)
+size = Vector3(18.726, 0.35, 5.382497)
+material = SubResource("StandardMaterial3D_klrci")
+
+[node name="Collider3" type="CSGBox3D" parent="ObjectsRoot/Isla_Pilar_Norte" unique_id=963126096]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.796, 0, 4.904493)
+size = Vector3(14.634, 0.35, 5.382497)
+material = SubResource("StandardMaterial3D_klrci")
+
+[node name="Cascada_04_delgada" type="Node3D" parent="ObjectsRoot" unique_id=135229934 instance=ExtResource("11_8ibp1")]
+transform = Transform3D(0.6080694, 0, -1.0458611, 0, 1.2097826, 0, 1.0458611, 0, 0.6080694, 120.93394, 0, 68.580666)
+metadata/editor_only = true
+metadata/obj_type = "decor"
+metadata/label = &"Cascada_04_delgada"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Cascadas/Cascada_Delgada_Sinuosa.tscn"
+metadata/scale_2d = 1.2097826086956525
+metadata/rot_y_deg = -59.826042422523464
+
+[node name="Isla_RectLargo_Oeste" type="Node3D" parent="ObjectsRoot" unique_id=159074527 instance=ExtResource("12_dktdh")]
+transform = Transform3D(1.1248697, 0, 0.23909844, 0, 1.15, 0, -0.23909844, 0, 1.1248697, 27, 0, 118.79394)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Isla_RectLargo_Oeste"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Islas/IslaFlotante_04.tscn"
+metadata/scale_2d = 1.15
+metadata/rot_y_deg = 12.0
+
+[node name="Collider1" type="CSGBox3D" parent="ObjectsRoot/Isla_RectLargo_Oeste" unique_id=1138187670]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0, -5.0289435)
+size = Vector3(31.336, 0.35, 6.1914268)
+material = SubResource("StandardMaterial3D_i4nfq")
+
+[node name="Collider2" type="CSGBox3D" parent="ObjectsRoot/Isla_RectLargo_Oeste" unique_id=714193099]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.446, 0, 0.70427835)
+size = Vector3(31.888, 0.35, 6.1914268)
+material = SubResource("StandardMaterial3D_i4nfq")
+
+[node name="Collider3" type="CSGBox3D" parent="ObjectsRoot/Isla_RectLargo_Oeste" unique_id=155631297]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.166, 0, 6.4375)
+size = Vector3(25.978, 0.35, 6.1914268)
+material = SubResource("StandardMaterial3D_i4nfq")
+
+[node name="Cascada_05_ancha" type="Node3D" parent="ObjectsRoot" unique_id=99511819 instance=ExtResource("5_vfkwp")]
+transform = Transform3D(0.6019632, 0, 0.6572419, 0, 0.89125, 0, -0.6572419, 0, 0.6019632, 33.346207, 0, 124.606384)
+metadata/editor_only = true
+metadata/obj_type = "decor"
+metadata/label = &"Cascada_05_ancha"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Cascadas/Cascada_Ancha.tscn"
+metadata/scale_2d = 0.89125
+metadata/rot_y_deg = 47.513650884159325
+
+[node name="Isla_Pilar_Central_Norte" type="Node3D" parent="ObjectsRoot" unique_id=326685109 instance=ExtResource("10_ns8ne")]
+transform = Transform3D(-0.3249191, 0, 0.892708, 0, 0.95, 0, -0.892708, 0, -0.3249191, 76, 0, 94.75231)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Isla_Pilar_Central_Norte"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Islas/IslaFlotante_03.tscn"
+metadata/scale_2d = 0.95
+metadata/rot_y_deg = 110.0
+
+[node name="Collider1" type="CSGBox3D" parent="ObjectsRoot/Isla_Pilar_Central_Norte" unique_id=1615806800]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.57, 0, -5.0628843)
+size = Vector3(19.07, 0.35, 5.382497)
+material = SubResource("StandardMaterial3D_nk4pa")
+
+[node name="Collider2" type="CSGBox3D" parent="ObjectsRoot/Isla_Pilar_Central_Norte" unique_id=1799769354]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.746, 0, -0.07919596)
+size = Vector3(18.726, 0.35, 5.382497)
+material = SubResource("StandardMaterial3D_nk4pa")
+
+[node name="Collider3" type="CSGBox3D" parent="ObjectsRoot/Isla_Pilar_Central_Norte" unique_id=2004019984]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.796, 0, 4.904493)
+size = Vector3(14.634, 0.35, 5.382497)
+material = SubResource("StandardMaterial3D_nk4pa")
+
+[node name="Cascada_06_delgada" type="Node3D" parent="ObjectsRoot" unique_id=147894994 instance=ExtResource("11_8ibp1")]
+transform = Transform3D(-0.09870784, 0, 1.0901054, 0, 1.0945653, 0, -1.0901054, 0, -0.09870784, 82.322685, 0, 94.1798)
+metadata/editor_only = true
+metadata/obj_type = "decor"
+metadata/label = &"Cascada_06_delgada"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Cascadas/Cascada_Delgada_Sinuosa.tscn"
+metadata/scale_2d = 1.0945652173913043
+metadata/rot_y_deg = 95.17395661577241
+
+[node name="Isla_Bloque_Este" type="Node3D" parent="ObjectsRoot" unique_id=884690908 instance=ExtResource("13_gkfnk")]
+transform = Transform3D(1.0595372, 0, -0.56336594, 0, 1.2, 0, 0.56336594, 0, 1.0595372, 173, 0, 125.865005)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Isla_Bloque_Este"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Islas/IslaFlotante_06.tscn"
+metadata/scale_2d = 1.2
+metadata/rot_y_deg = -28.0
+
+[node name="Collider1" type="CSGBox3D" parent="ObjectsRoot/Isla_Bloque_Este" unique_id=825108182]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.804, 0, -8.572963)
+size = Vector3(22.264, 0.35, 9.650594)
+material = SubResource("StandardMaterial3D_o0mht")
+
+[node name="Collider2" type="CSGBox3D" parent="ObjectsRoot/Isla_Bloque_Este" unique_id=799341087]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.422, 0, 0.36203867)
+size = Vector3(23.014, 0.35, 9.650594)
+material = SubResource("StandardMaterial3D_o0mht")
+
+[node name="Collider3" type="CSGBox3D" parent="ObjectsRoot/Isla_Bloque_Este" unique_id=1427279672]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.13, 0, 9.29704)
+size = Vector3(17.088, 0.35, 9.650594)
+material = SubResource("StandardMaterial3D_o0mht")
+
+[node name="Cascada_07_irregular" type="Node3D" parent="ObjectsRoot" unique_id=581400999 instance=ExtResource("14_l4jg4")]
+transform = Transform3D(0.84934413, 0, -0.93070644, 0, 1.26, 0, 0.93070644, 0, 0.84934413, 163.8043, 0, 134.2568)
+metadata/editor_only = true
+metadata/obj_type = "decor"
+metadata/label = &"Cascada_07_irregular"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Cascadas/Cascada_Cortina_Irregular.tscn"
+metadata/scale_2d = 1.26
+metadata/rot_y_deg = -47.61704768018897
+
+[node name="Isla_Tri_Centro_Este" type="Node3D" parent="ObjectsRoot" unique_id=912882607 instance=ExtResource("15_bmvdb")]
+transform = Transform3D(0.44374913, 0, 0.95162314, 0, 1.05, 0, -0.95162314, 0, 0.44374913, 135, 0, 137.17871)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Isla_Tri_Centro_Este"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Islas/IslaFlotante_07.tscn"
+metadata/scale_2d = 1.05
+metadata/rot_y_deg = 65.0
+
+[node name="Collider1" type="CSGBox3D" parent="ObjectsRoot/Isla_Tri_Centro_Este" unique_id=377612901]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.162, 0, -5.0430856)
+size = Vector3(27.26, 0.35, 6.516696)
+material = SubResource("StandardMaterial3D_5nqv8")
+
+[node name="Collider2" type="CSGBox3D" parent="ObjectsRoot/Isla_Tri_Centro_Este" unique_id=455520794]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.66, 0, 0.98994946)
+size = Vector3(25.652, 0.35, 6.516696)
+material = SubResource("StandardMaterial3D_5nqv8")
+
+[node name="Collider3" type="CSGBox3D" parent="ObjectsRoot/Isla_Tri_Centro_Este" unique_id=1754308625]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.44, 0, 7.0229845)
+size = Vector3(14.518, 0.35, 6.516696)
+material = SubResource("StandardMaterial3D_5nqv8")
+
+[node name="Isla_Rect_Centro_Sur" type="Node3D" parent="ObjectsRoot" unique_id=1603458776 instance=ExtResource("4_gdn6t")]
+transform = Transform3D(-1.1108147, 0, 0.297642, 0, 1.15, 0, -0.297642, 0, -1.1108147, 97, 0, 188.09041)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Isla_Rect_Centro_Sur"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Islas/IslaFlotante_01.tscn"
+metadata/scale_2d = 1.15
+metadata/rot_y_deg = 165.0
+
+[node name="Collider1" type="CSGBox3D" parent="ObjectsRoot/Isla_Rect_Centro_Sur" unique_id=449979397]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.568, 0, -5.7728195)
+size = Vector3(29.838, 0.35, 6.2083974)
+material = SubResource("StandardMaterial3D_f2hij")
+
+[node name="Collider2" type="CSGBox3D" parent="ObjectsRoot/Isla_Rect_Centro_Sur" unique_id=659003531]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.004, 0, -0.025455844)
+size = Vector3(30.944, 0.35, 6.2083974)
+material = SubResource("StandardMaterial3D_f2hij")
+
+[node name="Collider3" type="CSGBox3D" parent="ObjectsRoot/Isla_Rect_Centro_Sur" unique_id=19178561]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.862, 0, 5.721908)
+size = Vector3(28.336, 0.35, 6.2083974)
+material = SubResource("StandardMaterial3D_f2hij")
+
+[node name="Cascada_08_doble" type="Node3D" parent="ObjectsRoot" unique_id=943248836 instance=ExtResource("7_50jfs")]
+transform = Transform3D(-1.0552739, 0, 0.2827599, 0, 1.0925, 0, -0.2827599, 0, -1.0552739, 99.14302, 0, 180.09254)
+metadata/editor_only = true
+metadata/obj_type = "decor"
+metadata/label = &"Cascada_08_doble"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Cascadas/Cascada_Doble.tscn"
+metadata/scale_2d = 1.0924999999999998
+metadata/rot_y_deg = 164.99999480460818
+
+[node name="Isla_Pilar_Oeste_Sur" type="Node3D" parent="ObjectsRoot" unique_id=864140994 instance=ExtResource("10_ns8ne")]
+transform = Transform3D(0.25881907, 0, -0.9659258, 0, 1, 0, 0.9659258, 0, 0.25881907, 57, 0, 165.46298)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Isla_Pilar_Oeste_Sur"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Islas/IslaFlotante_03.tscn"
+metadata/scale_2d = 1.0
+metadata/rot_y_deg = -75.0
+
+[node name="Collider1" type="CSGBox3D" parent="ObjectsRoot/Isla_Pilar_Oeste_Sur" unique_id=427998739]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.57, 0, -5.0628843)
+size = Vector3(19.07, 0.35, 5.382497)
+material = SubResource("StandardMaterial3D_5ysjd")
+
+[node name="Collider2" type="CSGBox3D" parent="ObjectsRoot/Isla_Pilar_Oeste_Sur" unique_id=1774941066]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.746, 0, -0.07919596)
+size = Vector3(18.726, 0.35, 5.382497)
+material = SubResource("StandardMaterial3D_5ysjd")
+
+[node name="Collider3" type="CSGBox3D" parent="ObjectsRoot/Isla_Pilar_Oeste_Sur" unique_id=159079376]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.796, 0, 4.904493)
+size = Vector3(14.634, 0.35, 5.382497)
+material = SubResource("StandardMaterial3D_5ysjd")
+
+[node name="Cascada_09_delgada" type="Node3D" parent="ObjectsRoot" unique_id=1530578606 instance=ExtResource("11_8ibp1")]
+transform = Transform3D(0.003498107, 0, -1.1521686, 0, 1.1521739, 0, 1.1521686, 0, 0.003498107, 50.317345, 0, 165.48328)
+metadata/editor_only = true
+metadata/obj_type = "decor"
+metadata/label = &"Cascada_09_delgada"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Cascadas/Cascada_Delgada_Sinuosa.tscn"
+metadata/scale_2d = 1.1521739130434783
+metadata/rot_y_deg = -89.82603890668906
+
+[node name="Isla_Bloque_Sur_Oeste" type="Node3D" parent="ObjectsRoot" unique_id=720898812 instance=ExtResource("13_gkfnk")]
+transform = Transform3D(0.8546165, 0, 0.7695002, 0, 1.15, 0, -0.7695002, 0, 0.8546165, 26, 0, 234.75945)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Isla_Bloque_Sur_Oeste"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Islas/IslaFlotante_06.tscn"
+metadata/scale_2d = 1.15
+metadata/rot_y_deg = 42.0
+
+[node name="Collider1" type="CSGBox3D" parent="ObjectsRoot/Isla_Bloque_Sur_Oeste" unique_id=1214692708]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.804, 0, -8.572963)
+size = Vector3(22.264, 0.35, 9.650594)
+material = SubResource("StandardMaterial3D_0qcwj")
+
+[node name="Collider2" type="CSGBox3D" parent="ObjectsRoot/Isla_Bloque_Sur_Oeste" unique_id=979069846]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.422, 0, 0.36203867)
+size = Vector3(23.014, 0.35, 9.650594)
+material = SubResource("StandardMaterial3D_0qcwj")
+
+[node name="Collider3" type="CSGBox3D" parent="ObjectsRoot/Isla_Bloque_Sur_Oeste" unique_id=71972973]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.13, 0, 9.29704)
+size = Vector3(17.088, 0.35, 9.650594)
+material = SubResource("StandardMaterial3D_0qcwj")
+
+[node name="Isla_Cuad_Sur" type="Node3D" parent="ObjectsRoot" unique_id=1509839537 instance=ExtResource("6_qx6rw")]
+transform = Transform3D(0.9993655, 0, -0.6997633, 0, 1.22, 0, 0.6997633, 0, 0.9993655, 102, 0, 251.73001)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Isla_Cuad_Sur"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Islas/IslaFlotante_02.tscn"
+metadata/scale_2d = 1.22
+metadata/rot_y_deg = -35.0
+
+[node name="Collider1" type="CSGBox3D" parent="ObjectsRoot/Isla_Cuad_Sur" unique_id=2139783967]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.382, 0, -6.660946)
+size = Vector3(21.754, 0.35, 8.34386)
+material = SubResource("StandardMaterial3D_h6q23")
+
+[node name="Collider2" type="CSGBox3D" parent="ObjectsRoot/Isla_Cuad_Sur" unique_id=445059125]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.418, 0, 1.0663171)
+size = Vector3(25.282, 0.35, 8.34386)
+material = SubResource("StandardMaterial3D_h6q23")
+
+[node name="Collider3" type="CSGBox3D" parent="ObjectsRoot/Isla_Cuad_Sur" unique_id=2000768387]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.078, 0, 8.79358)
+size = Vector3(19.27, 0.35, 8.34386)
+material = SubResource("StandardMaterial3D_h6q23")
+
+[node name="Cascada_10_ancha" type="Node3D" parent="ObjectsRoot" unique_id=651216326 instance=ExtResource("5_vfkwp")]
+transform = Transform3D(1.2242827, 0, -0.5496324, 0, 1.342, 0, 0.5496324, 0, 1.2242827, 97.602875, 0, 261.5244)
+metadata/editor_only = true
+metadata/obj_type = "decor"
+metadata/label = &"Cascada_10_ancha"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Cascadas/Cascada_Ancha.tscn"
+metadata/scale_2d = 1.342
+metadata/rot_y_deg = -24.177329452717764
+
+[node name="Isla_RectLargo_Sur_Este" type="Node3D" parent="ObjectsRoot" unique_id=1986581914 instance=ExtResource("12_dktdh")]
+transform = Transform3D(-0.8809511, 0, -0.7392058, 0, 1.15, 0, 0.7392058, 0, -0.8809511, 167, 0, 233.34523)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Isla_RectLargo_Sur_Este"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Islas/IslaFlotante_04.tscn"
+metadata/scale_2d = 1.15
+metadata/rot_y_deg = -140.0
+
+[node name="Collider1" type="CSGBox3D" parent="ObjectsRoot/Isla_RectLargo_Sur_Este" unique_id=713469872]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0, -5.0289435)
+size = Vector3(31.336, 0.35, 6.1914268)
+material = SubResource("StandardMaterial3D_ugm16")
+
+[node name="Collider2" type="CSGBox3D" parent="ObjectsRoot/Isla_RectLargo_Sur_Este" unique_id=1054192819]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.446, 0, 0.70427835)
+size = Vector3(31.888, 0.35, 6.1914268)
+material = SubResource("StandardMaterial3D_ugm16")
+
+[node name="Collider3" type="CSGBox3D" parent="ObjectsRoot/Isla_RectLargo_Sur_Este" unique_id=74698844]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.166, 0, 6.4375)
+size = Vector3(25.978, 0.35, 6.1914268)
+material = SubResource("StandardMaterial3D_ugm16")
+
+[node name="Cascada_11_escalonada" type="Node3D" parent="ObjectsRoot" unique_id=204677756 instance=ExtResource("9_8kjwn")]
+transform = Transform3D(-0.2229456, 0, -0.86291474, 0, 0.89125, 0, 0.86291474, 0, -0.2229456, 158.66786, 0, 231.1925)
+metadata/editor_only = true
+metadata/obj_type = "decor"
+metadata/label = &"Cascada_11_escalonada"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Cascadas/Cascada_Escalonada.tscn"
+metadata/scale_2d = 0.89125
+metadata/rot_y_deg = -104.48634797188298
+
+[node name="Isla_Cil_Canal_Este" type="Node3D" parent="ObjectsRoot" unique_id=388715935 instance=ExtResource("8_wweww")]
+transform = Transform3D(0.8693332, 0, 0.23293713, 0, 0.9, 0, -0.23293713, 0, 0.8693332, 149, 0, 188.09041)
+metadata/editor_only = true
+metadata/obj_type = "wall"
+metadata/label = "Isla_Cil_Canal_Este"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Islas/IslaFlotante_05.tscn"
+metadata/scale_2d = 0.9
+metadata/rot_y_deg = 15.0
+
+[node name="Collider1" type="CSGBox3D" parent="ObjectsRoot/Isla_Cil_Canal_Este" unique_id=692681370]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.792, 0, -8.275978)
+size = Vector3(20.088, 0.35, 8.304262)
+material = SubResource("StandardMaterial3D_oikuf")
+
+[node name="Collider2" type="CSGBox3D" parent="ObjectsRoot/Isla_Cil_Canal_Este" unique_id=120207002]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.276, 0, -0.58831286)
+size = Vector3(27.456, 0.35, 8.304262)
+material = SubResource("StandardMaterial3D_oikuf")
+
+[node name="Collider3" type="CSGBox3D" parent="ObjectsRoot/Isla_Cil_Canal_Este" unique_id=2032894540]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.216, 0, 7.099352)
+size = Vector3(22.278, 0.35, 8.304262)
+material = SubResource("StandardMaterial3D_oikuf")
+
+[node name="Cascada_12_irregular" type="Node3D" parent="ObjectsRoot" unique_id=1801717830 instance=ExtResource("14_l4jg4")]
+transform = Transform3D(0.7823999, 0, 0.20964342, 0, 0.81, 0, -0.20964342, 0, 0.7823999, 150.8868, 0, 195.132)
+metadata/editor_only = true
+metadata/obj_type = "decor"
+metadata/label = &"Cascada_12_irregular"
+metadata/asset_path = "res://Mapas/assets/Mapa6/Cascadas/Cascada_Cortina_Irregular.tscn"
+metadata/scale_2d = 0.81
+metadata/rot_y_deg = 15.000000249110936
+
+[editable path="GroundPlane/AguaOceano"]

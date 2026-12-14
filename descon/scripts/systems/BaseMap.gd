@@ -3008,6 +3008,8 @@ func _compute_content_aabb(root: Node3D) -> AABB:
 					break
 			if not skip:
 				var mi := n as MeshInstance3D
+				if not mi.is_inside_tree():
+					continue
 				var wa: AABB = mi.global_transform * mi.get_aabb()
 				if first:
 					total = wa

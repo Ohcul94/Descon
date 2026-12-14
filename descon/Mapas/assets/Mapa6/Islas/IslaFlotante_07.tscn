@@ -1,0 +1,42 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://Mapas/assets/Mapa6/Islas/IslaFlotante_07_Mesh.res" id="1_c51my"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedra_Grande.glb" id="2_arbpk"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedras_Apiladas_Chiquitas.glb" id="3_44asj"]
+[ext_resource type="PackedScene" path="res://Mapas/assets/Mapa3/Decorativos/Individuales/Piedra_Mediana.glb" id="4_er6rr"]
+[ext_resource type="PackedScene" path="res://assets/Decorativos/Vegetacion/Individuales/Planta_1.glb" id="5_vn30e"]
+[ext_resource type="PackedScene" path="res://assets/Decorativos/Vegetacion/Individuales/grass_medium_01_mid_a_LOD0.glb" id="6_8eqer"]
+
+[node name="IslaFlotante_07" type="Node3D" unique_id=912882607]
+
+[node name="Mesh" type="MeshInstance3D" parent="." unique_id=2123512913]
+mesh = ExtResource("1_c51my")
+
+[node name="VegetacionYDecor" type="Node3D" parent="." unique_id=1887901673]
+
+[node name="RocaCentral" type="Node3D" parent="VegetacionYDecor" unique_id=629790884 instance=ExtResource("2_arbpk")]
+transform = Transform3D(15.251894, 0, -7.07133, 0, 16.811424, 0, 7.07133, 0, 15.251894, 1.7176402, 6.842023, 0.06420925)
+
+[node name="Piedra_0" type="Node3D" parent="VegetacionYDecor" unique_id=726378052 instance=ExtResource("3_44asj")]
+transform = Transform3D(-10.818077, 0, -11.572374, 0, 15.841422, 0, 11.572374, 0, -10.818077, -3.6850162, 6.8379736, -2.1324286)
+
+[node name="Piedra_1" type="Node3D" parent="VegetacionYDecor" unique_id=776872636 instance=ExtResource("3_44asj")]
+transform = Transform3D(5.918917, 0, 18.16812, 0, 19.10796, 0, -18.16812, 0, 5.918917, 1.9336594, 7.060119, 4.249192)
+
+[node name="Piedra_2" type="Node3D" parent="VegetacionYDecor" unique_id=1334902550 instance=ExtResource("4_er6rr")]
+transform = Transform3D(-4.091414, 0, 16.538887, 0, 17.037443, 0, -16.538887, 0, -4.091414, 1.4203223, 7.053273, 1.0233308)
+
+[node name="Piedra_3" type="Node3D" parent="VegetacionYDecor" unique_id=175752094 instance=ExtResource("4_er6rr")]
+transform = Transform3D(20.438837, 0, -2.8199942, 0, 20.63246, 0, 2.8199942, 0, 20.438837, -0.0066694655, 6.8251424, -2.8024335)
+
+[node name="Vegetacion_0" type="Node3D" parent="VegetacionYDecor" unique_id=402209734 instance=ExtResource("5_vn30e")]
+transform = Transform3D(3.4363678, 0, -2.7355022, 0, 4.39222, 0, 2.7355022, 0, 3.4363678, -0.9749492, 6.9168477, 2.0659373)
+
+[node name="Vegetacion_1" type="Node3D" parent="VegetacionYDecor" unique_id=1362837303 instance=ExtResource("5_vn30e")]
+transform = Transform3D(-4.696876, 0, -2.8308008, 0, 5.483984, 0, 2.8308008, 0, -4.696876, 2.7088935, 6.816009, 5.918169)
+
+[node name="Vegetacion_2" type="Node3D" parent="VegetacionYDecor" unique_id=693210402 instance=ExtResource("6_8eqer")]
+transform = Transform3D(-0.03443288, 0, -4.249118, 0, 4.2492576, 0, 4.249118, 0, -0.03443288, 2.4447718, 6.7991047, -2.2041478)
+
+[node name="Vegetacion_3" type="Node3D" parent="VegetacionYDecor" unique_id=1568146590 instance=ExtResource("5_vn30e")]
+transform = Transform3D(-1.7522218, 0, -4.3212523, 0, 4.662993, 0, 4.3212523, 0, -1.7522218, -2.6158473, 7.039916, -1.1067895)

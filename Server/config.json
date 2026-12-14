@@ -18644,7 +18644,772 @@
                 "volumePercent": 60.0
             },
             "name": "Mapa 6",
-            "objects": [],
+            "objects": [
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Islas/IslaFlotante_01.tscn",
+                    "colH": 0.35,
+                    "colHeight": 219.5,
+                    "colOffsetX": 78.4,
+                    "colOffsetY": -204.1,
+                    "colType": "rect",
+                    "colWidth": 1491.9,
+                    "colY": 0.0,
+                    "colliders": [
+                        {
+                            "h": 0.35,
+                            "height": 219.5,
+                            "offsetX": 78.4,
+                            "offsetY": -204.1,
+                            "type": "rect",
+                            "width": 1491.9,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 219.5,
+                            "offsetX": 50.2,
+                            "offsetY": -0.9,
+                            "type": "rect",
+                            "width": 1547.2,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 219.5,
+                            "offsetX": -93.1,
+                            "offsetY": 202.3,
+                            "type": "rect",
+                            "width": 1416.8,
+                            "y": 0.0
+                        }
+                    ],
+                    "label": "Isla_Rect_Norte_Oeste",
+                    "rotY": 18.0,
+                    "scale": 1.15,
+                    "type": "wall",
+                    "x": 1150.0,
+                    "y": 1150.0,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Cascadas/Cascada_Ancha.tscn",
+                    "label": "Cascada_01_ancha",
+                    "rotY": 18.0,
+                    "scale": 1.09,
+                    "type": "decor",
+                    "x": 1277.93,
+                    "y": 1428.41,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Islas/IslaFlotante_02.tscn",
+                    "colH": 0.35,
+                    "colHeight": 295.0,
+                    "colOffsetX": 69.1,
+                    "colOffsetY": -235.5,
+                    "colType": "rect",
+                    "colWidth": 1087.7,
+                    "colY": 0.0,
+                    "colliders": [
+                        {
+                            "h": 0.35,
+                            "height": 295.0,
+                            "offsetX": 69.1,
+                            "offsetY": -235.5,
+                            "type": "rect",
+                            "width": 1087.7,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 295.0,
+                            "offsetX": -20.9,
+                            "offsetY": 37.7,
+                            "type": "rect",
+                            "width": 1264.1,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 295.0,
+                            "offsetX": -53.9,
+                            "offsetY": 310.9,
+                            "type": "rect",
+                            "width": 963.5,
+                            "y": 0.0
+                        }
+                    ],
+                    "label": "Isla_Cuad_Norte_Centro",
+                    "rotY": -22.0,
+                    "scale": 1.1,
+                    "type": "wall",
+                    "x": 4550.0,
+                    "y": 1100.0,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Cascadas/Cascada_Doble.tscn",
+                    "label": "Cascada_02_doble",
+                    "rotY": -11.2,
+                    "scale": 1.21,
+                    "type": "decor",
+                    "x": 4456.18,
+                    "y": 1435.75,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Islas/IslaFlotante_05.tscn",
+                    "colH": 0.35,
+                    "colHeight": 293.6,
+                    "colOffsetX": 139.6,
+                    "colOffsetY": -292.6,
+                    "colType": "rect",
+                    "colWidth": 1004.4,
+                    "colY": 0.0,
+                    "colliders": [
+                        {
+                            "h": 0.35,
+                            "height": 293.6,
+                            "offsetX": 139.6,
+                            "offsetY": -292.6,
+                            "type": "rect",
+                            "width": 1004.4,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 293.6,
+                            "offsetX": 13.8,
+                            "offsetY": -20.8,
+                            "type": "rect",
+                            "width": 1372.8,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 293.6,
+                            "offsetX": -110.8,
+                            "offsetY": 251.0,
+                            "type": "rect",
+                            "width": 1113.9,
+                            "y": 0.0
+                        }
+                    ],
+                    "label": "Isla_Cil_Norte_Este",
+                    "rotY": 35.0,
+                    "scale": 1.2,
+                    "type": "wall",
+                    "x": 8500.0,
+                    "y": 1250.0,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Cascadas/Cascada_Escalonada.tscn",
+                    "label": "Cascada_03_escalonada",
+                    "rotY": 35.0,
+                    "scale": 1.08,
+                    "type": "decor",
+                    "x": 8778.76,
+                    "y": 1531.5,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Islas/IslaFlotante_03.tscn",
+                    "colH": 0.35,
+                    "colHeight": 190.3,
+                    "colOffsetX": 28.5,
+                    "colOffsetY": -179.0,
+                    "colType": "rect",
+                    "colWidth": 953.5,
+                    "colY": 0.0,
+                    "colliders": [
+                        {
+                            "h": 0.35,
+                            "height": 190.3,
+                            "offsetX": 28.5,
+                            "offsetY": -179.0,
+                            "type": "rect",
+                            "width": 953.5,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 190.3,
+                            "offsetX": 37.3,
+                            "offsetY": -2.8,
+                            "type": "rect",
+                            "width": 936.3,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 190.3,
+                            "offsetX": -39.8,
+                            "offsetY": 173.4,
+                            "type": "rect",
+                            "width": 731.7,
+                            "y": 0.0
+                        }
+                    ],
+                    "label": "Isla_Pilar_Norte",
+                    "rotY": -45.0,
+                    "scale": 1.05,
+                    "type": "wall",
+                    "x": 6350.0,
+                    "y": 2300.0,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Cascadas/Cascada_Delgada_Sinuosa.tscn",
+                    "label": "Cascada_04_delgada",
+                    "rotY": -59.8,
+                    "scale": 1.21,
+                    "type": "decor",
+                    "x": 6046.7,
+                    "y": 2424.69,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Islas/IslaFlotante_04.tscn",
+                    "colH": 0.35,
+                    "colHeight": 218.9,
+                    "colOffsetX": 140.0,
+                    "colOffsetY": -177.8,
+                    "colType": "rect",
+                    "colWidth": 1566.8,
+                    "colY": 0.0,
+                    "colliders": [
+                        {
+                            "h": 0.35,
+                            "height": 218.9,
+                            "offsetX": 140.0,
+                            "offsetY": -177.8,
+                            "type": "rect",
+                            "width": 1566.8,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 218.9,
+                            "offsetX": 72.3,
+                            "offsetY": 24.9,
+                            "type": "rect",
+                            "width": 1594.4,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 218.9,
+                            "offsetX": -108.3,
+                            "offsetY": 227.6,
+                            "type": "rect",
+                            "width": 1298.9,
+                            "y": 0.0
+                        }
+                    ],
+                    "label": "Isla_RectLargo_Oeste",
+                    "rotY": 12.0,
+                    "scale": 1.15,
+                    "type": "wall",
+                    "x": 1350.0,
+                    "y": 4200.0,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Cascadas/Cascada_Ancha.tscn",
+                    "label": "Cascada_05_ancha",
+                    "rotY": 47.5,
+                    "scale": 0.89,
+                    "type": "decor",
+                    "x": 1667.31,
+                    "y": 4405.5,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Islas/IslaFlotante_03.tscn",
+                    "colH": 0.35,
+                    "colHeight": 190.3,
+                    "colOffsetX": 28.5,
+                    "colOffsetY": -179.0,
+                    "colType": "rect",
+                    "colWidth": 953.5,
+                    "colY": 0.0,
+                    "colliders": [
+                        {
+                            "h": 0.35,
+                            "height": 190.3,
+                            "offsetX": 28.5,
+                            "offsetY": -179.0,
+                            "type": "rect",
+                            "width": 953.5,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 190.3,
+                            "offsetX": 37.3,
+                            "offsetY": -2.8,
+                            "type": "rect",
+                            "width": 936.3,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 190.3,
+                            "offsetX": -39.8,
+                            "offsetY": 173.4,
+                            "type": "rect",
+                            "width": 731.7,
+                            "y": 0.0
+                        }
+                    ],
+                    "label": "Isla_Pilar_Central_Norte",
+                    "rotY": 110.0,
+                    "scale": 0.95,
+                    "type": "wall",
+                    "x": 3800.0,
+                    "y": 3350.0,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Cascadas/Cascada_Delgada_Sinuosa.tscn",
+                    "label": "Cascada_06_delgada",
+                    "rotY": 95.2,
+                    "scale": 1.09,
+                    "type": "decor",
+                    "x": 4116.13,
+                    "y": 3329.76,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Islas/IslaFlotante_06.tscn",
+                    "colH": 0.35,
+                    "colHeight": 341.2,
+                    "colOffsetX": 40.2,
+                    "colOffsetY": -303.1,
+                    "colType": "rect",
+                    "colWidth": 1113.2,
+                    "colY": 0.0,
+                    "colliders": [
+                        {
+                            "h": 0.35,
+                            "height": 341.2,
+                            "offsetX": 40.2,
+                            "offsetY": -303.1,
+                            "type": "rect",
+                            "width": 1113.2,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 341.2,
+                            "offsetX": 21.1,
+                            "offsetY": 12.8,
+                            "type": "rect",
+                            "width": 1150.7,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 341.2,
+                            "offsetX": 6.5,
+                            "offsetY": 328.7,
+                            "type": "rect",
+                            "width": 854.4,
+                            "y": 0.0
+                        }
+                    ],
+                    "label": "Isla_Bloque_Este",
+                    "rotY": -28.0,
+                    "scale": 1.2,
+                    "type": "wall",
+                    "x": 8650.0,
+                    "y": 4450.0,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Cascadas/Cascada_Cortina_Irregular.tscn",
+                    "label": "Cascada_07_irregular",
+                    "rotY": -47.6,
+                    "scale": 1.26,
+                    "type": "decor",
+                    "x": 8190.22,
+                    "y": 4746.69,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Islas/IslaFlotante_07.tscn",
+                    "colH": 0.35,
+                    "colHeight": 230.4,
+                    "colOffsetX": 8.1,
+                    "colOffsetY": -178.3,
+                    "colType": "rect",
+                    "colWidth": 1363.0,
+                    "colY": 0.0,
+                    "colliders": [
+                        {
+                            "h": 0.35,
+                            "height": 230.4,
+                            "offsetX": 8.1,
+                            "offsetY": -178.3,
+                            "type": "rect",
+                            "width": 1363.0,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 230.4,
+                            "offsetX": -33.0,
+                            "offsetY": 35.0,
+                            "type": "rect",
+                            "width": 1282.6,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 230.4,
+                            "offsetX": -22.0,
+                            "offsetY": 248.3,
+                            "type": "rect",
+                            "width": 725.9,
+                            "y": 0.0
+                        }
+                    ],
+                    "label": "Isla_Tri_Centro_Este",
+                    "rotY": 65.0,
+                    "scale": 1.05,
+                    "type": "wall",
+                    "x": 6750.0,
+                    "y": 4850.0,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Islas/IslaFlotante_01.tscn",
+                    "colH": 0.35,
+                    "colHeight": 219.5,
+                    "colOffsetX": 78.4,
+                    "colOffsetY": -204.1,
+                    "colType": "rect",
+                    "colWidth": 1491.9,
+                    "colY": 0.0,
+                    "colliders": [
+                        {
+                            "h": 0.35,
+                            "height": 219.5,
+                            "offsetX": 78.4,
+                            "offsetY": -204.1,
+                            "type": "rect",
+                            "width": 1491.9,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 219.5,
+                            "offsetX": 50.2,
+                            "offsetY": -0.9,
+                            "type": "rect",
+                            "width": 1547.2,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 219.5,
+                            "offsetX": -93.1,
+                            "offsetY": 202.3,
+                            "type": "rect",
+                            "width": 1416.8,
+                            "y": 0.0
+                        }
+                    ],
+                    "label": "Isla_Rect_Centro_Sur",
+                    "rotY": 165.0,
+                    "scale": 1.15,
+                    "type": "wall",
+                    "x": 4850.0,
+                    "y": 6650.0,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Cascadas/Cascada_Doble.tscn",
+                    "label": "Cascada_08_doble",
+                    "rotY": 165.0,
+                    "scale": 1.09,
+                    "type": "decor",
+                    "x": 4957.15,
+                    "y": 6367.23,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Islas/IslaFlotante_03.tscn",
+                    "colH": 0.35,
+                    "colHeight": 190.3,
+                    "colOffsetX": 28.5,
+                    "colOffsetY": -179.0,
+                    "colType": "rect",
+                    "colWidth": 953.5,
+                    "colY": 0.0,
+                    "colliders": [
+                        {
+                            "h": 0.35,
+                            "height": 190.3,
+                            "offsetX": 28.5,
+                            "offsetY": -179.0,
+                            "type": "rect",
+                            "width": 953.5,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 190.3,
+                            "offsetX": 37.3,
+                            "offsetY": -2.8,
+                            "type": "rect",
+                            "width": 936.3,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 190.3,
+                            "offsetX": -39.8,
+                            "offsetY": 173.4,
+                            "type": "rect",
+                            "width": 731.7,
+                            "y": 0.0
+                        }
+                    ],
+                    "label": "Isla_Pilar_Oeste_Sur",
+                    "rotY": -75.0,
+                    "scale": 1.0,
+                    "type": "wall",
+                    "x": 2850.0,
+                    "y": 5850.0,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Cascadas/Cascada_Delgada_Sinuosa.tscn",
+                    "label": "Cascada_09_delgada",
+                    "rotY": -89.8,
+                    "scale": 1.15,
+                    "type": "decor",
+                    "x": 2515.87,
+                    "y": 5850.72,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Islas/IslaFlotante_06.tscn",
+                    "colH": 0.35,
+                    "colHeight": 341.2,
+                    "colOffsetX": 40.2,
+                    "colOffsetY": -303.1,
+                    "colType": "rect",
+                    "colWidth": 1113.2,
+                    "colY": 0.0,
+                    "colliders": [
+                        {
+                            "h": 0.35,
+                            "height": 341.2,
+                            "offsetX": 40.2,
+                            "offsetY": -303.1,
+                            "type": "rect",
+                            "width": 1113.2,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 341.2,
+                            "offsetX": 21.1,
+                            "offsetY": 12.8,
+                            "type": "rect",
+                            "width": 1150.7,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 341.2,
+                            "offsetX": 6.5,
+                            "offsetY": 328.7,
+                            "type": "rect",
+                            "width": 854.4,
+                            "y": 0.0
+                        }
+                    ],
+                    "label": "Isla_Bloque_Sur_Oeste",
+                    "rotY": 42.0,
+                    "scale": 1.15,
+                    "type": "wall",
+                    "x": 1300.0,
+                    "y": 8300.0,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Islas/IslaFlotante_02.tscn",
+                    "colH": 0.35,
+                    "colHeight": 295.0,
+                    "colOffsetX": 69.1,
+                    "colOffsetY": -235.5,
+                    "colType": "rect",
+                    "colWidth": 1087.7,
+                    "colY": 0.0,
+                    "colliders": [
+                        {
+                            "h": 0.35,
+                            "height": 295.0,
+                            "offsetX": 69.1,
+                            "offsetY": -235.5,
+                            "type": "rect",
+                            "width": 1087.7,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 295.0,
+                            "offsetX": -20.9,
+                            "offsetY": 37.7,
+                            "type": "rect",
+                            "width": 1264.1,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 295.0,
+                            "offsetX": -53.9,
+                            "offsetY": 310.9,
+                            "type": "rect",
+                            "width": 963.5,
+                            "y": 0.0
+                        }
+                    ],
+                    "label": "Isla_Cuad_Sur",
+                    "rotY": -35.0,
+                    "scale": 1.22,
+                    "type": "wall",
+                    "x": 5100.0,
+                    "y": 8900.0,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Cascadas/Cascada_Ancha.tscn",
+                    "label": "Cascada_10_ancha",
+                    "rotY": -24.2,
+                    "scale": 1.34,
+                    "type": "decor",
+                    "x": 4880.14,
+                    "y": 9246.28,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Islas/IslaFlotante_04.tscn",
+                    "colH": 0.35,
+                    "colHeight": 218.9,
+                    "colOffsetX": 140.0,
+                    "colOffsetY": -177.8,
+                    "colType": "rect",
+                    "colWidth": 1566.8,
+                    "colY": 0.0,
+                    "colliders": [
+                        {
+                            "h": 0.35,
+                            "height": 218.9,
+                            "offsetX": 140.0,
+                            "offsetY": -177.8,
+                            "type": "rect",
+                            "width": 1566.8,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 218.9,
+                            "offsetX": 72.3,
+                            "offsetY": 24.9,
+                            "type": "rect",
+                            "width": 1594.4,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 218.9,
+                            "offsetX": -108.3,
+                            "offsetY": 227.6,
+                            "type": "rect",
+                            "width": 1298.9,
+                            "y": 0.0
+                        }
+                    ],
+                    "label": "Isla_RectLargo_Sur_Este",
+                    "rotY": -140.0,
+                    "scale": 1.15,
+                    "type": "wall",
+                    "x": 8350.0,
+                    "y": 8250.0,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Cascadas/Cascada_Escalonada.tscn",
+                    "label": "Cascada_11_escalonada",
+                    "rotY": -104.5,
+                    "scale": 0.89,
+                    "type": "decor",
+                    "x": 7933.39,
+                    "y": 8173.89,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Islas/IslaFlotante_05.tscn",
+                    "colH": 0.35,
+                    "colHeight": 293.6,
+                    "colOffsetX": 139.6,
+                    "colOffsetY": -292.6,
+                    "colType": "rect",
+                    "colWidth": 1004.4,
+                    "colY": 0.0,
+                    "colliders": [
+                        {
+                            "h": 0.35,
+                            "height": 293.6,
+                            "offsetX": 139.6,
+                            "offsetY": -292.6,
+                            "type": "rect",
+                            "width": 1004.4,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 293.6,
+                            "offsetX": 13.8,
+                            "offsetY": -20.8,
+                            "type": "rect",
+                            "width": 1372.8,
+                            "y": 0.0
+                        },
+                        {
+                            "h": 0.35,
+                            "height": 293.6,
+                            "offsetX": -110.8,
+                            "offsetY": 251.0,
+                            "type": "rect",
+                            "width": 1113.9,
+                            "y": 0.0
+                        }
+                    ],
+                    "label": "Isla_Cil_Canal_Este",
+                    "rotY": 15.0,
+                    "scale": 0.9,
+                    "type": "wall",
+                    "x": 7450.0,
+                    "y": 6650.0,
+                    "yOffset": 0.0
+                },
+                {
+                    "assetPath": "res://Mapas/assets/Mapa6/Cascadas/Cascada_Cortina_Irregular.tscn",
+                    "label": "Cascada_12_irregular",
+                    "rotY": 15.0,
+                    "scale": 0.81,
+                    "type": "decor",
+                    "x": 7544.34,
+                    "y": 6898.96,
+                    "yOffset": 0.0
+                }
+            ],
             "pvpMode": "partial_drop",
             "spawns": [
                 {
@@ -18660,7 +19425,7 @@
             ],
             "terrainImage": "assets/maps/terrain_zone_6.png",
             "timeRestrictionsEnabled": true,
-            "visible": false,
+            "visible": true,
             "warpCost": 0.0,
             "width": 10000.0
         },

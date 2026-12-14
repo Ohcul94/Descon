@@ -1,0 +1,315 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://VFX/shaders/custom/water_waterfall.gdshader" id="1_ew8fc"]
+[ext_resource type="Shader" path="res://VFX/shaders/custom/water_laguna.gdshader" id="2_pqxbt"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_15i1g"]
+size = Vector3(4.2, 8, 1.15)
+subdivide_width = 8
+subdivide_height = 10
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_p6wwx"]
+render_priority = 0
+shader = ExtResource("1_ew8fc")
+shader_parameter/top_color = Color(0.42, 0.86, 0.6, 1)
+shader_parameter/body_color = Color(0.12, 0.42, 0.24, 1)
+shader_parameter/foam_color = Color(0.76, 0.98, 0.72, 1)
+shader_parameter/flow_speed = 1.9
+shader_parameter/stripes = 26.0
+shader_parameter/base_alpha = 0.9
+shader_parameter/sway = 0.2
+shader_parameter/edge_erode = 0.32
+shader_parameter/arch = 2.4
+shader_parameter/mesh_h = 8.0
+
+[sub_resource type="ParticleProcessMaterial" id="PPM_columna"]
+emission_shape = 3
+emission_box_extents = Vector3(1.4, 0.3, 0.8)
+direction = Vector3(0, -1, 0)
+spread = 7.0
+initial_velocity_min = 6.5
+initial_velocity_max = 8.0
+gravity = Vector3(0, -5, 0)
+scale_min = 0.06
+scale_max = 0.09
+color = Color(0.55, 0.75, 0.74, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_foam"]
+transparency = 1
+albedo_color = Color(0.55, 0.75, 0.74, 0.75)
+roughness = 0.35
+emission_enabled = true
+emission = Color(0.4, 0.6, 0.6, 1)
+emission_energy_multiplier = 0.7
+
+[sub_resource type="SphereMesh" id="Mesh_streak"]
+material = SubResource("Mat_foam")
+radius = 1.0
+height = 3.2
+radial_segments = 6
+rings = 3
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_44wia"]
+size = Vector2(8.8, 5.5)
+subdivide_width = 8
+subdivide_depth = 8
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_witee"]
+render_priority = 0
+shader = ExtResource("2_pqxbt")
+shader_parameter/deep_color = Color(0.015, 0.075, 0.04, 1)
+shader_parameter/shallow_color = Color(0.08, 0.25, 0.09, 1)
+shader_parameter/algae_color = Color(0.2, 0.45, 0.1, 1)
+shader_parameter/sky_tint = Color(0.5, 0.8, 0.6, 1)
+shader_parameter/foam_color = Color(0.65, 0.96, 0.55, 1)
+shader_parameter/wave_height = 0.06
+shader_parameter/wave_speed = 1.5
+shader_parameter/wave_scale = 1.2
+shader_parameter/algae_amount = 0.45
+shader_parameter/algae_scale = 3.0
+shader_parameter/ripple_strength = 0.35
+shader_parameter/fresnel_power = 3.0
+shader_parameter/roughness_val = 0.26
+shader_parameter/specular_val = 0.6
+shader_parameter/base_alpha = 0.82
+shader_parameter/shape_irregularity = 0.62
+shader_parameter/use_rounded_shape = true
+shader_parameter/enable_bubbles = true
+shader_parameter/bubble_density = null
+shader_parameter/bubble_speed = null
+shader_parameter/bubble_ring_color = Color(0.65, 1, 0.5, 1)
+shader_parameter/enable_mutant_fish = false
+
+[sub_resource type="ParticleProcessMaterial" id="PPM_splash"]
+emission_shape = 1
+emission_sphere_radius = 1.6
+direction = Vector3(0, 1, 0)
+spread = 40.0
+initial_velocity_min = 2.0
+initial_velocity_max = 4.6
+gravity = Vector3(0, -9, 0)
+damping_min = 0.5
+damping_max = 1.0
+scale_min = 0.05
+scale_max = 0.09
+color = Color(0.7, 0.87, 0.84, 1)
+
+[sub_resource type="SphereMesh" id="Mesh_drop"]
+material = SubResource("Mat_foam")
+radius = 1.0
+height = 2.0
+radial_segments = 6
+rings = 4
+
+[sub_resource type="Gradient" id="Grad_mist"]
+offsets = PackedFloat32Array(0, 0.7, 1)
+colors = PackedColorArray(0.88, 0.95, 0.93, 0, 0.88, 0.95, 0.93, 0.35, 0.88, 0.95, 0.93, 0)
+
+[sub_resource type="GradientTexture1D" id="GT_mist"]
+gradient = SubResource("Grad_mist")
+
+[sub_resource type="ParticleProcessMaterial" id="PPM_mist"]
+emission_shape = 1
+emission_sphere_radius = 1.7
+direction = Vector3(0, 1, 0)
+spread = 55.0
+initial_velocity_min = 0.6
+initial_velocity_max = 1.2
+gravity = Vector3(0, 0.5, 0)
+damping_min = 1.0
+damping_max = 2.0
+scale_min = 0.5
+scale_max = 0.9
+color_ramp = SubResource("GT_mist")
+
+[sub_resource type="StandardMaterial3D" id="Mat_mist"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.88, 0.95, 0.93, 0.3)
+
+[sub_resource type="SphereMesh" id="Mesh_puff"]
+material = SubResource("Mat_mist")
+radius = 1.0
+height = 2.0
+radial_segments = 6
+rings = 4
+
+[sub_resource type="ParticleProcessMaterial" id="PPM_lip"]
+emission_shape = 3
+emission_box_extents = Vector3(1.5, 0.15, 0.45)
+direction = Vector3(0, 1, 0)
+spread = 25.0
+initial_velocity_min = 0.5
+initial_velocity_max = 1.5
+gravity = Vector3(0, -3, 0)
+damping_min = 1.0
+damping_max = 2.0
+scale_min = 0.08
+scale_max = 0.16
+color = Color(0.75, 0.88, 0.86, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_core"]
+size = Vector3(3.4, 8, 1.1)
+subdivide_width = 4
+subdivide_height = 8
+subdivide_depth = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sxpsl"]
+render_priority = 0
+shader = ExtResource("1_ew8fc")
+shader_parameter/top_color = Color(0.42, 0.86, 0.6, 1)
+shader_parameter/body_color = Color(0.12, 0.42, 0.24, 1)
+shader_parameter/foam_color = Color(0.76, 0.98, 0.72, 1)
+shader_parameter/flow_speed = 2.1
+shader_parameter/stripes = 20.0
+shader_parameter/base_alpha = 0.9
+shader_parameter/sway = 0.26
+shader_parameter/edge_erode = 0.36
+shader_parameter/arch = 2.1
+shader_parameter/mesh_h = 8.0
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_1ek3r"]
+size = Vector2(3.8, 3.8)
+subdivide_width = 8
+subdivide_depth = 8
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_2vxyg"]
+render_priority = 0
+shader = ExtResource("2_pqxbt")
+shader_parameter/deep_color = Color(0.015, 0.075, 0.04, 1)
+shader_parameter/shallow_color = Color(0.08, 0.25, 0.09, 1)
+shader_parameter/algae_color = Color(0.2, 0.45, 0.1, 1)
+shader_parameter/sky_tint = Color(0.5, 0.8, 0.6, 1)
+shader_parameter/foam_color = Color(0.65, 0.96, 0.55, 1)
+shader_parameter/wave_height = 0.06
+shader_parameter/wave_speed = 1.5
+shader_parameter/wave_scale = 1.2
+shader_parameter/algae_amount = 0.45
+shader_parameter/algae_scale = 3.0
+shader_parameter/ripple_strength = 0.35
+shader_parameter/fresnel_power = 3.0
+shader_parameter/roughness_val = 0.26
+shader_parameter/specular_val = 0.6
+shader_parameter/base_alpha = 0.82
+shader_parameter/shape_irregularity = 0.62
+shader_parameter/use_rounded_shape = true
+shader_parameter/enable_bubbles = true
+shader_parameter/bubble_density = null
+shader_parameter/bubble_speed = null
+shader_parameter/bubble_ring_color = Color(0.65, 1, 0.5, 1)
+shader_parameter/enable_mutant_fish = false
+
+[node name="Cascada_Doble" type="Node3D" unique_id=2018969334]
+
+[node name="Nucleo" type="MeshInstance3D" parent="." unique_id=1945948875]
+transform = Transform3D(0.9975641, -0.06975647, 0, 0.06975647, 0.9975641, 0, 0, 0, 1, -1.8, 4, 0)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_15i1g")
+surface_material_override/0 = SubResource("ShaderMaterial_p6wwx")
+
+[node name="Columna" type="GPUParticles3D" parent="." unique_id=107491581]
+transform = Transform3D(1.5, 0, 0, 0, 1, 0, 0, 0, 1.1, 0, 8.2, -1)
+cast_shadow = 0
+amount = 220
+preprocess = 1.0
+randomness = 0.5
+visibility_aabb = AABB(-4, -1, -4, 8, 12, 8)
+process_material = SubResource("PPM_columna")
+draw_pass_1 = SubResource("Mesh_streak")
+
+[node name="Base" type="MeshInstance3D" parent="." unique_id=889564611]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0.3)
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_44wia")
+surface_material_override/0 = SubResource("ShaderMaterial_witee")
+
+[node name="Salpicadura" type="GPUParticles3D" parent="." unique_id=2125882320]
+transform = Transform3D(1.5, 0, 0, 0, 1, 0, 0, 0, 1.1, 0, 0.3, 0.3)
+cast_shadow = 0
+amount = 96
+lifetime = 0.7
+preprocess = 0.7
+randomness = 0.6
+visibility_aabb = AABB(-4, -1, -4, 8, 10, 8)
+process_material = SubResource("PPM_splash")
+draw_pass_1 = SubResource("Mesh_drop")
+
+[node name="Niebla" type="GPUParticles3D" parent="." unique_id=809198060]
+transform = Transform3D(1.5, 0, 0, 0, 1, 0, 0, 0, 1.1, 0, 0.8, 0.3)
+cast_shadow = 0
+amount = 32
+lifetime = 1.6
+preprocess = 1.6
+randomness = 0.8
+visibility_aabb = AABB(-4, -1, -4, 8, 10, 8)
+process_material = SubResource("PPM_mist")
+draw_pass_1 = SubResource("Mesh_puff")
+
+[node name="Labio" type="GPUParticles3D" parent="." unique_id=1686882022]
+transform = Transform3D(1.5, 0, 0, 0, 1, 0, 0, 0, 1.1, 0, 8.3, -1.9)
+cast_shadow = 0
+amount = 24
+lifetime = 0.6
+preprocess = 0.6
+randomness = 0.7
+visibility_aabb = AABB(-4, -1, -4, 8, 12, 8)
+process_material = SubResource("PPM_lip")
+draw_pass_1 = SubResource("Mesh_drop")
+
+[node name="ChorroSecundario" type="Node3D" parent="." unique_id=862441284]
+transform = Transform3D(0.65889686, 0.043164156, -0.19353752, -0.03558845, 0.8488351, 0, 0.16428144, 0.010762033, 0.7762366, 2.4, 0, 0.35)
+
+[node name="Nucleo" type="MeshInstance3D" parent="ChorroSecundario" unique_id=1328293397]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
+cast_shadow = 0
+mesh = SubResource("Mesh_core")
+surface_material_override/0 = SubResource("ShaderMaterial_sxpsl")
+
+[node name="Columna" type="GPUParticles3D" parent="ChorroSecundario" unique_id=1860132827]
+transform = Transform3D(0.8, 0, 0, 0, 0.85, 0, 0, 0, 0.8, 0, 8.2, -1)
+cast_shadow = 0
+amount = 220
+preprocess = 1.0
+randomness = 0.5
+visibility_aabb = AABB(-4, -1, -4, 8, 12, 8)
+process_material = SubResource("PPM_columna")
+draw_pass_1 = SubResource("Mesh_streak")
+
+[node name="Base" type="MeshInstance3D" parent="ChorroSecundario" unique_id=79762446]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0.3)
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_1ek3r")
+surface_material_override/0 = SubResource("ShaderMaterial_2vxyg")
+
+[node name="Salpicadura" type="GPUParticles3D" parent="ChorroSecundario" unique_id=1957221205]
+transform = Transform3D(0.8, 0, 0, 0, 0.85, 0, 0, 0, 0.8, 0, 0.3, 0.3)
+cast_shadow = 0
+amount = 96
+lifetime = 0.7
+preprocess = 0.7
+randomness = 0.6
+visibility_aabb = AABB(-4, -1, -4, 8, 10, 8)
+process_material = SubResource("PPM_splash")
+draw_pass_1 = SubResource("Mesh_drop")
+
+[node name="Niebla" type="GPUParticles3D" parent="ChorroSecundario" unique_id=1054747984]
+transform = Transform3D(0.8, 0, 0, 0, 0.85, 0, 0, 0, 0.8, 0, 0.8, 0.3)
+cast_shadow = 0
+amount = 32
+lifetime = 1.6
+preprocess = 1.6
+randomness = 0.8
+visibility_aabb = AABB(-4, -1, -4, 8, 10, 8)
+process_material = SubResource("PPM_mist")
+draw_pass_1 = SubResource("Mesh_puff")
+
+[node name="Labio" type="GPUParticles3D" parent="ChorroSecundario" unique_id=722870796]
+transform = Transform3D(0.8, 0, 0, 0, 0.85, 0, 0, 0, 0.8, 0, 8.3, -1.9)
+cast_shadow = 0
+amount = 24
+lifetime = 0.6
+preprocess = 0.6
+randomness = 0.7
+visibility_aabb = AABB(-4, -1, -4, 8, 12, 8)
+process_material = SubResource("PPM_lip")
+draw_pass_1 = SubResource("Mesh_drop")

@@ -634,8 +634,9 @@ func _spawn_tesla_chain(ctx: Dictionary, origin2d: Vector2, origin_y: float, ang
 	var chain: Variant = data.get("chainTargets", [])
 	var points2d: Array[Vector2] = [origin2d]
 	var points_y: Array[float] = [origin_y]
+	var has_hit: bool = typeof(chain) == TYPE_ARRAY and not (chain as Array).is_empty()
 
-	if typeof(chain) == TYPE_ARRAY and not (chain as Array).is_empty():
+	if has_hit:
 		for hop in chain as Array:
 			if typeof(hop) == TYPE_DICTIONARY:
 				var h_dict: Dictionary = hop as Dictionary
@@ -645,40 +646,66 @@ func _spawn_tesla_chain(ctx: Dictionary, origin2d: Vector2, origin_y: float, ang
 				points2d.append(h_pos)
 				points_y.append(h_y)
 	else:
-		# Si no impactó en ningún enemigo, dispara igual el rayo visual hasta el rango configurado (sin daño ni rebote)
+		# Si no impactó en ningún enemigo, dispara igual el rayo visual progresivo hasta el rango configurado (sin daño ni rebote)
 		var full_r: float = maxf(60.0, float(data.get("range", 460.0)))
 		points2d.append(origin2d + Vector2(cos(angle), sin(angle)) * full_r)
 		points_y.append(origin_y)
 
 	var root := Node3D.new()
 	sub_vp.add_child(root)
-	var mat_outer: StandardMaterial3D = _make_add_mat(col, 8.2 if is_finisher else 6.0, 0.96)
-	var mat_core: StandardMaterial3D = _make_add_mat(Color.WHITE, 12.0, 0.98)
+	var mat_outer: StandardMaterial3D = _make_add_mat(col, 8.6 if is_finisher else 6.4, 0.96)
+	var mat_core: StandardMaterial3D = _make_add_mat(Color.WHITE, 12.5, 0.98)
 
-	_spawn_spark_burst(ctx, origin2d, origin_y, col, 0.85 if is_finisher else 0.65)
-	var fin_scene_t: String = str(data.get("finisherVfxScene", "")) if is_finisher else ""
-	for i in range(points2d.size() - 1):
-		var a3: Vector3 = _to_3d_y(points2d[i], ctx, points_y[i])
-		var b3: Vector3 = _to_3d_y(points2d[i + 1], ctx, points_y[i + 1])
-		_build_jagged_bolt_segment(root, a3, b3, mat_outer, mat_core, is_finisher, true)
-		if is_finisher:
-			_build_jagged_bolt_segment(root, a3, b3, mat_outer, mat_core, true, false)
-		if i > 0 or (typeof(chain) == TYPE_ARRAY and not (chain as Array).is_empty()):
-			_spawn_spark_burst(ctx, points2d[i + 1], points_y[i + 1], col, 1.5 if is_finisher else 1.0)
-			if is_finisher and i == 0 and fin_scene_t != "":
-				var strike_root := Node3D.new()
-				strike_root.position = b3
-				sub_vp.add_child(strike_root)
-				_attach_finisher_vfx_scene(strike_root, fin_scene_t, 0.75, angle, ctx)
-				_transient_fx.append({"node": strike_root, "kind": "vfx_node", "elapsed": 0.0, "duration": 0.5})
+	_spawn_electric_burst_3d(ctx, origin2d, origin_y, col, 0.72 if is_finisher else 0.55)
 
+	# Calcular longitudes acumuladas para que el rayo se dibuje de forma uniforme desde la nave hacia cada blanco
+	var hop_count: int = points2d.size() - 1
+	var seg_pts3: Array[Vector3] = []
+	var cum_dists: Array[float] = [0.0]
+	var total_dist: float = 0.0
+	for i in range(hop_count + 1):
+		var p3: Vector3 = _to_3d_y(points2d[i], ctx, points_y[i])
+		seg_pts3.append(p3)
+		if i > 0:
+			total_dist += maxf(0.2, seg_pts3[i - 1].distance_to(p3))
+			cum_dists.append(total_dist)
+	if total_dist < 0.01:
+		total_dist = 1.0
+
+	var draw_nodes: Array[Dictionary] = []
+	var hop_impacts: Array[Dictionary] = []
+	for i in range(hop_count):
+		var a3: Vector3 = seg_pts3[i]
+		var b3: Vector3 = seg_pts3[i + 1]
+		var t_start: float = cum_dists[i] / total_dist
+		var t_end: float = cum_dists[i + 1] / total_dist
+		_build_jagged_bolt_segment(root, a3, b3, mat_outer, mat_core, is_finisher, true, t_start, t_end, draw_nodes)
+		# En remate o salto primario añadimos una onda secundaria entrelazada más fina
+		if is_finisher or i == 0:
+			_build_jagged_bolt_segment(root, a3, b3, mat_outer, mat_core, is_finisher, false, t_start, t_end, draw_nodes, true)
+		if has_hit:
+			hop_impacts.append({
+				"th": t_end,
+				"pos2d": points2d[i + 1],
+				"y3d": points_y[i + 1],
+				"is_primary": (i == 0),
+				"triggered": false
+			})
+
+	var draw_dur: float = clampf(0.065 + float(maxi(0, hop_count - 1)) * 0.032, 0.065, 0.145)
 	_transient_fx.append({
 		"node": root,
 		"kind": "tesla",
 		"mat": mat_outer,
 		"core_mat": mat_core,
+		"segs": draw_nodes,
+		"impacts": hop_impacts,
+		"ctx": ctx,
+		"col": col,
+		"is_finisher": is_finisher,
+		"draw_dur": draw_dur,
 		"elapsed": 0.0,
-		"duration": 0.24
+		"duration": draw_dur + 0.165
 	})
 
 func _orient_segment_3d(mi: MeshInstance3D, p_from: Vector3, p_to: Vector3) -> void:
@@ -691,47 +718,103 @@ func _orient_segment_3d(mi: MeshInstance3D, p_from: Vector3, p_to: Vector3) -> v
 	var up_v: Vector3 = Vector3.FORWARD if absf(dir.dot(Vector3.UP)) > 0.98 else Vector3.UP
 	mi.transform.basis = Basis.looking_at(dir, up_v)
 
-func _build_jagged_bolt_segment(parent: Node3D, p_from: Vector3, p_to: Vector3, mat: StandardMaterial3D, core_mat: StandardMaterial3D, is_finisher: bool, with_branch: bool) -> void:
-	var segs: int = 6
+func _add_tesla_segment_mesh(parent: Node3D, p_a: Vector3, p_b: Vector3, mat: StandardMaterial3D, thick: float, th: float, draw_nodes: Array[Dictionary]) -> void:
+	var seg_len: float = p_a.distance_to(p_b)
+	if seg_len <= 0.01:
+		return
+	var mi: MeshInstance3D = _make_mesh_inst(_box_mesh, mat)
+	_orient_segment_3d(mi, p_a, p_b)
+	var sc := Vector3(thick, thick, seg_len * 1.12)
+	mi.scale = sc
+	mi.visible = th <= 0.02
+	parent.add_child(mi)
+	draw_nodes.append({
+		"node": mi,
+		"th": th,
+		"scale": sc
+	})
+
+func _build_jagged_bolt_segment(parent: Node3D, p_from: Vector3, p_to: Vector3, mat: StandardMaterial3D, core_mat: StandardMaterial3D, is_finisher: bool, with_branch: bool, t_start: float = 0.0, t_end: float = 1.0, draw_nodes: Array[Dictionary] = [], is_secondary_arc: bool = false) -> void:
 	var diff: Vector3 = p_to - p_from
 	var total_len: float = diff.length()
 	if total_len < 0.05:
 		return
-	var side: Vector3 = diff.cross(Vector3.UP).normalized()
+	var segs: int = clampi(int(round(total_len * (3.2 if is_secondary_arc else 4.0))), 10, 26)
+	var forward: Vector3 = diff / total_len
+	var side: Vector3 = forward.cross(Vector3.UP).normalized()
 	if side.length_squared() < 0.01:
 		side = Vector3.RIGHT
+	var amp: float = clampf(total_len * 0.19, 0.55, 1.48) * (1.22 if is_finisher else 1.0) * (0.78 if is_secondary_arc else 1.0)
 
 	var prev: Vector3 = p_from
+	var walk_lat: float = 0.0
+	var branch_budget: int = 3 if (with_branch and is_finisher) else (2 if with_branch else 0)
 	for i in range(1, segs + 1):
 		var t: float = float(i) / float(segs)
 		var pt: Vector3 = p_from.lerp(p_to, t)
 		if i < segs:
-			var jitter: float = randf_range(-0.42, 0.42) * (1.25 if is_finisher else 0.9)
-			pt += side * jitter + Vector3(0.0, randf_range(-0.18, 0.18), 0.0)
+			var env: float = sin(t * PI)
+			walk_lat = clampf(walk_lat * 0.52 + randf_range(-0.68, 0.68), -1.15, 1.15)
+			var lateral_off: float = (walk_lat + randf_range(-0.45, 0.45)) * amp * env
+			var vert_off: float = randf_range(-0.26, 0.26) * amp * env
+			pt += side * lateral_off + Vector3(0.0, vert_off, 0.0)
 
-		var seg_vec: Vector3 = pt - prev
-		var seg_len: float = seg_vec.length()
-		if seg_len > 0.01:
-			var thick: float = 0.24 if is_finisher else 0.15
+		var seg_th: float = lerpf(t_start, t_end, t)
+		var base_thick: float = (0.14 if is_finisher else 0.10) if is_secondary_arc else (0.23 if is_finisher else 0.15)
+		var thick: float = base_thick * randf_range(0.75, 1.18)
 
-			var outer: MeshInstance3D = _make_mesh_inst(_box_mesh, mat)
-			_orient_segment_3d(outer, prev, pt)
-			outer.scale = Vector3(thick, thick, seg_len * 1.08)
-			parent.add_child(outer)
+		_add_tesla_segment_mesh(parent, prev, pt, mat, thick, seg_th, draw_nodes)
+		if not is_secondary_arc:
+			_add_tesla_segment_mesh(parent, prev, pt, core_mat, thick * 0.42, seg_th, draw_nodes)
 
-			var inner: MeshInstance3D = _make_mesh_inst(_box_mesh, core_mat)
-			_orient_segment_3d(inner, prev, pt)
-			inner.scale = Vector3(thick * 0.4, thick * 0.4, seg_len * 1.06)
-			parent.add_child(inner)
-
-			# Ramificación eléctrica secundaria en el tramo medio
-			if with_branch and i == 3:
-				var fork_end: Vector3 = pt + side * randf_range(-0.85, 0.85) + (diff.normalized() * 0.45) + Vector3(0.0, randf_range(-0.25, 0.25), 0.0)
-				var branch_mi: MeshInstance3D = _make_mesh_inst(_box_mesh, mat)
-				_orient_segment_3d(branch_mi, pt, fork_end)
-				branch_mi.scale = Vector3(thick * 0.55, thick * 0.55, pt.distance_to(fork_end))
-				parent.add_child(branch_mi)
+		# Ramificaciones quebradas en 2 sub-tramos que salen del rayo principal
+		if branch_budget > 0 and i >= 2 and i <= segs - 2 and randf() < 0.34:
+			branch_budget -= 1
+			var b_dir_sign: float = -1.0 if randf() < 0.5 else 1.0
+			var fork_mid: Vector3 = pt + side * (b_dir_sign * randf_range(0.32, 0.72)) + forward * randf_range(0.25, 0.58) + Vector3(0.0, randf_range(-0.18, 0.18), 0.0)
+			var fork_end: Vector3 = fork_mid + side * (b_dir_sign * randf_range(0.25, 0.65) + randf_range(-0.2, 0.2)) + forward * randf_range(0.22, 0.55) + Vector3(0.0, randf_range(-0.18, 0.18), 0.0)
+			_add_tesla_segment_mesh(parent, pt, fork_mid, mat, thick * 0.56, seg_th, draw_nodes)
+			_add_tesla_segment_mesh(parent, fork_mid, fork_end, mat, thick * 0.34, minf(1.0, seg_th + 0.04), draw_nodes)
 		prev = pt
+
+func _spawn_electric_burst_3d(ctx: Dictionary, pos2d: Vector2, y_3d: float, col: Color, size_mult: float) -> void:
+	var sub_vp: SubViewport = ctx["sub_vp"]
+	var root := Node3D.new()
+	root.position = _to_3d_y(pos2d, ctx, y_3d)
+	sub_vp.add_child(root)
+
+	var core_mat: StandardMaterial3D = _make_add_mat(Color.WHITE, 10.5, 0.95)
+	var arc_mat: StandardMaterial3D = _make_add_mat(col, 7.8, 0.92)
+	var core_mi: MeshInstance3D = _make_mesh_inst(_sphere_mesh, core_mat)
+	core_mi.scale = Vector3.ONE * (0.42 * size_mult)
+	root.add_child(core_mi)
+
+	# 4 mini-arcos radiales 3D sin sprites planos
+	for k in range(4):
+		var a: float = (TAU / 4.0) * float(k) + randf_range(-0.45, 0.45)
+		var r: float = randf_range(0.55, 0.95) * size_mult
+		var p_mid := Vector3(cos(a) * r * 0.5, randf_range(-0.18, 0.18), sin(a) * r * 0.5)
+		var p_tip := Vector3(cos(a + randf_range(-0.35, 0.35)) * r, randf_range(-0.22, 0.22), sin(a + randf_range(-0.35, 0.35)) * r)
+		var seg1: MeshInstance3D = _make_mesh_inst(_box_mesh, arc_mat)
+		_orient_segment_3d(seg1, Vector3.ZERO, p_mid)
+		seg1.scale = Vector3(0.08 * size_mult, 0.08 * size_mult, p_mid.length())
+		root.add_child(seg1)
+		var seg2: MeshInstance3D = _make_mesh_inst(_box_mesh, arc_mat)
+		_orient_segment_3d(seg2, p_mid, p_tip)
+		seg2.scale = Vector3(0.055 * size_mult, 0.055 * size_mult, p_mid.distance_to(p_tip))
+		root.add_child(seg2)
+
+	_transient_fx.append({
+		"node": root,
+		"kind": "spark",
+		"mesh": null,
+		"core_mesh": core_mi,
+		"mat": arc_mat,
+		"core_mat": core_mat,
+		"base_scale": size_mult,
+		"elapsed": 0.0,
+		"duration": 0.18
+	})
 
 func _spawn_spark_burst(ctx: Dictionary, pos2d: Vector2, y_3d: float, col: Color, size_mult: float) -> void:
 	var sub_vp: SubViewport = ctx["sub_vp"]
@@ -950,11 +1033,44 @@ func _process(delta: float) -> void:
 				r_mat.albedo_color.a = (1.0 - t) * 0.85
 
 		elif fkind == "tesla":
+			var draw_dur: float = maxf(0.03, float(fx.get("draw_dur", 0.08)))
+			var draw_p: float = clampf(elapsed / draw_dur, 0.0, 1.0)
+			var segs_arr: Variant = fx.get("segs", [])
+			if typeof(segs_arr) == TYPE_ARRAY:
+				for s_entry in segs_arr as Array:
+					if typeof(s_entry) != TYPE_DICTIONARY:
+						continue
+					var sd: Dictionary = s_entry as Dictionary
+					var sn: MeshInstance3D = sd.get("node") as MeshInstance3D
+					if is_instance_valid(sn):
+						var th: float = float(sd.get("th", 0.0))
+						var vis_now: bool = draw_p >= th
+						sn.visible = vis_now
+						if vis_now:
+							var b_sc: Vector3 = sd.get("scale", Vector3.ONE) as Vector3
+							var pulse: float = 0.84 + 0.32 * absf(sin(elapsed * 95.0 + th * 18.0))
+							sn.scale = Vector3(b_sc.x * pulse, b_sc.y * pulse, b_sc.z)
+			var imp_arr: Variant = fx.get("impacts", [])
+			if typeof(imp_arr) == TYPE_ARRAY:
+				var fx_ctx: Dictionary = fx.get("ctx", {}) as Dictionary
+				var fx_col: Color = fx.get("col", Color.CYAN) as Color
+				var fx_fin: bool = bool(fx.get("is_finisher", false))
+				for imp_v in imp_arr as Array:
+					if typeof(imp_v) != TYPE_DICTIONARY:
+						continue
+					var imp: Dictionary = imp_v as Dictionary
+					if not bool(imp.get("triggered", false)) and draw_p >= float(imp.get("th", 1.0)):
+						imp["triggered"] = true
+						var ipos: Vector2 = imp.get("pos2d", Vector2.ZERO) as Vector2
+						var iy: float = float(imp.get("y3d", 1.0))
+						_spawn_electric_burst_3d(fx_ctx, ipos, iy, fx_col, 1.45 if fx_fin else 1.0)
+						_spawn_shock_ring(fx_ctx, ipos, iy, 68.0 if fx_fin else 44.0, fx_col, 0.16)
 			var t_m1: StandardMaterial3D = fx.get("mat") as StandardMaterial3D
 			var t_m2: StandardMaterial3D = fx.get("core_mat") as StandardMaterial3D
-			var flicker: float = 0.75 + 0.25 * sin(elapsed * 85.0)
-			if is_instance_valid(t_m1): t_m1.albedo_color.a = (1.0 - t) * 0.96 * flicker
-			if is_instance_valid(t_m2): t_m2.albedo_color.a = (1.0 - t) * 0.98
+			var flicker: float = 0.72 + 0.28 * sin(elapsed * 95.0)
+			var fade_t: float = clampf((elapsed - draw_dur * 0.65) / maxf(0.05, dur - draw_dur * 0.65), 0.0, 1.0)
+			if is_instance_valid(t_m1): t_m1.albedo_color.a = (1.0 - fade_t) * 0.96 * flicker
+			if is_instance_valid(t_m2): t_m2.albedo_color.a = (1.0 - fade_t) * 0.98
 
 		if t >= 1.0:
 			fnode.queue_free()
