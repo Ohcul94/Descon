@@ -92,6 +92,26 @@ function checkTreePrerequisites(targetTalent, skillTree, talentsConfig) {
     return false;
 }
 
+/**
+ * Calcula cuántos puntos de talento otorga subir al nivel `newLevel`
+ * leyendo talentsConfig.levelProgression desde SERVER_CONFIG.
+ */
+function getSkillPointsForLevelUp(newLevel, serverConfig) {
+    const prog = serverConfig?.talentsConfig?.levelProgression || {};
+    const base = prog.pointsPerLevel !== undefined ? Math.max(0, Math.floor(Number(prog.pointsPerLevel) || 0)) : 1;
+    let total = base;
+
+    if (prog.bonusEnabled === true) {
+        const every = Math.max(1, Math.floor(Number(prog.bonusEveryLevels) || 5));
+        const extra = Math.max(0, Math.floor(Number(prog.bonusAmount) || 0));
+        const lvl = Math.floor(Number(newLevel) || 0);
+        if (lvl > 1 && ((lvl - 1) % every === 0)) {
+            total += extra;
+        }
+    }
+    return total;
+}
+
 function registerSkillHandlers(socket, io, state) {
     const { players } = state;
 
@@ -352,6 +372,24 @@ function registerSkillHandlers(socket, io, state) {
                 return socket.emit('gameNotification', { msg: 'NO HAY HABILIDADES PARA RESETEAR', type: 'warn' });
             }
 
+            // 1b. Verificar que el jugador no tenga ítems equipados en slots extra otorgados por talentos
+            const { getPlayerEffectiveSlots } = require('../utils/shipUtils');
+            const slotsWithoutTalents = getPlayerEffectiveSlots(
+                { gameData: { ...user.gameData, skillTree: {} } },
+                state.SERVER_CONFIG
+            );
+            const eq = user.gameData.equipped || {};
+            for (const catKey of ['w', 's', 'e']) {
+                const count = Array.isArray(eq[catKey]) ? eq[catKey].length : 0;
+                if (count > slotsWithoutTalents[catKey]) {
+                    const label = catKey === 'w' ? 'Armas (W)' : (catKey === 's' ? 'Escudos (S)' : 'Motores (E)');
+                    return socket.emit('gameNotification', {
+                        msg: `Desequipá los ítems de tus ranuras extra de ${label} antes de resetear talentos.`,
+                        type: 'warn'
+                    });
+                }
+            }
+
             // 2. Descontar costo en OHCU y devolver exactamente los puntos gastados
             user.gameData.ohcu = currentOhcu - RESET_COST;
             user.gameData.skillPoints = (Number(user.gameData.skillPoints) || 0) + spentPoints;
@@ -478,4 +516,4 @@ function registerSkillHandlers(socket, io, state) {
     });
 }
 
-module.exports = { registerSkillHandlers, sanitizeSkillTree, checkTreePrerequisites };
+module.exports = { registerSkillHandlers, sanitizeSkillTree, checkTreePrerequisites, getSkillPointsForLevelUp };

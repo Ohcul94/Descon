@@ -463,7 +463,7 @@ func _build_ui_structure():
 	stats_hb.add_theme_constant_override("separation", 6)
 	equip_vbox.add_child(stats_hb)
 
-	stat_atk_label = _create_stat_badge(stats_hb, "⚔️ ATK", Color(1.0, 0.35, 0.35))
+	stat_atk_label = _create_stat_badge(stats_hb, "⚔️ ATQ", Color(1.0, 0.35, 0.35))
 	stat_def_label = _create_stat_badge(stats_hb, "🛡️ ESC", Color(0.0, 0.85, 1.0))
 	stat_vel_label = _create_stat_badge(stats_hb, "⚡ VEL", Color(1.0, 0.85, 0.2))
 	stat_hp_label = _create_stat_badge(stats_hb, "❤️ HP", Color(0.3, 1.0, 0.5))
@@ -1163,11 +1163,27 @@ func _update_ship_info_and_stats():
 	var speed_bonus = 0.0; var speed_mod_flat = 0.0; var speed_mod_pct = 0.0
 	var bonus_w = 0.0; var dmg_mod_flat = 0.0; var dmg_mod_pct = 0.0
 
+	var talent_bonuses := {}
+	var dynamic_bonuses := {}
+	var ts = get_tree().get_first_node_in_group("talent_system")
+	if is_instance_valid(ts):
+		talent_bonuses = ts.get_bonuses()
+		dynamic_bonuses = ts.get_dynamic_bonuses()
+
+	var shield_equip_mult = maxf(0.1, 1.0 + float(talent_bonuses.get("shield_equip_pct", 0.0)))
+	var engine_equip_mult = maxf(0.1, 1.0 + float(talent_bonuses.get("engine_equip_pct", 0.0)))
+	var sphere_stats_mult = maxf(0.1, 1.0 + float(talent_bonuses.get("sphere_stats_pct", 0.0)))
+	var ult_passive_mult = maxf(0.1, 1.0 + float(talent_bonuses.get("ult_passive_pct", 0.0)))
+	var weapon_talent_bonus = float(talent_bonuses.get("weapon_equip_pct", 0.0))
+
 	var ship_e = _get_viewing_ship_equip()
 
 	for it in ship_e.get("w", []):
 		if _is_item_hidden(str(it.get("id", ""))): continue
 		bonus_w += float(it.get("base", 0))
+		var wid = str(it.get("id", ""))
+		if wid != "" and dynamic_bonuses.has("weapon:" + wid + ":base"):
+			weapon_talent_bonus += float(dynamic_bonuses["weapon:" + wid + ":base"].get("val", 0.0))
 		var dv_w = float(it.get("dmgMod", 0))
 		if dv_w != 0.0:
 			if it.get("dmgModType", "percent") == "flat": dmg_mod_flat += dv_w
@@ -1178,34 +1194,43 @@ func _update_ship_info_and_stats():
 		var hv = float(it.get("hpMod", 0))
 		if it.get("hpModType", "percent") == "flat": hp_mod_flat += hv
 		else: hp_mod_pct += hv
+		var shv_w = float(it.get("shieldMod", 0))
+		if it.get("shieldModType", "percent") == "flat": shield_mod_flat += shv_w
+		else: shield_mod_pct += shv_w
 
 	for it in ship_e.get("s", []):
 		if _is_item_hidden(str(it.get("id", ""))): continue
-		total_sh_bonus += float(it.get("base", 0))
+		total_sh_bonus += float(it.get("base", 0)) * shield_equip_mult
 		var dv_s = float(it.get("dmgMod", 0))
 		if dv_s != 0.0:
 			if it.get("dmgModType", "percent") == "flat": dmg_mod_flat += dv_s
 			else: dmg_mod_pct += dv_s
 		var hv = float(it.get("hpMod", 0))
-		if it.get("hpModType", "percent") == "flat": hp_mod_flat += hv
-		else: hp_mod_pct += hv
+		if it.get("hpModType", "percent") == "flat": hp_mod_flat += hv * shield_equip_mult
+		else: hp_mod_pct += hv * shield_equip_mult
+		var shv_s = float(it.get("shieldMod", 0))
+		if it.get("shieldModType", "percent") == "flat": shield_mod_flat += shv_s * shield_equip_mult
+		else: shield_mod_pct += shv_s * shield_equip_mult
 		var sv = float(it.get("speedMod", 0))
-		if it.get("speedModType", "percent") == "flat": speed_mod_flat += sv
-		else: speed_mod_pct += sv
+		if it.get("speedModType", "percent") == "flat": speed_mod_flat += sv * shield_equip_mult
+		else: speed_mod_pct += sv * shield_equip_mult
 
 	for it in ship_e.get("e", []):
 		if _is_item_hidden(str(it.get("id", ""))): continue
-		speed_bonus += float(it.get("base", 0))
+		speed_bonus += float(it.get("base", 0)) * engine_equip_mult
 		var dv_e = float(it.get("dmgMod", 0))
 		if dv_e != 0.0:
 			if it.get("dmgModType", "percent") == "flat": dmg_mod_flat += dv_e
 			else: dmg_mod_pct += dv_e
 		var shv = float(it.get("shieldMod", 0))
-		if it.get("shieldModType", "percent") == "flat": shield_mod_flat += shv
-		else: shield_mod_pct += shv
+		if it.get("shieldModType", "percent") == "flat": shield_mod_flat += shv * engine_equip_mult
+		else: shield_mod_pct += shv * engine_equip_mult
 		var hv = float(it.get("hpMod", 0))
-		if it.get("hpModType", "percent") == "flat": hp_mod_flat += hv
-		else: hp_mod_pct += hv
+		if it.get("hpModType", "percent") == "flat": hp_mod_flat += hv * engine_equip_mult
+		else: hp_mod_pct += hv * engine_equip_mult
+		var sv_e = float(it.get("speedMod", 0))
+		if it.get("speedModType", "percent") == "flat": speed_mod_flat += sv_e * engine_equip_mult
+		else: speed_mod_pct += sv_e * engine_equip_mult
 
 	for it in ship_e.get("x", []):
 		if _is_item_hidden(str(it.get("id", ""))): continue
@@ -1214,13 +1239,13 @@ func _update_ship_info_and_stats():
 	# Integrar Esferas, Talentos y Pasiva de Definitiva (igual que el servidor y Estadísticas)
 	var p = get_tree().get_first_node_in_group("player")
 	var sphere_mods = Entity.get_equipped_sphere_bonuses(p) if is_instance_valid(p) else {}
-	total_hp_bonus += float(sphere_mods.get("hp_flat", 0.0))
-	total_sh_bonus += float(sphere_mods.get("shield_flat", 0.0))
-	speed_bonus += float(sphere_mods.get("speed_flat", 0.0))
-	hp_mod_pct += float(sphere_mods.get("hp_pct", 0.0))
-	shield_mod_pct += float(sphere_mods.get("shield_pct", 0.0))
-	speed_mod_pct += float(sphere_mods.get("speed_pct", 0.0))
-	var sphere_dmg_pct = float(sphere_mods.get("dmg_pct", 0.0)) / 100.0
+	total_hp_bonus += float(sphere_mods.get("hp_flat", 0.0)) * sphere_stats_mult
+	total_sh_bonus += float(sphere_mods.get("shield_flat", 0.0)) * sphere_stats_mult
+	speed_bonus += float(sphere_mods.get("speed_flat", 0.0)) * sphere_stats_mult
+	hp_mod_pct += float(sphere_mods.get("hp_pct", 0.0)) * sphere_stats_mult
+	shield_mod_pct += float(sphere_mods.get("shield_pct", 0.0)) * sphere_stats_mult
+	speed_mod_pct += float(sphere_mods.get("speed_pct", 0.0)) * sphere_stats_mult
+	var sphere_dmg_pct = (float(sphere_mods.get("dmg_pct", 0.0)) / 100.0) * sphere_stats_mult
 
 	var ult_dmg_pct = 0.0
 	if is_instance_valid(p) and p.get("ultimate_passive_active") == true and str(p.get("equipped_ultimate")) != "" and NetworkManager and NetworkManager.server_config:
@@ -1228,24 +1253,24 @@ func _update_ship_info_and_stats():
 		if typeof(u_cfg) == TYPE_DICTIONARY:
 			var ps = u_cfg.get("passive", {}).get("stats", {})
 			if typeof(ps) == TYPE_DICTIONARY:
-				hp_mod_pct += float(ps.get("hpPct", 0.0))
-				shield_mod_pct += float(ps.get("shieldPct", 0.0))
-				speed_mod_pct += float(ps.get("speedPct", 0.0))
-				ult_dmg_pct = float(ps.get("dmgPct", 0.0)) / 100.0
+				hp_mod_pct += float(ps.get("hpPct", 0.0)) * ult_passive_mult
+				shield_mod_pct += float(ps.get("shieldPct", 0.0)) * ult_passive_mult
+				speed_mod_pct += float(ps.get("speedPct", 0.0)) * ult_passive_mult
+				ult_dmg_pct = (float(ps.get("dmgPct", 0.0)) / 100.0) * ult_passive_mult
 
-	var talent_bonuses := {}
-	var ts = get_tree().get_first_node_in_group("talent_system")
-	if is_instance_valid(ts):
-		talent_bonuses = ts.get_bonuses()
+	var t_hp_mult = maxf(0.15, 1.0 + float(talent_bonuses.get("hp_pct", 0.0)))
+	var t_sh_mult = maxf(0.15, 1.0 + float(talent_bonuses.get("sh_pct", 0.0)))
+	var t_spd_mult = maxf(0.3, 1.0 + float(talent_bonuses.get("speed_pct", 0.0)))
+	var t_dmg_mult = 1.0 + float(talent_bonuses.get("dmg_pct", 0.0)) + float(talent_bonuses.get("laser_dmg_pct", 0.0)) + weapon_talent_bonus + sphere_dmg_pct + ult_dmg_pct
 
-	var t_hp_mult = 1.0 + float(talent_bonuses.get("hp_pct", 0.0))
-	var t_sh_mult = 1.0 + float(talent_bonuses.get("sh_pct", 0.0))
-	var t_spd_mult = 1.0 + float(talent_bonuses.get("speed_pct", 0.0))
-	var t_dmg_mult = 1.0 + float(talent_bonuses.get("dmg_pct", 0.0)) + float(talent_bonuses.get("laser_dmg_pct", 0.0)) + sphere_dmg_pct + ult_dmg_pct
-
-	var final_hp = (base_hp + total_hp_bonus + hp_mod_flat) * t_hp_mult * (1.0 + hp_mod_pct / 100.0)
-	var final_sh = (base_sh + total_sh_bonus + shield_mod_flat) * t_sh_mult * (1.0 + shield_mod_pct / 100.0)
-	var final_speed = (base_speed + speed_bonus + speed_mod_flat) * t_spd_mult * (1.0 + speed_mod_pct / 100.0)
+	var final_hp = (base_hp + total_hp_bonus + hp_mod_flat) * t_hp_mult * maxf(0.1, 1.0 + hp_mod_pct / 100.0)
+	var final_sh = (base_sh + total_sh_bonus + shield_mod_flat) * t_sh_mult * maxf(0.1, 1.0 + shield_mod_pct / 100.0)
+	var battery_pct = clampf(float(talent_bonuses.get("keystone_battery_pct", 0.0)), 0.0, 0.8)
+	if battery_pct > 0.0:
+		var converted = round(final_hp * battery_pct)
+		final_hp = maxf(100.0, final_hp - converted)
+		final_sh += round(converted * 1.5)
+	var final_speed = (base_speed + speed_bonus + speed_mod_flat) * t_spd_mult * maxf(0.2, 1.0 + speed_mod_pct / 100.0)
 	if is_instance_valid(p) and viewing_ship_id == current_ship_id:
 		if float(p.get("electron_speed_buff_timer")) > 0.0:
 			final_speed *= (1.0 + (float(p.electron_speed_buff_pct) * float(p.electron_speed_buff_stacks)) / 100.0)

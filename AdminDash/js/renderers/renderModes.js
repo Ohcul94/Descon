@@ -2416,6 +2416,61 @@ window.renderTalentCreator = function() {
     if (!grid) return;
     grid.innerHTML = '';
 
+    // Renderizar panel de progresión de puntos de talento por nivel
+    const progPanel = document.getElementById('talent-progression-panel');
+    if (progPanel) {
+        if (!config.talentsConfig) config.talentsConfig = {};
+        if (!config.talentsConfig.levelProgression || typeof config.talentsConfig.levelProgression !== 'object') {
+            config.talentsConfig.levelProgression = {
+                pointsPerLevel: 1,
+                bonusEnabled: false,
+                bonusEveryLevels: 5,
+                bonusAmount: 1
+            };
+        }
+        const lp = config.talentsConfig.levelProgression;
+        const ptsPerLvl = lp.pointsPerLevel !== undefined ? Number(lp.pointsPerLevel) : 1;
+        const bonusOn = lp.bonusEnabled === true;
+        const everyN = Math.max(1, parseInt(lp.bonusEveryLevels) || 5);
+        const bonusAmt = Math.max(0, parseInt(lp.bonusAmount) || 1);
+        const previewLvls = [1, 2, 3, 4].map(k => 1 + k * everyN).join(', ');
+
+        progPanel.innerHTML = `
+            <div class="card" style="background:rgba(0,210,255,0.03); border:1px solid rgba(0,210,255,0.22);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:10px;">
+                    <label style="color:#00d2ff; font-size:0.8rem; font-weight:bold; letter-spacing:1px;">
+                        ⚡ PROGRESIÓN DE PUNTOS DE TALENTO POR NIVEL
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.75rem; color:${bonusOn ? '#00ff88' : '#aaa'}; user-select:none;">
+                        <input type="checkbox" ${bonusOn ? 'checked' : ''} onchange="config.talentsConfig.levelProgression.bonusEnabled = this.checked; renderTalentCreator();">
+                        <span>Activar bonus cada ciertos niveles</span>
+                    </label>
+                </div>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px; align-items:end;">
+                    <div>
+                        <label style="font-size:0.7rem; color:#aaa; display:block; margin-bottom:4px;">Puntos base por cada nivel subido</label>
+                        <input type="number" min="0" max="20" value="${ptsPerLvl}" style="width:100%;" onchange="config.talentsConfig.levelProgression.pointsPerLevel = Math.max(0, parseInt(this.value) || 0);">
+                    </div>
+                    ${bonusOn ? `
+                        <div>
+                            <label style="font-size:0.7rem; color:#00ff88; display:block; margin-bottom:4px;">Bonus cada cuántos niveles (ej. 5 → ${previewLvls}...)</label>
+                            <input type="number" min="1" max="100" value="${everyN}" style="width:100%; border-color:rgba(0,255,136,0.35);" onchange="config.talentsConfig.levelProgression.bonusEveryLevels = Math.max(1, parseInt(this.value) || 1); renderTalentCreator();">
+                        </div>
+                        <div>
+                            <label style="font-size:0.7rem; color:#00ff88; display:block; margin-bottom:4px;">Puntos extra otorgados en esos niveles</label>
+                            <input type="number" min="0" max="50" value="${bonusAmt}" style="width:100%; border-color:rgba(0,255,136,0.35);" onchange="config.talentsConfig.levelProgression.bonusAmount = Math.max(0, parseInt(this.value) || 0);">
+                        </div>
+                    ` : ''}
+                </div>
+                <div style="font-size:0.68rem; color:#888; margin-top:8px;">
+                    ${bonusOn
+                        ? `Al subir de nivel otorga <strong style="color:#fff;">+${ptsPerLvl}</strong> pt(s), y en los niveles <strong style="color:#00ff88;">${previewLvls}...</strong> otorga <strong style="color:#00ff88;">+${ptsPerLvl + bonusAmt}</strong> pt(s) en total.`
+                        : `Actualmente otorga <strong style="color:#fff;">+${ptsPerLvl}</strong> punto(s) por nivel. Activá el checkbox para configurar niveles con bonus extra.`}
+                </div>
+            </div>
+        `;
+    }
+
     // Renderizar panel de gestión de ramas dinámicas
     if (typeof renderCategoriesPanel === 'function') {
         renderCategoriesPanel();

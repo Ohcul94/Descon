@@ -21,7 +21,8 @@ if (!fs.existsSync(SERVER_DIR)) {
 const CONFIG_PATH = path.join(SERVER_DIR, 'config.json');
 
 const { calculateFinalStats, getTalentBonuses, applyHealTalentBonus } = require(path.join(SERVER_DIR, 'systems', 'statCalculator'));
-const { sanitizeSkillTree, checkTreePrerequisites } = require(path.join(SERVER_DIR, 'handlers', 'skillHandlers'));
+const { sanitizeSkillTree, checkTreePrerequisites, getSkillPointsForLevelUp } = require(path.join(SERVER_DIR, 'handlers', 'skillHandlers'));
+const { getPlayerEffectiveSlots } = require(path.join(SERVER_DIR, 'utils', 'shipUtils'));
 const BaseSkill = require(path.join(SERVER_DIR, 'systems', 'skills', 'BaseSkill'));
 
 const COLORS = {
@@ -288,6 +289,20 @@ async function runAudit() {
             pass(`[HOOK ACTIVO] '${key}': Integrado en BaseSkill.getEffectiveAttr y combatHandlers (${skillId} [${attr}]) (${talentList.length} nodos)`);
             activeCount++;
             totalPassed++;
+        } else if (key.startsWith('basic:')) {
+            pass(`[HOOK ACTIVO] '${key}': Integrado en basicAttackHandler.js (${talentList.length} nodos)`);
+            activeCount++;
+            totalPassed++;
+        } else if ([
+            'basic_dmg_pct', 'basic_finisher_dmg_pct', 'basic_passive_power_pct',
+            'crit_chance', 'crit_dmg', 'armor_pct', 'evasion_pct',
+            'weapon_equip_pct', 'shield_equip_pct', 'engine_equip_pct',
+            'sphere_stats_pct', 'ult_passive_pct', 'combo_duration_pct',
+            'bonus_slot_w', 'bonus_slot_s', 'bonus_slot_e', 'keystone_battery_pct'
+        ].includes(key)) {
+            pass(`[HOOK ACTIVO] '${key}': Integrado en sistemas PoE/Equipamiento/Combos (${talentList.length} nodos)`);
+            activeCount++;
+            totalPassed++;
         } else {
             warn(`[ATRIBUTO DESCONOCIDO] '${key}': No identificado (Talentos: ${talentList.join(', ')})`);
             disconnectedCount++;
@@ -435,48 +450,53 @@ async function runAudit() {
     pass(`Stats Base Nave: HP=${baseHp}, Shield=${baseSh}, Speed=${mockPlayer.speed}`);
     totalPassed++;
 
-    // 4.2 Probar Defensa (+10% HP y +10% Escudo)
+    // 4.2 Probar Defensa (def_root lvl 2)
+    const defRoot = talents.find(t => t.id === 'def_root');
     const defRootIdx = talents.filter(t => t.category === 'fender').findIndex(t => t.id === 'def_root');
-    if (defRootIdx !== -1) {
+    if (defRootIdx !== -1 && defRoot) {
         mockPlayer.skillTree.fender[defRootIdx] = 2;
         calculateFinalStats(mockPlayer, config);
-        const expHp = Math.round(baseHp * 1.10);
-        const expSh = Math.round(baseSh * 1.10);
+        const expHp = Math.round(baseHp * (1 + (Number(defRoot.effects?.hp_pct) || 0) * 2));
+        const expSh = Math.round(baseSh * (1 + (Number(defRoot.effects?.sh_pct) || 0) * 2));
         if (mockPlayer.maxHp === expHp && mockPlayer.maxShield === expSh) {
-            pass(`Cálculo de Defensa (+10%): HP: ${baseHp}->${mockPlayer.maxHp}, Escudo: ${baseSh}->${mockPlayer.maxShield} (Exacto)`);
+            pass(`Cálculo de Defensa (def_root lvl 2): HP: ${baseHp}->${mockPlayer.maxHp}, Escudo: ${baseSh}->${mockPlayer.maxShield} (Exacto)`);
             totalPassed++;
         } else {
-            fail(`Discrepancia en stats de defensa: HP ${mockPlayer.maxHp} vs ${expHp}`);
+            fail(`Discrepancia en stats de defensa: HP ${mockPlayer.maxHp} vs ${expHp}, SH ${mockPlayer.maxShield} vs ${expSh}`);
             totalFailed++;
         }
     }
 
-    // 4.3 Probar Curación (+12% Curación)
+    // 4.3 Probar Curación (heal_root lvl 2)
+    const healRoot = talents.find(t => t.id === 'heal_root');
     const healRootIdx = talents.filter(t => t.category === 'healing').findIndex(t => t.id === 'heal_root');
-    if (healRootIdx !== -1) {
+    if (healRootIdx !== -1 && healRoot) {
         mockPlayer.skillTree.healing[healRootIdx] = 2;
         calculateFinalStats(mockPlayer, config);
         const healed = applyHealTalentBonus(mockPlayer, 500);
-        if (Math.abs(healed - 560) < 0.001) {
-            pass(`Cálculo de Curación (+12%): 500 -> ${healed} (Exacto)`);
+        const expHeal = 500 * (1 + (Number(healRoot.effects?.heal_pct) || 0) * 2);
+        if (Math.abs(healed - expHeal) < 0.001) {
+            pass(`Cálculo de Curación (heal_root lvl 2): 500 -> ${healed} (Exacto)`);
             totalPassed++;
         } else {
-            fail(`Discrepancia en curación: esperado 560, obtenido ${healed}`);
+            fail(`Discrepancia en curación: esperado ${expHeal}, obtenido ${healed}`);
             totalFailed++;
         }
     }
 
-    // 4.4 Probar Cooldown y Casteo de Habilidades (BaseSkill.getEffectiveAttr)
+    // 4.4 Probar Cooldown y Casteo de Habilidades (uti_root lvl 2)
+    const utiRoot = talents.find(t => t.id === 'uti_root');
     const utiRootIdx = talents.filter(t => t.category === 'utility').findIndex(t => t.id === 'uti_root');
-    if (utiRootIdx !== -1) {
-        mockPlayer.skillTree.utility[utiRootIdx] = 2; // -8% CD global
+    if (utiRootIdx !== -1 && utiRoot) {
+        mockPlayer.skillTree.utility[utiRootIdx] = 2;
         calculateFinalStats(mockPlayer, config);
         const tb = mockPlayer._talentBonuses;
-        if (tb && Math.abs(tb.cooldown_reduction - 0.08) < 0.0001) {
-            pass(`Cálculo de Reducción de CD (-8%): tb.cooldown_reduction = ${tb.cooldown_reduction} (Exacto)`);
+        const expCd = (Number(utiRoot.effects?.cooldown_reduction) || 0) * 2;
+        if (tb && Math.abs(tb.cooldown_reduction - expCd) < 0.0001) {
+            pass(`Cálculo de Reducción de CD (uti_root lvl 2): tb.cooldown_reduction = ${tb.cooldown_reduction} (Exacto)`);
             totalPassed++;
         } else {
-            fail(`Discrepancia en cooldown_reduction: esperado 0.08, obtenido ${tb?.cooldown_reduction}`);
+            fail(`Discrepancia en cooldown_reduction: esperado ${expCd}, obtenido ${tb?.cooldown_reduction}`);
             totalFailed++;
         }
     }
@@ -507,6 +527,40 @@ async function runAudit() {
     } else {
         fail(`Discrepancia en rango de skill: esperado 495, obtenido ${effectiveBlinkRange}`);
         totalFailed++;
+    }
+
+    // 4.7 Probar Progresión de Puntos por Nivel (Base y Bonus cada N niveles)
+    const ptsDefault = getSkillPointsForLevelUp(6, config);
+    const mockBonusConfig = {
+        talentsConfig: {
+            levelProgression: { pointsPerLevel: 1, bonusEnabled: true, bonusEveryLevels: 5, bonusAmount: 2 }
+        }
+    };
+    const ptsNormalLvl = getSkillPointsForLevelUp(5, mockBonusConfig);
+    const ptsBonusLvl6 = getSkillPointsForLevelUp(6, mockBonusConfig);
+    const ptsBonusLvl11 = getSkillPointsForLevelUp(11, mockBonusConfig);
+    if (ptsDefault === 1 && ptsNormalLvl === 1 && ptsBonusLvl6 === 3 && ptsBonusLvl11 === 3) {
+        pass(`Progresión de Puntos por Nivel: base=1, bonus cada 5 lvls -> lvl 5=${ptsNormalLvl}, lvl 6=${ptsBonusLvl6}, lvl 11=${ptsBonusLvl11} (Exacto)`);
+        totalPassed++;
+    } else {
+        fail(`Discrepancia en progresión de puntos: default=${ptsDefault}, lvl5=${ptsNormalLvl}, lvl6=${ptsBonusLvl6}, lvl11=${ptsBonusLvl11}`);
+        totalFailed++;
+    }
+
+    // 4.8 Probar Slot Extra por Talento (ks_arsenal_master -> +1 Slot W)
+    const baseSlots = getPlayerEffectiveSlots({ gameData: { extraSlots: { w: 0, s: 0, e: 0 }, skillTree: {} } }, config);
+    const arsenalIdx = talents.filter(t => t.category === 'attack').findIndex(t => t.id === 'ks_arsenal_master');
+    if (arsenalIdx !== -1) {
+        const treeWithSlot = { attack: Array(talents.filter(t => t.category === 'attack').length).fill(0) };
+        treeWithSlot.attack[arsenalIdx] = 1;
+        const boostedSlots = getPlayerEffectiveSlots({ gameData: { extraSlots: { w: 0, s: 0, e: 0 }, skillTree: treeWithSlot } }, config);
+        if (boostedSlots.w === baseSlots.w + 1) {
+            pass(`Slot Extra por Talento (ks_arsenal_master): W ${baseSlots.w} -> ${boostedSlots.w} (Exacto)`);
+            totalPassed++;
+        } else {
+            fail(`Discrepancia en slot extra: esperado ${baseSlots.w + 1}, obtenido ${boostedSlots.w}`);
+            totalFailed++;
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────

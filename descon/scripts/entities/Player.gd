@@ -1726,9 +1726,18 @@ func _recalculate_stats():
 		return
 			
 	var base_dmg_val = float(ship_base.get("baseDmg", ship_base.get("base_damage", 0.0)))
-		
 	base_laser_damage = base_dmg_val
-	
+
+	var talent_system = get_tree().get_first_node_in_group("talent_system")
+	var bonuses: Dictionary = talent_system.get_bonuses() if is_instance_valid(talent_system) else {}
+	var dynamic_bonuses: Dictionary = talent_system.get_dynamic_bonuses() if is_instance_valid(talent_system) else {}
+
+	var shield_equip_mult = maxf(0.1, 1.0 + float(bonuses.get("shield_equip_pct", 0.0)))
+	var engine_equip_mult = maxf(0.1, 1.0 + float(bonuses.get("engine_equip_pct", 0.0)))
+	var sphere_stats_mult = maxf(0.1, 1.0 + float(bonuses.get("sphere_stats_pct", 0.0)))
+	var ult_passive_mult = maxf(0.1, 1.0 + float(bonuses.get("ult_passive_pct", 0.0)))
+	var weapon_talent_bonus = float(bonuses.get("weapon_equip_pct", 0.0))
+
 	for cat in equipped:
 		var slot_list = equipped[cat]
 		if typeof(slot_list) != TYPE_ARRAY: continue
@@ -1738,36 +1747,48 @@ func _recalculate_stats():
 			var bonus = float(item.get("base", 0))
 			if type == "w" or type == "laser" or cat == "w":
 				base_laser_damage += bonus
+				var wid = str(item.get("id", ""))
+				if wid != "" and dynamic_bonuses.has("weapon:" + wid + ":base"):
+					weapon_talent_bonus += float(dynamic_bonuses["weapon:" + wid + ":base"].get("val", 0.0))
 				var sv = float(item.get("speedMod", 0))
 				if item.get("speedModType", "percent") == "flat": speed_mod_flat += sv
 				else: speed_mod_pct += sv
 				var hv = float(item.get("hpMod", 0))
 				if item.get("hpModType", "percent") == "flat": hp_mod_flat += hv
 				else: hp_mod_pct += hv
+				var shv_w = float(item.get("shieldMod", 0))
+				if item.get("shieldModType", "percent") == "flat": shield_mod_flat += shv_w
+				else: shield_mod_pct += shv_w
 				var dv_w = float(item.get("dmgMod", 0))
 				if dv_w != 0.0:
 					if item.get("dmgModType", "percent") == "flat": dmg_mod_flat += dv_w
 					else: dmg_mod_pct += dv_w
 			elif type == "s" or type == "shield" or cat == "s":
-				total_sh_bonus += bonus
+				total_sh_bonus += bonus * shield_equip_mult
 				var hv = float(item.get("hpMod", 0))
-				if item.get("hpModType", "percent") == "flat": hp_mod_flat += hv
-				else: hp_mod_pct += hv
+				if item.get("hpModType", "percent") == "flat": hp_mod_flat += hv * shield_equip_mult
+				else: hp_mod_pct += hv * shield_equip_mult
+				var shv_s = float(item.get("shieldMod", 0))
+				if item.get("shieldModType", "percent") == "flat": shield_mod_flat += shv_s * shield_equip_mult
+				else: shield_mod_pct += shv_s * shield_equip_mult
 				var sv = float(item.get("speedMod", 0))
-				if item.get("speedModType", "percent") == "flat": speed_mod_flat += sv
-				else: speed_mod_pct += sv
+				if item.get("speedModType", "percent") == "flat": speed_mod_flat += sv * shield_equip_mult
+				else: speed_mod_pct += sv * shield_equip_mult
 				var dv_s = float(item.get("dmgMod", 0))
 				if dv_s != 0.0:
 					if item.get("dmgModType", "percent") == "flat": dmg_mod_flat += dv_s
 					else: dmg_mod_pct += dv_s
 			elif type == "e" or type == "engine" or cat == "e":
-				speed_bonus += bonus
+				speed_bonus += bonus * engine_equip_mult
 				var shv = float(item.get("shieldMod", 0))
-				if item.get("shieldModType", "percent") == "flat": shield_mod_flat += shv
-				else: shield_mod_pct += shv
+				if item.get("shieldModType", "percent") == "flat": shield_mod_flat += shv * engine_equip_mult
+				else: shield_mod_pct += shv * engine_equip_mult
 				var hv = float(item.get("hpMod", 0))
-				if item.get("hpModType", "percent") == "flat": hp_mod_flat += hv
-				else: hp_mod_pct += hv
+				if item.get("hpModType", "percent") == "flat": hp_mod_flat += hv * engine_equip_mult
+				else: hp_mod_pct += hv * engine_equip_mult
+				var sv_e = float(item.get("speedMod", 0))
+				if item.get("speedModType", "percent") == "flat": speed_mod_flat += sv_e * engine_equip_mult
+				else: speed_mod_pct += sv_e * engine_equip_mult
 				var dv_e = float(item.get("dmgMod", 0))
 				if dv_e != 0.0:
 					if item.get("dmgModType", "percent") == "flat": dmg_mod_flat += dv_e
@@ -1779,13 +1800,13 @@ func _recalculate_stats():
 
 	# Bonificaciones de Esferas equipadas (paridad con statCalculator.js y EstadisticasTab)
 	var sphere_mods = Entity.get_equipped_sphere_bonuses(self)
-	total_hp_bonus += float(sphere_mods.get("hp_flat", 0.0))
-	total_sh_bonus += float(sphere_mods.get("shield_flat", 0.0))
-	speed_bonus += float(sphere_mods.get("speed_flat", 0.0))
-	hp_mod_pct += float(sphere_mods.get("hp_pct", 0.0))
-	shield_mod_pct += float(sphere_mods.get("shield_pct", 0.0))
-	speed_mod_pct += float(sphere_mods.get("speed_pct", 0.0))
-	var sphere_dmg_pct = float(sphere_mods.get("dmg_pct", 0.0)) / 100.0
+	total_hp_bonus += float(sphere_mods.get("hp_flat", 0.0)) * sphere_stats_mult
+	total_sh_bonus += float(sphere_mods.get("shield_flat", 0.0)) * sphere_stats_mult
+	speed_bonus += float(sphere_mods.get("speed_flat", 0.0)) * sphere_stats_mult
+	hp_mod_pct += float(sphere_mods.get("hp_pct", 0.0)) * sphere_stats_mult
+	shield_mod_pct += float(sphere_mods.get("shield_pct", 0.0)) * sphere_stats_mult
+	speed_mod_pct += float(sphere_mods.get("speed_pct", 0.0)) * sphere_stats_mult
+	var sphere_dmg_pct = (float(sphere_mods.get("dmg_pct", 0.0)) / 100.0) * sphere_stats_mult
 			
 	var base_hp_val = float(ship_base.get("hp", 0.0)) + total_hp_bonus + hp_mod_flat
 	var base_sh_val = float(ship_base.get("shield", 0.0)) + total_sh_bonus + shield_mod_flat
@@ -1797,23 +1818,26 @@ func _recalculate_stats():
 		if typeof(u_cfg) == TYPE_DICTIONARY:
 			var ps = u_cfg.get("passive", {}).get("stats", {})
 			if typeof(ps) == TYPE_DICTIONARY:
-				hp_mod_pct += float(ps.get("hpPct", 0.0))
-				shield_mod_pct += float(ps.get("shieldPct", 0.0))
-				speed_mod_pct += float(ps.get("speedPct", 0.0))
-				ult_passive_dmg_pct = float(ps.get("dmgPct", 0.0)) / 100.0
+				hp_mod_pct += float(ps.get("hpPct", 0.0)) * ult_passive_mult
+				shield_mod_pct += float(ps.get("shieldPct", 0.0)) * ult_passive_mult
+				speed_mod_pct += float(ps.get("speedPct", 0.0)) * ult_passive_mult
+				ult_passive_dmg_pct = (float(ps.get("dmgPct", 0.0)) / 100.0) * ult_passive_mult
 
-	var hp_mod_mult = 1.0 + hp_mod_pct / 100.0
-	var speed_mod_mult = 1.0 + speed_mod_pct / 100.0
-	var shield_mod_mult = 1.0 + shield_mod_pct / 100.0
+	var hp_mod_mult = maxf(0.1, 1.0 + hp_mod_pct / 100.0)
+	var speed_mod_mult = maxf(0.2, 1.0 + speed_mod_pct / 100.0)
+	var shield_mod_mult = maxf(0.1, 1.0 + shield_mod_pct / 100.0)
 	var dmg_mod_mult = 1.0 + dmg_mod_pct / 100.0
 	
-	var talent_system = get_tree().get_first_node_in_group("talent_system")
 	if is_instance_valid(talent_system):
-		var bonuses = talent_system.get_bonuses()
-		max_hp = round(base_hp_val * (1.0 + float(bonuses.get("hp_pct", 0.0))) * hp_mod_mult)
-		max_shield = round(base_sh_val * (1.0 + float(bonuses.get("sh_pct", 0.0))) * shield_mod_mult)
-		speed = round(base_speed_val * (1.0 + float(bonuses.get("speed_pct", 0.0))) * speed_mod_mult)
-		base_laser_damage = (base_laser_damage * (1.0 + float(bonuses.get("dmg_pct", 0.0)) + sphere_dmg_pct + ult_passive_dmg_pct) * dmg_mod_mult) + dmg_mod_flat
+		max_hp = round(base_hp_val * maxf(0.15, 1.0 + float(bonuses.get("hp_pct", 0.0))) * hp_mod_mult)
+		max_shield = round(base_sh_val * maxf(0.15, 1.0 + float(bonuses.get("sh_pct", 0.0))) * shield_mod_mult)
+		var battery_pct = clampf(float(bonuses.get("keystone_battery_pct", 0.0)), 0.0, 0.8)
+		if battery_pct > 0.0:
+			var converted = round(max_hp * battery_pct)
+			max_hp = maxf(100.0, max_hp - converted)
+			max_shield += round(converted * 1.5)
+		speed = round(base_speed_val * maxf(0.3, 1.0 + float(bonuses.get("speed_pct", 0.0))) * speed_mod_mult)
+		base_laser_damage = (base_laser_damage * (1.0 + float(bonuses.get("dmg_pct", 0.0)) + float(bonuses.get("laser_dmg_pct", 0.0)) + weapon_talent_bonus + sphere_dmg_pct + ult_passive_dmg_pct) * dmg_mod_mult) + dmg_mod_flat
 		# Bonuses adicionales de talentos
 		hp_regen *= (1.0 + float(bonuses.get("hp_regen", 0.0)))
 		sh_regen *= (1.0 + float(bonuses.get("shield_regen", 0.0)))

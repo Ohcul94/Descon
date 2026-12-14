@@ -43,10 +43,14 @@ function readDmgModFromItem(item, serverConfig, catHint = '') {
     return { val: 0, type: 'percent' };
 }
 
-function getEffectiveFireRateMult(player, now) {
+function getEffectiveFireRateMult(player, now, styleCfg = null) {
     let red = 0;
     if (player && player._talentBonuses) {
         red += Math.abs(Number(player._talentBonuses.fire_rate_pct) || 0);
+        if (styleCfg && styleCfg.id) {
+            red += Number(player._talentBonuses[`basic:${styleCfg.id}:fireRate`]) || 0;
+        }
+        red += Number(player._talentBonuses.basic_fire_rate_pct) || 0;
     }
     if (player && player._basicAttackFrenzy && now < (player._basicAttackFrenzy.expiresAt || 0)) {
         const stacks = Math.max(0, Number(player._basicAttackFrenzy.stacks) || 0);
@@ -115,7 +119,7 @@ function calculatePlayerBasicDamage(player, styleCfg, isFinisher, serverConfig, 
     }
     const dmgModMult = 1.0 + (dmgModPct / 100);
 
-    let weaponTalentBonus = 0;
+    let weaponTalentBonus = Number(player._talentBonuses?.weapon_equip_pct) || 0;
     if (player._talentBonuses && player.equipped && Array.isArray(player.equipped.w)) {
         player.equipped.w.forEach(w => {
             if (w && w.id && player._talentBonuses[`weapon:${w.id}:base`]) {
@@ -125,6 +129,10 @@ function calculatePlayerBasicDamage(player, styleCfg, isFinisher, serverConfig, 
     }
 
     const talentMult = 1.0 + (Number(player._talentBonuses?.dmg_pct) || 0) + (Number(player._talentBonuses?.laser_dmg_pct) || 0) + weaponTalentBonus;
+    const basicStyleBonus = 1.0
+        + (Number(player._talentBonuses?.basic_dmg_pct) || 0)
+        + (Number(player._talentBonuses?.[`basic:${styleCfg.id}:damage`]) || 0)
+        + (isFinisher ? (Number(player._talentBonuses?.basic_finisher_dmg_pct) || 0) : 0);
     const ultDmgBuff = (player.ultDamageBuffUntil && player.ultDamageBuffUntil > Date.now()) ? ((Number(player.ultDamageBuffPct) || 25) / 100) : 0;
 
     const baseStylePct = Math.max(10, Number(styleCfg.damagePct) || 100);
@@ -135,9 +143,9 @@ function calculatePlayerBasicDamage(player, styleCfg, isFinisher, serverConfig, 
 
     // El porcentaje del ataque básico se aplica sobre el Ataque Total de la nave (incluye dmgMod de ítems, talentos y buffs)
     const totalShipAttack = ((baseDamage * talentMult * dmgModMult) + dmgModFlat) * (1 + ultDmgBuff);
-    let dmg = totalShipAttack * activeStylePct;
+    let dmg = totalShipAttack * activeStylePct * Math.max(0.25, basicStyleBonus);
 
-    const critChance = Math.max(0, Math.min(0.95, (Number(player._talentBonuses?.crit_chance) || 0) + ((Number(styleCfg.critBonusPct) || 0) / 100)));
+    const critChance = Math.max(0, Math.min(0.95, (Number(player._talentBonuses?.crit_chance) || 0) + (Number(player._talentBonuses?.[`basic:${styleCfg.id}:critChance`]) || 0) + ((Number(styleCfg.critBonusPct) || 0) / 100)));
     const isCrit = typeof isCritRoll === 'boolean' ? isCritRoll : (Math.random() < critChance);
     if (isCrit) {
         const critMult = 1.5 + Math.max(0, Number(player._talentBonuses?.crit_dmg) || 0);
@@ -331,6 +339,7 @@ function triggerBasicPassiveEffect({ attacker, target, isPvP, dealtDamage, isFin
 
     const eff = passiveCfg.effectType;
     const params = passiveCfg.effectParams || {};
+    const passivePowerMult = Math.max(0.5, 1.0 + (Number(attacker._talentBonuses?.basic_passive_power_pct) || 0));
     let notifyPayload = null;
 
     switch (eff) {
@@ -355,7 +364,7 @@ function triggerBasicPassiveEffect({ attacker, target, isPvP, dealtDamage, isFin
             break;
         }
         case 'cdr_spheres': {
-            const refundMs = Math.max(0, Number(params.refundMs) || 0);
+            const refundMs = Math.round(Math.max(0, Number(params.refundMs) || 0) * passivePowerMult);
             if (refundMs > 0) {
                 comboSystem.refundPlayerCooldowns(attacker, socket, refundMs, {
                     includeSpheres: true,
@@ -366,7 +375,7 @@ function triggerBasicPassiveEffect({ attacker, target, isPvP, dealtDamage, isFin
             break;
         }
         case 'cdr_ammo': {
-            const refundMs = Math.max(0, Number(params.refundMs) || 0);
+            const refundMs = Math.round(Math.max(0, Number(params.refundMs) || 0) * passivePowerMult);
             if (refundMs > 0) {
                 comboSystem.refundPlayerCooldowns(attacker, socket, refundMs, {
                     includeSpheres: false,
@@ -378,7 +387,7 @@ function triggerBasicPassiveEffect({ attacker, target, isPvP, dealtDamage, isFin
         }
         case 'shield_restore': {
             if ((attacker.maxShield || 0) <= 0) break;
-            const raw = Math.round(((attacker.maxShield || 0) * ((Number(params.pct) || 0) / 100)) + (Number(params.flat) || 0));
+            const raw = Math.round((((attacker.maxShield || 0) * ((Number(params.pct) || 0) / 100)) + (Number(params.flat) || 0)) * passivePowerMult);
             if (raw <= 0) break;
             const before = attacker.shield || 0;
             attacker.shield = Math.min(attacker.maxShield, before + raw);
@@ -398,7 +407,7 @@ function triggerBasicPassiveEffect({ attacker, target, isPvP, dealtDamage, isFin
         case 'hp_heal': {
             const rawFromDmg = Math.max(0, dealtDamage) * ((Number(params.dmgPct) || 0) / 100);
             const rawFromMax = (Number(attacker.maxHp) || 0) * ((Number(params.maxHpPct) || 0) / 100);
-            const raw = Math.round(rawFromDmg + rawFromMax + (Number(params.flat) || 0));
+            const raw = Math.round((rawFromDmg + rawFromMax + (Number(params.flat) || 0)) * passivePowerMult);
             const healTotal = Math.round(applyHealTalentBonus(attacker, raw));
             if (healTotal <= 0) break;
             const before = attacker.hp || 0;
@@ -464,7 +473,7 @@ function triggerBasicPassiveEffect({ attacker, target, isPvP, dealtDamage, isFin
             if (!target || target.isDead || target.isDeadProcessed) break;
             const dur = Math.max(1000, Number(params.durationMs) || 3000);
             const interval = Math.max(250, Number(params.tickIntervalMs) || 1000);
-            const dps = Math.max(1, Math.round((Math.max(0, dealtDamage) * ((Number(params.dpsDmgPct) || 0) / 100)) + (Number(params.dpsFlat) || 0)));
+            const dps = Math.max(1, Math.round(((Math.max(0, dealtDamage) * ((Number(params.dpsDmgPct) || 0) / 100)) + (Number(params.dpsFlat) || 0)) * passivePowerMult));
             if (isPvP) {
                 applyDebuff(target, { type: 'bleed', duration: dur, dps, tickInterval: interval }, io, attacker.user);
             } else {
@@ -1138,7 +1147,7 @@ function registerBasicAttackHandlers(socket, io, state) {
         if (!styleCfg || styleCfg.enabled === false) return;
         const passiveCfg = sel.passiveId ? cfg.passives[sel.passiveId] : null;
 
-        const fireRateMult = getEffectiveFireRateMult(p, now);
+        const fireRateMult = getEffectiveFireRateMult(p, now, styleCfg);
         const rawCdMs = Math.max(100, Number(styleCfg.cooldownMs) || 450);
         const rawFinCdMs = Math.max(100, Number(styleCfg.finisherCooldownMs !== undefined ? styleCfg.finisherCooldownMs : rawCdMs) || rawCdMs);
         const preCheckCdMs = Math.max(90, Math.round(rawCdMs * fireRateMult));
@@ -1264,8 +1273,9 @@ function registerBasicAttackHandlers(socket, io, state) {
             passiveId: passiveCfg ? passiveCfg.id : ''
         };
 
+        const basicRangeMult = Math.max(0.5, 1.0 + (Number(p._talentBonuses?.[`basic:${styleCfg.id}:range`]) || 0));
         if (styleCfg.category === 'melee') {
-            const effRange = Math.round((Number(styleCfg.range) || 210) * (isFinisher ? (Number(styleCfg.finisherRangeMult) || 1.15) : 1.0));
+            const effRange = Math.round((Number(styleCfg.range) || 210) * (isFinisher ? (Number(styleCfg.finisherRangeMult) || 1.15) : 1.0) * basicRangeMult);
             const effArcDeg = isFinisher ? (Number(styleCfg.finisherArcDeg) || Number(styleCfg.arcDeg) || 160) : (Number(styleCfg.arcDeg) || 120);
             const halfArcRad = (Math.min(360, Math.max(15, effArcDeg)) * Math.PI / 180) * 0.5;
             const maxTargets = Math.max(1, Number(styleCfg.maxTargets) || 6);
@@ -1315,11 +1325,12 @@ function registerBasicAttackHandlers(socket, io, state) {
                 trackHitsOnMiss, prepNeed, reqHits, normCdMs: normCdScaledMs, finCdMs: finCdScaledMs, now, broadcastPayload
             });
         } else if (styleCfg.category === 'tesla') {
-            const effRange = Math.max(100, Number(styleCfg.range) || 460);
+            const effRange = Math.round(Math.max(100, Number(styleCfg.range) || 460) * basicRangeMult);
             const lineWidth = Math.max(4, Number(styleCfg.lineWidth) || 32);
             const halfWidth = lineWidth * 0.5;
             const bounceRadius = Math.max(40, Number(styleCfg.bounceRadius) || 260);
-            const totalBounces = Math.max(0, (Number(styleCfg.bounceCount) || 2) + (isFinisher ? (Number(styleCfg.finisherExtraBounce) || 0) : 0));
+            const extraBounces = Math.max(0, Math.floor(Number(p._talentBonuses?.[`basic:${styleCfg.id}:bounces`]) || 0));
+            const totalBounces = Math.max(0, (Number(styleCfg.bounceCount) || 2) + extraBounces + (isFinisher ? (Number(styleCfg.finisherExtraBounce) || 0) : 0));
             const decayPct = Math.max(0, Math.min(80, Number(styleCfg.bounceDmgDecayPct) || 15)) / 100;
 
             // Apuntado estrictamente en línea recta de ancho lineWidth px y largo effRange px (detenido por estructuras)
@@ -1401,7 +1412,7 @@ function registerBasicAttackHandlers(socket, io, state) {
                 trackHitsOnMiss, prepNeed, reqHits, normCdMs: normCdScaledMs, finCdMs: finCdScaledMs, now, broadcastPayload
             });
         } else if (styleCfg.category === 'boomerang') {
-            const effRange = Math.max(120, Number(styleCfg.range) || 540);
+            const effRange = Math.round(Math.max(120, Number(styleCfg.range) || 540) * basicRangeMult);
             const outSpeed = Math.max(200, Number(styleCfg.bulletSpeed) || 980);
             const returnSpeed = Math.max(250, Number(styleCfg.returnSpeed) || 1180);
             const hitRadius = Math.max(20, Number(styleCfg.hitRadius) || 56);
@@ -1450,7 +1461,7 @@ function registerBasicAttackHandlers(socket, io, state) {
             broadcastPayload.returnSpeed = returnSpeed;
         } else {
             // ranged (por defecto)
-            const effRange = Math.max(150, Number(styleCfg.range) || 640);
+            const effRange = Math.round(Math.max(150, Number(styleCfg.range) || 640) * basicRangeMult);
             const speedMult = isFinisher ? Math.max(1, Number(styleCfg.finisherSpeedMult) || 1.25) : 1.0;
             const effSpeed = Math.max(300, (Number(styleCfg.bulletSpeed) || 1400) * speedMult);
             const canPierce = isFinisher && styleCfg.finisherPierce !== false;

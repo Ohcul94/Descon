@@ -1326,6 +1326,8 @@ func _try_add_pending(node_id: String):
 	total_pending_cost += 1
 	_update_header_display()
 	tree_canvas.queue_redraw()
+	if hovered_node_id == node_id and tree_canvas:
+		_update_tooltip(tree_canvas.get_local_mouse_position())
 
 func _try_remove_pending(node_id: String):
 	var pend = pending_points.get(node_id, 0)
@@ -1338,6 +1340,8 @@ func _try_remove_pending(node_id: String):
 	total_pending_cost -= 1
 	_update_header_display()
 	tree_canvas.queue_redraw()
+	if hovered_node_id == node_id and tree_canvas:
+		_update_tooltip(tree_canvas.get_local_mouse_position())
 
 func _check_connection_reqs(node_id: String, _extra_pend: int) -> bool:
 	# Verificar que al menos un nodo padre tenga nivel > 0 o pendientes

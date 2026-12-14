@@ -647,7 +647,8 @@ function _addChargeStack(player, poolId, poolCfg, now) {
         player._comboCharges = {};
     }
     const maxStacks = Math.max(1, Math.min(20, Number(poolCfg.maxStacks) || 5));
-    const durationMs = Math.max(500, Number(poolCfg.durationMs) || 8000);
+    const comboDurMult = Math.max(0.5, 1.0 + (Number(player?._talentBonuses?.combo_duration_pct) || 0));
+    const durationMs = Math.round(Math.max(500, Number(poolCfg.durationMs) || 8000) * comboDurMult);
     const inc = Math.max(1, Number(poolCfg.stacksPerHit) || 1);
 
     const prev = player._comboCharges[poolId];
@@ -1229,7 +1230,8 @@ function grantChargePoolStacks(player, poolId, stacks = 1, state, socket, io, du
     }
     const now = Date.now();
     const maxStacks = Math.max(1, Math.min(20, Number(poolCfg.maxStacks) || 5));
-    const baseDuration = Math.max(250, Number(poolCfg.durationMs) || 8000);
+    const comboDurMult = Math.max(0.5, 1.0 + (Number(player?._talentBonuses?.combo_duration_pct) || 0));
+    const baseDuration = Math.round(Math.max(250, Number(poolCfg.durationMs) || 8000) * comboDurMult);
     const customDur = Number(durationOverrideMs) || 0;
     const durationMs = customDur > 0 ? Math.max(250, customDur) : baseDuration;
     const inc = Math.max(1, Number(stacks) || 1);

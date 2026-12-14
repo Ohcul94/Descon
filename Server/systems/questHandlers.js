@@ -6,6 +6,7 @@ const User = require('../models/User');
 const { getPlayerRAMAdapter } = require('../utils/ramAdapter'); // v6.02
 const Logger = require('../utils/logger');
 const { awardBattlePassExpServer } = require('./battlePassHandlers');
+const { getSkillPointsForLevelUp } = require('../handlers/skillHandlers');
 const fs = require('fs-extra');
 const path = require('path');
 
@@ -345,8 +346,10 @@ function registerQuestHandlers(socket, io, state) {
             while (user.gameData.exp >= nextLevelExp && user.gameData.level < 100) {
                 user.gameData.exp -= nextLevelExp;
                 user.gameData.level++;
-                user.gameData.skillPoints++;
-                socket.emit('gameNotification', { msg: `¡NIVEL ${user.gameData.level} ALCANZADO!`, type: 'success' });
+                const ptsGained = getSkillPointsForLevelUp(user.gameData.level, state.SERVER_CONFIG);
+                user.gameData.skillPoints = (Number(user.gameData.skillPoints) || 0) + ptsGained;
+                const ptsMsg = ptsGained > 1 ? ` (+${ptsGained} pts de talento)` : '';
+                socket.emit('gameNotification', { msg: `¡NIVEL ${user.gameData.level} ALCANZADO!${ptsMsg}`, type: 'success' });
                 nextLevelExp = getExpRequiredForLevel(user.gameData.level, state);
             }
 

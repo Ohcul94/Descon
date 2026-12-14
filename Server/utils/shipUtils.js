@@ -164,10 +164,39 @@ function getPlayerEffectiveSlots(userOrPlayer, config) {
         const reduceW = Math.min(extraW, excess); extraW -= reduceW;
     }
 
+    // Slots extra otorgados por talentos (bonus_slot_w / bonus_slot_s / bonus_slot_e)
+    let talentSlotW = 0, talentSlotS = 0, talentSlotE = 0;
+    if (userOrPlayer && userOrPlayer._talentBonuses) {
+        talentSlotW = Math.max(0, Math.floor(Number(userOrPlayer._talentBonuses.bonus_slot_w) || 0));
+        talentSlotS = Math.max(0, Math.floor(Number(userOrPlayer._talentBonuses.bonus_slot_s) || 0));
+        talentSlotE = Math.max(0, Math.floor(Number(userOrPlayer._talentBonuses.bonus_slot_e) || 0));
+    } else if (config && config.talentsConfig && Array.isArray(config.talentsConfig.talents)) {
+        const tree = (userOrPlayer && userOrPlayer.gameData)
+            ? (userOrPlayer.gameData.skillTree || {})
+            : ((userOrPlayer && userOrPlayer.skillTree) || {});
+        const allT = config.talentsConfig.talents;
+        const byCat = {};
+        for (const t of allT) {
+            if (!t || !t.category) continue;
+            if (!byCat[t.category]) byCat[t.category] = [];
+            byCat[t.category].push(t);
+        }
+        for (const [cat, list] of Object.entries(byCat)) {
+            const branch = Array.isArray(tree[cat]) ? tree[cat] : [];
+            for (let i = 0; i < list.length; i++) {
+                const lvl = Math.min(Number(list[i].maxLevel) || 5, Math.max(0, Math.floor(Number(branch[i]) || 0)));
+                if (lvl <= 0 || !list[i].effects) continue;
+                talentSlotW += Math.floor((Number(list[i].effects.bonus_slot_w) || 0) * lvl);
+                talentSlotS += Math.floor((Number(list[i].effects.bonus_slot_s) || 0) * lvl);
+                talentSlotE += Math.floor((Number(list[i].effects.bonus_slot_e) || 0) * lvl);
+            }
+        }
+    }
+
     return {
-        w: 1 + extraW,
-        s: 1 + extraS,
-        e: 1 + extraE,
+        w: 1 + extraW + Math.min(3, talentSlotW),
+        s: 1 + extraS + Math.min(3, talentSlotS),
+        e: 1 + extraE + Math.min(3, talentSlotE),
         x: 1 // Extras fijo en 1
     };
 }

@@ -123,7 +123,14 @@ func get_bonuses() -> Dictionary:
 		"ohcu_kill_bonus": 0.0, "shop_discount": 0.0,
 		"group_bonus": 0.0, "boss_loot_bonus": 0.0,
 		"dash_distance": 0.0,
-		"heal_pct": 0.0, "heal_pct_flat": 0.0
+		"heal_pct": 0.0, "heal_pct_flat": 0.0,
+		"sphere_stats_pct": 0.0, "shield_equip_pct": 0.0,
+		"engine_equip_pct": 0.0, "weapon_equip_pct": 0.0,
+		"ult_passive_pct": 0.0, "basic_dmg_pct": 0.0,
+		"basic_finisher_dmg_pct": 0.0, "basic_passive_power_pct": 0.0,
+		"combo_duration_pct": 0.0, "bonus_slot_w": 0.0,
+		"bonus_slot_s": 0.0, "bonus_slot_e": 0.0,
+		"keystone_battery_pct": 0.0
 	}
 	if typeof(skill_tree) != TYPE_DICTIONARY:
 		return bonuses

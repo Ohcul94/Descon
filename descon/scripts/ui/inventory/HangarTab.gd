@@ -314,6 +314,9 @@ func _create_fleet_card(sid, parent):
 			var hv = float(it.get("hpMod", 0))
 			if it.get("hpModType", "percent") == "flat": hp_mod_flat += hv
 			else: hp_mod_pct += hv
+			var shv_w = float(it.get("shieldMod", 0))
+			if it.get("shieldModType", "percent") == "flat": shield_mod_flat += shv_w
+			else: shield_mod_pct += shv_w
 		# Escudos (s) - base escudo | modifica Daño, Vida y Velocidad
 		for it in ship_e.get("s", []):
 			if _is_item_hidden(str(it.get("id", ""))): continue # v620.0: Ojito de visibilidad
@@ -325,6 +328,9 @@ func _create_fleet_card(sid, parent):
 			var hv = float(it.get("hpMod", 0))
 			if it.get("hpModType", "percent") == "flat": hp_mod_flat += hv
 			else: hp_mod_pct += hv
+			var shv_s = float(it.get("shieldMod", 0))
+			if it.get("shieldModType", "percent") == "flat": shield_mod_flat += shv_s
+			else: shield_mod_pct += shv_s
 			var sv = float(it.get("speedMod", 0))
 			if it.get("speedModType", "percent") == "flat": speed_mod_flat += sv
 			else: speed_mod_pct += sv
@@ -342,6 +348,9 @@ func _create_fleet_card(sid, parent):
 			var hv = float(it.get("hpMod", 0))
 			if it.get("hpModType", "percent") == "flat": hp_mod_flat += hv
 			else: hp_mod_pct += hv
+			var sv_e = float(it.get("speedMod", 0))
+			if it.get("speedModType", "percent") == "flat": speed_mod_flat += sv_e
+			else: speed_mod_pct += sv_e
 		# Extras (x)
 		for it in ship_e.get("x", []):
 			if _is_item_hidden(str(it.get("id", ""))): continue # v620.0: Ojito de visibilidad
@@ -376,7 +385,7 @@ func _create_fleet_card(sid, parent):
 	create_stat.call("HP:", int(base_hp), int(bonus_hp), Color.GREEN)
 	create_stat.call("SH:", int(base_sh), int(bonus_sh), Color.AQUA)
 	create_stat.call("VEL:", int(base_speed), int(bonus_e), Color.YELLOW)
-	create_stat.call("ATK:", int(base_atk), int(bonus_atk), Color.RED)
+	create_stat.call("ATQ:", int(base_atk), int(bonus_atk), Color.RED)
 
 	if is_active:
 		var st = Label.new(); st.text = "ACTIVA"; st.horizontal_alignment = 1; st.modulate = Color.GREEN; st.add_theme_font_size_override("font_size", 9); v.add_child(st)

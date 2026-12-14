@@ -1340,6 +1340,7 @@ socket.on('playerFire', (fireData) => {
                     weaponTalentBonus += Number(p._talentBonuses[`weapon:${w.id}:base`]) || 0;
                 }
             });
+            weaponTalentBonus += Number(p._talentBonuses.weapon_equip_pct) || 0;
         }
         const activeAmmo = (data.bulletType && state.SERVER_CONFIG.shopItems?.ammo?.[data.bulletType])
             ? data.bulletType
@@ -2063,6 +2064,7 @@ socket.on('playerFire', (fireData) => {
                             weaponTalentBonus += Number(attacker._talentBonuses[`weapon:${w.id}:base`]) || 0;
                         }
                     });
+                    weaponTalentBonus += Number(attacker._talentBonuses.weapon_equip_pct) || 0;
                 }
                 let ammoTalentBonus = 0;
                 if (attacker._talentBonuses) {

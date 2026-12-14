@@ -26,7 +26,21 @@ function getTalentBonuses(skillTree, talentsConfig) {
         ohcu_kill_bonus: 0, shop_discount: 0,
         group_bonus: 0, boss_loot_bonus: 0,
         dash_distance: 0,
-        heal_pct: 0, heal_pct_flat: 0
+        heal_pct: 0, heal_pct_flat: 0,
+        // Nuevos efectos PoE / Básicos / Equipamiento / Slots / Esferas
+        sphere_stats_pct: 0,
+        shield_equip_pct: 0,
+        engine_equip_pct: 0,
+        weapon_equip_pct: 0,
+        ult_passive_pct: 0,
+        basic_dmg_pct: 0,
+        basic_finisher_dmg_pct: 0,
+        basic_passive_power_pct: 0,
+        combo_duration_pct: 0,
+        bonus_slot_w: 0,
+        bonus_slot_s: 0,
+        bonus_slot_e: 0,
+        keystone_battery_pct: 0
     };
 
     // Asegurar que skillTree tenga arrays para todas las categorías conocidas
@@ -102,6 +116,15 @@ function calculateFinalStats(player, config) {
         baseSpeed = model.speed || 400;
     }
 
+    // 1b. Bonificaciones de Talentos (calculadas antes para amplificar equipo, esferas y definitiva)
+    const talentsConfig = config?.talentsConfig;
+    const skillTree = player.skillTree || {};
+    const talentBonuses = getTalentBonuses(skillTree, talentsConfig);
+    const shieldEquipMult = Math.max(0.1, 1.0 + (Number(talentBonuses.shield_equip_pct) || 0));
+    const engineEquipMult = Math.max(0.1, 1.0 + (Number(talentBonuses.engine_equip_pct) || 0));
+    const sphereStatsMult = Math.max(0.1, 1.0 + (Number(talentBonuses.sphere_stats_pct) || 0));
+    const ultPassiveMult = Math.max(0.1, 1.0 + (Number(talentBonuses.ult_passive_pct) || 0));
+
     // 2. Sumar ítems equipados y modificadores
     let itemHp = 0;
     let itemShield = 0;
@@ -150,32 +173,41 @@ function calculateFinalStats(player, config) {
                 const hp = readMod(item, 'hpMod', masterWeapons);
                 if (hp.type === 'flat') hpModFlat += hp.val;
                 else hpModPct += hp.val;
+                const sh = readMod(item, 'shieldMod', masterWeapons);
+                if (sh.type === 'flat') shieldModFlat += sh.val;
+                else shieldModPct += sh.val;
             });
         }
         if (Array.isArray(player.equipped.s)) {
             const masterShields = config?.shopItems?.shields;
             player.equipped.s.forEach(item => {
                 if (isHiddenItem(item, masterShields)) return;
-                itemShield += (Number(item.base) || 0);
+                itemShield += (Number(item.base) || 0) * shieldEquipMult;
                 const hp = readMod(item, 'hpMod', masterShields);
-                if (hp.type === 'flat') hpModFlat += hp.val;
-                else hpModPct += hp.val;
+                if (hp.type === 'flat') hpModFlat += hp.val * shieldEquipMult;
+                else hpModPct += hp.val * shieldEquipMult;
+                const sh = readMod(item, 'shieldMod', masterShields);
+                if (sh.type === 'flat') shieldModFlat += sh.val * shieldEquipMult;
+                else shieldModPct += sh.val * shieldEquipMult;
                 const sp = readMod(item, 'speedMod', masterShields);
-                if (sp.type === 'flat') speedModFlat += sp.val;
-                else speedModPct += sp.val;
+                if (sp.type === 'flat') speedModFlat += sp.val * shieldEquipMult;
+                else speedModPct += sp.val * shieldEquipMult;
             });
         }
         if (Array.isArray(player.equipped.e)) {
             const masterEngines = config?.shopItems?.engines;
             player.equipped.e.forEach(item => {
                 if (isHiddenItem(item, masterEngines)) return;
-                itemSpeed += (Number(item.base) || 0);
+                itemSpeed += (Number(item.base) || 0) * engineEquipMult;
                 const sh = readMod(item, 'shieldMod', masterEngines);
-                if (sh.type === 'flat') shieldModFlat += sh.val;
-                else shieldModPct += sh.val;
+                if (sh.type === 'flat') shieldModFlat += sh.val * engineEquipMult;
+                else shieldModPct += sh.val * engineEquipMult;
                 const hp = readMod(item, 'hpMod', masterEngines);
-                if (hp.type === 'flat') hpModFlat += hp.val;
-                else hpModPct += hp.val;
+                if (hp.type === 'flat') hpModFlat += hp.val * engineEquipMult;
+                else hpModPct += hp.val * engineEquipMult;
+                const sp = readMod(item, 'speedMod', masterEngines);
+                if (sp.type === 'flat') speedModFlat += sp.val * engineEquipMult;
+                else speedModPct += sp.val * engineEquipMult;
             });
         }
         if (Array.isArray(player.equipped.x)) {
@@ -203,7 +235,7 @@ function calculateFinalStats(player, config) {
                 : Object.entries(rawStats).map(([k, v]) => ({ key: k, val: v }));
             sphereStats.forEach(e => {
                 const key = e.key;
-                const numVal = Number(e.val) || 0;
+                const numVal = (Number(e.val) || 0) * sphereStatsMult;
                 if (key === 'hpMod') hpModFlat += numVal;
                 else if (key === 'shieldMod') shieldModFlat += numVal;
                 else if (key === 'speedMod') speedModFlat += numVal;
@@ -216,10 +248,7 @@ function calculateFinalStats(player, config) {
         });
     }
 
-    // 3. Bonificaciones de Talentos (dinámico desde config)
-    const talentsConfig = config?.talentsConfig;
-    const skillTree = player.skillTree || {};
-    const talentBonuses = getTalentBonuses(skillTree, talentsConfig);
+    // 3. Sumar daño de Esferas a Talentos
     talentBonuses.dmg_pct = (talentBonuses.dmg_pct || 0) + sphereDmgPct;
 
     // 3b. Pasiva de Especialización de la Definitiva (Slot 3)
@@ -237,31 +266,42 @@ function calculateFinalStats(player, config) {
             if (passiveReq.ok) {
                 player.ultimatePassiveActive = true;
                 const ps = passive.stats || {};
-                hpModPct += (Number(ps.hpPct) || 0);
-                shieldModPct += (Number(ps.shieldPct) || 0);
-                speedModPct += (Number(ps.speedPct) || 0);
-                talentBonuses.dmg_pct += (Number(ps.dmgPct) || 0) / 100;
-                talentBonuses.fire_rate_pct += (Number(ps.fireRatePct) || 0) / 100;
-                talentBonuses.heal_pct += (Number(ps.healPct) || 0) / 100;
-                talentBonuses.cooldown_reduction += (Number(ps.cooldownReduction) || 0) / 100;
-                talentBonuses.cast_time_reduction += (Number(ps.castTimeReductionPct) || 0) / 100;
-                player._ultExecuteDmgPct = Number(ps.executeDmgPct) || 0;
-                player._ultCcReductionPct = Number(ps.ccReductionPct) || 0;
-                player._ultHealSpeedBuffPct = Number(ps.healSpeedBuffPct) || 0;
+                hpModPct += (Number(ps.hpPct) || 0) * ultPassiveMult;
+                shieldModPct += (Number(ps.shieldPct) || 0) * ultPassiveMult;
+                speedModPct += (Number(ps.speedPct) || 0) * ultPassiveMult;
+                talentBonuses.dmg_pct += ((Number(ps.dmgPct) || 0) / 100) * ultPassiveMult;
+                talentBonuses.fire_rate_pct += ((Number(ps.fireRatePct) || 0) / 100) * ultPassiveMult;
+                talentBonuses.heal_pct += ((Number(ps.healPct) || 0) / 100) * ultPassiveMult;
+                talentBonuses.cooldown_reduction += ((Number(ps.cooldownReduction) || 0) / 100) * ultPassiveMult;
+                talentBonuses.cast_time_reduction += ((Number(ps.castTimeReductionPct) || 0) / 100) * ultPassiveMult;
+                player._ultExecuteDmgPct = (Number(ps.executeDmgPct) || 0) * ultPassiveMult;
+                player._ultCcReductionPct = (Number(ps.ccReductionPct) || 0) * ultPassiveMult;
+                player._ultHealSpeedBuffPct = (Number(ps.healSpeedBuffPct) || 0) * ultPassiveMult;
             }
         }
     }
 
     // 4. Aplicar Modificadores de Equipamiento
-    const hpModMult = 1.0 + (hpModPct / 100);
-    const speedModMult = 1.0 + (speedModPct / 100);
-    const shieldModMult = 1.0 + (shieldModPct / 100);
+    const hpModMult = Math.max(0.1, 1.0 + (hpModPct / 100));
+    const speedModMult = Math.max(0.2, 1.0 + (speedModPct / 100));
+    const shieldModMult = Math.max(0.1, 1.0 + (shieldModPct / 100));
 
     // 5. Calcular Totales Finales (base + items) * (1 + talent_bonus) * (1 + item_mod)
-    player.maxHp = Math.round((baseHp + itemHp + hpModFlat) * (1.0 + talentBonuses.hp_pct) * hpModMult);
-    player.maxShield = Math.round((baseShield + itemShield + shieldModFlat) * (1.0 + talentBonuses.sh_pct) * shieldModMult);
-    
-    let currentSpeed = (baseSpeed + itemSpeed + speedModFlat) * speedModMult * (1.0 + talentBonuses.speed_pct);
+    let rawMaxHp = Math.round((baseHp + itemHp + hpModFlat) * Math.max(0.15, 1.0 + talentBonuses.hp_pct) * hpModMult);
+    let rawMaxShield = Math.round((baseShield + itemShield + shieldModFlat) * Math.max(0.15, 1.0 + talentBonuses.sh_pct) * shieldModMult);
+
+    // Keystone Batería Viva: convierte parte de la vida máxima en escudo máximo extra
+    const batteryPct = Math.max(0, Math.min(0.8, Number(talentBonuses.keystone_battery_pct) || 0));
+    if (batteryPct > 0) {
+        const converted = Math.round(rawMaxHp * batteryPct);
+        rawMaxHp = Math.max(100, rawMaxHp - converted);
+        rawMaxShield += Math.round(converted * 1.5);
+    }
+
+    player.maxHp = rawMaxHp;
+    player.maxShield = rawMaxShield;
+
+    let currentSpeed = (baseSpeed + itemSpeed + speedModFlat) * speedModMult * Math.max(0.3, 1.0 + talentBonuses.speed_pct);
     if (player.electronSpeedBuffEndTime && player.electronSpeedBuffEndTime > Date.now()) {
         const bonusPct = (player.electronSpeedBuffPct || 0) / 100;
         const stacks = player.electronSpeedBuffStacks || 1;

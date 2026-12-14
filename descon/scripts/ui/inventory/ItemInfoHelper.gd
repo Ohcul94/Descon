@@ -75,6 +75,7 @@ static func format_stats(item: Dictionary) -> String:
 	_append_mod(parts, "HP", item.get("hpMod", 0), item.get("hpModType", "percent"))
 	_append_mod(parts, "VEL", item.get("speedMod", 0), item.get("speedModType", "percent"))
 	_append_mod(parts, "ESCUDO", item.get("shieldMod", 0), item.get("shieldModType", "percent"))
+	_append_mod(parts, "ATQ", item.get("dmgMod", 0), item.get("dmgModType", "percent"))
 
 	if parts.is_empty():
 		if base_val != 0:

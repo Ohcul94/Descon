@@ -155,13 +155,13 @@ func _item_stats(it, cat) -> Array:
 	match cat:
 		"weapons":
 			if base_val != 0.0: out.append(["Ataque: +" + _fmt_num(base_val), Color.RED])
-			out.append_array(_mod_lines(it, ["hpMod", "speedMod"]))
+			out.append_array(_mod_lines(it, ["hpMod", "shieldMod", "speedMod", "dmgMod"]))
 		"shields":
 			if base_val != 0.0: out.append(["Escudo: +" + _fmt_num(base_val), Color.AQUA])
-			out.append_array(_mod_lines(it, ["hpMod", "speedMod"]))
+			out.append_array(_mod_lines(it, ["hpMod", "shieldMod", "speedMod", "dmgMod"]))
 		"engines":
 			if base_val != 0.0: out.append(["Velocidad: +" + _fmt_num(base_val), Color.YELLOW])
-			out.append_array(_mod_lines(it, ["shieldMod", "hpMod", "dmgMod"]))
+			out.append_array(_mod_lines(it, ["shieldMod", "hpMod", "speedMod", "dmgMod"]))
 		"ammo":
 			out.append_array(_ammo_stats_lines(it))
 		"spheres":
@@ -322,9 +322,9 @@ func _mods_bbcode(it, cat) -> String:
 	var tags = { "hpMod": "green", "shieldMod": "aqua", "speedMod": "yellow", "dmgMod": "red" }
 	var keys = []
 	match cat:
-		"weapons": keys = ["hpMod", "speedMod"]
-		"shields": keys = ["hpMod", "speedMod"]
-		"engines": keys = ["shieldMod", "hpMod", "dmgMod"]
+		"weapons": keys = ["hpMod", "shieldMod", "speedMod", "dmgMod"]
+		"shields": keys = ["hpMod", "shieldMod", "speedMod", "dmgMod"]
+		"engines": keys = ["shieldMod", "hpMod", "speedMod", "dmgMod"]
 	for k in keys:
 		var v = float(it.get(k, 0))
 		if v == 0.0: continue

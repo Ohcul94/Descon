@@ -9,6 +9,7 @@ const lootManager = require('./lootManager');
 const { processEnemyKillsForUser } = require('./questHandlers');
 const { awardBattlePassExpServer } = require('./battlePassHandlers');
 const { recordPlayerCombat } = require('../utils/partyUtils');
+const { getSkillPointsForLevelUp } = require('../handlers/skillHandlers');
 
 
 function executeEnemyExplosion(enemy, io, state) {
@@ -162,8 +163,10 @@ async function handleEnemyDeath(enemyId, io, state, killerSocketId = null) {
                     while (user.gameData.exp >= nextLevelExp && user.gameData.level < 100) {
                         user.gameData.exp -= nextLevelExp;
                         user.gameData.level++;
-                        user.gameData.skillPoints++;
-                        memberSocket.emit('gameNotification', { msg: `NIVEL ${user.gameData.level} ALCANZADO!`, type: 'success' });
+                        const ptsGained = getSkillPointsForLevelUp(user.gameData.level, state.SERVER_CONFIG);
+                        user.gameData.skillPoints = (Number(user.gameData.skillPoints) || 0) + ptsGained;
+                        const ptsMsg = ptsGained > 1 ? ` (+${ptsGained} pts de talento)` : '';
+                        memberSocket.emit('gameNotification', { msg: `NIVEL ${user.gameData.level} ALCANZADO!${ptsMsg}`, type: 'success' });
                         nextLevelExp = getExpReq(user.gameData.level);
                     }
 
