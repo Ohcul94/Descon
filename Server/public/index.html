@@ -193,11 +193,27 @@ body {
 
 		<script src="Descon.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"Descon","experimentalVK":false,"fileSizes":{"Descon.pck":1876014140,"Descon.wasm":1508095},"focusCanvas":true,"gdextensionLibs":["libterrain.web.release.wasm32.wasm"],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"Descon","experimentalVK":false,"fileSizes":{"Descon.wasm":1508095},"focusCanvas":true,"gdextensionLibs":["libterrain.web.release.wasm32.wasm"],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
-(function () {
+// El PCK cambia de tamaño en cada export. Consultamos el tamaño real por HEAD
+// antes de arrancar para que la barra de progreso nunca muestre un total viejo.
+async function refreshPCKSize() {
+	try {
+		const response = await fetch('Descon.pck', { method: 'HEAD', cache: 'no-store' });
+		if (!response.ok) return;
+		const size = Number(response.headers.get('Content-Length'));
+		if (Number.isFinite(size) && size > 0) {
+			GODOT_CONFIG.fileSizes['Descon.pck'] = size;
+			engine.config.fileSizes['Descon.pck'] = size;
+		}
+	} catch (err) {
+		console.warn('[Descon] No se pudo leer el tamaño del PCK; la barra usará modo indeterminado.', err);
+	}
+}
+
+(async function () {
 	const statusOverlay = document.getElementById('status');
 	const progressBar = document.getElementById('status-progress-bar');
 	const percentageLabel = document.getElementById('status-percentage');
@@ -257,6 +273,7 @@ const engine = new Engine(GODOT_CONFIG);
 		displayFailureNotice(missingMsg + missing.join('\n'));
 	} else {
 		setStatusMode('progress');
+		await refreshPCKSize();
 		engine.startGame({
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {

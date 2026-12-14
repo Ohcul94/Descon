@@ -286,6 +286,18 @@ func start_aiming(skill_data: Dictionary):
 	if config.cast_mode == CastMode.QUICK_CAST:
 		execute_skill()
 
+# Regla única para habilidades de ÁREA cuando en móvil se toca el botón sin arrastrar.
+# Devuelve el desplazamiento en espacio LOCAL de la nave (RIGHT = frente).
+# Tanto execute_skill() como _draw() usan esta función para que el indicador
+# SIEMPRE coincida con la posición real donde se lanza la habilidad.
+func _mobile_tap_area_offset(skill_name: String, max_range: float) -> Vector2:
+	var dist = max_range if max_range > 0.0 else 300.0
+	# Baliza y Resurrección: al alcance máximo en la dirección de la nave.
+	# El resto (Regeneración Alfa, etc.): bajo la nave.
+	if skill_name == "BALIZA DE CURACION" or skill_name == "RESURRECCIÓN" or skill_name == "RESURRECCION":
+		return Vector2.RIGHT * dist
+	return Vector2.ZERO
+
 func execute_skill():
 	# Bloquear ejecución solo en modo paneo (cámara libre sin seguir al jugador)
 	if get_node_or_null("/root/SettingsManager") and SettingsManager.cam_free_active and not SettingsManager.cam_free_orbit:
@@ -327,11 +339,12 @@ func execute_skill():
 			payload.pos = global_position + fwd * min(max_range, 100.0)
 			
 			if s_type == SkillType.AREA:
-				# Áreas (Baliza, Resurrección): sin drag, colocar AL ALCANCE max en la dirección de la nave,
-				# no clavada en los pies del jugador (bug móvil: siempre caía en self).
+				# Áreas: misma regla que el indicador (_mobile_tap_area_offset).
+				# Baliza/Resurrección van al alcance máximo al frente; el resto
+				# (Regeneración Alfa) cae bajo la nave, donde se dibuja el orbe.
 				payload.target = null
-				var place_dist = max_range if max_range > 0.0 else 300.0
-				payload.pos = global_position + fwd * place_dist
+				var tap_offset = _mobile_tap_area_offset(s_name, max_range)
+				payload.pos = global_position + tap_offset.rotated(get_parent().rotation)
 			elif s_type == SkillType.POINT_CLICK:
 				# Habilidades Point & Click (Reflect, Escudo Celular, Vínculo Vital):
 				if is_instance_valid(selected_target) and _is_target_valid_for_skill(selected_target):
@@ -550,6 +563,10 @@ func _draw():
 	else:
 		if is_mobile:
 			aim_vec = Vector2.ZERO
+			# Preview coherente con el tap sin arrastre: un ÁREA debe dibujarse
+			# exactamente donde se lanzará (misma regla que execute_skill).
+			if current_skill.get("type") == SkillType.AREA:
+				aim_vec = _mobile_tap_area_offset(s_name, range_val)
 		else:
 			if use_perspective:
 				if is_instance_valid(parent_map) and parent_map.mouse_world_pos_2d != Vector2.ZERO:
