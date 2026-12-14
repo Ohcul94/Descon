@@ -14,7 +14,8 @@ echo   EXPORTADOR COMPLETO DE DESCON (WINDOWS + ANDROID + PATCH)
 echo ============================================================
 echo.
 
-echo [1/4] Limpiando carpeta Ejecutable\...
+echo [1/4] Cerrando Descon.exe si esta abierto y limpiando Ejecutable\...
+taskkill /f /im Descon.exe >nul 2>&1
 if not exist "Ejecutable" mkdir "Ejecutable"
 del /q "Ejecutable\*" >nul 2>&1
 
