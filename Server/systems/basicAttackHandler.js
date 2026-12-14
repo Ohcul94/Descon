@@ -22,9 +22,13 @@ const { getBasicAttacksConfig, sanitizeBasicAttackSelection } = require('./basic
 const AOI_CELL_SIZE = 500;
 const AOI_CELL_RADIUS = 3;
 
-function readDmgModFromItem(item, serverConfig) {
+function readDmgModFromItem(item, serverConfig, catHint = '') {
     if (!item) return { val: 0, type: 'percent' };
-    const catKey = String(item.id || '').toLowerCase().startsWith('en') ? 'engines' : 'shields';
+    const idLow = String(item.id || '').toLowerCase();
+    const catKey = catHint === 'w' ? 'weapons'
+        : (catHint === 'e' ? 'engines'
+        : (catHint === 's' ? 'shields'
+        : (idLow.startsWith('en') ? 'engines' : (idLow.startsWith('w') ? 'weapons' : 'shields'))));
     const list = serverConfig && serverConfig.shopItems && serverConfig.shopItems[catKey];
     if (Array.isArray(list)) {
         const master = list.find(sh => String(sh.id) === String(item.id));
@@ -98,10 +102,10 @@ function calculatePlayerBasicDamage(player, styleCfg, isFinisher, serverConfig, 
     let dmgModFlat = 0;
     let dmgModPct = 0;
     if (player.equipped) {
-        ['s', 'e'].forEach(cat => {
+        ['w', 's', 'e'].forEach(cat => {
             if (Array.isArray(player.equipped[cat])) {
                 player.equipped[cat].forEach(item => {
-                    const mod = readDmgModFromItem(item, serverConfig);
+                    const mod = readDmgModFromItem(item, serverConfig, cat);
                     if (mod.type === 'flat') dmgModFlat += mod.val;
                     else dmgModPct += mod.val;
                 });
@@ -122,10 +126,15 @@ function calculatePlayerBasicDamage(player, styleCfg, isFinisher, serverConfig, 
     const talentMult = 1.0 + (Number(player._talentBonuses?.dmg_pct) || 0) + (Number(player._talentBonuses?.laser_dmg_pct) || 0) + weaponTalentBonus;
     const ultDmgBuff = (player.ultDamageBuffUntil && player.ultDamageBuffUntil > Date.now()) ? ((Number(player.ultDamageBuffPct) || 25) / 100) : 0;
 
-    const stylePct = Math.max(10, Number(styleCfg.damagePct) || 100) / 100;
-    const finisherMult = isFinisher ? Math.max(1, Number(styleCfg.finisherMult) || 1) : 1;
+    const baseStylePct = Math.max(10, Number(styleCfg.damagePct) || 100);
+    const finStylePct = (styleCfg.finisherDamagePct !== undefined && styleCfg.finisherDamagePct !== null && styleCfg.finisherDamagePct !== '')
+        ? Math.max(10, Number(styleCfg.finisherDamagePct) || 100)
+        : Math.round(baseStylePct * Math.max(1, Number(styleCfg.finisherMult) || 1));
+    const activeStylePct = (isFinisher ? finStylePct : baseStylePct) / 100;
 
-    let dmg = ((baseDamage * stylePct) + dmgModFlat) * dmgModMult * talentMult * finisherMult * (1 + ultDmgBuff);
+    // El porcentaje del ataque básico se aplica sobre el Ataque Total de la nave (incluye dmgMod de ítems, talentos y buffs)
+    const totalShipAttack = ((baseDamage * talentMult * dmgModMult) + dmgModFlat) * (1 + ultDmgBuff);
+    let dmg = totalShipAttack * activeStylePct;
 
     const critChance = Math.max(0, Math.min(0.95, (Number(player._talentBonuses?.crit_chance) || 0) + ((Number(styleCfg.critBonusPct) || 0) / 100)));
     const isCrit = typeof isCritRoll === 'boolean' ? isCritRoll : (Math.random() < critChance);
@@ -697,14 +706,97 @@ function applyBasicDamageToTarget({ attacker, target, isPvP, rawDamage, isCrit, 
     return { applied: true, damage: dmg, isKill };
 }
 
-function _checkBoomerangCollisions(projId, proj, owner, ownerSock, phase, hitSet, dmgAmount, bulletSuffix, io, state) {
+function _resetBasicComboState(p) {
+    if (!p) return;
+    p._basicComboAttempts = 0;
+    p._basicComboHits = 0;
+    p._basicComboStep = 0;
+    p._basicComboLastAt = 0;
+    p._basicComboFinisherReady = false;
+    p._basicComboEpoch = (Number(p._basicComboEpoch) || 0) + 1;
+}
+
+function _emitBasicComboSync(owner, ownerSock, opts = {}) {
+    if (!ownerSock || typeof ownerSock.emit !== 'function') return;
+    ownerSock.emit('basicAttackHit', {
+        comboSync: true,
+        step: owner._basicComboStep || 0,
+        requiredHits: opts.requiredHits || 1,
+        comboLength: opts.comboLength || 3,
+        finisherReady: !!owner._basicComboFinisherReady,
+        comboResetMs: opts.comboResetMs || 2500,
+        comboFailed: !!opts.comboFailed,
+        cooldownMs: opts.cooldownMs || 0
+    });
+}
+
+function _registerBasicHitForCombo(owner, proj, now, ownerSock) {
+    if (!owner || !proj || !proj.countsForCombo || proj.comboHitRegistered) return;
+    if ((Number(owner._basicComboEpoch) || 0) !== (Number(proj.comboEpoch) || 0)) return;
+    proj.comboHitRegistered = true;
+    owner._basicComboHits = Math.min(proj.comboReqHits, (Number(owner._basicComboHits) || 0) + 1);
+    owner._basicComboStep = owner._basicComboHits;
+    owner._basicComboLastAt = now;
+    if ((Number(owner._basicComboAttempts) || 0) >= proj.comboPrepNeed && owner._basicComboHits >= proj.comboReqHits) {
+        owner._basicComboFinisherReady = true;
+    }
+    _emitBasicComboSync(owner, ownerSock, {
+        requiredHits: proj.comboReqHits,
+        comboLength: proj.comboLength,
+        comboResetMs: proj.comboResetMs
+    });
+}
+
+function _finalizeMissedComboProjectile(owner, proj, now, ownerSock) {
+    if (!owner || !proj || !proj.countsForCombo || proj.comboHitRegistered) return;
+    if ((Number(owner._basicComboEpoch) || 0) !== (Number(proj.comboEpoch) || 0)) return;
+    if (proj.comboPrepIdx >= proj.comboPrepNeed && !owner._basicComboFinisherReady && (Number(owner._basicComboHits) || 0) < proj.comboReqHits) {
+        const finCdTarget = (Number(proj.firedAt) || now) + (Number(proj.finisherCooldownMs) || 700);
+        owner._basicAttackNextAt = Math.max(Number(owner._basicAttackNextAt) || 0, finCdTarget);
+        const remCdMs = Math.max(0, owner._basicAttackNextAt - now);
+        _resetBasicComboState(owner);
+        _emitBasicComboSync(owner, ownerSock, {
+            requiredHits: proj.comboReqHits,
+            comboLength: proj.comboLength,
+            comboResetMs: proj.comboResetMs,
+            comboFailed: true,
+            cooldownMs: remCdMs
+        });
+    }
+}
+
+function _resolveImmediateComboHit(p, didHit, ctx) {
+    if (!ctx || !ctx.trackHitsOnMiss) return;
+    if (didHit) {
+        p._basicComboHits = Math.min(ctx.reqHits, (Number(p._basicComboHits) || 0) + 1);
+        p._basicComboStep = p._basicComboHits;
+    }
+    if ((Number(p._basicComboAttempts) || 0) >= ctx.prepNeed) {
+        if ((Number(p._basicComboHits) || 0) >= ctx.reqHits) {
+            p._basicComboFinisherReady = true;
+            ctx.broadcastPayload.finisherReady = true;
+        } else {
+            _resetBasicComboState(p);
+            p._basicAttackNextAt = ctx.now + ctx.finCdMs;
+            ctx.broadcastPayload.comboFailed = true;
+            ctx.broadcastPayload.finisherReady = false;
+            ctx.broadcastPayload.cooldownMs = ctx.finCdMs;
+        }
+    } else if (didHit && (Number(p._basicComboHits) || 0) >= ctx.reqHits && ctx.prepNeed <= 1) {
+        p._basicComboFinisherReady = true;
+        ctx.broadcastPayload.finisherReady = true;
+    }
+    ctx.broadcastPayload.step = p._basicComboStep || 0;
+}
+
+function _checkBoomerangCollisions(projId, proj, owner, ownerSock, phase, hitSet, dmgAmount, bulletSuffix, io, state, now) {
     const candidates = collectValidTargetsInRadius(owner, proj.x, proj.y, proj.hitRadius, state);
     for (const cand of candidates) {
         const tid = cand.isPvP ? cand.entity.socketId : cand.entity.id;
         if (hitSet.has(tid) || hitSet.size >= proj.maxTargetsPerLeg) continue;
         hitSet.add(tid);
 
-        applyBasicDamageToTarget({
+        const res = applyBasicDamageToTarget({
             attacker: owner,
             target: cand.entity,
             isPvP: cand.isPvP,
@@ -719,6 +811,9 @@ function _checkBoomerangCollisions(projId, proj, owner, ownerSock, phase, hitSet
             state,
             socket: ownerSock
         });
+        if (res.applied) {
+            _registerBasicHitForCombo(owner, proj, now, ownerSock);
+        }
 
         emitToZoneAOI(ownerSock, io, state, owner, 'basicAttackHit', {
             projId,
@@ -739,7 +834,9 @@ function _advanceSingleBasicProjectile(projId, proj, io, state, now, dt) {
         delete state.activeBasicProjectiles[projId];
         return;
     }
-    const ownerSock = io.sockets.sockets.get(owner.socketId) || null;
+    const ownerSock = (io && io.sockets && io.sockets.sockets && typeof io.sockets.sockets.get === 'function')
+        ? (io.sockets.sockets.get(owner.socketId) || null)
+        : null;
 
     if (proj.kind === 'ranged') {
         const totalStep = proj.speed * dt;
@@ -758,7 +855,7 @@ function _advanceSingleBasicProjectile(projId, proj, io, state, now, dt) {
                 if (proj.hitIds.has(tid)) continue;
                 proj.hitIds.add(tid);
 
-                applyBasicDamageToTarget({
+                const hitRes = applyBasicDamageToTarget({
                     attacker: owner,
                     target: cand.entity,
                     isPvP: cand.isPvP,
@@ -773,6 +870,9 @@ function _advanceSingleBasicProjectile(projId, proj, io, state, now, dt) {
                     state,
                     socket: ownerSock
                 });
+                if (hitRes.applied) {
+                    _registerBasicHitForCombo(owner, proj, now, ownerSock);
+                }
 
                 const projFinished = proj.hitIds.size >= proj.maxHits;
                 emitToZoneAOI(ownerSock, io, state, owner, 'basicAttackHit', {
@@ -797,6 +897,7 @@ function _advanceSingleBasicProjectile(projId, proj, io, state, now, dt) {
         }
 
         if (state.activeBasicProjectiles[projId] && (proj.traveled >= proj.range || now >= proj.expiresAt)) {
+            _finalizeMissedComboProjectile(owner, proj, now, ownerSock);
             delete state.activeBasicProjectiles[projId];
         }
         return;
@@ -817,7 +918,7 @@ function _advanceSingleBasicProjectile(projId, proj, io, state, now, dt) {
                     proj.y += Math.sin(proj.angle) * outStep;
                     proj.traveled += outStep;
                 }
-                _checkBoomerangCollisions(projId, proj, owner, ownerSock, 'out', proj.outHitIds, proj.outDamage, 'out', io, state);
+                _checkBoomerangCollisions(projId, proj, owner, ownerSock, 'out', proj.outHitIds, proj.outDamage, 'out', io, state, now);
             }
 
             if (proj.traveled >= proj.range) {
@@ -859,6 +960,7 @@ function _advanceSingleBasicProjectile(projId, proj, io, state, now, dt) {
                             color: proj.styleCfg.color || '#ffd166'
                         });
                     }
+                    _finalizeMissedComboProjectile(owner, proj, now, ownerSock);
                     delete state.activeBasicProjectiles[projId];
                     return;
                 }
@@ -868,10 +970,11 @@ function _advanceSingleBasicProjectile(projId, proj, io, state, now, dt) {
                     proj.x += Math.cos(retAngle) * retStep;
                     proj.y += Math.sin(retAngle) * retStep;
                 }
-                _checkBoomerangCollisions(projId, proj, owner, ownerSock, 'return', proj.retHitIds, proj.returnDamage, 'ret', io, state);
+                _checkBoomerangCollisions(projId, proj, owner, ownerSock, 'return', proj.retHitIds, proj.returnDamage, 'ret', io, state, now);
             }
 
             if (now >= proj.expiresAt) {
+                _finalizeMissedComboProjectile(owner, proj, now, ownerSock);
                 delete state.activeBasicProjectiles[projId];
             }
         }
@@ -958,7 +1061,7 @@ function registerBasicAttackHandlers(socket, io, state) {
                 socket.dbUser.gameData.basicAttack = clean;
             }
             p.basicAttack = clean;
-            p._basicComboStep = 0;
+            _resetBasicComboState(p);
             p._basicPassiveHitCounter = 0;
 
             socket.emit('basicAttackUpdated', { basicAttack: clean });
@@ -1025,24 +1128,65 @@ function registerBasicAttackHandlers(socket, io, state) {
         }
 
         const comboLength = Math.max(1, Number(styleCfg.comboLength) || 3);
+        const prepNeed = Math.max(0, comboLength - 1);
         const comboResetMs = Math.max(250, Number(styleCfg.comboResetMs) || 2500);
+        const comboChargeOnMiss = styleCfg.comboChargeOnMiss === true;
+        const reqHits = (comboLength <= 1) ? 1 : (comboChargeOnMiss
+            ? prepNeed
+            : Math.max(1, Math.min(prepNeed, Number(styleCfg.comboRequiredHits !== undefined ? styleCfg.comboRequiredHits : prepNeed) || 1)));
+
+        const normCdScaledMs = Math.max(90, Math.round(rawCdMs * fireRateMult));
+        const finCdScaledMs = Math.max(90, Math.round(rawFinCdMs * fireRateMult));
+
         if (!p._basicComboLastAt || (now - p._basicComboLastAt) > comboResetMs) {
-            p._basicComboStep = 0;
-        }
-        p._basicComboStep = (Number(p._basicComboStep) || 0) + 1;
-        if (p._basicComboStep > comboLength) p._basicComboStep = 1;
-        p._basicComboLastAt = now;
-
-        const step = p._basicComboStep;
-        const isFinisher = step >= comboLength;
-        if (isFinisher) {
-            // Al ejecutar el remate termina el combo y se limpian los stacks de combo
-            p._basicComboStep = 0;
-            p._basicComboLastAt = 0;
+            _resetBasicComboState(p);
         }
 
-        // Aplicar CD entre ataques vs CD post-combo según corresponda
-        const effectiveCdMs = Math.max(90, Math.round((isFinisher ? rawFinCdMs : rawCdMs) * fireRateMult));
+        let step = 0;
+        let isFinisher = false;
+        let finisherReady = false;
+        let trackHitsOnMiss = false;
+        let attemptIdx = 0;
+
+        if (comboLength <= 1) {
+            isFinisher = true;
+            _resetBasicComboState(p);
+        } else if (comboChargeOnMiss) {
+            const nextAtt = (Number(p._basicComboAttempts) || 0) + 1;
+            isFinisher = nextAtt >= comboLength;
+            if (isFinisher) {
+                step = reqHits;
+                _resetBasicComboState(p);
+            } else {
+                p._basicComboAttempts = nextAtt;
+                p._basicComboHits = nextAtt;
+                p._basicComboStep = nextAtt;
+                p._basicComboLastAt = now;
+                p._basicComboFinisherReady = nextAtt >= prepNeed;
+                step = nextAtt;
+                finisherReady = p._basicComboFinisherReady;
+            }
+        } else if (p._basicComboFinisherReady) {
+            isFinisher = true;
+            step = reqHits;
+            _resetBasicComboState(p);
+        } else {
+            if ((Number(p._basicComboAttempts) || 0) >= prepNeed) {
+                // Ciclo anterior terminó intentos sin lograr los aciertos requeridos -> iniciar nuevo ciclo
+                _resetBasicComboState(p);
+            }
+            attemptIdx = (Number(p._basicComboAttempts) || 0) + 1;
+            p._basicComboAttempts = attemptIdx;
+            p._basicComboLastAt = now;
+            isFinisher = false;
+            step = Number(p._basicComboHits) || 0;
+            p._basicComboStep = step;
+            finisherReady = attemptIdx >= prepNeed && step >= reqHits;
+            p._basicComboFinisherReady = finisherReady;
+            trackHitsOnMiss = true;
+        }
+
+        const effectiveCdMs = isFinisher ? finCdScaledMs : normCdScaledMs;
         p._basicAttackNextAt = now + effectiveCdMs;
         const angle = Number.isFinite(Number(data.angle)) ? Number(data.angle) : (Number(p.rotation) || 0);
         const isMoving = !!data.isMoving;
@@ -1059,8 +1203,10 @@ function registerBasicAttackHandlers(socket, io, state) {
             y: Math.round(p.y),
             angle: Math.round(angle * 1000) / 1000,
             step,
+            requiredHits: reqHits,
             comboLength,
             isFinisher,
+            finisherReady,
             isCrit: dmgRoll.isCrit,
             cooldownMs: effectiveCdMs,
             comboResetMs,
@@ -1117,26 +1263,35 @@ function registerBasicAttackHandlers(socket, io, state) {
             broadcastPayload.range = effRange;
             broadcastPayload.arcDeg = effArcDeg;
             broadcastPayload.hitTargets = hitTargets;
+            _resolveImmediateComboHit(p, hitTargets.length > 0, {
+                trackHitsOnMiss, prepNeed, reqHits, normCdMs: normCdScaledMs, finCdMs: finCdScaledMs, now, broadcastPayload
+            });
         } else if (styleCfg.category === 'tesla') {
             const effRange = Math.max(100, Number(styleCfg.range) || 460);
-            const aimConeDeg = Math.min(180, Math.max(10, Number(styleCfg.aimConeDeg) || 70));
-            const aimConeRad = (aimConeDeg * Math.PI / 180) * 0.5;
+            const lineWidth = Math.max(4, Number(styleCfg.lineWidth) || 32);
+            const halfWidth = lineWidth * 0.5;
             const bounceRadius = Math.max(40, Number(styleCfg.bounceRadius) || 260);
             const totalBounces = Math.max(0, (Number(styleCfg.bounceCount) || 2) + (isFinisher ? (Number(styleCfg.finisherExtraBounce) || 0) : 0));
             const decayPct = Math.max(0, Math.min(80, Number(styleCfg.bounceDmgDecayPct) || 15)) / 100;
 
-            // Totalmente direccional hacia el ángulo del disparo (del más cercano al más lejano dentro del cono)
+            // Apuntado estrictamente en línea recta de ancho lineWidth px y largo effRange px
+            const ux = Math.cos(angle);
+            const uy = Math.sin(angle);
             const candidates = collectValidTargetsInRadius(p, p.x, p.y, effRange, state);
-            const inCone = [];
+            const inLine = [];
             for (const cand of candidates) {
-                const angTo = Math.atan2((cand.entity.y || 0) - p.y, (cand.entity.x || 0) - p.x);
-                const diff = normalizeAngleDiff(angTo, angle);
-                if (diff <= aimConeRad || cand.dist <= 65) {
-                    inCone.push(cand);
+                const dx = (cand.entity.x || 0) - p.x;
+                const dy = (cand.entity.y || 0) - p.y;
+                const along = dx * ux + dy * uy;
+                const entRadius = Math.min(22, Math.max(0, Number(cand.entity.radius) || 12));
+                if (along < -entRadius || along > effRange + entRadius) continue;
+                const perp = Math.abs(dx * (-uy) + dy * ux);
+                if (perp <= halfWidth + entRadius) {
+                    inLine.push({ cand, along, perp });
                 }
             }
-            inCone.sort((a, b) => a.dist - b.dist);
-            const primary = inCone[0] || null;
+            inLine.sort((a, b) => a.along - b.along);
+            const primary = inLine.length > 0 ? inLine[0].cand : null;
 
             const chainTargets = [];
             if (primary) {
@@ -1175,10 +1330,15 @@ function registerBasicAttackHandlers(socket, io, state) {
                     curr = nextCands.find(nc => !visited.has(nc.isPvP ? nc.entity.socketId : nc.entity.id)) || null;
                     curDamage = Math.max(1, Math.round(curDamage * (1.0 - decayPct)));
                 }
+            } else {
+                broadcastPayload.missed = true;
             }
             broadcastPayload.range = effRange;
-            broadcastPayload.aimConeDeg = aimConeDeg;
+            broadcastPayload.lineWidth = lineWidth;
             broadcastPayload.chainTargets = chainTargets;
+            _resolveImmediateComboHit(p, chainTargets.length > 0, {
+                trackHitsOnMiss, prepNeed, reqHits, normCdMs: normCdScaledMs, finCdMs: finCdScaledMs, now, broadcastPayload
+            });
         } else if (styleCfg.category === 'boomerang') {
             const effRange = Math.max(120, Number(styleCfg.range) || 540);
             const outSpeed = Math.max(200, Number(styleCfg.bulletSpeed) || 980);
@@ -1210,6 +1370,17 @@ function registerBasicAttackHandlers(socket, io, state) {
                 retHitIds: new Set(),
                 styleCfg,
                 passiveCfg,
+                countsForCombo: trackHitsOnMiss,
+                comboEpoch: p._basicComboEpoch || 0,
+                comboPrepIdx: attemptIdx,
+                comboPrepNeed: prepNeed,
+                comboReqHits: reqHits,
+                comboLength,
+                comboResetMs,
+                firedAt: now,
+                normalCooldownMs: normCdScaledMs,
+                finisherCooldownMs: finCdScaledMs,
+                comboHitRegistered: false,
                 lastTickAt: now,
                 expiresAt: now + 5500
             };
@@ -1244,6 +1415,17 @@ function registerBasicAttackHandlers(socket, io, state) {
                 hitIds: new Set(),
                 styleCfg,
                 passiveCfg,
+                countsForCombo: trackHitsOnMiss,
+                comboEpoch: p._basicComboEpoch || 0,
+                comboPrepIdx: attemptIdx,
+                comboPrepNeed: prepNeed,
+                comboReqHits: reqHits,
+                comboLength,
+                comboResetMs,
+                firedAt: now,
+                normalCooldownMs: normCdScaledMs,
+                finisherCooldownMs: finCdScaledMs,
+                comboHitRegistered: false,
                 lastTickAt: now,
                 expiresAt: now + Math.ceil((effRange / effSpeed) * 1000) + 400
             };

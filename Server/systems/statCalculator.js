@@ -188,6 +188,7 @@ function calculateFinalStats(player, config) {
     }
 
     // 2b. Bonificaciones de Esferas equipadas (sistema dinámico)
+    let sphereDmgPct = 0;
     const masterSpheres = config?.shopItems?.spheres || [];
     if (Array.isArray(player.spheres)) {
         player.spheres.forEach(slot => {
@@ -209,6 +210,8 @@ function calculateFinalStats(player, config) {
                 else if (key === 'hpPct') hpModPct += numVal * 100;
                 else if (key === 'shieldPct') shieldModPct += numVal * 100;
                 else if (key === 'speedPct') speedModPct += numVal * 100;
+                else if (key === 'dmgPct' || key === 'dmg_pct') sphereDmgPct += (Math.abs(numVal) < 1 ? numVal : numVal / 100);
+                else if (key === 'dmgMod' && Math.abs(numVal) < 1) sphereDmgPct += numVal;
             });
         });
     }
@@ -217,6 +220,7 @@ function calculateFinalStats(player, config) {
     const talentsConfig = config?.talentsConfig;
     const skillTree = player.skillTree || {};
     const talentBonuses = getTalentBonuses(skillTree, talentsConfig);
+    talentBonuses.dmg_pct = (talentBonuses.dmg_pct || 0) + sphereDmgPct;
 
     // 3b. Pasiva de Especialización de la Definitiva (Slot 3)
     player.ultimatePassiveActive = false;

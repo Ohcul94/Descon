@@ -645,7 +645,7 @@ func _spawn_tesla_chain(ctx: Dictionary, origin2d: Vector2, origin_y: float, ang
 				points2d.append(h_pos)
 				points_y.append(h_y)
 	else:
-		# Proyectar el rayo al rango completo configurado en AdminDash
+		# Si no impactó en ningún enemigo, dispara igual el rayo visual hasta el rango configurado (sin daño ni rebote)
 		var full_r: float = maxf(60.0, float(data.get("range", 460.0)))
 		points2d.append(origin2d + Vector2(cos(angle), sin(angle)) * full_r)
 		points_y.append(origin_y)

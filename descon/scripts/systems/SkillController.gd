@@ -571,9 +571,10 @@ func _draw():
 		var end_proj = _proj.call(end_point, aim_y)
 		var origin_local = to_local(origin_vis) if use_perspective else Vector2.ZERO
 		
-		# v2.9: Ocultar línea central para teletransporte, minas, barrera o ataques melee (solo mostrar cono/dirección)
+		# v2.9: Ocultar línea central genérica para teletransporte, minas, barrera, melee o tesla (este último dibuja su propia franja fija al rango)
 		var is_basic_melee: bool = (current_skill.id == "basic_attack" and str(current_skill.get("basicCategory", "")) == "melee")
-		if s_name != "BLINK" and s_name != "REGENERACIÓN ALFA" and s_name != "DIMENSIÓN EXTRAÑA" and current_skill.id != "mine" and current_skill.id != "emp" and current_skill.id != "melee" and s_name != "BARRERA DE VIENTO" and not is_basic_melee:
+		var is_basic_tesla: bool = (current_skill.id == "basic_attack" and str(current_skill.get("basicCategory", "")) == "tesla")
+		if s_name != "BLINK" and s_name != "REGENERACIÓN ALFA" and s_name != "DIMENSIÓN EXTRAÑA" and current_skill.id != "mine" and current_skill.id != "emp" and current_skill.id != "melee" and s_name != "BARRERA DE VIENTO" and not is_basic_melee and not is_basic_tesla:
 			draw_line(origin_local, end_proj, Color(color.r, color.g, color.b, 0.6), 3.0)
 		
 		if current_skill.id == "emp":
@@ -671,20 +672,23 @@ func _draw():
 			draw_polyline(pts_arc, Color(color.r, color.g, color.b, 0.8), 2.5)
 			# Marca discreta en el borde exterior para indicar hacia dónde apunta el arco sin línea central
 			draw_circle(_proj.call(dir * range_val, aim_y), 5.0, Color(color.r, color.g, color.b, 0.85))
-		elif current_skill.id == "basic_attack" and str(current_skill.get("basicCategory", "")) == "tesla":
-			var t_dir = aim_vec.normalized()
-			if aim_vec.length() < 0.1:
-				t_dir = Vector2.RIGHT
-			var t_half = deg_to_rad(clampf(float(current_skill.get("aimConeDeg", 70.0)), 10.0, 180.0)) * 0.5
-			var t_steps = 16
-			var pts_tesla = PackedVector2Array()
-			pts_tesla.append(origin_local)
-			for k in range(t_steps + 1):
-				var ang_t = t_dir.angle() + lerpf(-t_half, t_half, float(k) / float(t_steps))
-				pts_tesla.append(_proj.call(Vector2(cos(ang_t), sin(ang_t)) * range_val, aim_y))
-			pts_tesla.append(origin_local)
-			draw_polyline(pts_tesla, Color(0.66, 0.35, 1.0, 0.72), 2.0)
-			draw_circle(_proj.call(t_dir * range_val, aim_y), 6.0, Color(0.75, 0.45, 1.0, 0.9))
+		elif is_basic_tesla:
+			var t_dir: Vector2 = aim_vec.normalized() if aim_vec.length() >= 0.1 else Vector2.RIGHT
+			var t_end_2d: Vector2 = t_dir * range_val
+			var t_end_proj: Vector2 = _proj.call(t_end_2d, aim_y)
+			var half_w: float = clampf(float(current_skill.get("lineWidth", 32.0)), 4.0, 300.0) * 0.5
+			var perp: Vector2 = Vector2(-t_dir.y, t_dir.x) * half_w
+			var p_a0: Vector2 = _proj.call(perp, aim_y)
+			var p_b0: Vector2 = _proj.call(-perp, aim_y)
+			var p_a1: Vector2 = _proj.call(t_end_2d + perp, aim_y)
+			var p_b1: Vector2 = _proj.call(t_end_2d - perp, aim_y)
+			var fill_rect := PackedVector2Array([p_a0, p_a1, p_b1, p_b0])
+			draw_colored_polygon(fill_rect, Color(0.66, 0.35, 1.0, 0.14))
+			draw_line(p_a0, p_a1, Color(0.66, 0.35, 1.0, 0.65), 1.5)
+			draw_line(p_b0, p_b1, Color(0.66, 0.35, 1.0, 0.65), 1.5)
+			draw_line(p_a1, p_b1, Color(0.66, 0.35, 1.0, 0.65), 1.5)
+			draw_line(origin_local, t_end_proj, Color(0.78, 0.52, 1.0, 0.88), 2.5)
+			draw_circle(t_end_proj, 5.0, Color(0.88, 0.68, 1.0, 0.95))
 		else:
 			draw_circle(end_proj, 8.0, color)
 		

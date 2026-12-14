@@ -9,6 +9,12 @@ class_name MapEditor3D
 
 @export_group("Sincronización con Servidor")
 @export var zone_id: String = "1"
+@export var trigger_save_to_server: bool = false:
+	set(val):
+		if val:
+			save_to_server()
+			trigger_save_to_server = false
+			notify_property_list_changed()
 
 
 @export_group("Importar Mapa Manual")
@@ -82,6 +88,8 @@ var _snap_to_grid: bool = false
 var _gizmo_mode: int = 0  # 0=move, 1=rotate, 2=scale
 # var _current_gizmo: Node3D = null
 var _auto_loading: bool = false
+var _is_saving_to_server: bool = false
+var _pre_save_handled: bool = false
 var _drag_start_screen: Vector2 = Vector2.ZERO
 var _drag_start_scale: float = 1.0
 
@@ -352,6 +360,17 @@ func _ready():
 	_auto_loading = true
 	call_deferred("load_from_server")
 	print("MapEditor3D: Editor listo. Carga automática del servidor completada de forma transparente.")
+
+func _notification(what: int):
+	if what == NOTIFICATION_EDITOR_PRE_SAVE:
+		if Engine.is_editor_hint() and is_inside_tree() and not _is_saving_to_server:
+			_pre_save_handled = true
+			call_deferred("_reset_pre_save_handled")
+			print("[MapEditor3D] 💾 Guardado de escena detectado (PRE_SAVE). Sincronizando con Server/config.json...")
+			save_to_server(false)
+
+func _reset_pre_save_handled():
+	_pre_save_handled = false
 
 
 func _setup_editor_camera():
@@ -1900,7 +1919,14 @@ func update_map_boundary(_width_2d: float, _height_2d: float):
 	if is_instance_valid(old_b):
 		old_b.queue_free()
 
-func save_to_server():
+func save_to_server(save_tscn: bool = true):
+	if _is_saving_to_server:
+		return
+	_is_saving_to_server = true
+	_save_to_server_impl(save_tscn)
+	_is_saving_to_server = false
+
+func _save_to_server_impl(save_tscn: bool = true):
 	var file_path = "res://../Server/config.json"
 	if not FileAccess.file_exists(file_path):
 		print("MapEditor3D: No se encuentra Server/config.json en: ", file_path)
@@ -1974,7 +2000,7 @@ func save_to_server():
 			world_map_dialog_script.export_terrain_texture_to_png(zone_id, get_tree(), png_admin_path)
 			world_map_dialog_script.export_terrain_texture_to_png(zone_id, get_tree(), png_game_path)
 			maps_config[zone_id]["terrainImage"] = "assets/maps/terrain_zone_" + str(zone_id) + ".png"
-			bake_satellite_map()
+			call_deferred("bake_satellite_map")
 			print("MapEditor3D: 🗺️ Límites y textura topográfica sincronizados para AdminDash: Rect ", zone_rect)
 	
 	# v700.5: Sincronizar propiedad local para guardarla físicamente en el archivo .tscn
@@ -2146,7 +2172,7 @@ func save_to_server():
 		print("MapEditor3D: ✅ Guardado mapa de la Zona ", zone_id, " (", maps_config[zone_id].get("name", "Sin Nombre"), ") en Server/config.json.")
 		
 		# Sincronización local: Guardar automáticamente la escena .tscn del editor para evitar desincronización
-		if Engine.is_editor_hint():
+		if save_tscn and Engine.is_editor_hint():
 			var ei = Engine.get_singleton("EditorInterface")
 			if ei:
 				ei.save_scene()

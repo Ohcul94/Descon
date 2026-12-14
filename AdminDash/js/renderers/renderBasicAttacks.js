@@ -121,7 +121,9 @@ window.createNewBasicStylePrompt = function() {
         bulletSpeed: 1300,
         hitRadius: 34,
         comboLength: 3,
-        finisherMult: 1.45,
+        comboChargeOnMiss: false,
+        comboRequiredHits: 2,
+        finisherDamagePct: 145,
         finisherSpeedMult: 1.2,
         finisherPierce: true,
         pierceCount: 2,
@@ -249,7 +251,7 @@ function _renderStyleCategoryFields(sId, st) {
     }
     // tesla
     return `
-        <div class="field"><label>Cono de Dirección (grados)</label><input type="number" value="${st.aimConeDeg ?? 70}" onchange="config.basicAttacksConfig.styles['${sId}'].aimConeDeg = parseFloat(this.value) || 70"></div>
+        <div class="field"><label>Ancho de Línea / Apuntado (px)</label><input type="number" min="4" max="300" value="${st.lineWidth ?? 32}" onchange="config.basicAttacksConfig.styles['${sId}'].lineWidth = Math.max(4, parseInt(this.value) || 32)"></div>
         <div class="field"><label>Enemigos Extra Dañados / Rebotes (uds)</label><input type="number" min="0" value="${st.bounceCount ?? 2}" onchange="config.basicAttacksConfig.styles['${sId}'].bounceCount = parseInt(this.value) || 0"></div>
         <div class="field"><label>Radio de Verificación tras Impacto (px)</label><input type="number" value="${st.bounceRadius ?? 260}" onchange="config.basicAttacksConfig.styles['${sId}'].bounceRadius = parseInt(this.value) || 260"></div>
         <div class="field"><label>Reducción Daño por Salto (%)</label><input type="number" min="0" max="80" value="${st.bounceDmgDecayPct ?? 15}" onchange="config.basicAttacksConfig.styles['${sId}'].bounceDmgDecayPct = parseFloat(this.value) || 0"></div>
@@ -406,7 +408,7 @@ window.renderBasicAttacksSection = function(grid) {
                 <span style="font-size:1.35rem;">${st.icon || '⚔️'}</span>
                 <div style="flex:1; min-width:0;">
                     <div style="font-weight:700; color:#fff;">${st.name || sId} ${st.enabled === false ? '<span style="color:#ef4444; font-size:0.7rem;">[INACTIVO]</span>' : ''}</div>
-                    <div style="font-size:0.68rem; color:${acc}; opacity:0.85;">${(st.category || 'ranged').toUpperCase()} · ${st.damagePct ?? 100}% DMG · ${st.range ?? 220} px · CD ${st.cooldownMs ?? 450}/${st.finisherCooldownMs ?? st.cooldownMs ?? 450} ms · Casteo ${st.castTimeMs ?? 100} ms · Stacks ${st.comboResetMs ?? 2500} ms</div>
+                    <div style="font-size:0.68rem; color:${acc}; opacity:0.85;">${(st.category || 'ranged').toUpperCase()} · ${st.damagePct ?? 100}/${st.finisherDamagePct ?? Math.round((st.damagePct ?? 100) * (st.finisherMult ?? 1.4))}% DMG · ${st.range ?? 220} px · CD ${st.cooldownMs ?? 450}/${st.finisherCooldownMs ?? st.cooldownMs ?? 450} ms · Casteo ${st.castTimeMs ?? 100} ms · Stacks ${st.comboResetMs ?? 2500} ms</div>
                 </div>
             </div>
             <div id="ba-body-${domId}" class="mech-card-body ${isCol ? 'collapsed' : ''}">
@@ -430,14 +432,21 @@ window.renderBasicAttacksSection = function(grid) {
                                 <button class="btn btn-secondary" style="padding:6px 10px; font-size:0.7rem;" onclick="triggerAssetUpload('${sId}', 'basic_style_icon')">🖼️ ÍCONO</button>
                             </div>
                         </div>
-                        <div class="field"><label>Daño Base (%)</label><input type="number" value="${st.damagePct ?? 100}" onchange="config.basicAttacksConfig.styles['${sId}'].damagePct = parseFloat(this.value) || 100"></div>
+                        <div class="field"><label>Daño Base (%)</label><input type="number" min="10" value="${st.damagePct ?? 100}" onchange="config.basicAttacksConfig.styles['${sId}'].damagePct = parseFloat(this.value) || 100"></div>
+                        <div class="field"><label>Daño de Remate (%)</label><input type="number" min="10" value="${st.finisherDamagePct ?? Math.round((st.damagePct ?? 100) * (st.finisherMult ?? 1.4))}" onchange="config.basicAttacksConfig.styles['${sId}'].finisherDamagePct = parseFloat(this.value) || 100; delete config.basicAttacksConfig.styles['${sId}'].finisherMult;"></div>
                         <div class="field"><label>CD entre Ataques (ms)</label><input type="number" min="100" value="${st.cooldownMs ?? 480}" onchange="config.basicAttacksConfig.styles['${sId}'].cooldownMs = parseInt(this.value) || 400"></div>
                         <div class="field"><label>CD Post-Combo (ms)</label><input type="number" min="100" value="${st.finisherCooldownMs ?? st.cooldownMs ?? 480}" onchange="config.basicAttacksConfig.styles['${sId}'].finisherCooldownMs = Math.max(100, parseInt(this.value) || 400)"></div>
                         <div class="field"><label>Casteo (ms)</label><input type="number" min="0" max="5000" step="25" value="${st.castTimeMs ?? 100}" onchange="config.basicAttacksConfig.styles['${sId}'].castTimeMs = Math.max(0, parseInt(this.value) || 0)"></div>
                         <div class="field"><label>Rango Máximo (px)</label><input type="number" min="60" value="${st.range ?? 220}" onchange="config.basicAttacksConfig.styles['${sId}'].range = parseInt(this.value) || 200"></div>
-                        <div class="field"><label>Golpes del Combo (uds)</label><input type="number" min="1" max="8" value="${st.comboLength ?? 3}" onchange="config.basicAttacksConfig.styles['${sId}'].comboLength = parseInt(this.value) || 3"></div>
-                        <div class="field"><label>Mult. de Remate (x)</label><input type="number" step="0.05" value="${st.finisherMult ?? 1.4}" onchange="config.basicAttacksConfig.styles['${sId}'].finisherMult = parseFloat(this.value) || 1"></div>
+                        <div class="field"><label>Golpes del Combo (uds)</label><input type="number" min="1" max="8" value="${st.comboLength ?? 3}" onchange="const cl = Math.max(1, parseInt(this.value) || 3); config.basicAttacksConfig.styles['${sId}'].comboLength = cl; const maxH = Math.max(1, cl - 1); if ((config.basicAttacksConfig.styles['${sId}'].comboRequiredHits || maxH) > maxH) config.basicAttacksConfig.styles['${sId}'].comboRequiredHits = maxH; renderSkills();"></div>
                         <div class="field"><label>Duración de Stacks (ms)</label><input type="number" min="250" step="250" value="${st.comboResetMs ?? 2500}" onchange="config.basicAttacksConfig.styles['${sId}'].comboResetMs = Math.max(250, parseInt(this.value) || 2500)"></div>
+                        <div class="field"><label>Errar Ataque Carga Combo</label><input type="checkbox" ${st.comboChargeOnMiss === true ? 'checked' : ''} onchange="config.basicAttacksConfig.styles['${sId}'].comboChargeOnMiss = this.checked; renderSkills();"></div>
+                        ${(() => {
+                            const maxPrev = Math.max(1, (st.comboLength || 3) - 1);
+                            const chargeOnMiss = st.comboChargeOnMiss === true;
+                            const reqH = Math.max(1, Math.min(maxPrev, parseInt(st.comboRequiredHits !== undefined ? st.comboRequiredHits : maxPrev) || maxPrev));
+                            return `<div class="field" style="${chargeOnMiss ? 'opacity:0.45;' : ''}"><label>Aciertos p/ Potenciado (de ${maxPrev})</label><input type="number" min="1" max="${maxPrev}" value="${reqH}" ${chargeOnMiss ? 'disabled' : ''} onchange="const mx = Math.max(1, (config.basicAttacksConfig.styles['${sId}'].comboLength || 3) - 1); const v = Math.max(1, Math.min(mx, parseInt(this.value) || 1)); config.basicAttacksConfig.styles['${sId}'].comboRequiredHits = v; this.value = v;"></div>`;
+                        })()}
                         <div class="field"><label>Crítico Extra (%)</label><input type="number" step="1" value="${st.critBonusPct ?? 0}" onchange="config.basicAttacksConfig.styles['${sId}'].critBonusPct = parseFloat(this.value) || 0"></div>
                         <div class="field"><label>Moverse al Atacar (Sí/No)</label><input type="checkbox" ${st.allowMoveWhileAttacking !== false ? 'checked' : ''} onchange="config.basicAttacksConfig.styles['${sId}'].allowMoveWhileAttacking = this.checked"></div>
                         ${_renderStyleCategoryFields(sId, st)}

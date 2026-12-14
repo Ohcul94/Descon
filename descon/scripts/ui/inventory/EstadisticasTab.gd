@@ -218,6 +218,8 @@ func _populate_equipment_section(parent, equip_mods):
 		_add_sub_header(parent, "🔫 Armas Equipadas", Color(1.0, 0.4, 0.3))
 		for w in equip_mods.weapons:
 			_add_item_mod_row(parent, w.name, "Daño", w.base_dmg, "+")
+			if w.get("dmg_mod", 0.0) != 0.0:
+				_add_item_mod_row(parent, "", "Daño Mod", w.dmg_mod, "+" if w.dmg_mod > 0 else "", w.dmg_mod_flat)
 			if w.hp_mod != 0.0:
 				_add_item_mod_row(parent, "", "HP Mod", w.hp_mod, "+" if w.hp_mod > 0 else "", w.hp_mod_flat)
 			if w.speed_mod != 0.0:
@@ -228,6 +230,8 @@ func _populate_equipment_section(parent, equip_mods):
 		_add_sub_header(parent, "🛡️ Escudos Equipados", Color(0.3, 0.7, 1.0))
 		for s in equip_mods.shields:
 			_add_item_mod_row(parent, s.name, "Escudo", s.base_val, "+")
+			if s.get("dmg_mod", 0.0) != 0.0:
+				_add_item_mod_row(parent, "", "Daño Mod", s.dmg_mod, "+" if s.dmg_mod > 0 else "", s.dmg_mod_flat)
 			if s.hp_mod != 0.0:
 				_add_item_mod_row(parent, "", "HP Mod", s.hp_mod, "+" if s.hp_mod > 0 else "", s.hp_mod_flat)
 			if s.speed_mod != 0.0:
@@ -238,6 +242,8 @@ func _populate_equipment_section(parent, equip_mods):
 		_add_sub_header(parent, "🚀 Motores Equipados", Color(1.0, 0.8, 0.0))
 		for e in equip_mods.engines:
 			_add_item_mod_row(parent, e.name, "Velocidad", e.base_val, "+")
+			if e.get("dmg_mod", 0.0) != 0.0:
+				_add_item_mod_row(parent, "", "Daño Mod", e.dmg_mod, "+" if e.dmg_mod > 0 else "", e.dmg_mod_flat)
 			if e.shield_mod != 0.0:
 				_add_item_mod_row(parent, "", "Escudo Mod", e.shield_mod, "+" if e.shield_mod > 0 else "", e.shield_mod_flat)
 			if e.hp_mod != 0.0:
@@ -253,7 +259,7 @@ func _populate_equipment_section(parent, equip_mods):
 	if equip_mods.total_hp != 0.0 or equip_mods.hp_mod_pct != 0.0 \
 			or equip_mods.total_shield != 0.0 or equip_mods.shield_mod_pct != 0.0 \
 			or equip_mods.total_speed != 0.0 or equip_mods.speed_mod_pct != 0.0 \
-			or equip_mods.total_dmg != 0.0:
+			or equip_mods.total_dmg != 0.0 or equip_mods.get("dmg_mod_pct", 0.0) != 0.0:
 		_add_separator(parent)
 		_add_sub_header(parent, "📊 TOTAL Equipamiento", Color(1.0, 0.85, 0.3))
 		if equip_mods.total_hp != 0.0 or equip_mods.hp_mod_pct != 0.0:
@@ -262,8 +268,8 @@ func _populate_equipment_section(parent, equip_mods):
 			_add_mod_summary(parent, "Escudo Equip", equip_mods.total_shield, equip_mods.shield_mod_pct)
 		if equip_mods.total_speed != 0.0 or equip_mods.speed_mod_pct != 0.0:
 			_add_mod_summary(parent, "Vel. Equip", equip_mods.total_speed, equip_mods.speed_mod_pct)
-		if equip_mods.total_dmg != 0.0:
-			_add_mod_summary(parent, "Daño Equip", equip_mods.total_dmg, 0.0)
+		if equip_mods.total_dmg != 0.0 or equip_mods.get("dmg_mod_pct", 0.0) != 0.0:
+			_add_mod_summary(parent, "Daño Equip", equip_mods.total_dmg, equip_mods.get("dmg_mod_pct", 0.0))
 
 func _build_ui(player):
 	clip_contents = true
@@ -482,8 +488,9 @@ func _get_ship_base(player) -> Dictionary:
 func _get_equipment_modifiers(player) -> Dictionary:
 	var result = {
 		"weapons": [], "shields": [], "engines": [], "extras": [],
-		"total_hp": 0.0, "total_shield": 0.0, "total_speed": 0.0, "total_dmg": 0.0,
-		"hp_mod_pct": 0.0, "shield_mod_pct": 0.0, "speed_mod_pct": 0.0
+		"total_hp": 0.0, "total_shield": 0.0, "total_speed": 0.0,
+		"total_dmg": 0.0, "total_weapons_dmg": 0.0, "dmg_mod_flat": 0.0,
+		"hp_mod_pct": 0.0, "shield_mod_pct": 0.0, "speed_mod_pct": 0.0, "dmg_mod_pct": 0.0
 	}
 	var equipped = player.equipped
 	if typeof(equipped) != TYPE_DICTIONARY:
@@ -496,9 +503,19 @@ func _get_equipment_modifiers(player) -> Dictionary:
 			var w = {
 				"name": str(item.get("name", item.get("id", "Arma"))),
 				"base_dmg": float(item.get("base", 0)),
+				"dmg_mod": 0.0, "dmg_mod_flat": false,
 				"hp_mod": 0.0, "hp_mod_flat": false,
 				"speed_mod": 0.0, "speed_mod_flat": false
 			}
+			var dv = float(item.get("dmgMod", 0))
+			if dv != 0.0:
+				if item.get("dmgModType", "percent") == "flat":
+					w.dmg_mod = dv; w.dmg_mod_flat = true
+					result.dmg_mod_flat += dv
+					result.total_dmg += dv
+				else:
+					w.dmg_mod = dv; w.dmg_mod_flat = false
+					result.dmg_mod_pct += dv
 			var hv = float(item.get("hpMod", 0))
 			if item.get("hpModType", "percent") == "flat":
 				w.hp_mod = hv; w.hp_mod_flat = true
@@ -514,6 +531,7 @@ func _get_equipment_modifiers(player) -> Dictionary:
 				w.speed_mod = sv; w.speed_mod_flat = false
 				result.speed_mod_pct += sv
 			result.weapons.append(w)
+			result.total_weapons_dmg += w.base_dmg
 			result.total_dmg += w.base_dmg
 
 	# Shields (s)
@@ -523,9 +541,19 @@ func _get_equipment_modifiers(player) -> Dictionary:
 			var s = {
 				"name": str(item.get("name", item.get("id", "Escudo"))),
 				"base_val": float(item.get("base", 0)),
+				"dmg_mod": 0.0, "dmg_mod_flat": false,
 				"hp_mod": 0.0, "hp_mod_flat": false,
 				"speed_mod": 0.0, "speed_mod_flat": false
 			}
+			var dv_s = float(item.get("dmgMod", 0))
+			if dv_s != 0.0:
+				if item.get("dmgModType", "percent") == "flat":
+					s.dmg_mod = dv_s; s.dmg_mod_flat = true
+					result.dmg_mod_flat += dv_s
+					result.total_dmg += dv_s
+				else:
+					s.dmg_mod = dv_s; s.dmg_mod_flat = false
+					result.dmg_mod_pct += dv_s
 			var hv = float(item.get("hpMod", 0))
 			if item.get("hpModType", "percent") == "flat":
 				s.hp_mod = hv; s.hp_mod_flat = true
@@ -550,9 +578,19 @@ func _get_equipment_modifiers(player) -> Dictionary:
 			var e = {
 				"name": str(item.get("name", item.get("id", "Motor"))),
 				"base_val": float(item.get("base", 0)),
+				"dmg_mod": 0.0, "dmg_mod_flat": false,
 				"shield_mod": 0.0, "shield_mod_flat": false,
 				"hp_mod": 0.0, "hp_mod_flat": false
 			}
+			var dv_e = float(item.get("dmgMod", 0))
+			if dv_e != 0.0:
+				if item.get("dmgModType", "percent") == "flat":
+					e.dmg_mod = dv_e; e.dmg_mod_flat = true
+					result.dmg_mod_flat += dv_e
+					result.total_dmg += dv_e
+				else:
+					e.dmg_mod = dv_e; e.dmg_mod_flat = false
+					result.dmg_mod_pct += dv_e
 			var shv = float(item.get("shieldMod", 0))
 			if item.get("shieldModType", "percent") == "flat":
 				e.shield_mod = shv; e.shield_mod_flat = true
@@ -598,21 +636,22 @@ func _calculate_final(player, ship_base: Dictionary, equip_mods: Dictionary, sph
 	var base_hp = ship_base.hp + equip_mods.total_hp + sphere_mods.get("hp_flat", 0.0)
 	var base_sh = ship_base.shield + equip_mods.total_shield + sphere_mods.get("shield_flat", 0.0)
 	var base_spd = ship_base.speed + equip_mods.total_speed + sphere_mods.get("speed_flat", 0.0)
-	var base_dmg = ship_base.base_dmg + equip_mods.total_dmg
+	var base_dmg = ship_base.base_dmg + equip_mods.get("total_weapons_dmg", 0.0)
 
 	var hp_mod_mult = 1.0 + (equip_mods.hp_mod_pct + sphere_mods.get("hp_pct", 0.0)) / 100.0
 	var sh_mod_mult = 1.0 + (equip_mods.shield_mod_pct + sphere_mods.get("shield_pct", 0.0)) / 100.0
 	var spd_mod_mult = 1.0 + (equip_mods.speed_mod_pct + sphere_mods.get("speed_pct", 0.0)) / 100.0
+	var dmg_mod_mult = 1.0 + equip_mods.get("dmg_mod_pct", 0.0) / 100.0
 
 	var t_hp_pct = float(talent_bonuses.get("hp_pct", 0.0))
 	var t_sh_pct = float(talent_bonuses.get("sh_pct", 0.0))
 	var t_spd_pct = float(talent_bonuses.get("speed_pct", 0.0))
-	var t_dmg_pct = float(talent_bonuses.get("dmg_pct", 0.0)) + sphere_mods.get("dmg_pct", 0.0) / 100.0
+	var t_dmg_pct = float(talent_bonuses.get("dmg_pct", 0.0)) + float(talent_bonuses.get("laser_dmg_pct", 0.0)) + sphere_mods.get("dmg_pct", 0.0) / 100.0
 
 	result.hp = round((base_hp) * (1.0 + t_hp_pct) * hp_mod_mult)
 	result.shield = round((base_sh) * (1.0 + t_sh_pct) * sh_mod_mult)
 	result.speed = round((base_spd) * (1.0 + t_spd_pct) * spd_mod_mult)
-	result.damage = round((base_dmg) * (1.0 + t_dmg_pct))
+	result.damage = round((base_dmg * (1.0 + t_dmg_pct) * dmg_mod_mult) + equip_mods.get("dmg_mod_flat", 0.0))
 	result.vision = ship_base.vision
 
 	# Buffs de velocidad activos (Electron + Dash/Turbo temporal)

@@ -1168,6 +1168,10 @@ func _update_ship_info_and_stats():
 	for it in ship_e.get("w", []):
 		if _is_item_hidden(str(it.get("id", ""))): continue
 		bonus_w += float(it.get("base", 0))
+		var dv_w = float(it.get("dmgMod", 0))
+		if dv_w != 0.0:
+			if it.get("dmgModType", "percent") == "flat": dmg_mod_flat += dv_w
+			else: dmg_mod_pct += dv_w
 		var sv = float(it.get("speedMod", 0))
 		if it.get("speedModType", "percent") == "flat": speed_mod_flat += sv
 		else: speed_mod_pct += sv
@@ -1178,6 +1182,10 @@ func _update_ship_info_and_stats():
 	for it in ship_e.get("s", []):
 		if _is_item_hidden(str(it.get("id", ""))): continue
 		total_sh_bonus += float(it.get("base", 0))
+		var dv_s = float(it.get("dmgMod", 0))
+		if dv_s != 0.0:
+			if it.get("dmgModType", "percent") == "flat": dmg_mod_flat += dv_s
+			else: dmg_mod_pct += dv_s
 		var hv = float(it.get("hpMod", 0))
 		if it.get("hpModType", "percent") == "flat": hp_mod_flat += hv
 		else: hp_mod_pct += hv
@@ -1188,6 +1196,10 @@ func _update_ship_info_and_stats():
 	for it in ship_e.get("e", []):
 		if _is_item_hidden(str(it.get("id", ""))): continue
 		speed_bonus += float(it.get("base", 0))
+		var dv_e = float(it.get("dmgMod", 0))
+		if dv_e != 0.0:
+			if it.get("dmgModType", "percent") == "flat": dmg_mod_flat += dv_e
+			else: dmg_mod_pct += dv_e
 		var shv = float(it.get("shieldMod", 0))
 		if it.get("shieldModType", "percent") == "flat": shield_mod_flat += shv
 		else: shield_mod_pct += shv
@@ -1229,7 +1241,7 @@ func _update_ship_info_and_stats():
 	var t_hp_mult = 1.0 + float(talent_bonuses.get("hp_pct", 0.0))
 	var t_sh_mult = 1.0 + float(talent_bonuses.get("sh_pct", 0.0))
 	var t_spd_mult = 1.0 + float(talent_bonuses.get("speed_pct", 0.0))
-	var t_dmg_mult = 1.0 + float(talent_bonuses.get("dmg_pct", 0.0)) + sphere_dmg_pct + ult_dmg_pct
+	var t_dmg_mult = 1.0 + float(talent_bonuses.get("dmg_pct", 0.0)) + float(talent_bonuses.get("laser_dmg_pct", 0.0)) + sphere_dmg_pct + ult_dmg_pct
 
 	var final_hp = (base_hp + total_hp_bonus + hp_mod_flat) * t_hp_mult * (1.0 + hp_mod_pct / 100.0)
 	var final_sh = (base_sh + total_sh_bonus + shield_mod_flat) * t_sh_mult * (1.0 + shield_mod_pct / 100.0)

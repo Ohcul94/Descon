@@ -2,8 +2,10 @@
 extends EditorPlugin
 
 var _editor_dock: Control = null
+var _toolbar_btn: Button = null
 var _map_editor_scene: PackedScene = null
 var _map_editor_instance: Node = null
+var _is_saving_to_server: bool = false
 
 func _enter_tree():
 	# Añadir botón en la barra superior del editor
@@ -35,9 +37,18 @@ func _enter_tree():
 	
 	btn.pressed.connect(_on_editor_button_pressed)
 	
+	_toolbar_btn = btn
 	add_control_to_container(CONTAINER_TOOLBAR, btn)
+	if not scene_saved.is_connected(_on_scene_saved):
+		scene_saved.connect(_on_scene_saved)
 
 func _exit_tree():
+	if scene_saved.is_connected(_on_scene_saved):
+		scene_saved.disconnect(_on_scene_saved)
+	if is_instance_valid(_toolbar_btn):
+		remove_control_from_container(CONTAINER_TOOLBAR, _toolbar_btn)
+		_toolbar_btn.queue_free()
+		_toolbar_btn = null
 	if _map_editor_instance:
 		_map_editor_instance.queue_free()
 		_map_editor_instance = null
@@ -50,7 +61,8 @@ func _on_editor_button_pressed():
 
 func _open_editor():
 	if not _map_editor_scene:
-		_map_editor_scene = load("res://tools/MapEditor3D.tscn")
+		if ResourceLoader.exists("res://tools/MapEditor3D.tscn"):
+			_map_editor_scene = load("res://tools/MapEditor3D.tscn")
 	if not _map_editor_scene:
 		push_warning("[MapEditor3D] No se encontró MapEditor3D.tscn")
 		return
@@ -79,18 +91,25 @@ func _close_editor():
 		_map_editor_instance = null
 		print("[MapEditor3D] Editor cerrado")
 
-func _apply_changes():
-	# Buscar si la escena editada actualmente tiene un nodo MapEditor3D
+func _on_scene_saved(filepath: String):
+	if _is_saving_to_server:
+		return
 	var scene_root = get_editor_interface().get_edited_scene_root()
-	if is_instance_valid(scene_root):
-		var map_editor = _find_map_editor_node(scene_root)
-		if is_instance_valid(map_editor) and map_editor.has_method("save_to_server"):
-			print("[MapEditor3DPlugin] 💾 Guardado automático detectado (Ctrl+S). Exportando config a Server/config.json...")
-			map_editor.save_to_server()
+	if not is_instance_valid(scene_root):
+		return
+	if filepath != "" and scene_root.scene_file_path != filepath:
+		return
+	var map_editor = _find_map_editor_node(scene_root)
+	if is_instance_valid(map_editor) and map_editor.has_method("save_to_server"):
+		if map_editor.get("_pre_save_handled") == true:
+			return
+		_is_saving_to_server = true
+		print("[MapEditor3DPlugin] 💾 Guardado detectado (", filepath, "). Exportando config a Server/config.json...")
+		map_editor.save_to_server()
+		call_deferred("_reset_saving_flag")
 
-func _save_external_data():
-	# v700.10: Godot 4 llama a _save_external_data al guardar escena (Ctrl+S), no _apply_changes
-	_apply_changes()
+func _reset_saving_flag():
+	_is_saving_to_server = false
 
 func _find_map_editor_node(node: Node) -> Node:
 	if not is_instance_valid(node):

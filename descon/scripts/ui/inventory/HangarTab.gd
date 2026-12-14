@@ -300,30 +300,42 @@ func _create_fleet_card(sid, parent):
 
 	var ship_e = _find_ship_equip(sid)
 	if ship_e:
-		# Armas (w) - base ataque | modifica Velocidad y Vida
+		# Armas (w) - base ataque | modifica Daño, Velocidad y Vida
 		for it in ship_e.get("w", []):
 			if _is_item_hidden(str(it.get("id", ""))): continue # v620.0: Ojito de visibilidad
 			bonus_w += float(it.get("base", 0))
+			var dv_w = float(it.get("dmgMod", 0))
+			if dv_w != 0.0:
+				if it.get("dmgModType", "percent") == "flat": dmg_mod_flat += dv_w
+				else: dmg_mod_pct += dv_w
 			var sv = float(it.get("speedMod", 0))
 			if it.get("speedModType", "percent") == "flat": speed_mod_flat += sv
 			else: speed_mod_pct += sv
 			var hv = float(it.get("hpMod", 0))
 			if it.get("hpModType", "percent") == "flat": hp_mod_flat += hv
 			else: hp_mod_pct += hv
-		# Escudos (s) - base escudo | modifica Vida y Velocidad
+		# Escudos (s) - base escudo | modifica Daño, Vida y Velocidad
 		for it in ship_e.get("s", []):
 			if _is_item_hidden(str(it.get("id", ""))): continue # v620.0: Ojito de visibilidad
 			total_sh_bonus += float(it.get("base", 0))
+			var dv_s = float(it.get("dmgMod", 0))
+			if dv_s != 0.0:
+				if it.get("dmgModType", "percent") == "flat": dmg_mod_flat += dv_s
+				else: dmg_mod_pct += dv_s
 			var hv = float(it.get("hpMod", 0))
 			if it.get("hpModType", "percent") == "flat": hp_mod_flat += hv
 			else: hp_mod_pct += hv
 			var sv = float(it.get("speedMod", 0))
 			if it.get("speedModType", "percent") == "flat": speed_mod_flat += sv
 			else: speed_mod_pct += sv
-		# Motores (e) - base velocidad | modifica Escudo y Vida
+		# Motores (e) - base velocidad | modifica Daño, Escudo y Vida
 		for it in ship_e.get("e", []):
 			if _is_item_hidden(str(it.get("id", ""))): continue # v620.0: Ojito de visibilidad
 			speed_bonus += float(it.get("base", 0))
+			var dv_e = float(it.get("dmgMod", 0))
+			if dv_e != 0.0:
+				if it.get("dmgModType", "percent") == "flat": dmg_mod_flat += dv_e
+				else: dmg_mod_pct += dv_e
 			var shv = float(it.get("shieldMod", 0))
 			if it.get("shieldModType", "percent") == "flat": shield_mod_flat += shv
 			else: shield_mod_pct += shv

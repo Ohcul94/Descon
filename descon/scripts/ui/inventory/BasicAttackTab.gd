@@ -337,9 +337,9 @@ func update_ui() -> void:
 		var raw_base_dmg: Variant = p_node.get("base_laser_damage") if is_instance_valid(p_node) else null
 		var ship_dmg: float = float(raw_base_dmg) if raw_base_dmg != null else 100.0
 		var dmg_pct: float = float(cur_style.get("damagePct", 100.0))
-		var fin_m: float = float(cur_style.get("finisherMult", 1.4))
+		var fin_dmg_pct: float = float(cur_style.get("finisherDamagePct", round(dmg_pct * float(cur_style.get("finisherMult", 1.4)))))
 		var est_dmg: float = round(ship_dmg * (dmg_pct / 100.0))
-		var est_fin: float = round(est_dmg * fin_m)
+		var est_fin: float = round(ship_dmg * (fin_dmg_pct / 100.0))
 		var cast_txt: String = _fmt_cast_ms(cur_style.get("castTimeMs", 100.0))
 
 		var stats_box := VBoxContainer.new()
@@ -347,7 +347,7 @@ func update_ui() -> void:
 		left_v.add_child(stats_box)
 		var stat_lines: Array[Array] = [
 			["💥 Daño estimado: %s (%s%%)" % [_fmt_num(est_dmg), _fmt_num(dmg_pct)], Color(1.0, 0.52, 0.52)],
-			["🔥 Remate (Golpe %d): %s (x%s)" % [int(cur_style.get("comboLength", 3)), _fmt_num(est_fin), _fmt_num(fin_m)], Color(1.0, 0.85, 0.35)],
+			["🔥 Remate (Golpe %d): %s (%s%%)" % [int(cur_style.get("comboLength", 3)), _fmt_num(est_fin), _fmt_num(fin_dmg_pct)], Color(1.0, 0.85, 0.35)],
 			["🎯 Alcance: %s px" % _fmt_num(cur_style.get("range", 220)), Color(0.4, 0.9, 1.0)],
 			["⏱️ CD entre ataques: %s" % _fmt_ms(cur_style.get("cooldownMs", 480)), Color(0.45, 1.0, 0.6)],
 			["⏲️ CD post-combo: %s" % _fmt_ms(cur_style.get("finisherCooldownMs", cur_style.get("cooldownMs", 480))), Color(1.0, 0.72, 0.4)],

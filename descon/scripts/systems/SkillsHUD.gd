@@ -991,13 +991,16 @@ func _update_basic_attack_ui(ref, slot):
 		slot.modulate = Color(1, 1, 1, 1)
 
 	var c_len: int = maxi(1, int(ref.get("basic_combo_length")) if ref.get("basic_combo_length") != null else 3)
+	var c_req_hits: int = clampi(int(ref.get("basic_required_hits")) if ref.get("basic_required_hits") != null else maxi(1, c_len - 1), 1, maxi(1, c_len - 1))
 	var c_step: int = int(ref.get("basic_combo_step")) if ref.get("basic_combo_step") != null else 0
+	var c_fin_ready: bool = bool(ref.get("basic_finisher_ready")) if ref.get("basic_finisher_ready") != null else false
 	var c_expires_ms: int = int(ref.get("basic_combo_expires_at_ms")) if ref.get("basic_combo_expires_at_ms") != null else 0
 	var now_ticks: int = Time.get_ticks_msec()
-	var stacks_alive: bool = c_step > 0 and (c_expires_ms <= 0 or now_ticks < c_expires_ms)
+	var stacks_alive: bool = (c_step > 0 or c_fin_ready) and (c_expires_ms <= 0 or now_ticks < c_expires_ms)
 	if not stacks_alive:
 		c_step = 0
-	var finisher_ready: bool = (c_len == 1) or (stacks_alive and c_step == c_len - 1)
+		c_fin_ready = false
+	var finisher_ready: bool = (c_len == 1) or (stacks_alive and c_fin_ready)
 	var fin_col_str: String = str(style_cfg.get("finisherColor", "#ffd166"))
 	var fin_col: Color = Color(fin_col_str) if Color.html_is_valid(fin_col_str) else Color(1.0, 0.85, 0.25)
 
@@ -1132,8 +1135,8 @@ func _update_basic_attack_ui(ref, slot):
 	else:
 		timer_bg.visible = false
 
-	# Indicadores de cargas acumuladas hacia el Remate (N - 1 puntitos para combo de N golpes)
-	var prep_count: int = maxi(0, c_len - 1)
+	# Indicadores de cargas acumuladas hacia el Remate (c_req_hits puntitos según config del estilo)
+	var prep_count: int = maxi(0, c_req_hits) if c_len > 1 else 0
 	var pips_box := slot.get_node_or_null("BasicComboPips") as HBoxContainer
 	if not is_instance_valid(pips_box):
 		pips_box = HBoxContainer.new()
@@ -1230,10 +1233,10 @@ func _update_basic_attack_popup_content(ref) -> bool:
 
 	var ship_dmg: float = float(ref.get("base_laser_damage")) if ref.get("base_laser_damage") != null else 100.0
 	var dmg_pct: float = float(style_cfg.get("damagePct", 100.0))
-	var fin_mult: float = float(style_cfg.get("finisherMult", 1.4))
+	var fin_dmg_pct: float = float(style_cfg.get("finisherDamagePct", round(dmg_pct * float(style_cfg.get("finisherMult", 1.4)))))
 	var est_dmg: float = round(ship_dmg * (dmg_pct / 100.0))
-	var est_fin: float = round(est_dmg * fin_mult)
-	add_lbl.call("💥 Daño: %s (%s%%) · Remate: %s (x%s)" % [_fmt_num(est_dmg), _fmt_num(dmg_pct), _fmt_num(est_fin), _fmt_num(fin_mult)], Color(1.0, 0.5, 0.5))
+	var est_fin: float = round(ship_dmg * (fin_dmg_pct / 100.0))
+	add_lbl.call("💥 Daño: %s (%s%%) · Remate: %s (%s%%)" % [_fmt_num(est_dmg), _fmt_num(dmg_pct), _fmt_num(est_fin), _fmt_num(fin_dmg_pct)], Color(1.0, 0.5, 0.5))
 	var raw_cast_ms: float = float(style_cfg.get("castTimeMs", 0.0))
 	var cd_txt: String = _fmt_time_ms(style_cfg.get("cooldownMs", 480))
 	var fin_cd_txt: String = _fmt_time_ms(style_cfg.get("finisherCooldownMs", style_cfg.get("cooldownMs", 480)))

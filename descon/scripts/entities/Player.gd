@@ -74,6 +74,8 @@ var basic_attack_cd: float = 0.0
 var basic_attack_max_cd: float = 0.5
 var basic_combo_step: int = 0
 var basic_combo_length: int = 3
+var basic_required_hits: int = 2
+var basic_finisher_ready: bool = false
 var basic_combo_expires_at_ms: int = 0
 var basic_passive_trigger_label: String = ""
 var basic_passive_trigger_until_ms: int = 0
@@ -1131,7 +1133,7 @@ func trigger_skill_by_id(skill_id: String, type: int = -1):
 				"skill_name": s_name,
 				"basicCategory": str(b_cfg.get("category", "ranged")),
 				"arcDeg": float(b_cfg.get("arcDeg", 120.0)),
-				"aimConeDeg": float(b_cfg.get("aimConeDeg", 70.0))
+				"lineWidth": float(b_cfg.get("lineWidth", 32.0))
 			}
 			_skill_controller.start_aiming(b_payload)
 			return
@@ -1280,8 +1282,9 @@ func _handle_cooldowns(p_delta):
 		if cooldowns[s] > 0: cooldowns[s] -= p_delta
 	if basic_attack_cd > 0.0:
 		basic_attack_cd = maxf(0.0, basic_attack_cd - p_delta)
-	if basic_combo_step > 0 and basic_combo_expires_at_ms > 0 and Time.get_ticks_msec() >= basic_combo_expires_at_ms:
+	if (basic_combo_step > 0 or basic_finisher_ready) and basic_combo_expires_at_ms > 0 and Time.get_ticks_msec() >= basic_combo_expires_at_ms:
 		basic_combo_step = 0
+		basic_finisher_ready = false
 		basic_combo_expires_at_ms = 0
 
 # ==== CASTEO HELPERS ====
@@ -1717,6 +1720,10 @@ func _recalculate_stats():
 				var hv = float(item.get("hpMod", 0))
 				if item.get("hpModType", "percent") == "flat": hp_mod_flat += hv
 				else: hp_mod_pct += hv
+				var dv_w = float(item.get("dmgMod", 0))
+				if dv_w != 0.0:
+					if item.get("dmgModType", "percent") == "flat": dmg_mod_flat += dv_w
+					else: dmg_mod_pct += dv_w
 			elif type == "s" or type == "shield" or cat == "s":
 				total_sh_bonus += bonus
 				var hv = float(item.get("hpMod", 0))
@@ -1725,6 +1732,10 @@ func _recalculate_stats():
 				var sv = float(item.get("speedMod", 0))
 				if item.get("speedModType", "percent") == "flat": speed_mod_flat += sv
 				else: speed_mod_pct += sv
+				var dv_s = float(item.get("dmgMod", 0))
+				if dv_s != 0.0:
+					if item.get("dmgModType", "percent") == "flat": dmg_mod_flat += dv_s
+					else: dmg_mod_pct += dv_s
 			elif type == "e" or type == "engine" or cat == "e":
 				speed_bonus += bonus
 				var shv = float(item.get("shieldMod", 0))
@@ -1733,6 +1744,10 @@ func _recalculate_stats():
 				var hv = float(item.get("hpMod", 0))
 				if item.get("hpModType", "percent") == "flat": hp_mod_flat += hv
 				else: hp_mod_pct += hv
+				var dv_e = float(item.get("dmgMod", 0))
+				if dv_e != 0.0:
+					if item.get("dmgModType", "percent") == "flat": dmg_mod_flat += dv_e
+					else: dmg_mod_pct += dv_e
 			elif type == "h" or type == "hp" or type == "x" or cat == "h" or cat == "x":
 				total_hp_bonus += bonus
 	
@@ -2930,7 +2945,7 @@ func get_basic_style_cfg() -> Dictionary:
 	return {
 		"id": "melee_sable", "name": "Sable Orbital", "category": "melee",
 		"damagePct": 105.0, "cooldownMs": 480.0, "range": 220.0, "comboLength": 3,
-		"finisherMult": 1.45, "comboResetMs": 2400.0, "allowMoveWhileAttacking": true
+		"finisherDamagePct": 150.0, "comboResetMs": 2400.0, "allowMoveWhileAttacking": true
 	}
 
 func get_basic_passive_cfg() -> Dictionary:
@@ -2951,7 +2966,13 @@ func _apply_basic_attack_dict(ba: Dictionary):
 	equipped_basic_passive = str(ba.get("passiveId", "")).strip_edges()
 	var sc: Dictionary = get_basic_style_cfg()
 	basic_combo_length = max(1, int(sc.get("comboLength", 3)))
+	var max_prev: int = maxi(1, basic_combo_length - 1)
+	if bool(sc.get("comboChargeOnMiss", false)):
+		basic_required_hits = max_prev
+	else:
+		basic_required_hits = clampi(int(sc.get("comboRequiredHits", max_prev)), 1, max_prev)
 	basic_combo_step = 0
+	basic_finisher_ready = false
 	basic_combo_expires_at_ms = 0
 	basic_attack_changed.emit()
 
@@ -2969,18 +2990,48 @@ func _on_basic_attack_performed(data):
 		return
 	var new_step: int = int(data.get("step", basic_combo_step))
 	basic_combo_length = max(1, int(data.get("comboLength", basic_combo_length)))
+	var max_prev: int = maxi(1, basic_combo_length - 1)
+	basic_required_hits = clampi(int(data.get("requiredHits", max_prev)), 1, max_prev)
 	var cd_ms: float = float(data.get("cooldownMs", 450.0))
 	var reset_ms: int = int(data.get("comboResetMs", 2500))
 	basic_attack_max_cd = maxf(0.1, cd_ms / 1000.0)
-	if bool(data.get("isFinisher", false)) or new_step >= basic_combo_length:
+	if bool(data.get("isFinisher", false)) or bool(data.get("comboFailed", false)):
 		basic_combo_step = 0
+		basic_finisher_ready = false
 		basic_combo_expires_at_ms = 0
+		if bool(data.get("comboFailed", false)):
+			basic_attack_cd = maxf(basic_attack_cd, basic_attack_max_cd)
 	else:
-		basic_combo_step = new_step
-		basic_combo_expires_at_ms = Time.get_ticks_msec() + reset_ms
+		basic_combo_step = clampi(new_step, 0, basic_required_hits)
+		basic_finisher_ready = bool(data.get("finisherReady", false))
+		if basic_combo_step > 0 or basic_finisher_ready:
+			basic_combo_expires_at_ms = Time.get_ticks_msec() + reset_ms
+		else:
+			basic_combo_expires_at_ms = 0
 
 func _on_basic_attack_hit(data):
 	if typeof(data) != TYPE_DICTIONARY:
+		return
+	if bool(data.get("comboSync", false)):
+		basic_combo_length = max(1, int(data.get("comboLength", basic_combo_length)))
+		var max_prev_h: int = maxi(1, basic_combo_length - 1)
+		basic_required_hits = clampi(int(data.get("requiredHits", max_prev_h)), 1, max_prev_h)
+		var reset_ms_h: int = int(data.get("comboResetMs", 2500))
+		if bool(data.get("comboFailed", false)):
+			basic_combo_step = 0
+			basic_finisher_ready = false
+			basic_combo_expires_at_ms = 0
+			var fail_cd_ms: float = float(data.get("cooldownMs", 0.0))
+			if fail_cd_ms > 0.0:
+				basic_attack_max_cd = maxf(basic_attack_max_cd, fail_cd_ms / 1000.0)
+				basic_attack_cd = maxf(basic_attack_cd, fail_cd_ms / 1000.0)
+		else:
+			basic_combo_step = clampi(int(data.get("step", basic_combo_step)), 0, basic_required_hits)
+			basic_finisher_ready = bool(data.get("finisherReady", false))
+			if basic_combo_step > 0 or basic_finisher_ready:
+				basic_combo_expires_at_ms = Time.get_ticks_msec() + reset_ms_h
+			else:
+				basic_combo_expires_at_ms = 0
 		return
 	if bool(data.get("caught", false)):
 		var refund_ms: float = float(data.get("refundMs", 0.0))
@@ -3081,7 +3132,7 @@ func _execute_basic_attack_immediate(aim_angle: float, t_id: String, was_moving:
 	if not is_moving:
 		rotation = aim_angle
 
-	var next_is_finisher: bool = (basic_combo_length <= 1) or (basic_combo_step >= basic_combo_length - 1 and basic_combo_step > 0 and (basic_combo_expires_at_ms <= 0 or Time.get_ticks_msec() < basic_combo_expires_at_ms))
+	var next_is_finisher: bool = (basic_combo_length <= 1) or (basic_finisher_ready and (basic_combo_expires_at_ms <= 0 or Time.get_ticks_msec() < basic_combo_expires_at_ms))
 	var base_cd_ms: float = float(style_cfg.get("finisherCooldownMs", style_cfg.get("cooldownMs", 480.0))) if next_is_finisher else float(style_cfg.get("cooldownMs", 480.0))
 	var cd_ms: float = maxf(100.0, base_cd_ms)
 	var ts: Node = get_tree().get_first_node_in_group("talent_system")
