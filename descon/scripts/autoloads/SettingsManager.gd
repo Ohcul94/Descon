@@ -160,8 +160,6 @@ func _ready():
 		call_deferred("_apply_mobile_window_size")
 	elif not has_cmdline_win_args:
 		call_deferred("apply_window_mode", window_mode)
-		if window_mode == 0 or window_mode == 2:
-			call_deferred("apply_resolution", screen_resolution)
 		
 	# Conectar hook de escalado de interfaz dinámico
 	if not get_tree().node_added.is_connected(_on_node_added):
@@ -176,9 +174,7 @@ func _apply_mobile_window_size():
 		
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_size(Vector2i(450, 800))
-	# Centrar ventana
-	var screen_res = DisplayServer.screen_get_size()
-	DisplayServer.window_set_position(Vector2i(Vector2(screen_res) / 2.0) - Vector2i(225, 400))
+	call_deferred("_center_window_on_usable_screen")
 
 func reset_to_factory():
 	print("[SETTINGS] Reseteando a configuración de fábrica...")
@@ -523,11 +519,11 @@ func apply_window_mode(mode: int):
 			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 		2: # Ventana sin Bordes (Borderless Fullscreen)
+			var screen_idx = DisplayServer.window_get_current_screen()
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
-			var screen_res = DisplayServer.screen_get_size()
-			DisplayServer.window_set_position(Vector2i.ZERO)
-			DisplayServer.window_set_size(screen_res)
+			DisplayServer.window_set_position(DisplayServer.screen_get_position(screen_idx))
+			DisplayServer.window_set_size(DisplayServer.screen_get_size(screen_idx))
 	print("[SETTINGS] Modo de ventana aplicado: ", mode)
 
 func apply_resolution(res_str: String):
@@ -536,12 +532,14 @@ func apply_resolution(res_str: String):
 	if os == "Android" or os == "iOS" or os == "Web":
 		return
 	
-	var screen_res = DisplayServer.screen_get_size()
+	var screen_idx = DisplayServer.window_get_current_screen()
+	var usable_rect = DisplayServer.screen_get_usable_rect(screen_idx)
+	var screen_res = usable_rect.size
 	var w = 1280
 	var h = 720
 	
 	if res_str == "Auto" or res_str == "Nativa" or res_str == "Auto / Nativa" or res_str == "":
-		# Resolución automática de ventana: 85% de la pantalla del usuario (centrada)
+		# Resolución automática de ventana: 85% del área útil de la pantalla (centrada)
 		w = int(screen_res.x * 0.85)
 		h = int(screen_res.y * 0.85)
 	else:
@@ -550,7 +548,7 @@ func apply_resolution(res_str: String):
 			w = int(parts[0])
 			h = int(parts[1])
 
-	# Asegurar que no sea más grande que la pantalla física
+	# Asegurar que no sea más grande que el área útil del monitor
 	if w > screen_res.x: w = screen_res.x
 	if h > screen_res.y: h = screen_res.y
 
@@ -559,10 +557,23 @@ func apply_resolution(res_str: String):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
 		DisplayServer.window_set_size(Vector2i(w, h))
-		var pos_x = maxi(0, (screen_res.x - w) / 2)
-		var pos_y = maxi(0, (screen_res.y - h) / 2)
-		DisplayServer.window_set_position(Vector2i(pos_x, pos_y))
-		print("[SETTINGS] Resolución de ventana aplicada: ", w, "x", h, " en posición: ", pos_x, ",", pos_y)
+		_center_window_on_usable_screen()
+		call_deferred("_center_window_on_usable_screen")
+		print("[SETTINGS] Resolución de ventana aplicada: ", w, "x", h)
+
+
+func _center_window_on_usable_screen():
+	var os = OS.get_name()
+	if os == "Android" or os == "iOS" or os == "Web":
+		return
+	if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
+		return
+	var screen_idx = DisplayServer.window_get_current_screen()
+	var usable_rect = DisplayServer.screen_get_usable_rect(screen_idx)
+	var win_size = DisplayServer.window_get_size_with_decorations()
+	var pos_x = usable_rect.position.x + maxi(0, (usable_rect.size.x - win_size.x) / 2)
+	var pos_y = usable_rect.position.y + maxi(0, (usable_rect.size.y - win_size.y) / 2)
+	DisplayServer.window_set_position(Vector2i(pos_x, pos_y))
 
 func _apply_key_to_inputmap(action: String, val):
 	if not InputMap.has_action(action): InputMap.add_action(action)

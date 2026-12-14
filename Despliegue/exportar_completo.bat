@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 set "GODOT_BIN=E:\PROGRAMAS\Godot\Godot_v4.7.2-stable_win64_console.exe"
 if not exist "%GODOT_BIN%" (

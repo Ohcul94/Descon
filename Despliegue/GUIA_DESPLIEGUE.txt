@@ -1,0 +1,54 @@
+========================================================================
+GUIA RAPIDA DE EXPORTACION Y DESPLIEGUE - DESCON
+========================================================================
+
+Esta carpeta tiene los dos scripts para manejar las actualizaciones:
+
+  1. deploy.bat             -> Para tu dia a dia (sube parches a Oracle).
+  2. exportar_completo.bat  -> Para renovar el cliente base de Drive.
+
+
+------------------------------------------------------------------------
+1. DIA A DIA (95% DE LAS VECES): USAR deploy.bat
+------------------------------------------------------------------------
+Usalo cada vez que programes cambios, agregues un enemigo, modifiques
+un mapa o ajustes cosas y quieras que los jugadores lo reciban solo.
+
+Que hace:
+  - Compara tu proyecto contra la base (Ejecutable\Descon.pck y
+    Ejecutable Android\Descon.apk).
+  - Genera parches solo con lo que cambio (si cambiaste codigo pesa
+    ~1 MB; si agregaste un modelo o textura nueva, solo ese archivo).
+  - Exporta la version Web.
+  - Sube el codigo a GitHub.
+  - Actualiza Oracle Cloud, sube los parches y reinicia el servidor.
+
+Pasos:
+  1) Guarda tus cambios en Godot.
+  2) Hace doble clic en deploy.bat.
+  3) Cuando pregunte si queres subir la version Web [S/N]:
+     apreta Enter (Si) o N para omitirla.
+
+
+------------------------------------------------------------------------
+2. RENOVAR EL CLIENTE BASE (DRIVE): USAR exportar_completo.bat
+------------------------------------------------------------------------
+Usalo solo cada tanto (cada 1 o 2 meses cuando el parche acumulado haya
+crecido mucho, o si actualizas Godot / agregas un plugin .dll).
+
+Que hace:
+  - Limpia Ejecutable\ y exporta Windows (deja SOLO Descon.exe,
+    Descon.pck y libterrain.windows.release.x86_64.dll).
+  - Limpia Ejecutable Android\ y exporta Descon.apk.
+  - Sincroniza los parches contra esta nueva base (los proximos parches
+    vuelven a empezar desde ~0 MB).
+  - NO sube nada a Oracle Cloud ni a GitHub.
+
+Pasos (en este orden):
+  1) Cerra el juego si lo tenes abierto y hace doble clic en
+     exportar_completo.bat.
+  2) Comprimi los 3 archivos de Ejecutable\ en un .zip y subilos a
+     Google Drive (junto con Ejecutable Android\Descon.apk).
+  3) Recien cuando termines de subir a Drive, ejecuta deploy.bat para
+     actualizar el manifest.json en Oracle Cloud.
+========================================================================
