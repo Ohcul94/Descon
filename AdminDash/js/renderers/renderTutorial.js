@@ -7,12 +7,18 @@ const TUTORIAL_TRIGGERS = [
     { value: 'on_login', label: '🚀 Al entrar al juego (Inicio)' },
     { value: 'manual_next', label: '🖱️ Avance manual (Botón Siguiente)' },
     { value: 'player_move', label: '🛸 Al mover la nave (Click derecho / Joystick)' },
+    { value: 'player_stop', label: '🛑 Al frenar la nave (tecla S)' },
+    { value: 'select_target', label: '🎯 Al fijar un objetivo (Click izquierdo)' },
     { value: 'player_fire', label: '🔫 Al disparar / atacar (A / Q / W / E o barra)' },
     { value: 'use_skill', label: '✨ Al usar una habilidad / esfera (E / R / D / F)' },
-    { value: 'open_inventory', label: '🎒 Al abrir el Inventario / Hangar (tecla V)' },
+    { value: 'open_inventory', label: '🎒 Al abrir Equipamiento / Inventario (tecla V)' },
+    { value: 'open_logistics', label: '🏪 Al abrir Logística / Tienda / Crafteo (tecla F1)' },
     { value: 'open_quests', label: '📜 Al abrir Misiones (tecla L)' },
     { value: 'open_sector_map', label: '🧭 Al abrir el Mapa del Sector (tecla TAB)' },
     { value: 'open_map', label: '🗺️ Al abrir Navegación Galáctica / Saltos (tecla M)' },
+    { value: 'open_talents', label: '🌳 Al abrir Árbol de Talentos (tecla T)' },
+    { value: 'open_combos', label: '⚡ Al abrir Combos y Sinergias (tecla K)' },
+    { value: 'open_stats', label: '📊 Al abrir Estadísticas del Piloto (tecla C)' },
     { value: 'open_inspect', label: '🔍 Al inspeccionar objetivo (tecla Y)' },
     { value: 'open_clan', label: '🛡️ Al abrir el panel de Clan (tecla G)' },
     { value: 'open_party', label: '👥 Al abrir Escuadrón / Grupo (tecla P)' }
@@ -169,9 +175,14 @@ window.renderTutorial = function() {
             if (!hay.includes(search)) return;
         }
         const isCollapsed = !!window._tutorialCollapsed[idx];
+        const isHidden = !!step.hidden;
         const card = document.createElement('div');
         card.className = 'card';
         card.style.padding = '1.25rem 1.5rem';
+        if (isHidden) {
+            card.style.opacity = '0.62';
+            card.style.borderColor = 'rgba(245, 158, 11, 0.35)';
+        }
 
         const trigOpts = TUTORIAL_TRIGGERS.map(t =>
             `<option value="${t.value}" ${step.trigger === t.value ? 'selected' : ''}>${t.label}</option>`
@@ -192,6 +203,10 @@ window.renderTutorial = function() {
                     <span style="font-size:0.75rem; color:var(--text-dim); font-family:'JetBrains Mono';">[${escapeHtmlAttr(step.trigger || 'manual_next')}]</span>
                 </div>
                 <div style="display:flex; gap:6px; align-items:center;" onclick="event.stopPropagation()">
+                    <button type="button" onclick="toggleTutorialStepVisibility(${idx})" title="${isHidden ? 'Mostrar paso en el juego' : 'Ocultar paso en el juego'}"
+                        style="background:rgba(0,0,0,0.28); border:1px solid ${isHidden ? 'rgba(255,159,10,0.45)' : 'rgba(0,210,255,0.4)'}; border-radius:6px; color:${isHidden ? '#ff9f0a' : '#00d2ff'}; cursor:pointer; font-size:0.72rem; font-weight:700; padding:4px 9px;">
+                        ${isHidden ? '🙈 OCULTO' : '👁️ VISIBLE'}
+                    </button>
                     <button type="button" class="btn btn-secondary" style="padding:4px 8px; font-size:0.72rem;" onclick="moveTutorialStep(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Subir paso">▲</button>
                     <button type="button" class="btn btn-secondary" style="padding:4px 8px; font-size:0.72rem;" onclick="moveTutorialStep(${idx}, 1)" ${idx === tc.steps.length - 1 ? 'disabled' : ''} title="Bajar paso">▼</button>
                     <button type="button" class="btn btn-danger" style="padding:4px 10px; font-size:0.72rem;" onclick="removeTutorialStep(${idx})">✕</button>
@@ -235,9 +250,18 @@ window.renderTutorial = function() {
                             onchange="config.tutorialConfig.steps[${idx}].actionLabel = this.value">
                     </div>
                     <div class="field full">
-                        <label>Diálogo de la Mascota (Español Latinoamericano)</label>
+                        <label>Diálogo de la Mascota (Español Latinoamericano — teclas se resaltan en color; usá <code>{PLATFORM_SETTINGS_GUIDE}</code> para recomendación PC/Android)</label>
                         <textarea rows="3" style="width:100%; background:#020617; border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:0.75rem; color:var(--text); font-family:'Outfit', sans-serif; resize:vertical;"
                             onchange="config.tutorialConfig.steps[${idx}].dialogue = this.value">${escapeHtmlAttr(step.dialogue || '')}</textarea>
+                    </div>
+                    <div class="field full" style="background:rgba(0,0,0,0.22); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:0.85rem;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem; gap:8px; flex-wrap:wrap;">
+                            <label style="margin:0; color:var(--accent);">🎯 Misiones / Objetivos con Check (si agregás 1 o más, el piloto debe completar TODOS para avanzar)</label>
+                            <button type="button" class="btn btn-primary" style="padding:4px 10px; font-size:0.72rem;" onclick="addTutorialObjective(${idx})">+ AGREGAR CHECK</button>
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:6px;">
+                            ${renderTutorialObjectivesHtml(idx, step)}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -246,8 +270,57 @@ window.renderTutorial = function() {
     });
 };
 
+window.toggleTutorialStepVisibility = function(idx) {
+    const tc = ensureTutorialConfig();
+    if (!tc.steps[idx]) return;
+    tc.steps[idx].hidden = !tc.steps[idx].hidden;
+    renderTutorial();
+};
+
 window.toggleTutorialStepCollapse = function(idx) {
     window._tutorialCollapsed[idx] = !window._tutorialCollapsed[idx];
+    renderTutorial();
+};
+
+function renderTutorialObjectivesHtml(stepIdx, step) {
+    const objs = Array.isArray(step.objectives) ? step.objectives : [];
+    if (objs.length === 0) {
+        return `<div style="font-size:0.78rem; color:var(--text-dim);">Sin checklist múltiple — usa el "Disparador para Avanzar" único de arriba.</div>`;
+    }
+    const interactiveTrigs = TUTORIAL_TRIGGERS.filter(t => t.value !== 'on_login' && t.value !== 'manual_next');
+    return objs.map((o, oIdx) => {
+        const opts = interactiveTrigs.map(t =>
+            `<option value="${t.value}" ${o.trigger === t.value ? 'selected' : ''}>${t.label}</option>`
+        ).join('');
+        return `
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <span style="color:var(--accent); font-family:'JetBrains Mono'; font-size:0.75rem;">☐ #${oIdx + 1}</span>
+                <select style="min-width:220px; flex:1;" onchange="config.tutorialConfig.steps[${stepIdx}].objectives[${oIdx}].trigger = this.value">
+                    ${opts}
+                </select>
+                <input type="text" style="min-width:220px; flex:1.4;" placeholder="Texto del objetivo (ej: Frená con la tecla S)"
+                    value="${escapeHtmlAttr(o.label || '')}"
+                    onchange="config.tutorialConfig.steps[${stepIdx}].objectives[${oIdx}].label = this.value">
+                <button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:0.72rem;" onclick="removeTutorialObjective(${stepIdx}, ${oIdx})">✕</button>
+            </div>
+        `;
+    }).join('');
+}
+
+window.addTutorialObjective = function(stepIdx) {
+    const tc = ensureTutorialConfig();
+    const step = tc.steps[stepIdx];
+    if (!step) return;
+    if (!Array.isArray(step.objectives)) step.objectives = [];
+    step.objectives.push({ trigger: 'player_move', label: '' });
+    renderTutorial();
+};
+
+window.removeTutorialObjective = function(stepIdx, objIdx) {
+    const tc = ensureTutorialConfig();
+    const step = tc.steps[stepIdx];
+    if (!step || !Array.isArray(step.objectives)) return;
+    step.objectives.splice(objIdx, 1);
     renderTutorial();
 };
 
@@ -263,6 +336,7 @@ window.addTutorialStep = function() {
     tc.steps.push({
         id: `paso_${num}`,
         title: `Nuevo Paso ${num}`,
+        hidden: false,
         trigger: 'manual_next',
         dialogue: 'Escribí acá el diálogo breve y directo que le va a mostrar la mascota al jugador.',
         emotion: 'explain',

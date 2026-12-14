@@ -388,12 +388,13 @@ var entity_type: int = 1
 var raw_entity_type: String = "1" # Mantiene el sufijo de variante, e.g. "6-C"
 var clan_tag: String = "" # v244.110: Siglas de Flota
 
-var max_hp: float = 3000; var is_rage: bool = false # v238.70: Modo Furia (ex-Ryze)
+var max_hp: float = 0.0; var is_rage: bool = false # v238.70: Modo Furia (ex-Ryze)
 
-var current_hp: float = 3000
-var max_shield: float = 1000; var current_shield: float = 1000
-var _display_hp: float = 3000 # v190.85: Interpolación visual de vida
-var _display_shield: float = 1000 # v190.85: Interpolación visual de escudo
+var current_hp: float = 0.0
+var max_shield: float = 0.0; var current_shield: float = 0.0
+var _display_hp: float = 0.0 # v190.85: Interpolación visual de vida
+var _display_shield: float = 0.0 # v190.85: Interpolación visual de escudo
+var _has_synced_stats: bool = false
 var status_effects: Dictionary = {} # v268.68: Almacén de estados (Stun, Frozen, etc.)
 var hp_regen: float = 5.0; var sh_regen: float = 15.0
 var current_ship_id: int = 1
@@ -1792,6 +1793,11 @@ func update_stats(data):
 
 	
 	# v164.94: Sincronía de Popups de Daño (Antes de pisar los valores)
+	var is_enemy_ent: bool = is_in_group("enemies")
+	var is_first_enemy_sync: bool = is_enemy_ent and not _has_synced_stats
+	if is_enemy_ent:
+		_has_synced_stats = true
+
 	var old_total = current_hp + current_shield
 	var old_hp = current_hp
 	var old_shield = current_shield
@@ -1811,20 +1817,34 @@ func update_stats(data):
 	
 	if data.has("hp") and not lock_active:
 		var server_hp = _safe_float(data.get("hp"), current_hp)
-		# Aceptar siempre si no es local, si la vida baja a <=0, si es una curación (server_hp > current_hp), o si supera el umbral de combate
-		if (not is_local or server_hp <= 0 or server_hp > current_hp or abs(current_hp - server_hp) > threshold) and not (block_enemy_up and server_hp > current_hp):
+		# Aceptar siempre si es primer sync del enemigo, si no es local, si la vida baja a <=0, si es una curación, o si supera el umbral de combate
+		if is_first_enemy_sync or ((not is_local or server_hp <= 0 or server_hp > current_hp or abs(current_hp - server_hp) > threshold) and not (block_enemy_up and server_hp > current_hp)):
 			current_hp = server_hp
 			
 	if (data.has("shield") or data.has("sh")) and not lock_active:
 		var server_sh = _safe_float(data.get("shield", data.get("sh")), current_shield)
-		# Aceptar siempre si no es local, si el escudo baja a <=0, si es una restauración (server_sh > current_shield), o si supera el umbral de combate
-		if (not is_local or server_sh <= 0 or server_sh > current_shield or abs(current_shield - server_sh) > threshold) and not (block_enemy_up and server_sh > current_shield):
+		# Aceptar siempre si es primer sync del enemigo, si no es local, si el escudo baja a <=0, si es una restauración, o si supera el umbral de combate
+		if is_first_enemy_sync or ((not is_local or server_sh <= 0 or server_sh > current_shield or abs(current_shield - server_sh) > threshold) and not (block_enemy_up and server_sh > current_shield)):
 			current_shield = server_sh
 			
-	if data.has("maxHp") and not is_in_group("player"):
-		max_hp = _safe_float(data.get("maxHp"), max_hp)
-	if (data.has("maxShield") or data.has("maxSh")) and not is_in_group("player"):
-		max_shield = _safe_float(data.get("maxShield", data.get("maxSh")), max_shield)
+	if not is_in_group("player"):
+		if data.has("maxHp"):
+			max_hp = _safe_float(data.get("maxHp"), max_hp)
+		elif is_first_enemy_sync:
+			var t_key = str(data.get("type", raw_entity_type))
+			var b_key = t_key.split("-")[0]
+			var e_cfg = GameConstants.ENEMY_MODELS.get(t_key, GameConstants.ENEMY_MODELS.get(b_key, {}))
+			max_hp = _safe_float(e_cfg.get("hp"), current_hp) if (typeof(e_cfg) == TYPE_DICTIONARY and e_cfg.has("hp")) else current_hp
+		if data.has("maxShield") or data.has("maxSh"):
+			max_shield = _safe_float(data.get("maxShield", data.get("maxSh")), max_shield)
+		elif is_first_enemy_sync:
+			var t_key_sh = str(data.get("type", raw_entity_type))
+			var b_key_sh = t_key_sh.split("-")[0]
+			var e_cfg_sh = GameConstants.ENEMY_MODELS.get(t_key_sh, GameConstants.ENEMY_MODELS.get(b_key_sh, {}))
+			max_shield = _safe_float(e_cfg_sh.get("shield"), current_shield) if (typeof(e_cfg_sh) == TYPE_DICTIONARY and e_cfg_sh.has("shield")) else current_shield
+	if is_first_enemy_sync:
+		_display_hp = current_hp
+		_display_shield = current_shield
 	
 	if data.has("speed") and not is_in_group("player"):
 		speed = _safe_float(data.speed, speed)
@@ -1877,7 +1897,7 @@ func update_stats(data):
 	var damage_taken = old_total - new_total
 	var dying_now: bool = (data.has("isDead") and bool(data.isDead)) or (current_hp <= 0.0)
 	
-	var suppress_popup = bool(data.get("suppressDamagePopup", false))
+	var suppress_popup = is_first_enemy_sync or bool(data.get("suppressDamagePopup", false))
 
 	# Popups de daño por Debuffs (Veneno: Verde, Hemorragia: Rojo Sangre)
 	if data.has("debuffDamage"):
@@ -1920,14 +1940,14 @@ func update_stats(data):
 	elif current_hp > 0 and is_dead:
 		_resurrect(data)
 	elif current_hp <= 0 and not is_dead:
-		if not is_in_group("player"):
+		if not is_in_group("player") and _has_synced_stats:
 			die()
 	
 	# v400.15: Detección y visualización de Curación local (Vida en verde, Escudo en celeste) para TODOS
 	var dh_int = roundi(current_hp) - roundi(old_hp)
 	var ds_int = roundi(current_shield) - roundi(old_shield)
 	
-	if not bool(data.get("suppressHealPopup", false)):
+	if not is_first_enemy_sync and not bool(data.get("suppressHealPopup", false)):
 		var h_val = 0
 		if data.has("healPopup"):
 			h_val = roundi(float(data.healPopup))
@@ -1940,7 +1960,7 @@ func update_stats(data):
 			if dh_int > 0 and old_hp > 0.0:
 				_spawn_damage_text("+" + str(dh_int), Color.GREEN)
 			
-	if ds_int > 0 and not (from_movement and is_in_group("enemies")) and not bool(data.get("suppressShieldPopup", false)):
+	if not is_first_enemy_sync and ds_int > 0 and not (from_movement and is_in_group("enemies")) and not bool(data.get("suppressShieldPopup", false)):
 		_spawn_damage_text("+" + str(ds_int), Color(0.0, 0.9, 0.9)) # Celeste / Cian
 		
 	if data.has("spheres"):
@@ -5802,10 +5822,11 @@ func deactivate_for_pooling():
 	raw_entity_type = "1"
 		
 	# v410.6: Limpieza radical de variables en el pool para evitar corrupción de datos (vida 10/3000, invisible, celeste, etc.)
+	_has_synced_stats = false
 	current_hp = 0.0
-	max_hp = 1.0
+	max_hp = 0.0
 	current_shield = 0.0
-	max_shield = 1.0
+	max_shield = 0.0
 	_display_hp = 0.0
 	_display_shield = 0.0
 	
@@ -5853,6 +5874,7 @@ func deactivate_for_pooling():
 func activate_from_pool():
 	invalidate_map_cache()
 	set_meta("is_pooled", false)
+	_has_synced_stats = false
 	_clear_temp_speed_buffs()
 	is_dead = false
 	visible = false # Comienza invisible hasta recibir coordenadas válidas y update_stats

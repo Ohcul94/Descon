@@ -828,15 +828,16 @@ func _on_login_success(data):
 	if is_instance_valid(entity_manager) and entity_manager.has_method("clear_all_entities"):
 		entity_manager.clear_all_entities()
 
+	# Asegurar que local_player tenga stats, nave y posición reales ANTES de cargar el mapa y reconstruir visuales 3D
+	if is_instance_valid(local_player):
+		if not local_player._has_synced_stats:
+			local_player._on_login_success(data)
+		if not local_player.shoot_fired.is_connected(_on_local_shoot):
+			local_player.shoot_fired.connect(_on_local_shoot)
+
 	# Cargar el mapa primero de forma asíncrona sin ocultar el telón de carga
 	await _update_background(target_zone, false)
 	_update_hud_map_name(target_zone)
-
-	if is_instance_valid(local_player):
-		local_player._on_login_success(data)
-
-		if not local_player.shoot_fired.is_connected(_on_local_shoot): 
-			local_player.shoot_fired.connect(_on_local_shoot)
 		
 	if ui_hud: ui_hud.visible = true
 	# v531.2: ChatUI NO se fuerza a visible — MainHUD restaura estado guardado en hudConfig
@@ -873,7 +874,8 @@ func _on_local_shoot(d):
 		ui_hud.notify_tutorial_event("player_fire")
 
 func _save_game_progress():
-	if not is_instance_valid(local_player): return
+	if not NetworkManager or not NetworkManager.is_logged_in: return
+	if not is_instance_valid(local_player) or not local_player._has_synced_stats: return
 	var d = { 
 		"hubs": local_player.hubs, 
 		"ohcu": local_player.ohculianos, 

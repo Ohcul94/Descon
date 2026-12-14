@@ -1140,17 +1140,108 @@ func _on_server_inspect_data(data: Dictionary):
 	else:
 		_render_equipment({}, slots_def)
 
-	if data.has("skills") and typeof(data["skills"]) == TYPE_ARRAY:
-		_render_skills(data["skills"])
+	var skills_arr: Array = data["skills"] if (data.has("skills") and typeof(data["skills"]) == TYPE_ARRAY) else []
+	var basic_atk_dict: Dictionary = data["basicAttack"] if (data.has("basicAttack") and typeof(data["basicAttack"]) == TYPE_DICTIONARY) else {}
+	_render_skills(skills_arr, basic_atk_dict)
 
 
-func _render_skills(skills_list: Array):
+func _render_basic_attack_slot(basic_atk: Dictionary):
+	var ba_cfg: Dictionary = GameConstants.BASIC_ATTACKS_CONFIG if (GameConstants and typeof(GameConstants.BASIC_ATTACKS_CONFIG) == TYPE_DICTIONARY) else {}
+	var styles_dict: Dictionary = ba_cfg.get("styles", {}) if typeof(ba_cfg.get("styles", {})) == TYPE_DICTIONARY else {}
+	var passives_dict: Dictionary = ba_cfg.get("passives", {}) if typeof(ba_cfg.get("passives", {})) == TYPE_DICTIONARY else {}
+
+	var def_style_id: String = str(ba_cfg.get("defaultStyleId", "melee_sable"))
+	var style_id: String = str(basic_atk.get("styleId", def_style_id)).strip_edges()
+	if style_id == "":
+		style_id = def_style_id
+	var style_cfg: Dictionary = styles_dict.get(style_id, {}) if typeof(styles_dict.get(style_id, {})) == TYPE_DICTIONARY else {}
+	if style_cfg.is_empty() and styles_dict.has(def_style_id) and typeof(styles_dict[def_style_id]) == TYPE_DICTIONARY:
+		style_cfg = styles_dict[def_style_id]
+
+	var passive_id: String = str(basic_atk.get("passiveId", "")).strip_edges()
+	var passive_cfg: Dictionary = passives_dict.get(passive_id, {}) if (passive_id != "" and typeof(passives_dict.get(passive_id, {})) == TYPE_DICTIONARY) else {}
+
+	var style_name: String = str(style_cfg.get("name", style_id if style_id != "" else "Ataque Básico"))
+	var style_desc: String = str(style_cfg.get("desc", ""))
+	var icon_path: String = str(style_cfg.get("iconPath", "")).strip_edges()
+	var col_str: String = str(style_cfg.get("color", "#ffd166"))
+	var border_col: Color = Color(col_str) if Color.html_is_valid(col_str) else Color(1.0, 0.85, 0.25)
+
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(96, 66)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.025, 0.045, 0.08, 0.95)
+	sb.border_width_left = 2; sb.border_width_top = 2
+	sb.border_width_right = 2; sb.border_width_bottom = 2
+	sb.border_color = border_col
+	sb.set_corner_radius_all(6)
+	p.add_theme_stylebox_override("panel", sb)
+
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 2)
+	p.add_child(v)
+
+	if icon_path != "" and ResourceLoader.exists(icon_path):
+		var tex_rect := TextureRect.new()
+		tex_rect.custom_minimum_size = Vector2(28, 28)
+		tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		var loaded_tex = load(icon_path)
+		if loaded_tex is Texture2D:
+			tex_rect.texture = loaded_tex
+		v.add_child(tex_rect)
+	else:
+		var glyph_lbl := Label.new()
+		glyph_lbl.text = "⚔️"
+		glyph_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		glyph_lbl.add_theme_font_size_override("font_size", 18)
+		v.add_child(glyph_lbl)
+
+	var style_lbl := Label.new()
+	style_lbl.text = style_name.substr(0, 13)
+	style_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	style_lbl.add_theme_font_size_override("font_size", 8)
+	style_lbl.modulate = border_col
+	v.add_child(style_lbl)
+
+	var pas_lbl := Label.new()
+	pas_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pas_lbl.add_theme_font_size_override("font_size", 8)
+	var tip_txt: String = "⚔️ Ataque Básico: %s" % style_name
+	if style_desc != "":
+		tip_txt += "\n%s" % style_desc
+
+	if not passive_cfg.is_empty():
+		var p_name: String = str(passive_cfg.get("name", passive_id))
+		var p_icon: String = str(passive_cfg.get("icon", "✦"))
+		var p_desc: String = str(passive_cfg.get("desc", ""))
+		var p_col_str: String = str(passive_cfg.get("color", "#ffd166"))
+		var p_col: Color = Color(p_col_str) if Color.html_is_valid(p_col_str) else Color(1.0, 0.85, 0.35)
+		pas_lbl.text = ("%s %s" % [p_icon, p_name]).substr(0, 14)
+		pas_lbl.modulate = p_col
+		tip_txt += "\n\n✦ Pasiva Única: %s" % p_name
+		if p_desc != "":
+			tip_txt += "\n%s" % p_desc
+	else:
+		pas_lbl.text = "Sin pasiva"
+		pas_lbl.modulate = Color(0.55, 0.65, 0.75, 0.75)
+		tip_txt += "\n\nPasiva Única: Ninguna equipada"
+
+	v.add_child(pas_lbl)
+	p.tooltip_text = tip_txt
+	skills_container.add_child(p)
+
+
+func _render_skills(skills_list: Array, basic_atk: Dictionary = {}):
 	for c in skills_container.get_children():
 		c.queue_free()
 
+	_render_basic_attack_slot(basic_atk)
+
 	if skills_list.is_empty():
 		var empty_lbl = Label.new()
-		empty_lbl.text = "El piloto no tiene habilidades equipadas en sus esferas."
+		empty_lbl.text = "Sin habilidades en esferas."
 		empty_lbl.add_theme_font_size_override("font_size", 10)
 		empty_lbl.modulate = Color(0.6, 0.75, 0.85, 0.6)
 		skills_container.add_child(empty_lbl)

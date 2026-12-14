@@ -74,6 +74,18 @@ class AIManager {
             }
         }
         
+        if (!cfg) {
+            Logger.warn('SPAWN', `serverSpawnEnemy abortado: el enemigo/boss tipo "${type}" no existe en enemyModels (AdminDash).`);
+            return null;
+        }
+
+        const baseHp = Number(cfg.hp);
+        if (!Number.isFinite(baseHp) || baseHp <= 0) {
+            Logger.warn('SPAWN', `serverSpawnEnemy abortado: el enemigo/boss tipo "${type}" (${cfg.name || 'Sin nombre'}) tiene hp inválido (${cfg.hp}) en AdminDash.`);
+            return null;
+        }
+        const baseShield = Math.max(0, Number(cfg.shield) || 0);
+
         const maps = (this.state && this.state.SERVER_CONFIG) ? (this.state.SERVER_CONFIG.mapsConfig || this.state.SERVER_CONFIG.maps || this.state.SERVER_CONFIG.mapData || {}) : {};
         let mapCfg = maps[zone] || maps[zone.toString()];
         if (!mapCfg) {
@@ -85,14 +97,13 @@ class AIManager {
         const multiplicadorMult = multiplicadorMech ? (parseFloat(multiplicadorMech.multiplier) || 1) : 1;
         const hpMult = (extremeAggro ? (parseFloat(extremeAggro.healthMult) || 1) : 1) * multiplicadorMult;
 
-        const isBoss = (typeof type === 'number' && type >= 101) || (cfg && cfg.isBoss);
+        const isBoss = !!cfg.isBoss || (typeof type === 'number' && type >= 101);
         const id = 'enemy_' + (isBoss ? 'boss_' : '') + Date.now() + Math.floor(Math.random() * 1000);
         
-        const name = forceName || (cfg ? cfg.name : (type === 101 ? "Lord Titán" : (type === 4 ? "Enemigo 4" : (type === 5 ? "Boss2" : (type === 6 ? "Boss3" : "Enemigo")))));
+        const name = forceName || cfg.name || `Enemigo ${type}`;
 
-        const numericType = typeof type === 'number' ? type : parseInt(type) || 1;
-        const initialHp = (cfg ? cfg.hp : (type === 6 ? 150000 : (type === 5 ? 200000 : (type === 101 ? 100000 : (numericType * 2000))))) * hpMult;
-        const initialShield = (cfg ? cfg.shield : (type === 6 ? 75000 : (type === 5 ? 100000 : (type === 101 ? 50000 : (numericType * 1000))))) * hpMult;
+        const initialHp = baseHp * hpMult;
+        const initialShield = baseShield * hpMult;
 
         const minX = (mapCfg && mapCfg.minX !== undefined) ? Number(mapCfg.minX) : 0;
         const minY = (mapCfg && mapCfg.minY !== undefined) ? Number(mapCfg.minY) : 0;
@@ -136,6 +147,7 @@ class AIManager {
             shotsInBurst: 0,
             nextShotTime: 0,
             isInvulnerable: false,
+            isBoss: isBoss,
             spawnerId,
             spawnerSlot,
             spawnerInterval
@@ -176,13 +188,7 @@ class AIManager {
         if (movementType && AI_MAP[movementType]) {
             e.ai = new AI_MAP[movementType](e, aiConfig, this.state);
         } else {
-            // Fallback para tipos hardcodeados antiguos si no hay config
-            if (numericType === 103 || numericType === 102 || numericType === 101) e.ai = new BossAI(e, aiConfig, this.state); 
-            else if (numericType === 8 || numericType === 3) e.ai = new ChargerAI(e, aiConfig, this.state);
-            else if (numericType === 6 || numericType === 7) e.ai = new GravityAI(e, aiConfig, this.state);
-            else if (numericType === 5 || numericType === 2 || numericType === 12) e.ai = new SniperAI(e, aiConfig, this.state); 
-            else if (numericType === 1 || numericType === 9 || numericType === 13 || numericType === 4) e.ai = new ChaseAI(e, aiConfig, this.state); 
-            else e.ai = new OrbitAI(e, aiConfig, this.state);
+            e.ai = isBoss ? new BossAI(e, aiConfig, this.state) : new ChaseAI(e, aiConfig, this.state);
         }
 
         enemies[id] = e;

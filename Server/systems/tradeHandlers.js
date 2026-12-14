@@ -1,6 +1,60 @@
 const User = require('../models/User');
 const { getPlayerRAMAdapter } = require('../utils/ramAdapter'); // v6.02
 const { getCategorizedInventory, checkCombatLock } = require('./inventoryHandlers');
+const { isSameZone } = require('../utils/zoneUtils');
+
+const TRADE_MAX_DISTANCE_PX = 500;
+
+/**
+ * Envía una invitación de comercio validando mismo sector, distancia máxima en píxeles,
+ * disponibilidad y estado de combate.
+ */
+function sendTradeInvite(socket, io, state, targetSocketId) {
+    const p1 = state.players[socket.id];
+    const p2 = state.players[targetSocketId];
+
+    if (!p1 || !p2) {
+        return { ok: false, reason: 'not_found' };
+    }
+    if (socket.id === targetSocketId) {
+        socket.emit('gameNotification', { msg: 'No podés invitarte a comerciar a vos mismo.', type: 'error' });
+        return { ok: false, reason: 'self' };
+    }
+    if (!isSameZone(p1.zone, p2.zone)) {
+        socket.emit('gameNotification', { msg: 'DEBÉS ESTAR EN EL MISMO SECTOR PARA COMERCIAR', type: 'error' });
+        return { ok: false, reason: 'different_zone' };
+    }
+
+    const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+    if (dist > TRADE_MAX_DISTANCE_PX) {
+        socket.emit('gameNotification', { msg: `DEMASIADO LEJOS PARA COMERCIAR (máx. ${TRADE_MAX_DISTANCE_PX} px)`, type: 'error' });
+        return { ok: false, reason: 'too_far' };
+    }
+
+    if (p1.inTrade || p2.inTrade) {
+        socket.emit('gameNotification', { msg: 'JUGADOR OCUPADO', type: 'error' });
+        return { ok: false, reason: 'busy' };
+    }
+
+    const lock1 = checkCombatLock(p1);
+    if (lock1.locked) {
+        socket.emit('gameNotification', { msg: `ESTÁS EN COMBATE (${lock1.remaining}s)`, type: 'error' });
+        return { ok: false, reason: 'combat' };
+    }
+    const lock2 = checkCombatLock(p2);
+    if (lock2.locked) {
+        socket.emit('gameNotification', { msg: `${p2.user.toUpperCase()} ESTÁ EN COMBATE`, type: 'error' });
+        return { ok: false, reason: 'target_combat' };
+    }
+
+    console.log(`[TRADE] ${p1.user} invitó a ${p2.user}`);
+    io.to(targetSocketId).emit('tradeInvitationReceived', {
+        fromId: socket.id,
+        fromName: p1.user
+    });
+    socket.emit('gameNotification', { msg: `INVITACIÓN ENVIADA A ${p2.user.toUpperCase()}`, type: 'info' });
+    return { ok: true };
+}
 
 /**
  * v300.001: SISTEMA DE COMERCIO (TRADE) SEGURO
@@ -13,37 +67,7 @@ function registerTradeHandlers(socket, io, state) {
 
     // 1. SOLICITAR TRADE
     socket.on('tradeInvite', (targetSocketId) => {
-        const p1 = state.players[socket.id];
-        const p2 = state.players[targetSocketId];
-
-        if (!p1 || !p2) return;
-        if (socket.id === targetSocketId) return;
-
-        // Validar distancia (opcional, pero recomendado)
-        const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
-        if (dist > 500) {
-            return socket.emit('gameNotification', { msg: "DEMASIADO LEJOS PARA COMERCIAR", type: "error" });
-        }
-
-        // Validar si ya están en un trade
-        if (p1.inTrade || p2.inTrade) {
-            return socket.emit('gameNotification', { msg: "JUGADOR OCUPADO", type: "error" });
-        }
-
-        // v300.002: BLOQUEO DE COMBATE
-        const lock1 = checkCombatLock(p1);
-        if (lock1.locked) {
-            return socket.emit('gameNotification', { msg: `ESTÁS EN COMBATE (${lock1.remaining}s)`, type: "error" });
-        }
-
-        console.log(`[TRADE] ${p1.user} invitó a ${p2.user}`);
-        io.to(targetSocketId).emit('tradeInvitationReceived', {
-            fromId: socket.id,
-            fromName: p1.user
-        });
-        
-        socket.emit('gameNotification', { msg: `INVITACIÓN ENVIADA A ${p2.user.toUpperCase()}`, type: "info" });
-
+        sendTradeInvite(socket, io, state, targetSocketId);
     });
 
     // 2. ACEPTAR INVITACIÓN
@@ -52,6 +76,9 @@ function registerTradeHandlers(socket, io, state) {
         const p2 = state.players[socket.id];
 
         if (!p1 || !p2 || p1.inTrade || p2.inTrade) return;
+        if (!isSameZone(p1.zone, p2.zone) || Math.hypot(p1.x - p2.x, p1.y - p2.y) > TRADE_MAX_DISTANCE_PX) {
+            return socket.emit('gameNotification', { msg: `DEMASIADO LEJOS PARA COMERCIAR (máx. ${TRADE_MAX_DISTANCE_PX} px)`, type: 'error' });
+        }
 
         // v300.002: BLOQUEO DE COMBATE (Ambos)
         const lock1 = checkCombatLock(p1);
@@ -365,4 +392,4 @@ function unequipFromAllShips(user, instId) {
     user.markModified('gameData.equippedByShip');
 }
 
-module.exports = { registerTradeHandlers };
+module.exports = { registerTradeHandlers, sendTradeInvite };

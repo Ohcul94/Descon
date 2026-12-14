@@ -1930,6 +1930,15 @@ func _process(_delta):
 		else:
 			camera_3d.fov = BASE_FOV
 
+	# Salvaguarda anti-atasco: nunca mantener arrastre de cámara si el botón físico no está presionado
+	# o si el modo/control ya no permite arrastrar cámara en BaseMap.
+	var can_drag_cam = (free_cam_active or use_hybrid_camera) and not (SettingsManager and SettingsManager.mobile_mode) and not _is_social_camera_blocking_input()
+	if _lmb_dragging and (not can_drag_cam or not _is_cam_rotate_button_pressed()):
+		_lmb_dragging = false
+		set_meta("lmb_dragged", false)
+	if _mid_dragging and (not free_cam_active or not can_drag_cam or not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)):
+		_mid_dragging = false
+
 	# --- CÁMARA LIBRE (ORBIT/FREE MODE) ---
 	if has_meta("social_camera_override") and get_meta("social_camera_override"):
 		pass # Control de cámara cedido exclusivamente a SocialMediaCamera
@@ -3512,6 +3521,35 @@ func _set_altar_doors_visible(p_visible: bool):
 		_update_interact_visibility()
 	print("[BaseMap] Puertas Altar visible=", p_visible, " locked=", _altar_doors_locked)
 
+func _get_cam_rotate_button() -> int:
+	if SettingsManager and SettingsManager.get("control_cam_rotate_btn") == "RMB":
+		return MOUSE_BUTTON_RIGHT
+	return MOUSE_BUTTON_LEFT
+
+func _is_cam_rotate_button_pressed() -> bool:
+	return Input.is_mouse_button_pressed(_get_cam_rotate_button())
+
+func _reset_camera_drag_state() -> void:
+	_lmb_dragging = false
+	_mid_dragging = false
+	set_meta("lmb_dragged", false)
+
+func _is_social_camera_blocking_input() -> bool:
+	return has_meta("social_camera_override") and bool(get_meta("social_camera_override"))
+
+func _is_mouse_over_blocking_ui(pos: Vector2) -> bool:
+	var hovered = get_viewport().gui_get_hovered_control()
+	if hovered != null and not (hovered is SubViewportContainer):
+		return true
+	var hud_check = get_tree().get_first_node_in_group("hud")
+	if hud_check and hud_check.has_method("_is_pos_over_priority_ui") and hud_check._is_pos_over_priority_ui(pos):
+		return true
+	return false
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_reset_camera_drag_state()
+
 # Atajo de teclado para entrar al portal si el contenedor está visible
 func _input(event):
 	# v433: No robar teclas si el jugador está escribiendo (chat, inventario, etc)
@@ -3542,6 +3580,7 @@ func _input(event):
 			_sync_zooms_from_free()
 			new_mode_name = "CÁMARA FIJA"
 		
+		_reset_camera_drag_state()
 		emit_signal("camera_mode_changed", free_cam_active)
 		_save_camera_state()
 		if has_node("/root/SettingsManager"):
@@ -3557,43 +3596,35 @@ func _input(event):
 		# v302.145: En Modo Celular, la rotación de cámara es EXCLUSIVA del panel táctil (CameraJoystick).
 		# Se bloquea totalmente el arrastre en la pantalla general para evitar desincronizaciones o giros accidentales.
 		if SettingsManager and SettingsManager.mobile_mode:
+			_reset_camera_drag_state()
 			return
 
-		var cam_btn = MOUSE_BUTTON_LEFT
-		if SettingsManager and SettingsManager.get("control_cam_rotate_btn") == "RMB":
-			cam_btn = MOUSE_BUTTON_RIGHT
-			
+		var cam_btn = _get_cam_rotate_button()
 		if event.button_index == cam_btn:
-			# Si estamos en Cámara Fija, no permitir arrastrar/mover la cámara
-			if not free_cam_active and not use_hybrid_camera:
-				return
-				
-			var hovered = get_viewport().gui_get_hovered_control()
-			if hovered != null and not (hovered is SubViewportContainer):
-				return
-			
-			var hud_check = get_tree().get_first_node_in_group("hud")
-			if hud_check and hud_check.has_method("_is_pos_over_priority_ui") and hud_check._is_pos_over_priority_ui(event.position):
-				return
-			
-			_lmb_dragging = event.pressed
-			if event.pressed:
-				_lmb_drag_last = event.position
+			# Al soltar el botón, SIEMPRE limpiar _lmb_dragging aunque el cursor esté sobre UI o haya cambiado el modo
+			if not event.pressed:
+				var was_lmb_dragging = _lmb_dragging
+				var had_dragged = get_meta("lmb_dragged", false)
+				_lmb_dragging = false
 				set_meta("lmb_dragged", false)
-			else:
-				# Si se arrastró, consumimos el evento para evitar selección accidental.
+				# Si se arrastró en el mapa, consumimos el evento para evitar selección accidental.
 				# Si fue un click limpio, permitimos que pase para seleccionar enemigos o interactuar.
-				if get_meta("lmb_dragged", false):
+				if was_lmb_dragging and had_dragged and (free_cam_active or use_hybrid_camera) and not _is_social_camera_blocking_input() and not _is_mouse_over_blocking_ui(event.position):
 					get_viewport().set_input_as_handled()
+				return
+			# Si estamos en Cámara Fija o SocialMediaCamera tiene el control, no permitir iniciar arrastre
+			if (not free_cam_active and not use_hybrid_camera) or _is_social_camera_blocking_input():
+				return
+			if _is_mouse_over_blocking_ui(event.position):
+				return
+			_lmb_dragging = true
+			_lmb_drag_last = event.position
+			set_meta("lmb_dragged", false)
 
 	# Scroll para zoom en cámara fija
-	if not free_cam_active and not use_hybrid_camera and event is InputEventMouseButton and event.pressed:
+	if not free_cam_active and not use_hybrid_camera and not _is_social_camera_blocking_input() and event is InputEventMouseButton and event.pressed:
 		if (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-			var hovered = get_viewport().gui_get_hovered_control()
-			if hovered != null and not (hovered is SubViewportContainer):
-				return
-			var hud_check = get_tree().get_first_node_in_group("hud")
-			if hud_check and hud_check.has_method("_is_pos_over_priority_ui") and hud_check._is_pos_over_priority_ui(event.position):
+			if _is_mouse_over_blocking_ui(event.position):
 				return
 			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 				fixed_cam_zoom = max(MIN_CAM_ZOOM, fixed_cam_zoom - 0.04)
@@ -3604,27 +3635,26 @@ func _input(event):
 			get_viewport().set_input_as_handled()
 
 	# Middle-click drag para orbitar (solo en cámara libre)
-	if free_cam_active and event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_MIDDLE:
-			var hovered = get_viewport().gui_get_hovered_control()
-			if hovered != null and not (hovered is SubViewportContainer):
-				return
-			var hud_check = get_tree().get_first_node_in_group("hud")
-			if hud_check and hud_check.has_method("_is_pos_over_priority_ui") and hud_check._is_pos_over_priority_ui(event.position):
-				return
-			_mid_dragging = event.pressed
-			if event.pressed:
-				_drag_last = event.position
-			get_viewport().set_input_as_handled()
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE:
+		# Al soltar MMB, SIEMPRE limpiar _mid_dragging aunque esté sobre UI o haya salido de cámara libre
+		if not event.pressed:
+			var was_mid = _mid_dragging
+			_mid_dragging = false
+			if was_mid and free_cam_active and not _is_social_camera_blocking_input() and not _is_mouse_over_blocking_ui(event.position):
+				get_viewport().set_input_as_handled()
+			return
+		if not free_cam_active or _is_social_camera_blocking_input():
+			return
+		if _is_mouse_over_blocking_ui(event.position):
+			return
+		_mid_dragging = true
+		_drag_last = event.position
+		get_viewport().set_input_as_handled()
 		
 	# Scroll para zoom en cámaras 3D (Cámara Libre y Cámara 3D + Seguimiento)
-	if (free_cam_active or use_hybrid_camera) and event is InputEventMouseButton and event.pressed:
+	if (free_cam_active or use_hybrid_camera) and not _is_social_camera_blocking_input() and event is InputEventMouseButton and event.pressed:
 		if (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-			var hovered = get_viewport().gui_get_hovered_control()
-			if hovered != null and not (hovered is SubViewportContainer):
-				return
-			var hud_check = get_tree().get_first_node_in_group("hud")
-			if hud_check and hud_check.has_method("_is_pos_over_priority_ui") and hud_check._is_pos_over_priority_ui(event.position):
+			if _is_mouse_over_blocking_ui(event.position):
 				return
 			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 				free_cam_zoom -= 2.0
@@ -3636,28 +3666,38 @@ func _input(event):
 	
 	# Motion drag para orbitar (como MMO: arrastrar con LMB en híbrida o libre, o MMB en libre)
 	if event is InputEventMouseMotion:
-		if SettingsManager and SettingsManager.mobile_mode:
+		if (SettingsManager and SettingsManager.mobile_mode) or _is_social_camera_blocking_input():
+			_reset_camera_drag_state()
 			return
+		var cam_btn = _get_cam_rotate_button()
+		var cam_mask = MOUSE_BUTTON_MASK_RIGHT if cam_btn == MOUSE_BUTTON_RIGHT else MOUSE_BUTTON_MASK_LEFT
 		var pc_sens = SettingsManager.pc_camera_sensitivity if (SettingsManager and "pc_camera_sensitivity" in SettingsManager) else 1.0
 		if _lmb_dragging:
-			var rel = event.relative
-			set_meta("lmb_dragged", true)
-			if free_cam_active:
-				free_cam_h += rel.x * 0.15 * pc_sens
-				free_cam_v = clamp(free_cam_v + rel.y * 0.15 * pc_sens, 1.0, 85.0)
+			if (not free_cam_active and not use_hybrid_camera) or not Input.is_mouse_button_pressed(cam_btn) or (event.button_mask & cam_mask) == 0:
+				_lmb_dragging = false
+				set_meta("lmb_dragged", false)
 			else:
-				hybrid_cam_h += rel.x * 0.15 * pc_sens
-				hybrid_cam_v = clamp(hybrid_cam_v + rel.y * 0.15 * pc_sens, -60.0, 85.0)
+				var rel = event.relative
+				set_meta("lmb_dragged", true)
+				if free_cam_active:
+					free_cam_h += rel.x * 0.15 * pc_sens
+					free_cam_v = clamp(free_cam_v + rel.y * 0.15 * pc_sens, 1.0, 85.0)
+				else:
+					hybrid_cam_h += rel.x * 0.15 * pc_sens
+					hybrid_cam_v = clamp(hybrid_cam_v + rel.y * 0.15 * pc_sens, -60.0, 85.0)
 
-			_save_camera_state()
-			get_viewport().set_input_as_handled()
-		elif free_cam_active and _mid_dragging:
-			var delta = event.position - _drag_last
-			free_cam_h += delta.x * 0.3 * pc_sens
-			free_cam_v = clamp(free_cam_v + delta.y * 0.3 * pc_sens, 1.0, 85.0)
-			_drag_last = event.position
-			_save_camera_state()
-			get_viewport().set_input_as_handled()
+				_save_camera_state()
+				get_viewport().set_input_as_handled()
+		elif _mid_dragging:
+			if not free_cam_active or not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) or (event.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0:
+				_mid_dragging = false
+			else:
+				var delta = event.position - _drag_last
+				free_cam_h += delta.x * 0.3 * pc_sens
+				free_cam_v = clamp(free_cam_v + delta.y * 0.3 * pc_sens, 1.0, 85.0)
+				_drag_last = event.position
+				_save_camera_state()
+				get_viewport().set_input_as_handled()
 
 		
 	if event.is_action_pressed("portal_jump") and not event.is_echo():
@@ -3679,6 +3719,7 @@ func _on_mobile_camera_edit_toggled(state: int):
 	var sm = get_node_or_null("/root/SettingsManager")
 	if not sm or not sm.mobile_mode:
 		return
+	_reset_camera_drag_state()
 	free_cam_active = (state != 0)
 	emit_signal("camera_mode_changed", free_cam_active)
 	free_orbit_mode = true

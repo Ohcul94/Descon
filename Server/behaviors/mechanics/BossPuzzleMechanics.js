@@ -168,9 +168,13 @@ function _handleBossPillarsLogic(mech, mId, now, io) {
             ? this.state.SERVER_CONFIG.enemyModels[pType.toString()] 
             : null;
 
-        let hp = mech.pillarHp || (pCfg ? pCfg.hp : 5000);
-        let shield = mech.pillarShield || (pCfg ? pCfg.shield : 0);
-        let pName = mech.pillarName || (pCfg ? pCfg.name : "Pilar Protector");
+        const rawPillarHp = (mech.pillarHp !== undefined && mech.pillarHp !== null && mech.pillarHp !== '') ? Number(mech.pillarHp) : (pCfg ? Number(pCfg.hp) : 0);
+        if (!Number.isFinite(rawPillarHp) || rawPillarHp <= 0) {
+            return;
+        }
+        const hp = rawPillarHp;
+        const shield = (mech.pillarShield !== undefined && mech.pillarShield !== null && mech.pillarShield !== '') ? Math.max(0, Number(mech.pillarShield) || 0) : (pCfg ? Math.max(0, Number(pCfg.shield) || 0) : 0);
+        const pName = mech.pillarName || (pCfg ? pCfg.name : "Pilar Protector");
 
         for (let i = 0; i < pillarCount; i++) {
             const angle = (i / pillarCount) * Math.PI * 2;
@@ -821,8 +825,8 @@ function _handleSummoningLogic(mech, mId, now, io) {
                 y: sy,
                 startX: sx,
                 startY: sy,
-                hp: Number(enemyCfg.hp) || 1000,
-                maxHp: Number(enemyCfg.hp) || 1000,
+                hp: Number(enemyCfg.hp) || 0,
+                maxHp: Number(enemyCfg.hp) || 0,
                 shield: Number(enemyCfg.shield) || 0,
                 maxShield: Number(enemyCfg.shield) || 0,
                 rotation: angle,

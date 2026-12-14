@@ -300,8 +300,20 @@ func _on_basic_attack_hit(data: Variant) -> void:
 	var proj_id: String = str(ev.get("projId", ""))
 	var y_3d: float = float(_proj_heights.get(proj_id, 1.0)) if (proj_id != "" and _proj_heights.has(proj_id)) else _get_entity_3d_y(get_tree().get_first_node_in_group("player"), 1.0)
 
-	# Si el impacto pertenece a un proyectil ranged que terminó o a un bumerán recién atrapado en server, cerrar su visual
+	# Si el impacto pertenece a un proyectil ranged que terminó, un bumerán atrapado o un bumerán rebotado en estructura
 	var hit_cat: String = str(ev.get("category", ""))
+	if proj_id != "" and hit_cat == "boomerang" and bool(ev.get("bounceWall", false)):
+		for p_item in _active_projectiles:
+			if str(p_item.get("proj_id", "")) == proj_id:
+				p_item["phase"] = "return"
+				p_item["pos2d"] = pos2d
+				var p_b: Node3D = p_item.get("node") as Node3D
+				if is_instance_valid(p_b):
+					p_b.position = _to_3d_y(pos2d, ctx, y_3d)
+				_spawn_shock_ring(ctx, pos2d, y_3d, 75.0, col, 0.18)
+				_spawn_spark_burst(ctx, pos2d, y_3d, col, 1.05)
+				break
+		return
 	if proj_id != "" and ((hit_cat == "ranged" and bool(ev.get("finished", true))) or (hit_cat == "boomerang" and bool(ev.get("caught", false)))):
 		for idx in range(_active_projectiles.size() - 1, -1, -1):
 			var p_item: Dictionary = _active_projectiles[idx]
@@ -659,6 +671,7 @@ func _spawn_tesla_chain(ctx: Dictionary, origin2d: Vector2, origin_y: float, ang
 	var points_y: Array[float] = [origin_y]
 	var has_hit: bool = typeof(chain) == TYPE_ARRAY and not (chain as Array).is_empty()
 
+	var wall_hit: bool = (not has_hit) and bool(data.get("wallHit", false))
 	if has_hit:
 		for hop in chain as Array:
 			if typeof(hop) == TYPE_DICTIONARY:
@@ -668,8 +681,11 @@ func _spawn_tesla_chain(ctx: Dictionary, origin2d: Vector2, origin_y: float, ang
 				var h_y: float = _get_entity_3d_y(h_ent, origin_y)
 				points2d.append(h_pos)
 				points_y.append(h_y)
+	elif wall_hit:
+		points2d.append(Vector2(float(data.get("wallX", origin2d.x)), float(data.get("wallY", origin2d.y))))
+		points_y.append(origin_y)
 	else:
-		# Si no impactó en ningún enemigo, dispara igual el rayo visual progresivo hasta el rango configurado (sin daño ni rebote)
+		# Si no impactó en ningún enemigo ni pared, dispara igual el rayo visual progresivo hasta el rango configurado
 		var full_r: float = maxf(60.0, float(data.get("range", 460.0)))
 		points2d.append(origin2d + Vector2(cos(angle), sin(angle)) * full_r)
 		points_y.append(origin_y)
@@ -706,7 +722,7 @@ func _spawn_tesla_chain(ctx: Dictionary, origin2d: Vector2, origin_y: float, ang
 		# En remate o salto primario añadimos una onda secundaria entrelazada más fina
 		if is_finisher or i == 0:
 			_build_jagged_bolt_segment(root, a3, b3, mat_outer, mat_core, is_finisher, false, t_start, t_end, draw_nodes, true)
-		if has_hit:
+		if has_hit or wall_hit:
 			hop_impacts.append({
 				"th": t_end,
 				"pos2d": points2d[i + 1],

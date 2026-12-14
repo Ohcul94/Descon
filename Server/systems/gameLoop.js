@@ -286,7 +286,9 @@ function startGameLoop(io, state, aiManager) {
                                     const roundedY = Math.round(e.y);
                                     const roundedRot = Math.round(e.rotation * 100) / 100;
                                     const roundedHp = Math.round(e.hp);
+                                    const roundedMaxHp = Math.round((e.maxHp !== undefined && e.maxHp !== null) ? e.maxHp : (e.hp || 0));
                                     const roundedShield = Math.round(e.shield);
+                                    const roundedMaxShield = Math.round((e.maxShield !== undefined && e.maxShield !== null) ? e.maxShield : (e.shield || 0));
                                     const isRamming = !!(e.ai && e.ai.isRamming);
                                     const isInvulnerable = !!e.isInvulnerable;
                                     const isRage = !!e.isRage;
@@ -315,7 +317,9 @@ function startGameLoop(io, state, aiManager) {
                                                             last_se.polymorphed !== status_effects.polymorphed ||
                                                             last_se.silenced !== status_effects.silenced;
                                         const stateChanged = last.hp !== roundedHp || 
+                                                             last.maxHp !== roundedMaxHp ||
                                                              last.shield !== roundedShield || 
+                                                             last.maxShield !== roundedMaxShield ||
                                                              last.speed !== currentSpeed ||
                                                              last.isRage !== isRage || 
                                                              last.isRamming !== isRamming || 
@@ -348,9 +352,12 @@ function startGameLoop(io, state, aiManager) {
                                             isBurrowed: isBurrowed,
                                             status_effects: Object.assign({}, e.status_effects || {}, status_effects)
                                         };
-                                        if (!last || !last.type) {
+                                        if (!last || !last.type || last.maxHp !== roundedMaxHp || last.maxShield !== roundedMaxShield) {
                                             aoiData[e.id].type = e.type;
                                             aoiData[e.id].name = e.name;
+                                            aoiData[e.id].maxHp = roundedMaxHp;
+                                            aoiData[e.id].maxShield = roundedMaxShield;
+                                            aoiData[e.id].isBoss = !!e.isBoss;
                                         }
                                         p._lastSentEnemies[e.id] = {
                                             type: e.type,
@@ -359,7 +366,9 @@ function startGameLoop(io, state, aiManager) {
                                             y: roundedY,
                                             rotation: roundedRot,
                                             hp: roundedHp,
+                                            maxHp: roundedMaxHp,
                                             shield: roundedShield,
+                                            maxShield: roundedMaxShield,
                                             speed: currentSpeed,
                                             isRage: isRage,
                                             isRamming: isRamming,
@@ -1338,7 +1347,8 @@ function startGameLoop(io, state, aiManager) {
                             const dist = Math.hypot(dx, dy);
                             
                             if (dist < area.radius) {
-                                const isBoss = !!e.isBoss || e.type === 4 || e.type === 10 || e.type === 11 || (typeof e.type === 'number' && e.type >= 100);
+                                const eCfg = state.SERVER_CONFIG?.enemyModels?.[String(e.type)];
+                                const isBoss = !!e.isBoss || !!(eCfg && eCfg.isBoss) || (typeof e.type === 'number' && e.type >= 100);
                                 let isValid = false;
                                 if (isBoss && filters.bosses) isValid = true;
                                 else if (!isBoss && filters.enemies) isValid = true;
@@ -1360,7 +1370,7 @@ function startGameLoop(io, state, aiManager) {
                                     }
 
                                     const oldH = e.hp;
-                                    const maxHp = e.maxHp || (state.SERVER_CONFIG && state.SERVER_CONFIG.enemyModels && state.SERVER_CONFIG.enemyModels[e.type] ? state.SERVER_CONFIG.enemyModels[e.type].hp : 1000);
+                                    const maxHp = e.maxHp || (state.SERVER_CONFIG && state.SERVER_CONFIG.enemyModels && state.SERVER_CONFIG.enemyModels[e.type] ? Number(state.SERVER_CONFIG.enemyModels[e.type].hp) : (e.hp || 0));
                                     e.hp = Math.min(maxHp, e.hp + finalHealVal);
                                     const actualHeal = e.hp - oldH;
                                     

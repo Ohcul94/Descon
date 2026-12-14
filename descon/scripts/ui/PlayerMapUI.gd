@@ -844,6 +844,9 @@ func toggle():
 		if get_parent():
 			get_parent().move_child(self, get_parent().get_child_count() - 1)
 			z_index = 105
+		var hud = get_tree().get_first_node_in_group("hud")
+		if is_instance_valid(hud) and hud.has_method("notify_tutorial_event"):
+			hud.notify_tutorial_event("open_map")
 	else:
 		_close_all_modales()
 		z_index = 0

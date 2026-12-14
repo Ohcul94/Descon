@@ -35,7 +35,7 @@ var inventory: Array = []
 var equipped: Dictionary = {"w": [], "s": [], "e": [], "x": []}
 var extra_slots: Dictionary = {"w": 0, "s": 0, "e": 0}
 var owned_ships: Array = [1]
-var base_laser_damage: float = 100.0
+var base_laser_damage: float = 0.0
 var level: int = 1
 var current_exp: float = 0.0
 var next_level_exp: float = 1000.0
@@ -336,6 +336,8 @@ func _validate_ammo_slot_requirements():
 			hud.update_skill_slots()
 
 func _on_config_updated_recalc(_cfg):
+	if not NetworkManager or not NetworkManager.is_logged_in or not _has_synced_stats:
+		return
 	_recalculate_stats()
 	_validate_ultimate_slot_requirements()
 	_refresh_ultimate_passive_local()
@@ -821,21 +823,23 @@ func _unhandled_input(event):
 
 
 func _physics_process(p_delta):
-	if current_hp <= 0 and not is_dead:
-		die()
-		return
-
 	# Evaluar visibilidad antes del retorno de red para mantener la nave oculta sin conexión inicial
-	if NetworkManager and not NetworkManager.is_logged_in:
+	if not NetworkManager or not NetworkManager.is_logged_in or not _has_synced_stats:
 		if visible:
 			visible = false
 		if is_instance_valid(world_root_3d):
 			world_root_3d.visible = false
 		if is_instance_valid(_ui_wrapper):
 			_ui_wrapper.visible = false
-	else:
-		if current_zone != 100 and not visible and not is_dead:
-			visible = true
+		velocity = Vector2.ZERO
+		return
+
+	if current_hp <= 0 and not is_dead:
+		die()
+		return
+
+	if current_zone != 100 and not visible and not is_dead:
+		visible = true
 			
 	if not is_instance_valid(NetworkManager) or not NetworkManager.network_connected: 
 		velocity = Vector2.ZERO
@@ -1691,6 +1695,9 @@ func _on_inventory_received(p_data):
 	_recalculate_stats()
 
 func _recalculate_stats():
+	if not GameConstants or not GameConstants.is_loaded or not (GameConstants.SHIP_MODELS is Array) or GameConstants.SHIP_MODELS.is_empty():
+		return
+
 	var total_sh_bonus = 0.0
 	var total_hp_bonus = 0.0
 	var speed_bonus = 0.0
@@ -1703,17 +1710,11 @@ func _recalculate_stats():
 	var dmg_mod_flat = 0.0
 	var dmg_mod_pct = 0.0
 	
-	var ship_base = { "hp": 3000, "shield": 1000, "speed": 300, "vision": 1300.0, "baseDmg": 100.0 }
-	for ship in GameConstants.SHIP_MODELS:
-		if ship.id == current_ship_id:
-			ship_base = ship
-			break
+	var ship_base = GameConstants.get_ship_by_id(current_ship_id)
+	if ship_base.is_empty():
+		return
 			
-	var base_dmg_val = 100.0
-	if ship_base.has("baseDmg"):
-		base_dmg_val = float(ship_base.baseDmg)
-	elif ship_base.has("base_damage"):
-		base_dmg_val = float(ship_base.base_damage)
+	var base_dmg_val = float(ship_base.get("baseDmg", ship_base.get("base_damage", 0.0)))
 		
 	base_laser_damage = base_dmg_val
 	
@@ -1775,9 +1776,9 @@ func _recalculate_stats():
 	speed_mod_pct += float(sphere_mods.get("speed_pct", 0.0))
 	var sphere_dmg_pct = float(sphere_mods.get("dmg_pct", 0.0)) / 100.0
 			
-	var base_hp_val = float(ship_base.get("hp", 3000)) + total_hp_bonus + hp_mod_flat
-	var base_sh_val = float(ship_base.get("shield", 1000)) + total_sh_bonus + shield_mod_flat
-	var base_speed_val = float(ship_base.get("speed", 300)) + speed_bonus + speed_mod_flat
+	var base_hp_val = float(ship_base.get("hp", 0.0)) + total_hp_bonus + hp_mod_flat
+	var base_sh_val = float(ship_base.get("shield", 0.0)) + total_sh_bonus + shield_mod_flat
+	var base_speed_val = float(ship_base.get("speed", 0.0)) + speed_bonus + speed_mod_flat
 	
 	var ult_passive_dmg_pct = 0.0
 	if ultimate_passive_active and equipped_ultimate != "" and NetworkManager and NetworkManager.server_config:
@@ -2401,6 +2402,14 @@ func respawn():
 func _on_connection_lost_player():
 	entity_id = ""
 	is_dead = false
+	_has_synced_stats = false
+	current_hp = 0.0
+	max_hp = 0.0
+	current_shield = 0.0
+	max_shield = 0.0
+	_display_hp = 0.0
+	_display_shield = 0.0
+	base_laser_damage = 0.0
 	velocity = Vector2.ZERO
 	visible = false
 	invalidate_map_cache()
@@ -2482,14 +2491,27 @@ func _on_login_success(p_in):
 			_refresh_ultimate_passive_local()
 		call_deferred("_refresh_ultimate_passive_local")
 
-		current_hp = float(gd.get("hp", max_hp)) 
-		current_shield = float(gd.get("shield", max_shield))
+		# Calcular primero maxHp/maxShield reales desde el servidor y autoload GameConstants antes de asignar HP/Shield
+		_recalculate_stats()
+		if p_in.has("maxHp") and float(p_in.get("maxHp", 0.0)) > 0.0:
+			max_hp = float(p_in.get("maxHp"))
+		if p_in.has("maxShield") and float(p_in.get("maxShield", 0.0)) >= 0.0:
+			max_shield = float(p_in.get("maxShield"))
+
+		current_hp = float(p_in.get("hp", gd.get("hp", max_hp)))
+		current_shield = float(p_in.get("shield", gd.get("shield", max_shield)))
 		# v_fix_dead: Guardia de seguridad — si venimos con hp=0 de la DB (legacy o bug), restaurar al loguear
-		if current_hp <= 0:
+		if current_hp <= 0.0 and max_hp > 0.0:
 			current_hp = max_hp
 			current_shield = max_shield
 			print("[PLAYER] AVISO: HP restaurado al loguear (estaba en 0 en DB)")
-		_recalculate_stats()
+		if max_hp > 0.0:
+			current_hp = minf(current_hp, max_hp)
+		if max_shield >= 0.0:
+			current_shield = minf(current_shield, max_shield)
+		_display_hp = current_hp
+		_display_shield = current_shield
+		_has_synced_stats = true
 		
 		# v221.35: Sincronía inicial con el HUD
 		if is_instance_valid(get_parent()) and get_parent().has_node("HUD/MainHUD"):

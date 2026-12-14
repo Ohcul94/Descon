@@ -826,6 +826,7 @@ func _on_icon_pressed(id: String):
 		var player = get_tree().get_first_node_in_group("player")
 		if is_instance_valid(player) and player.has_method("stay_still"):
 			player.stay_still()
+		notify_tutorial_event("player_stop")
 		return
 
 	if id == "Inventory":
@@ -2707,6 +2708,8 @@ func toggle_player_stats():
 		else:
 			_player_stats.visible = !_player_stats.visible
 		_update_icon_state("Stats", _player_stats.visible)
+		if _player_stats.visible:
+			notify_tutorial_event("open_stats")
 
 var _player_party = null
 

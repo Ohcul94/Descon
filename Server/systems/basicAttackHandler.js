@@ -17,6 +17,7 @@ const comboSystem = require('./comboSystem');
 const { checkRequirements } = require('./equipRequirements');
 const { areInSamePartyBySocket, isFriendlyFireEnabled, recordPlayerCombat } = require('../utils/partyUtils');
 const { applyDebuff } = require('../utils/debuffUtils');
+const { isPointInStructure, raycastStructureSegment } = require('../utils/spawnValidator');
 const { getBasicAttacksConfig, sanitizeBasicAttackSelection } = require('./basicAttackConfig');
 
 const AOI_CELL_SIZE = 500;
@@ -840,13 +841,36 @@ function _advanceSingleBasicProjectile(projId, proj, io, state, now, dt) {
 
     if (proj.kind === 'ranged') {
         const totalStep = proj.speed * dt;
-        const subSteps = Math.max(1, Math.ceil(totalStep / 24));
+        const subSteps = Math.max(1, Math.ceil(totalStep / 14));
         const step = totalStep / subSteps;
 
         for (let s = 0; s < subSteps; s++) {
+            const prevX = proj.x;
+            const prevY = proj.y;
             proj.x += Math.cos(proj.angle) * step;
             proj.y += Math.sin(proj.angle) * step;
             proj.traveled += step;
+
+            if (isPointInStructure(proj.x, proj.y, proj.zone, state, 4, true)) {
+                const wallHitPt = raycastStructureSegment(prevX, prevY, proj.x, proj.y, proj.zone, state, 4, 4);
+                const hx = wallHitPt.hit ? wallHitPt.x : proj.x;
+                const hy = wallHitPt.hit ? wallHitPt.y : proj.y;
+                emitToZoneAOI(ownerSock, io, state, owner, 'basicAttackHit', {
+                    projId,
+                    styleId: proj.styleCfg.id,
+                    category: 'ranged',
+                    finished: true,
+                    wallHit: true,
+                    x: Math.round(hx),
+                    y: Math.round(hy),
+                    isCrit: false,
+                    isFinisher: proj.isFinisher,
+                    color: proj.styleCfg.color || '#00e5ff'
+                });
+                _finalizeMissedComboProjectile(owner, proj, now, ownerSock);
+                delete state.activeBasicProjectiles[projId];
+                return;
+            }
 
             const candidates = collectValidTargetsInRadius(owner, proj.x, proj.y, proj.hitRadius, state);
             let finished = false;
@@ -909,24 +933,51 @@ function _advanceSingleBasicProjectile(projId, proj, io, state, now, dt) {
             const totalOut = proj.outSpeed * remDt;
             const remainRange = Math.max(0, proj.range - proj.traveled);
             const usedOut = Math.min(totalOut, remainRange);
-            const outSub = Math.max(1, Math.ceil(usedOut / 24));
+            const outSub = Math.max(1, Math.ceil(usedOut / 14));
             const outStep = usedOut / outSub;
+            let bouncedOnWall = false;
 
             for (let s = 0; s < outSub; s++) {
                 if (outStep > 0) {
-                    proj.x += Math.cos(proj.angle) * outStep;
-                    proj.y += Math.sin(proj.angle) * outStep;
+                    const prevX = proj.x;
+                    const prevY = proj.y;
+                    const nx = proj.x + Math.cos(proj.angle) * outStep;
+                    const ny = proj.y + Math.sin(proj.angle) * outStep;
+                    if (isPointInStructure(nx, ny, proj.zone, state, 6, true)) {
+                        const wallPt = raycastStructureSegment(prevX, prevY, nx, ny, proj.zone, state, 6, 4);
+                        proj.x = wallPt.hit ? wallPt.x : prevX;
+                        proj.y = wallPt.hit ? wallPt.y : prevY;
+                        proj.phase = 'return';
+                        bouncedOnWall = true;
+                        emitToZoneAOI(ownerSock, io, state, owner, 'basicAttackHit', {
+                            projId,
+                            styleId: proj.styleCfg.id,
+                            category: 'boomerang',
+                            bounceWall: true,
+                            x: Math.round(proj.x),
+                            y: Math.round(proj.y),
+                            color: proj.styleCfg.color || '#ffd166'
+                        });
+                        const fracDone = (s + (wallPt.hit ? wallPt.t : 0)) / outSub;
+                        const usedWallTime = proj.outSpeed > 0 ? ((usedOut * fracDone) / proj.outSpeed) : 0;
+                        remDt = Math.max(0, remDt - usedWallTime);
+                        break;
+                    }
+                    proj.x = nx;
+                    proj.y = ny;
                     proj.traveled += outStep;
                 }
                 _checkBoomerangCollisions(projId, proj, owner, ownerSock, 'out', proj.outHitIds, proj.outDamage, 'out', io, state, now);
             }
 
-            if (proj.traveled >= proj.range) {
-                proj.phase = 'return';
-                const usedTime = proj.outSpeed > 0 ? (usedOut / proj.outSpeed) : remDt;
-                remDt = Math.max(0, remDt - usedTime);
-            } else {
-                remDt = 0;
+            if (!bouncedOnWall) {
+                if (proj.traveled >= proj.range) {
+                    proj.phase = 'return';
+                    const usedTime = proj.outSpeed > 0 ? (usedOut / proj.outSpeed) : remDt;
+                    remDt = Math.max(0, remDt - usedTime);
+                } else {
+                    remDt = 0;
+                }
             }
         }
 
@@ -1274,19 +1325,23 @@ function registerBasicAttackHandlers(socket, io, state) {
             const totalBounces = Math.max(0, (Number(styleCfg.bounceCount) || 2) + (isFinisher ? (Number(styleCfg.finisherExtraBounce) || 0) : 0));
             const decayPct = Math.max(0, Math.min(80, Number(styleCfg.bounceDmgDecayPct) || 15)) / 100;
 
-            // Apuntado estrictamente en línea recta de ancho lineWidth px y largo effRange px
+            // Apuntado estrictamente en línea recta de ancho lineWidth px y largo effRange px (detenido por estructuras)
             const ux = Math.cos(angle);
             const uy = Math.sin(angle);
-            const candidates = collectValidTargetsInRadius(p, p.x, p.y, effRange, state);
+            const wallRay = raycastStructureSegment(p.x, p.y, p.x + ux * effRange, p.y + uy * effRange, p.zone, state, 4, 12);
+            const maxLineDist = wallRay.hit ? wallRay.dist : effRange;
+            const candidates = collectValidTargetsInRadius(p, p.x, p.y, maxLineDist, state);
             const inLine = [];
             for (const cand of candidates) {
                 const dx = (cand.entity.x || 0) - p.x;
                 const dy = (cand.entity.y || 0) - p.y;
                 const along = dx * ux + dy * uy;
                 const entRadius = Math.min(22, Math.max(0, Number(cand.entity.radius) || 12));
-                if (along < -entRadius || along > effRange + entRadius) continue;
+                if (along < -entRadius || along > maxLineDist + entRadius) continue;
                 const perp = Math.abs(dx * (-uy) + dy * ux);
                 if (perp <= halfWidth + entRadius) {
+                    // Verificar que no haya pared justo entre la nave y el enemigo encontrado
+                    if (wallRay.hit && along > maxLineDist + 4) continue;
                     inLine.push({ cand, along, perp });
                 }
             }
@@ -1325,15 +1380,24 @@ function registerBasicAttackHandlers(socket, io, state) {
                     });
 
                     if (hop >= totalBounces) break;
-                    // collectValidTargetsInRadius ya ordena por distancia ascendente desde curr.entity
+                    // collectValidTargetsInRadius ya ordena por distancia ascendente desde curr.entity; evitar rebotes a través de muros
                     const nextCands = collectValidTargetsInRadius(p, curr.entity.x, curr.entity.y, bounceRadius, state);
-                    curr = nextCands.find(nc => !visited.has(nc.isPvP ? nc.entity.socketId : nc.entity.id)) || null;
+                    curr = nextCands.find(nc => {
+                        const nid = nc.isPvP ? nc.entity.socketId : nc.entity.id;
+                        if (visited.has(nid)) return false;
+                        return !raycastStructureSegment(curr.entity.x, curr.entity.y, nc.entity.x, nc.entity.y, p.zone, state, 4, 14).hit;
+                    }) || null;
                     curDamage = Math.max(1, Math.round(curDamage * (1.0 - decayPct)));
                 }
             } else {
                 broadcastPayload.missed = true;
+                if (wallRay.hit) {
+                    broadcastPayload.wallHit = true;
+                    broadcastPayload.wallX = Math.round(wallRay.x);
+                    broadcastPayload.wallY = Math.round(wallRay.y);
+                }
             }
-            broadcastPayload.range = effRange;
+            broadcastPayload.range = wallRay.hit && !primary ? Math.max(16, Math.round(wallRay.dist)) : effRange;
             broadcastPayload.lineWidth = lineWidth;
             broadcastPayload.chainTargets = chainTargets;
             _resolveImmediateComboHit(p, chainTargets.length > 0, {

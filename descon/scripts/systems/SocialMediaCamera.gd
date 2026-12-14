@@ -335,6 +335,7 @@ func _deactivate_camera():
 		if not is_pip_mode:
 			_base_map.free_cam_active = false
 	
+	_free_cam_dragging = false
 	is_active = false
 	if is_recording:
 		stop_recording()
@@ -362,11 +363,23 @@ func _restore_original_camera_state():
 	if _base_map.has_method("_sync_zooms_from_free"):
 		_base_map._sync_zooms_from_free()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_free_cam_dragging = false
+
 func _process(delta: float):
 	if not is_active:
+		_free_cam_dragging = false
 		return
 	if not _ensure_references():
 		return
+	
+	if _free_cam_dragging:
+		var in_orbit_mode = current_mode in [CameraMode.FREE, CameraMode.PLAYER_VIEW, CameraMode.ENEMY_VIEW, CameraMode.PANORAMIC]
+		var pip_blocked = is_pip_mode and (not is_instance_valid(_ui) or not _ui.visible)
+		var btn_held = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)
+		if not in_orbit_mode or pip_blocked or not btn_held:
+			_free_cam_dragging = false
 	
 	_handle_input()
 	_update_camera_mode(delta)
@@ -382,6 +395,14 @@ func _handle_input():
 	elif Input.is_action_just_pressed("social_camera_record"):
 		toggle_recording()
 
+func _input(event: InputEvent):
+	# Limpiar estado de drag si el usuario suelta el botón sobre una UI que consume _unhandled_input
+	if _free_cam_dragging and event is InputEventMouseButton and not event.pressed:
+		if event.button_index == MOUSE_BUTTON_RIGHT or event.button_index == MOUSE_BUTTON_MIDDLE:
+			var other_btn = MOUSE_BUTTON_MIDDLE if event.button_index == MOUSE_BUTTON_RIGHT else MOUSE_BUTTON_RIGHT
+			if not Input.is_mouse_button_pressed(other_btn):
+				_free_cam_dragging = false
+
 func _unhandled_input(event: InputEvent):
 	if not is_active: return
 	# En modo PiP (ventana flotante), solo procesar si el panel de cámara F7 está abierto
@@ -392,7 +413,12 @@ func _unhandled_input(event: InputEvent):
 	if current_mode == CameraMode.FREE or current_mode == CameraMode.PLAYER_VIEW or current_mode == CameraMode.ENEMY_VIEW or current_mode == CameraMode.PANORAMIC:
 		if event is InputEventMouseButton:
 			if event.button_index == MOUSE_BUTTON_RIGHT or event.button_index == MOUSE_BUTTON_MIDDLE:
-				_free_cam_dragging = event.pressed
+				if event.pressed:
+					_free_cam_dragging = true
+				else:
+					var other_btn = MOUSE_BUTTON_MIDDLE if event.button_index == MOUSE_BUTTON_RIGHT else MOUSE_BUTTON_RIGHT
+					if not Input.is_mouse_button_pressed(other_btn):
+						_free_cam_dragging = false
 			elif event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
 				orbit_distance = clampf(orbit_distance - 2.5, orbit_distance_min, orbit_distance_max)
 				_save_config()
@@ -404,6 +430,11 @@ func _unhandled_input(event: InputEvent):
 				if _ui and _ui.has_method("notify_orbit_changed"):
 					_ui.notify_orbit_changed(orbit_distance, orbit_h, orbit_v)
 		elif event is InputEventMouseMotion and _free_cam_dragging:
+			var mask_ok = (event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE)) != 0
+			var btn_ok = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)
+			if not mask_ok or not btn_ok:
+				_free_cam_dragging = false
+				return
 			orbit_h = fmod(orbit_h + event.relative.x * 0.25 * free_cam_sensitivity, 360.0)
 			if orbit_h < 0.0: orbit_h += 360.0
 			orbit_v = clampf(orbit_v + event.relative.y * 0.2 * free_cam_sensitivity, 5.0, 85.0)
@@ -817,6 +848,7 @@ func _setup_cinematic_dof():
 		cam.attributes = null
 
 func set_mode(mode: CameraMode):
+	_free_cam_dragging = false
 	_ensure_references()
 	if not is_active:
 		_activate_camera()

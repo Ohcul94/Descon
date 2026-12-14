@@ -6,6 +6,7 @@ const visibilityGuard = require('./visibilityGuard'); // v620.0: Ojito de visibi
 const security = require('../utils/security'); // v6.03 - Centralización de Admin
 const { resolveShipModel, getPlayerEffectiveSlots, canInstallSlotExpander, normalizeSlotLimits, getBaseShip } = require('../utils/shipUtils');
 const { isSafeZone } = require('../utils/zoneUtils');
+const { sanitizeBasicAttackSelection } = require('./basicAttackHandler');
 
 /**
  * v262.450: HELPER DE CATEGORIZACIÓN ESTÁNDAR (Minúsculas para Godot)
@@ -303,6 +304,8 @@ function registerInventoryHandlers(socket, io, state) {
 
             const model = resolveShipModel(targetShipId, state.SERVER_CONFIG);
             const effectiveSlots = getPlayerEffectiveSlots(targetUser, state.SERVER_CONFIG);
+            const rawBasic = (targetPlayer && targetPlayer.basicAttack) ? targetPlayer.basicAttack : (targetUser.gameData.basicAttack || {});
+            const cleanBasic = sanitizeBasicAttackSelection(rawBasic, state.SERVER_CONFIG);
 
             const hpVal = (targetPlayer.hp !== undefined && targetPlayer.hp !== null) ? targetPlayer.hp : (targetUser.gameData.hp ?? model?.hp ?? 1000);
             const maxHpVal = (targetPlayer.maxHp !== undefined && targetPlayer.maxHp !== null) ? targetPlayer.maxHp : (targetUser.gameData.maxHp ?? model?.hp ?? 1000);
@@ -322,7 +325,8 @@ function registerInventoryHandlers(socket, io, state) {
                 shield: shieldVal,
                 maxShield: maxShieldVal,
                 equipped: equip,
-                skills: skillsList
+                skills: skillsList,
+                basicAttack: cleanBasic
             });
         } catch (e) {
             console.error('[INSPECT-PLAYER ERROR]', e);

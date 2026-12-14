@@ -209,6 +209,9 @@ func logout():
 	is_logged_in = false
 	auth_token = ""
 	login_name = ""
+	server_config = {}
+	current_user_data = {}
+	quests_state_loaded = false
 	socket.close()
 	socket = WebSocketPeer.new()
 	network_connected = false
@@ -231,6 +234,9 @@ func _process(_delta):
 		if network_connected:
 			network_connected = false
 			is_logged_in = false
+			server_config = {}
+			current_user_data = {}
+			quests_state_loaded = false
 			connection_lost.emit()
 			print("[NET] Desconectado.")
 
@@ -268,25 +274,26 @@ func _handle_packet(p_string: String):
 func _dispatch_event(e_name: String, e_data: Variant):
 	match e_name:
 		"loginSuccess", "authSuccess":
-			is_logged_in = true
 			my_socket_id = str(e_data.get("socketId", ""))
 			current_user_data = e_data
 			if e_data.has("gameData") and e_data.gameData.has("supportMailbox"):
 				support_mailbox = e_data.gameData.supportMailbox
-			if e_data.has("adminConfig"):
+			# Cargar primero la configuración real del servidor en los autoloads antes de disparar login/spawn
+			if e_data.has("adminConfig") and typeof(e_data.adminConfig) == TYPE_DICTIONARY:
 				server_config = e_data.adminConfig
+				if GameConstants and GameConstants.has_method("update_from_server"):
+					GameConstants.update_from_server(e_data.adminConfig)
+				config_updated.emit(e_data.adminConfig)
+				admin_config_updated.emit(e_data.adminConfig)
 			
 			# v400.0: Solicitar misiones completadas para validar requisitos de equipamiento
 			quests_state_loaded = false
 			send_event("getQuestsState", {})
 			
+			is_logged_in = true
 			auth_success.emit(e_data)
 			login_success.emit(e_data)
 			player_auth_success.emit(e_data)
-			
-			if e_data.has("adminConfig"):
-				config_updated.emit(e_data.adminConfig)
-				admin_config_updated.emit(e_data.adminConfig)
 		"authError":
 			auth_error.emit(e_data)
 		"spawnEntity", "enemySpawn":

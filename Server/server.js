@@ -161,7 +161,7 @@ const { registerBasicAttackHandlers } = require('./systems/basicAttackHandler');
 const { getBasicAttacksConfig, sanitizeBasicAttackSelection } = require('./systems/basicAttackConfig');
 const { registerInventoryHandlers, sendInventoryData } = require('./systems/inventoryHandlers');
 const { applyZoneRules } = require('./systems/deathDropHelper');
-const { registerTradeHandlers } = require('./systems/tradeHandlers');
+const { registerTradeHandlers, sendTradeInvite } = require('./systems/tradeHandlers');
 const { registerZoneHandlers } = require('./handlers/zoneHandler');
 const { registerMovementHandlers } = require('./handlers/movementHandler');
 const { registerVaultHandlers } = require('./systems/vaultHandlers');
@@ -225,6 +225,7 @@ const DEFAULT_TUTORIAL_STEPS = [
     {
         id: 'welcome',
         title: 'Bienvenida al Sector',
+        hidden: false,
         trigger: 'on_login',
         dialogue: '¡Hola, piloto! Soy K.O.B.I., tu asistente orbital. Te voy a explicar paso a paso todos los sistemas de tu nave para que domines la galaxia.',
         emotion: 'happy',
@@ -232,82 +233,303 @@ const DEFAULT_TUTORIAL_STEPS = [
         highlightHud: ''
     },
     {
-        id: 'movement',
-        title: 'Propulsores y Navegación',
-        trigger: 'player_move',
-        dialogue: 'Hacé click derecho en cualquier punto del mapa (o usá el joystick táctil en móvil) para pilotar tu nave. Si querés frenar en seco, presioná la tecla S. ¡Probá moverte ahora!',
+        id: 'life_and_death',
+        title: 'Vida, Escudo y Muerte',
+        hidden: false,
+        trigger: 'manual_next',
+        dialogue: 'Lo primero que tenés que saber: arriba de tu nave y de tus rivales vas a ver dos barras. La barra azul es el Escudo (absorbe daño primero y se regenera fuera de combate) y la barra verde es la Vida. Si tu barra de Vida llega a 0, morís. De la misma forma, si bajás a 0 la Vida de un enemigo, Jefe o rival, lo derrotás y obtenés recompensas.',
         emotion: 'explain',
-        actionLabel: 'Mové tu nave',
+        actionLabel: 'Entendido',
         highlightHud: ''
     },
     {
-        id: 'minimap_fog',
-        title: 'Minimapa (TAB) y Niebla de Guerra',
+        id: 'camera_modes',
+        title: 'Tipos de Cámaras (O)',
+        hidden: false,
+        trigger: 'manual_next',
+        dialogue: 'Antes de despegar, elegí la vista que más te guste presionando la tecla O para alternar entre 3 modos de cámara: Cámara Fija (centrada en tu nave), Cámara Libre (podés desplazarla por el mapa) y Cámara 3D + Seguimiento. Además podés rotar la vista arrastrando con click izquierdo y hacer zoom con la rueda.',
+        emotion: 'explain',
+        actionLabel: 'Entendido',
+        highlightHud: ''
+    },
+    {
+        id: 'movement',
+        title: 'Propulsores y Navegación',
+        hidden: false,
+        trigger: 'player_move',
+        dialogue: 'Hacé click derecho en cualquier punto del mapa (o usá el joystick táctil en móvil) para pilotar tu nave. Si querés frenar en seco, presioná la tecla S. ¡Completá ambos objetivos!',
+        emotion: 'explain',
+        actionLabel: 'Mové tu nave',
+        highlightHud: '',
+        objectives: [
+            { trigger: 'player_move', label: 'Mové tu nave (Click derecho en el mapa o joystick)' },
+            { trigger: 'player_stop', label: 'Frená en seco presionando la tecla S' }
+        ]
+    },
+    {
+        id: 'hud_panels_eye',
+        title: 'Mini Íconos y Ojito de Paneles',
+        hidden: false,
+        trigger: 'manual_next',
+        dialogue: 'En la barra de mini íconos podés abrir tus menús rápido, colapsarla con el botón de flecha para ganar espacio y usar el botón del Ojito (👁️) para activar o desactivar paneles del HUD como el Minimapa, Chat, Escuadrón, Métricas de Combate, FPS/MS y Marco de Objetivo.',
+        emotion: 'explain',
+        actionLabel: 'Siguiente',
+        highlightHud: 'ControlBar'
+    },
+    {
+        id: 'chat_system',
+        title: 'Chat y Canales (ENTER)',
+        hidden: false,
+        trigger: 'manual_next',
+        dialogue: 'Para comunicarte con otros pilotos, presioná ENTER para abrir o enviar mensajes en la ventana de Chat. Podés elegir el canal (LOCAL, GLOBAL, EQUIPO o CLAN) desde el selector, y enviar susurros privados escribiendo /w NombreJugador mensaje.',
+        emotion: 'explain',
+        actionLabel: 'Siguiente',
+        highlightHud: 'ChatUI'
+    },
+    {
+        id: 'minimap_sector',
+        title: 'Minimapa y Mapa del Sector (TAB)',
+        hidden: false,
         trigger: 'open_sector_map',
-        dialogue: 'Abajo a la derecha tenés el Minimapa: podés hacer click derecho directo ahí para viajar en autopiloto. Con la tecla TAB abrís el mapa completo del sector. Las zonas oscuras tienen Niebla de Guerra: se despejan a medida que explorás y tu progreso queda guardado. ¡Presioná TAB para verlo!',
+        dialogue: 'Abajo a la derecha tenés el Minimapa: podés hacer click derecho directo ahí para viajar en autopiloto. Con la tecla TAB abrís el mapa completo del sector actual, donde ves portales, recursos y tu posición. ¡Presioná TAB para verlo!',
         emotion: 'explain',
         actionLabel: 'Abrí el Mapa (TAB)',
         highlightHud: 'RadarWindow'
     },
     {
-        id: 'galaxy_warp',
-        title: 'Navegación Galáctica y Saltos (M)',
-        trigger: 'open_map',
-        dialogue: 'Con la tecla M abrís la Navegación Galáctica. Desde ahí ves todos los sectores del universo, el nivel recomendado y el costo para hacer un salto espacial directo a otro mapa (también podés viajar cruzando los portales con ESPACIO). ¡Abrilo con M!',
+        id: 'vision_fog',
+        title: 'Visión y Niebla de Guerra',
+        hidden: false,
+        trigger: 'manual_next',
+        dialogue: 'Las zonas oscuras del mapa están cubiertas por Niebla de Guerra. Tu nave tiene un radio de Visión (que podés ampliar con equipamiento, esferas y talentos): todo lo que entra en tu alcance o el de tus aliados despeja la niebla, revela enemigos y queda guardado en tu cuenta.',
         emotion: 'explain',
+        actionLabel: 'Siguiente',
+        highlightHud: 'RadarWindow'
+    },
+    {
+        id: 'galaxy_warp',
+        title: 'Navegación Galáctica (M) y Tipos de Zonas',
+        hidden: false,
+        trigger: 'open_map',
+        dialogue: 'Con la tecla M abrís Navegación Galáctica para ver sectores, nivel recomendado y hacer salto espacial (o cruzar portales con ESPACIO). Tipos de zona:\n• Zona Segura: sin combate, con Crafteo, Baúl y Mercado.\n• Zona Tranquila (PvP Opcional): activás/desactivás combate con Z y NO perdés tus ítems al morir.\n• PvP Obligatorio: combate siempre activo.\n• Pérdida Parcial: al morir perdés el botín de tu Inventario (cae en un cofre), pero conservás tu equipo puesto.\n• Pérdida Total: perdés botín + equipo puesto.\n• INFIERNO: perdés todo y tu nave es destruida.\n¡Abrí el mapa con M!',
+        emotion: 'alert',
         actionLabel: 'Abrí Navegación (M)',
         highlightHud: ''
     },
     {
         id: 'ambience',
         title: 'Peligros y Mecánicas de Ambiente',
+        hidden: false,
         trigger: 'manual_next',
-        dialogue: '¡Mantenete alerta al cambiar de sector! Muchos mapas tienen mecánicas de ambiente activas como Radiación (daño continuo), Nebulosa (ralentiza tu nave), Gravedad Alta, Vórtices que te succionan, Ceguera, Interferencia o Congelación. Revisá siempre las alertas al entrar.',
+        dialogue: '¡Mantenete alerta al explorar sectores avanzados! Algunos mapas tienen mecánicas de ambiente activas como Radiación (daño continuo), Nebulosa (ralentiza tu nave), Gravedad Alta, Vórtices que succionan, Ceguera, Interferencia o Congelación. Revisá siempre las alertas al entrar.',
         emotion: 'alert',
         actionLabel: 'Entendido',
         highlightHud: ''
     },
     {
         id: 'combat',
-        title: 'Combate, Municiones y Esferas',
+        title: 'Combate y Municiones',
+        hidden: false,
         trigger: 'player_fire',
-        dialogue: 'Hacé click izquierdo sobre un enemigo para fijarlo como objetivo. Usá A para ataque básico, Q / W / E para municiones, 1 para tu habilidad Definitiva y E / R / D / F para tus esferas (o tocá los botones de la barra inferior). ¡Realizá un disparo ahora!',
+        dialogue: 'Hacé click izquierdo sobre un enemigo para fijarlo como objetivo. Usá A para tu ataque básico, Q / W / E para disparar tus municiones (Láser, Misiles, Minas) o tocá los botones de la barra inferior. ¡Realizá un disparo ahora!',
         emotion: 'alert',
         actionLabel: 'Realizá un disparo',
         highlightHud: 'Skills'
     },
     {
-        id: 'inspect',
-        title: 'Inspeccionar Objetivos (Y)',
+        id: 'skills_passives',
+        title: 'Habilidades, Esferas y Pasivas',
+        hidden: false,
         trigger: 'manual_next',
-        dialogue: '¿Querés revisar las estadísticas, vida o equipamiento de otro piloto, un enemigo o un Jefe? Fijalo haciendo click izquierdo encima y presioná la tecla Y para abrir la ventana de Inspección.',
+        dialogue: 'En los slots E / R / D / F equipás Esferas de ataque, defensa, utilidad o curación, y en la tecla 1 tu habilidad Definitiva. Además, en Logística (F1) podés cambiar el estilo de tu ataque básico y equipar una Pasiva Única que potencia tu combate.',
+        emotion: 'explain',
+        actionLabel: 'Siguiente',
+        highlightHud: 'Skills'
+    },
+    {
+        id: 'skill_tooltips',
+        title: 'Info Rápida de Ataques y Skills',
+        hidden: false,
+        trigger: 'manual_next',
+        dialogue: '¿No recordás qué hace una habilidad o munición? Dejá el cursor (la manito) durante 2 segundos arriba de cualquier cuadrito de la barra inferior —Ataque Básico (A), Municiones (Q / W), Definitiva (1) o Esferas (E / R / D / F)— y vas a ver un resumen breve con su daño, alcance, enfriamiento y si tu ataque básico tiene una Pasiva equipada.',
+        emotion: 'explain',
+        actionLabel: 'Siguiente',
+        highlightHud: 'Skills'
+    },
+    {
+        id: 'combos',
+        title: 'Combos y Sinergias (K)',
+        hidden: false,
+        trigger: 'manual_next',
+        dialogue: 'Al usar tus habilidades en combate acumulás cargas especiales que activan Combos y Sinergias con daño o efectos extra. Presioná la tecla K cuando quieras ver qué combos tenés disponibles y cómo cargarlos.',
         emotion: 'explain',
         actionLabel: 'Siguiente',
         highlightHud: ''
     },
     {
-        id: 'inventory_quests',
-        title: 'Inventario (V), Talentos y Misiones (L)',
-        trigger: 'open_inventory',
-        dialogue: 'Presioná V (o usá la barra de íconos) para abrir tu Inventario y Hangar: ahí equipás armas, escudos, motores, naves y crafteo. Además, con T abrís Talentos y con L tus Misiones activas. ¡Abrí el Inventario con V!',
-        emotion: 'explain',
-        actionLabel: 'Abrí Inventario (V)',
-        highlightHud: 'ControlBar'
+        id: 'status_effects',
+        title: 'Estados Alterados (Debuffs y Buffs)',
+        hidden: false,
+        trigger: 'manual_next',
+        dialogue: 'En combate podés recibir o aplicar estados alterados (visibles en Estados Activos):\n• Slow: reduce tu velocidad.\n• Congelación (Freeze): frena drásticamente tu movilidad.\n• Enraizado (Root): no podés moverte, pero sí disparar y usar skills.\n• Aturdimiento (Stun): te incapacita por completo.\n• Silencio: bloquea disparos y habilidades.\n• Sangrado y Veneno: daño continuo por segundo.\n• Miedo (Fear): huís sin control.\n• Provocación: te obliga a atacar al provocador.\n• Polimorfia: transforma tu nave.\n• Vulnerable: recibís más daño.\nTambién existen Buffs positivos como Curación, Turbo, Reflejo, Sigilo e Invulnerabilidad.',
+        emotion: 'alert',
+        actionLabel: 'Entendido',
+        highlightHud: ''
     },
     {
-        id: 'social_clan_party',
-        title: 'Escuadrón (P) y Clan (G)',
+        id: 'equipment_logistics',
+        title: 'Equipamiento (V) y Logística (F1)',
+        hidden: false,
+        trigger: 'open_inventory',
+        dialogue: 'Presioná V para abrir Equipamiento: ahí equipás Armas, Escudos, Motores, Extras, Expansores de Slots y cambiás de Nave. Con F1 abrís Logística para usar la Tienda, Crafteo y Esferas. ¡Abrí ambas ventanas para continuar!',
+        emotion: 'explain',
+        actionLabel: 'Abrí Equipamiento (V)',
+        highlightHud: 'ControlBar',
+        objectives: [
+            { trigger: 'open_inventory', label: 'Abrí tu Equipamiento (tecla V)' },
+            { trigger: 'open_logistics', label: 'Abrí Logística / Tienda / Crafteo (tecla F1)' }
+        ]
+    },
+    {
+        id: 'loot_chests',
+        title: 'Cofres de Botín y Probabilidades',
+        hidden: false,
         trigger: 'manual_next',
-        dialogue: 'Volar en equipo te da ventaja. Presioná P para abrir Escuadrón e invitar pilotos a cazar juntos compartiendo objetivos cercanos. Presioná G para abrir el panel de Clan: podés crear o unirte a una flota, chatear y coordinar batallas.',
+        dialogue: 'Al derrotar enemigos o Jefes pueden soltar un Cofre de Botín según su probabilidad de drop y el multiplicador del sector. ¿Querés ver esa probabilidad? Fijá un enemigo con click izquierdo y presioná la tecla Y para ver su % de Drop de Cofre y recompensas. Para recogerlo, acercate al cofre, presioná ESPACIO (o clic) y reclamá los ítems antes de que expire el cofre y siempre que tengas espacio en el inventario.',
         emotion: 'happy',
         actionLabel: 'Siguiente',
         highlightHud: ''
     },
     {
-        id: 'complete',
-        title: '¡Listo para el Combate!',
+        id: 'resource_gathering',
+        title: 'Sistema de Recolección',
+        hidden: false,
         trigger: 'manual_next',
-        dialogue: '¡Excelente trabajo, piloto! Ya dominás todos los controles principales. Si en algún momento querés repasar esta guía, podés volver a abrirla desde el menú ESC → Guía / Tutorial.',
+        dialogue: 'En los mapas vas a encontrar nodos de recursos especiales. Acercate al nodo y presioná ESPACIO (o el botón de acción) para iniciar la canalización de recolección: quedate cerca sin interrumpir el proceso hasta completarlo. Los materiales obtenidos van directo a tu Inventario y sirven para Crafteo y Misiones.',
+        emotion: 'explain',
+        actionLabel: 'Siguiente',
+        highlightHud: ''
+    },
+    {
+        id: 'crafting',
+        title: 'Sistema de Crafteo (F1)',
+        hidden: false,
+        trigger: 'manual_next',
+        dialogue: 'Dentro de Logística (tecla F1), en la pestaña Crafteo (habilitada en Zona Segura), podés fabricar armas, escudos, motores, expansores de slots y nuevas naves. Recolectá materiales en los mapas o derrotando enemigos y Jefes para completar tus recetas.',
+        emotion: 'explain',
+        actionLabel: 'Siguiente',
+        highlightHud: ''
+    },
+    {
+        id: 'vault_and_slots',
+        title: 'Baúl Seguro y Slots (Inventario/Baúl)',
+        hidden: false,
+        trigger: 'manual_next',
+        dialogue: 'En Zona Segura (Lobby), acercate al Baúl y presioná ESPACIO para abrir tu almacenamiento personal: todo lo guardado en el Baúl queda 100% protegido aunque mueras en zonas con pérdida de botín. Tu Inventario inicia con 30 slots y el Baúl en pestañas de 30 slots; desde el Baúl podés ampliar tu espacio con [+] AÑADIR SLOT (Inventario) o [+] DESBLOQUEAR PESTAÑA (Baúl).',
+        emotion: 'explain',
+        actionLabel: 'Siguiente',
+        highlightHud: ''
+    },
+    {
+        id: 'marketplace',
+        title: 'Mercado Galáctico (Subastas)',
+        hidden: false,
+        trigger: 'manual_next',
+        dialogue: 'En Zona Segura (Lobby), acercate al Mercado y presioná ESPACIO para abrir la Casa de Subastas Galáctica. Podés buscar por categoría y comprar equipo, recursos o munición a otros jugadores usando HUBS u OHCU, o publicar tus propios ítems eligiendo cantidad, moneda y precio (con tasa de publicación e impuesto de venta). Retirá compras y ganancias desde el Buzón del Mercado.',
+        emotion: 'explain',
+        actionLabel: 'Siguiente',
+        highlightHud: ''
+    },
+    {
+        id: 'direct_trade',
+        title: 'Comercio Directo entre Pilotos',
+        hidden: false,
+        trigger: 'manual_next',
+        dialogue: '¿Querés intercambiar ítems cara a cara con otro jugador? Acercate a su nave en el mismo sector (a menos de 500 px) y usá cualquiera de estas dos formas:\n1) Presioná ESC → INVITAR A COMERCIAR (CLIC) y hacé click izquierdo sobre el piloto iluminado (o click derecho para cancelar).\n2) O escribí /trade NombrePiloto en el chat.\nCuando acepte, ambos ponen ítems en la mesa y el intercambio solo se completa cuando los dos presionan Confirmar.',
+        emotion: 'happy',
+        actionLabel: 'Siguiente',
+        highlightHud: ''
+    },
+    {
+        id: 'stats_character',
+        title: 'Estadísticas del Piloto (C)',
+        hidden: false,
+        trigger: 'open_stats',
+        dialogue: 'Presionando la tecla C abrís Estadísticas del Piloto: ahí podés revisar en vivo tu Vida, Escudo, Regeneración, Daño, Probabilidad y Daño Crítico, Velocidad, Visión y todas las mejoras sumadas de tu equipo y talentos. ¡Abrilo con C!',
+        emotion: 'explain',
+        actionLabel: 'Abrí Estadísticas (C)',
+        highlightHud: ''
+    },
+    {
+        id: 'progression',
+        title: 'Formas de Progresión',
+        hidden: false,
+        trigger: 'manual_next',
+        dialogue: '¿Cómo te hacés más fuerte en Descon? Tenés varias vías de progresión:\n1. Experiencia y Niveles: matá enemigos/Jefes y completá misiones para subir de nivel.\n2. Equipamiento (V) y Crafteo (F1): mejorá Armas, Escudos, Motores, Expansores de Slots y conseguí mejores Naves.\n3. Esferas, Definitiva y Pasiva Única (F1).\n4. Árbol de Talentos (T): mejoras permanentes.\n5. Misiones (L) y Pase de Batalla (F4): ganá HUBS, OHCU, ítems y desbloqueos.',
+        emotion: 'happy',
+        actionLabel: 'Siguiente',
+        highlightHud: ''
+    },
+    {
+        id: 'currencies',
+        title: 'Monedas del Universo: HUBS y OHCU',
+        hidden: false,
+        trigger: 'manual_next',
+        dialogue: 'En Descon existen dos monedas principales (si pasás el cursor sobre su ícono ves cuál es):\n• 🟡 HUBS: moneda base para munición, compras iniciales en Tienda (F1), crafteo, saltos espaciales (M) y comercio.\n• 💎 OHCU: moneda avanzada para naves, equipamiento superior, esferas, expansores y subastas.\n¿Cómo conseguirlas? Derrotando enemigos y Jefes, completando Misiones (L), avanzando en el Pase de Batalla (F4), participando en Eventos/Modos (Extracción, Altar, Arenas, Rankings) o vendiendo ítems en el Mercado.',
+        emotion: 'explain',
+        actionLabel: 'Siguiente',
+        highlightHud: ''
+    },
+    {
+        id: 'talents_quests',
+        title: 'Talentos (T) y Misiones (L)',
+        hidden: false,
+        trigger: 'open_talents',
+        dialogue: 'Cada vez que subís de nivel ganás puntos para el Árbol de Talentos (tecla T), dividido en Ingeniería, Combate y Ciencia (vida, daño, velocidad, visión y más). Y con la tecla L abrís tus Misiones para ganar recompensas y desbloqueos.',
+        emotion: 'explain',
+        actionLabel: 'Abrí Talentos y Misiones',
+        highlightHud: '',
+        objectives: [
+            { trigger: 'open_talents', label: 'Abrí el Árbol de Talentos (tecla T)' },
+            { trigger: 'open_quests', label: 'Abrí tu Diario de Misiones (tecla L)' }
+        ]
+    },
+    {
+        id: 'inspect',
+        title: 'Inspeccionar Objetivos (Y)',
+        hidden: false,
+        trigger: 'manual_next',
+        dialogue: '¿Querés conocer los datos de otro piloto, un enemigo o un Jefe? Fijalo haciendo click izquierdo encima y presioná la tecla Y para abrir Inspeccionar: ahí podés ver su vida, escudo, equipamiento, habilidades, ataque básico y su pasiva activa.',
+        emotion: 'explain',
+        actionLabel: 'Siguiente',
+        highlightHud: ''
+    },
+    {
+        id: 'party',
+        title: 'Escuadrón / Party (P)',
+        hidden: false,
+        trigger: 'open_party',
+        dialogue: 'Volar en Escuadrón te permite cazar en grupo. Presioná la tecla P para abrir el menú de Escuadrón (o escribí /party NombrePiloto en el chat): podés crear un grupo, invitar pilotos cercanos, ver su estado en vivo en el HUD y coordinar objetivos. ¡Abrí Escuadrón con P!',
+        emotion: 'happy',
+        actionLabel: 'Abrí Escuadrón (P)',
+        highlightHud: 'PartyHUD'
+    },
+    {
+        id: 'clan',
+        title: 'Clan y Flota (G)',
+        hidden: false,
+        trigger: 'open_clan',
+        dialogue: 'Si buscás una comunidad estable, presioná la tecla G para abrir el panel de Clan: podés fundar tu propio Clan o solicitar ingreso a uno existente, gestionar rangos de flota, ver miembros conectados y usar el chat de Clan. ¡Abrí Clan con G!',
+        emotion: 'happy',
+        actionLabel: 'Abrí Clan (G)',
+        highlightHud: ''
+    },
+    {
+        id: 'settings_and_performance',
+        title: 'Configuraciones, Bindeo y Rendimiento',
+        hidden: false,
+        trigger: 'manual_next',
+        dialogue: '¡Último paso! Presionando ESC → Configuraciones podés personalizar TODO: bindear/reasignar todas las teclas a tu gusto (y botones del mouse), ajustar la Calidad Gráfica (Baja/Media/Alta, Escala 3D, FPS, estrellas, efectos del cielo, nombres/barras y HUD) y la Calidad Sonora (volumen independiente de Música y SFX).{PLATFORM_SETTINGS_GUIDE}\n\nPodés repasar esta guía cuando quieras desde ESC → Guía / Tutorial. ¡Buen vuelo, piloto!',
         emotion: 'celebrate',
         actionLabel: 'Finalizar Guía',
         highlightHud: ''
@@ -934,9 +1156,9 @@ const handleUserLogin = async (socket, user, username) => {
         x: user.gameData.lastPos?.x || (user.gameData.zone === startZone ? 1000 : 2000),
         y: user.gameData.lastPos?.y || (user.gameData.zone === startZone ? 1000 : 2000),
         rotation: 0,
-        hp: (user.gameData.hp !== undefined) ? user.gameData.hp : baseHp,
+        hp: (user.gameData.hp !== undefined && Number(user.gameData.hp) > 0) ? Number(user.gameData.hp) : baseHp,
         maxHp: baseHp,
-        shield: (user.gameData.shield !== undefined) ? user.gameData.shield : baseSh,
+        shield: (user.gameData.shield !== undefined && Number(user.gameData.shield) >= 0) ? Number(user.gameData.shield) : baseSh,
         maxShield: baseSh,
         level: user.gameData.level || 1,
         skillPoints: user.gameData.skillPoints || 0,
@@ -1049,6 +1271,11 @@ const handleUserLogin = async (socket, user, username) => {
         socketId: socket.id,
         user: username,
         clanTag: clanTag,
+        hp: p_ref.hp,
+        maxHp: p_ref.maxHp,
+        shield: p_ref.shield,
+        maxShield: p_ref.maxShield,
+        speed: p_ref.speed,
         pvpEnabled: !!p_ref.pvpEnabled,
         isInvulnerable: !!p_ref.isInvulnerable,
         ultimatePassiveActive: !!p_ref.ultimatePassiveActive,
@@ -2307,6 +2534,47 @@ io.on('connection', (socket) => {
         const msg = rawIncomingMsg.substring(0, chatCfg.maxMessageLength);
         if (!rawIncomingMsg.trim()) return;
 
+        const rawTrimmed = rawIncomingMsg.trim();
+        const lowerTrimmed = rawTrimmed.toLowerCase();
+
+        // v300.080: COMANDOS DE CHAT (se procesan antes de canal global para funcionar en cualquier canal)
+        if (lowerTrimmed === '/trade' || lowerTrimmed.startsWith('/trade ')) {
+            const targetName = rawTrimmed.substring(6).trim().toLowerCase();
+            if (!targetName) {
+                return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'Uso: /trade <Jugador>', channel });
+            }
+            const targetP = Object.values(state.players).find(pl => pl.user && pl.user.toLowerCase() === targetName);
+            if (targetP) {
+                const targetId = targetP.socketId || Object.keys(state.players).find(k => state.players[k] === targetP);
+                sendTradeInvite(socket, io, state, targetId);
+                return;
+            }
+            return socket.emit('chatMessage', { sender: 'SYSTEM', msg: `ERROR: Piloto '${targetName}' no encontrado o desconectado.`, channel });
+        }
+
+        if (lowerTrimmed === '/party' || lowerTrimmed.startsWith('/party ')) {
+            const targetName = rawTrimmed.substring(6).trim().toLowerCase();
+            if (!targetName) {
+                return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'Uso: /party <Jugador>', channel });
+            }
+            const targetPlayer = Object.values(state.players).find(pl => pl.user && pl.user.toLowerCase() === targetName);
+            if (targetPlayer) {
+                const targetSocket = io.sockets.sockets.get(targetPlayer.socketId);
+                if (targetSocket) {
+                    if (targetSocket.id === socket.id) {
+                        return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'ERROR: No puedes invitarte a ti mismo.', channel });
+                    }
+                    targetSocket.emit('partyInvitation', {
+                        from: players[socket.id].user || 'Desconocido',
+                        fromId: socket.id
+                    });
+                    socket.emit('gameNotification', { msg: `INVITACIÓN DE GRUPO ENVIADA A ${targetPlayer.user.toUpperCase()}`, type: 'info' });
+                    return;
+                }
+            }
+            return socket.emit('chatMessage', { sender: 'SYSTEM', msg: `ERROR: Piloto '${targetName}' no encontrado o fuera de línea.`, channel });
+        }
+
         if (channel === 'global') {
             if (!isChatGlobalActive()) {
                 return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'El Chat Global está desactivado temporalmente.', channel: 'global' });
@@ -2314,8 +2582,7 @@ io.on('connection', (socket) => {
         }
 
         // Susurro privado (/w Jugador mensaje)
-        const rawTrimmed = rawIncomingMsg.trim();
-        if (channel === 'whisper' || rawTrimmed.toLowerCase().startsWith('/w ') || rawTrimmed.toLowerCase() === '/w') {
+        if (channel === 'whisper' || lowerTrimmed.startsWith('/w ') || lowerTrimmed === '/w') {
             const payload = rawTrimmed.toLowerCase().startsWith('/w ') ? rawTrimmed.substring(3).trim() : (rawTrimmed.toLowerCase() === '/w' ? '' : rawTrimmed);
             const spaceIdx = payload.indexOf(' ');
             if (!payload || spaceIdx === -1) {
@@ -2355,41 +2622,6 @@ io.on('connection', (socket) => {
         const spamCheck = checkChatAntiSpam(p, channel, isAdmin(sender), state.SERVER_CONFIG);
         if (!spamCheck.allowed) {
             return socket.emit('chatMessage', { sender: 'SYSTEM', msg: spamCheck.msg, channel });
-        }
-
-        // v300.080: COMANDOS DE CHAT
-        if (msg.toLowerCase().startsWith('/trade ')) {
-            const targetName = msg.substring(7).trim().toLowerCase();
-            const targetP = Object.values(state.players).find(p => p.user && p.user.toLowerCase() === targetName);
-            if (targetP) {
-                const targetId = Object.keys(state.players).find(k => state.players[k] === targetP);
-                const p1 = state.players[socket.id];
-                io.to(targetId).emit('tradeInvitationReceived', { fromId: socket.id, fromName: p1.user });
-                socket.emit('gameNotification', { msg: `INVITACIÓN ENVIADA A ${targetP.user.toUpperCase()}`, type: "info" });
-                return;
-            } else {
-                return socket.emit('chatMessage', { sender: 'SYSTEM', msg: `ERROR: Piloto '${targetName}' no encontrado.`, channel: 'global' });
-            }
-        }
-
-        if (msg.toLowerCase().startsWith('/party ')) {
-            const targetName = msg.substring(7).trim().toLowerCase();
-            const targetPlayer = Object.values(state.players).find(p => p.user && p.user.toLowerCase() === targetName);
-            if (targetPlayer) {
-                const targetSocket = io.sockets.sockets.get(targetPlayer.socketId);
-                if (targetSocket) {
-                    if (targetSocket.id === socket.id) {
-                        return socket.emit('chatMessage', { sender: 'SYSTEM', msg: `ERROR: No puedes invitarte a ti mismo.`, channel: 'global' });
-                    }
-                    targetSocket.emit('partyInvitation', {
-                        from: players[socket.id].user || 'Desconocido',
-                        fromId: socket.id
-                    });
-                    socket.emit('gameNotification', { msg: `INVITACIÓN DE GRUPO ENVIADA A ${targetPlayer.user.toUpperCase()}`, type: "info" });
-                    return;
-                }
-            }
-            return socket.emit('chatMessage', { sender: 'SYSTEM', msg: `ERROR: Piloto '${targetName}' no encontrado o fuera de línea.`, channel: 'global' });
         }
 
 

@@ -182,7 +182,7 @@ class UltimateSkill extends BaseSkill {
             Object.values(state.enemies || {}).forEach(e => tryCandidate(e, false));
 
             if (bestTarget) {
-                const maxHp = Math.max(1, Number(bestTarget.maxHp) || 1000);
+                const maxHp = Math.max(1, Number(bestTarget.maxHp) || Number(bestTarget.hp) || 1);
                 const missingPct = Math.max(0, Math.min(1, 1 - (bestTarget.hp / maxHp)));
                 const bonusCapPct = Number(cfg.executeBonusPct !== undefined ? cfg.executeBonusPct : 75) / 100;
                 const finalDmg = Math.round(amount * (1 + missingPct * bonusCapPct));

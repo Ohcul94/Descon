@@ -216,16 +216,18 @@ function _buildObstaclesForZone(zoneId, state) {
                     let ry = cH * scaleVal * 0.5;
                     if (ry <= 0 || Math.abs(ry - rx) < 0.01) ry = rx / CORRECTION_Z;
                     // Altares y estructuras centrales: ampliar zona prohibida para cubrir base visual (espinas)
+                    const rawRx = rx, rawRy = ry;
                     const isAltar = typeRaw === 'altar' || String(obj.label||'').toLowerCase().includes('altar');
                     if (isAltar) { rx *= 1.65; ry *= 1.65; }
-                    obstacles.push({ kind: 'ellipse', cx, cy, rx, ry, rot: rotRad, label: obj.label });
+                    obstacles.push({ kind: 'ellipse', cx, cy, rx, ry, rawRx, rawRy, rot: rotRad, label: obj.label });
                 } else {
                     let w = cW * scaleVal;
                     let h = cH * scaleVal;
                     if (w <= 0 || h <= 0) continue;
+                    const rawW = w, rawH = h;
                     const isAltar = typeRaw === 'altar' || String(obj.label||'').toLowerCase().includes('altar');
                     if (isAltar) { w *= 1.65; h *= 1.65; }
-                    obstacles.push({ kind: 'rect', cx, cy, w, h, rot: rotRad, label: obj.label });
+                    obstacles.push({ kind: 'rect', cx, cy, w, h, rawW, rawH, rot: rotRad, label: obj.label });
                 }
             }
         } else {
@@ -294,14 +296,16 @@ function _buildObstaclesForZone(zoneId, state) {
             if (isCircle) {
                 let rx = w * 0.5;
                 let ry = h * 0.5;
+                const rawRx = rx, rawRy = ry;
                 const isAltar = typeRaw === 'altar' || String(obj.label||'').toLowerCase().includes('altar');
                 if (isAltar) { rx *= 1.65; ry *= 1.65; }
-                obstacles.push({ kind: 'ellipse', cx, cy, rx, ry, rot: rotRad, label: obj.label });
+                obstacles.push({ kind: 'ellipse', cx, cy, rx, ry, rawRx, rawRy, rot: rotRad, label: obj.label });
             } else {
                 let w2 = w; let h2 = h;
+                const rawW = w2, rawH = h2;
                 const isAltar = typeRaw === 'altar' || String(obj.label||'').toLowerCase().includes('altar');
                 if (isAltar) { w2 *= 1.65; h2 *= 1.65; }
-                obstacles.push({ kind: 'rect', cx, cy, w: w2, h: h2, rot: rotRad, label: obj.label });
+                obstacles.push({ kind: 'rect', cx, cy, w: w2, h: h2, rawW, rawH, rot: rotRad, label: obj.label });
             }
         }
     }
@@ -462,12 +466,78 @@ function clearCache(zoneId = null) {
     else _cache.delete(String(zoneId));
 }
 
+function isPointInStructure(px, py, zoneId, state, margin = 0, useRawSize = true) {
+    const obstacles = getObstaclesForZone(zoneId, state);
+    if (!obstacles || obstacles.length === 0) return false;
+    for (const obs of obstacles) {
+        if (obs.kind === 'rect') {
+            const rw = (useRawSize && obs.rawW !== undefined) ? obs.rawW : obs.w;
+            const rh = (useRawSize && obs.rawH !== undefined) ? obs.rawH : obs.h;
+            if (_pointInRotatedRect(px, py, obs.cx, obs.cy, rw, rh, obs.rot, margin, margin)) return true;
+        } else if (obs.kind === 'ellipse') {
+            const rrx = (useRawSize && obs.rawRx !== undefined) ? obs.rawRx : obs.rx;
+            const rry = (useRawSize && obs.rawRy !== undefined) ? obs.rawRy : obs.ry;
+            if (_pointInRotatedEllipse(px, py, obs.cx, obs.cy, rrx, rry, obs.rot, margin)) return true;
+        } else if (obs.kind === 'poly') {
+            if (obs.minX !== undefined && (px < obs.minX - margin || px > obs.maxX + margin || py < obs.minY - margin || py > obs.maxY + margin)) continue;
+            if (_pointInPolygon(px, py, obs.polyWorld, margin)) return true;
+        }
+    }
+    return false;
+}
+
+function raycastStructureSegment(x1, y1, x2, y2, zoneId, state, margin = 4, stepPx = 12) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const totalDist = Math.hypot(dx, dy);
+    if (totalDist < 0.001) {
+        const hitStart = isPointInStructure(x1, y1, zoneId, state, margin, true);
+        return { hit: hitStart, x: x1, y: y1, dist: 0, t: 0 };
+    }
+    const obstacles = getObstaclesForZone(zoneId, state);
+    if (!obstacles || obstacles.length === 0) {
+        return { hit: false, x: x2, y: y2, dist: totalDist, t: 1 };
+    }
+    const steps = Math.max(1, Math.ceil(totalDist / Math.max(4, stepPx)));
+    let prevT = 0;
+    for (let i = 1; i <= steps; i++) {
+        const curT = i / steps;
+        const sx = x1 + dx * curT;
+        const sy = y1 + dy * curT;
+        if (isPointInStructure(sx, sy, zoneId, state, margin, true)) {
+            // Búsqueda binaria corta para afinar el punto de borde exacto
+            let lo = prevT;
+            let hi = curT;
+            for (let b = 0; b < 4; b++) {
+                const mid = (lo + hi) * 0.5;
+                if (isPointInStructure(x1 + dx * mid, y1 + dy * mid, zoneId, state, margin, true)) {
+                    hi = mid;
+                } else {
+                    lo = mid;
+                }
+            }
+            const finalT = lo;
+            return {
+                hit: true,
+                x: x1 + dx * finalT,
+                y: y1 + dy * finalT,
+                dist: totalDist * finalT,
+                t: finalT
+            };
+        }
+        prevT = curT;
+    }
+    return { hit: false, x: x2, y: y2, dist: totalDist, t: 1 };
+}
+
 module.exports = {
     CORRECTION_Z,
     DEFAULT_ENEMY_RADIUS,
     EXTRA_MARGIN,
     getObstaclesForZone,
     isPointBlocked,
+    isPointInStructure,
+    raycastStructureSegment,
     findValidSpawnPosition,
     clearCache
 };

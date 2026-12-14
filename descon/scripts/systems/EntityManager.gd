@@ -3341,6 +3341,10 @@ func _on_enemy_updated(data):
 				data["name"] = fallback_cfg["name"]
 		var sync_d = data.duplicate()
 		sync_d["_from_movement"] = true
+		if is_new:
+			sync_d["suppressDamagePopup"] = true
+			sync_d["suppressHealPopup"] = true
+			sync_d["suppressShieldPopup"] = true
 		eref.update_stats(sync_d)
 		if is_new and eref.has_method("_update_3d_root_sync"):
 			eref._update_3d_root_sync()

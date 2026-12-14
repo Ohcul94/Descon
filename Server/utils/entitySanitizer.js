@@ -70,7 +70,7 @@ const getCleanEnemyData = (e, id) => {
             y: Number(e.y) || 0,
             rotation: Number(e.rotation) || 0,
             hp: Number(e.hp) || 0,
-            maxHp: Number(e.maxHp) || 1000,
+            maxHp: (e.maxHp !== undefined && e.maxHp !== null) ? Number(e.maxHp) : (Number(e.hp) || 0),
             sh: (e.sh !== undefined) ? Number(e.sh) : Number(e.shield || 0),
             shield: (e.shield !== undefined) ? Number(e.shield) : Number(e.sh || 0),
             maxShield: (e.maxShield !== undefined) ? Number(e.maxShield) : Number(e.maxSh || 0),

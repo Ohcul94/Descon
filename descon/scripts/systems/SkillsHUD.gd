@@ -1251,7 +1251,7 @@ func _update_basic_attack_popup_content(ref) -> bool:
 		add_lbl.call("— Pasiva: %s %s —" % [str(passive_cfg.get("icon", "✦")), str(passive_cfg.get("name", ""))], p_col, 11)
 		add_lbl.call(str(passive_cfg.get("desc", "")), Color(0.92, 0.95, 1.0), 10)
 	else:
-		add_lbl.call("Sin pasiva equipada (Configurar en V / F1)", Color(0.6, 0.65, 0.72), 10)
+		add_lbl.call("Pasiva: Ninguna equipada (Configurar en F1)", Color(0.6, 0.65, 0.72), 10)
 
 	return true
 
