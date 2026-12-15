@@ -4829,7 +4829,7 @@ func _on_remote_skill_used(data: Dictionary):
 				shield_visual_timer = max(shield_visual_timer, 3.0)
 			elif ult_eff in ["vital_bloom", "purify_sanctuary"]:
 				heal_visual_timer = max(heal_visual_timer, 2.5)
-			elif ult_eff in ["overload_burst", "execution_strike"]:
+			elif ult_eff == "overload_burst":
 				reflect_timer = max(reflect_timer, 2.0)
 
 func _update_3d_shield(delta: float):

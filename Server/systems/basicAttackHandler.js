@@ -1220,6 +1220,8 @@ function registerBasicAttackHandlers(socket, io, state) {
         const normCdScaledMs = Math.max(90, Math.round(rawCdMs * fireRateMult));
         const finCdScaledMs = Math.max(90, Math.round(rawFinCdMs * fireRateMult));
 
+        recordPlayerCombat(p, state, now);
+
         if (!p._basicComboLastAt || (now - p._basicComboLastAt) > comboResetMs) {
             _resetBasicComboState(p);
         }

@@ -205,6 +205,7 @@ class UltimateSkill extends BaseSkill {
                 }
             } else {
                 socket.emit('gameNotification', { msg: 'SIN OBJETIVO EN RANGO PARA EJECUCIÓN.', type: 'warning' });
+                return;
             }
         } else if (ultEffect === 'fortress_pulse') {
             p.shield = Math.min(p.maxShield, p.shield + amount);

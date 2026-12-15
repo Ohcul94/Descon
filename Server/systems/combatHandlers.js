@@ -902,6 +902,8 @@ socket.on('playerFire', (fireData) => {
         if (fireData.lifetimeMs !== undefined) pData.lifetimeMs = fireData.lifetimeMs;
         if (fireData.deceleration !== undefined) pData.deceleration = fireData.deceleration;
 
+        recordPlayerCombat(p, state);
+
         // v2.4: AOI adaptativo para playerFire
         // - Zonas especiales (arena_, extract_): broadcast completo para que todos vean los disparos
         // - Zonas normales: filtro por 3 celdas de radio
@@ -1013,7 +1015,9 @@ socket.on('playerFire', (fireData) => {
 
         // v247.20: Sistema Modular de Habilidades (Prioridad)
         const handled = SkillManager.useSkill(data.skillName, p, data, { io, state, socket });
-        if (!handled) {
+        if (handled) {
+            recordPlayerCombat(p, state, now);
+        } else {
             console.warn(`[SKILL] Habilidad no reconocida o no migrada: ${data.skillName}`);
         }
     });
@@ -1060,6 +1064,7 @@ socket.on('playerFire', (fireData) => {
         p.lastUltimateUse = now;
 
         ultimateSkillHandler.execute(p, { ...data, skillName: ultKey }, { io, state, socket });
+        recordPlayerCombat(p, state, now);
         socket.emit('ultimateTriggered', { ultName: ultKey, cdMs: cdMs });
     });
 

@@ -6,6 +6,7 @@ const { handleEnemyDeath } = require('./enemyLogic');
 const Logger = require('../utils/logger');
 const extractionManager = require('./extractionManager');
 const { checkAndProcessDeathDrop } = require('./deathDropHelper');
+const { emitDeathRecap } = require('./deathRecap');
 const { computeSplitDamage } = require('./deathRecap');
 const combatTracker = require('./combatTracker');
 const altarDefenseManager = require('./altarDefenseManager');
@@ -14,7 +15,7 @@ const { calculateFinalStats, applyHealTalentBonus, getSkillSpeedBonus } = requir
 const { tickPlayerCharges } = require('./comboSystem');
 const { tickBasicProjectiles } = require('./basicAttackHandler');
 
-const { normalizeZone } = require('../utils/zoneUtils');
+const { normalizeZone, getCombatLockDelayMs } = require('../utils/zoneUtils');
 const { getCleanPlayerData } = require('../utils/entitySanitizer');
 const { resolveShipModel } = require('../utils/shipUtils');
 
@@ -492,6 +493,9 @@ function startGameLoop(io, state, aiManager) {
         updatePartyCombatLoop(state, now);
 
         Object.values(players).forEach(p => {
+            if ((p.isDead || p.hp <= 0) && !p._deathRecapSent) {
+                emitDeathRecap(p, io, state);
+            }
             if (p.hp <= 0) return;
 
             // Validar si el mapa actual del jugador es inactivo o no es accesible por horario
@@ -953,6 +957,21 @@ function startGameLoop(io, state, aiManager) {
                     hyper_dash: activeHyperDash,
                     polyCanUseSkills: activePoly > 0 ? (p.polyCanUseSkills !== undefined ? p.polyCanUseSkills : true) : true,
                     polyCanMove: activePoly > 0 ? (p.polyCanMove !== undefined ? p.polyCanMove : true) : true
+                });
+            }
+
+            // Sync del relojito de estado en combate (incluye propagación de party en rango de visión)
+            const combatDelayMs = getCombatLockDelayMs(p, state.SERVER_CONFIG);
+            const lastCombatTs = Number(p.lastCombatTime) || 0;
+            const combatDiffMs = now - lastCombatTs;
+            const isInCombatLock = (combatDelayMs > 0 && lastCombatTs > 0 && combatDiffMs < combatDelayMs && !p.isDead);
+            const combatRemainingMs = isInCombatLock ? Math.max(0, combatDelayMs - combatDiffMs) : 0;
+            if (isInCombatLock || p._wasInCombatLock) {
+                p._wasInCombatLock = isInCombatLock;
+                io.to(p.socketId).emit('combatStateSync', {
+                    inCombat: isInCombatLock,
+                    remainingMs: combatRemainingMs,
+                    totalMs: combatDelayMs
                 });
             }
 

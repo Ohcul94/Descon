@@ -481,6 +481,7 @@ func _add_dropped_loot_card(drop_info: Dictionary, items_arr: Array):
 		cv.add_child(it_lbl)
 
 func open_modal():
+	_connect_network_signals()
 	visible = true
 	local_player = get_tree().get_first_node_in_group("player")
 	if AudioManager and AudioManager.has_method("play_player_death"):

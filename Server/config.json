@@ -19891,10 +19891,10 @@
       ],
       "icon": "🎈",
       "label": "Ascensión Telúrica",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/sentencia_orbital.wav",
       "soundMaxDist": 1500,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 38
     },
     "aura_damage": {
       "desc": "Daña a los jugadores cercanos continuamente.",
@@ -19913,10 +19913,10 @@
       ],
       "icon": "🔥",
       "label": "Aura de Vacío",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/campo_viento.wav",
       "soundMaxDist": 1000,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 32
     },
     "bomb": {
       "desc": "Lanza bombas en círculo que explotan tras un retardo.",
@@ -19938,10 +19938,10 @@
       ],
       "icon": "💣",
       "label": "Lanzador de Bombas",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Impactos/impacto_base.ogg",
       "soundMaxDist": 1200,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 40
     },
     "burrow": {
       "desc": "El enemigo se hunde bajo tierra, viaja en línea recta hacia un objetivo seleccionable (por proximidad, aleatorio, menos vida, más vida, mayor daño causado, mayor curación, más esferas o por color de esfera) y emerge rompiendo el suelo: círculo de daño único o zona persistente + debuffs configurables.",
@@ -19969,10 +19969,10 @@
       ],
       "icon": "🕳️",
       "label": "Zambullida Telúrrica",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/tierra_rocas.wav",
       "soundMaxDist": 1400,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 38
     },
     "choque_devastador": {
       "desc": "El enemigo carga en línea recta dañando todo lo que embiste. Muestra un marcador direccional en el piso antes de cargar.",
@@ -19995,9 +19995,9 @@
       ],
       "icon": "💥",
       "label": "Choque Devastador",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/shockwave_cast.wav",
       "soundMaxDist": 1400,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 40
     },
     "circle_cast": {
       "desc": "Ataque circular que se carga siguiendo al enemigo y explota dañando a todos.",
@@ -20015,10 +20015,10 @@
       ],
       "icon": "⭕",
       "label": "Explosión Circular",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/shockwave_cast.wav",
       "soundMaxDist": 1200,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 38
     },
     "cone_cast": {
       "desc": "Ataque en cono que se carga y al completarse daña/stunea.",
@@ -20041,10 +20041,10 @@
       ],
       "icon": "📐",
       "label": "Ataque en Cono Casteable",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/shockwave_cast.wav",
       "soundMaxDist": 1200,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 38
     },
     "enraizada": {
       "desc": "Raices que brotan del suelo y abrazan a los objetivos seleccionados: los inmovilizan durante una duracion configurable (sin bloquear casteos ni skills). Opcionalmente inflige dano unico al atrapar y dano por tick mientras dura el enraizamiento.",
@@ -20068,9 +20068,9 @@
       ],
       "icon": "🌱",
       "label": "Enraizada",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/tierra_rocas.wav",
       "soundMaxDist": 1400,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 36
     },
     "execution": {
       "desc": "Tras un tiempo de casteo, lanza una calavera inquebrantable sobre los objetivos: impacto = muerte instantánea (ignora escudo y vida).",
@@ -20092,10 +20092,10 @@
       ],
       "icon": "💀",
       "label": "Ejecución Directa",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/sentencia_orbital.wav",
       "soundMaxDist": 1500,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 42
     },
     "fireball": {
       "desc": "Invoca una esfera de fuego tipo sol que comienza a moverse dentro de un área determinada, dañando a todo lo que toca durante su duración. Tamaño, área, daño, cadencia, duración y enfriamiento los define el Admin. Opcionalmente atrae a los jugadores de su rango y les pega golpes de rayos por tick.",
@@ -20122,10 +20122,10 @@
       ],
       "icon": "☀️",
       "label": "Bola de Fuego Dinámica",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/fireball.wav",
       "soundMaxDist": 1600,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 38
     },
     "healer_totems": {
       "desc": "El jefe invoca varios espantapájaros totem; uno de ellos es el Verdadero (sutilmente distinto). Todos tienen barra de vida como los players: se llena con la curación, muestra el número verde curado y su máximo se configura en AdminDash. Curar uno falso solo llena su barra: no hay castigo. El healer debe estabilizar el totem verdadero antes de que se agote el tiempo, usando solo skills, solo munición, cualquiera o ambas según se configure. Si lo logra, la party recibe una bendición; si se agota el tiempo, los totems explotan y la party sufre el castigo configurado.",
@@ -20163,9 +20163,9 @@
       ],
       "icon": "🕯️",
       "label": "El Juicio del Oráculo",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/campo_viento.wav",
       "soundMaxDist": 1600,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 36
     },
     "hook": {
       "desc": "Atrae al objetivo, lo daña y lo paraliza.",
@@ -20189,10 +20189,10 @@
       ],
       "icon": "⚓",
       "label": "Gancho Abisal",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/gancho_magnetico.wav",
       "soundMaxDist": 1200,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 38
     },
     "ice_missile": {
       "desc": "Ralentiza al objetivo al impactar.",
@@ -20215,10 +20215,10 @@
       ],
       "icon": "❄️",
       "label": "Misil de Hielo",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/ice_missile.wav",
       "soundMaxDist": 1500,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 38
     },
     "ice_storm": {
       "desc": "Invoca una tormenta de hielo persistente que daña y ralentiza a los jugadores en el área.",
@@ -20242,10 +20242,10 @@
       ],
       "icon": "❄️",
       "label": "Tormenta de Hielo",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/ice_storm.wav",
       "soundMaxDist": 1400,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 40
     },
     "laser": {
       "desc": "Ataque lineal básico de alta cadencia.",
@@ -20266,10 +20266,10 @@
       ],
       "icon": "🔫",
       "label": "Láser Estándar",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Disparos/Lasers/laser_nuevo.ogg",
       "soundMaxDist": 1200,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 35
     },
     "mega_laser": {
       "desc": "Rayo grueso que requiere precarga.",
@@ -20293,9 +20293,9 @@
       ],
       "icon": "ðŸ”†",
       "label": "Mega Láser",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/mega_laser.wav",
       "soundMaxDist": 1400,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 36
     },
     "melee_slash": {
       "desc": "Corte cuerpo a cuerpo instantáneo: el enemigo levanta el hacha (anticipación) y pega en el área en forma de arco o giro 360°. Pega directo, no carga un área.",
@@ -20316,10 +20316,10 @@
       ],
       "icon": "🪓",
       "label": "Hachazo 🪓",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/tajo_enemigo.wav",
       "soundMaxDist": 800,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 38
     },
     "meteor": {
       "desc": "Invocan meteoritos desde el cielo: tras un aviso en el piso, caen sobre los objetivos seleccionados, infligen daño en área y pueden aplicar debuffs configurables. Configurable: cantidad, altura, velocidad de caída, tamaño, radio de explosión, daño, tiempo de aviso, criterio de selección de objetivos y efectos al impactar.",
@@ -20348,10 +20348,10 @@
       ],
       "icon": "☄️",
       "label": "Lluvia de Meteoritos",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/meteor.wav",
       "soundMaxDist": 1600,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 42
     },
     "mine": {
       "desc": "Explosivo estático que se activa por cercanía.",
@@ -20372,10 +20372,10 @@
       ],
       "icon": "💣",
       "label": "Mina de Proximidad",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Disparos/Minas/mina_nueva.ogg",
       "soundMaxDist": 1000,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 38
     },
     "missile": {
       "desc": "Proyectil autoguiado de medio alcance.",
@@ -20396,10 +20396,10 @@
       ],
       "icon": "🚀",
       "label": "Misil Rastreador",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Disparos/Misiles/misil_nuevo.ogg",
       "soundMaxDist": 1500,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 38
     },
     "orbital_strike": {
       "desc": "Círculos que giran y luego se disparan.",
@@ -20422,10 +20422,10 @@
       ],
       "icon": "🌀",
       "label": "Ataque Orbital",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/sentencia_orbital.wav",
       "soundMaxDist": 1400,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 42
     },
     "polymorph": {
       "desc": "Lanza proyectiles cúbicos que transforman al jugador. Configurable: cantidad, velocidad, homing, daño, duración, si bloquea movimiento/habilidades y selección de objetivo (proximidad, aleatorio, más esferas o por color de esfera).",
@@ -20451,10 +20451,10 @@
       ],
       "icon": "🗺️",
       "label": "Polimorfia",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/campo_viento.wav",
       "soundMaxDist": 1200,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 36
     },
     "reflect": {
       "desc": "Devuelve daño recibido al atacante.",
@@ -20471,10 +20471,10 @@
       ],
       "icon": "🛡️",
       "label": "Escudo Reflectante",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Habilidades/reflect_omega.ogg",
       "soundMaxDist": 800,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 36
     },
     "sleep": {
       "desc": "Duerme a los pilotos con somnolencia progresiva y un efecto de pesadilla al despertar.",
@@ -20499,10 +20499,10 @@
       ],
       "icon": "💤",
       "label": "Sueño Inducido",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/campo_viento.wav",
       "soundMaxDist": 1000,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 34
     },
     "spin_ring": {
       "desc": "Tira un círculo alrededor del enemigo que gira. Si impacta, daña al objetivo, le da velocidad al dueño y puede aplicar slow.",
@@ -20527,10 +20527,10 @@
       ],
       "icon": "🌀",
       "label": "Giro Enloquecido",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/shockwave_cast.wav",
       "soundMaxDist": 1000,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 36
     },
     "strange_dimension": {
       "desc": "El enemigo abre un portal tenebroso, selecciona objetivos según la configuración de target y los transporta a una dimensión paralela violeta durante unos segundos, devolviéndolos al finalizar.",
@@ -20549,9 +20549,9 @@
       ],
       "icon": "🌌",
       "label": "Dimensión Extraña",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/campo_viento.wav",
       "soundMaxDist": 1200,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 38
     },
     "summoning": {
       "desc": "Invoca una cantidad de esbirros de tu elección por vida o por tiempo.",
@@ -20571,10 +20571,10 @@
       ],
       "icon": "🧟",
       "label": "Invocación",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/campo_viento.wav",
       "soundMaxDist": 1200,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 36
     },
     "survival_dome": {
       "desc": "Carga un ataque masivo creando un domo seguro en una ubicacion aleatoria.",
@@ -20595,10 +20595,10 @@
       ],
       "icon": "🔮",
       "label": "Domo de Supervivencia",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/campo_viento.wav",
       "soundMaxDist": 1500,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 36
     },
     "tank_judgment": {
       "desc": "El Coloso clava un ancla de energía en el suelo y convoca al piloto con mayor Vida Máxima. Ese tanque debe permanecer dentro del ancla y en soledad durante el casteo: si lo logra, paga un tributo de vida y el Coloso queda vulnerable; si falla (sale del ancla o alguien más entra), descarga una sentencia que inflige el porcentaje configurado de la Vida Máxima del tanque a toda la party.",
@@ -20624,9 +20624,9 @@
       ],
       "icon": "⚖️",
       "label": "El Juicio del Coloso",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/sentencia_orbital.wav",
       "soundMaxDist": 1600,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 40
     },
     "whip_summon": {
       "desc": "El enemigo canaliza un látigo místico que azota N veces consecutivas al objetivo a una cadencia configurable.",
@@ -20648,9 +20648,9 @@
       ],
       "icon": "🪢",
       "label": "Látigo Dominante",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/latigo.wav",
       "soundMaxDist": 1200,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 38
     },
     "wind_wall": {
       "desc": "El enemigo carga una pared de viento visible y, al completarla, la dispara hacia afuera: expulsa al jugador, le hace daño y puede aplicarle efectos extra configurables.",
@@ -20672,10 +20672,10 @@
       ],
       "icon": "🌪️",
       "label": "Aluvión de Viento",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/campo_viento.wav",
       "soundMaxDist": 1200,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 36
     },
     "worm_boomerang": {
       "desc": "Lanza un abanico de gusanos que se alejan, se detienen y regresan al origen dañando.",
@@ -20696,10 +20696,10 @@
       ],
       "icon": "🪱",
       "label": "Gusanos Bumerán",
-      "sound": "",
+      "sound": "res://Sonido/sfx/Mecanicas/tierra_rocas.wav",
       "soundMaxDist": 1200,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 50
+      "soundVolumePercent": 36
     }
   },
   "movementLib": {
@@ -21039,7 +21039,7 @@
         50
       ]
     },
-    "combatLockOtherZonesMs": 60000,
+    "combatLockOtherZonesMs": 30000,
     "combatLockSafeZoneMs": 10000,
     "startingHubs": 0,
     "startingMapId": 1,

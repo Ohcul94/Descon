@@ -927,9 +927,8 @@ func _on_activate_ship_pressed():
 		return
 	
 	if NetworkManager:
+		# Autoridad del servidor: no marcar como ACTIVA hasta recibir confirmación (inventoryData/playerUpdated)
 		NetworkManager.send_event("switchShip", {"shipId": viewing_ship_id})
-		current_ship_id = viewing_ship_id
-		update_ui()
 
 
 # ==============================================================================

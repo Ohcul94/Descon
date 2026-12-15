@@ -3,6 +3,7 @@ const { getPlayerRAMAdapter } = require('../utils/ramAdapter'); // v6.02
 const Logger = require('../utils/logger');
 const { onZoneChanged } = require('../systems/questHandlers');
 const { applyZoneRules } = require('../systems/deathDropHelper');
+const { resetDeathRecap } = require('../systems/deathRecap');
 
 // v410.6: Helper para limpiar todos los debuffs y estados alterados al saltar de sector o warp
 const { clearAllDebuffs } = require('../utils/debuffUtils');
@@ -79,6 +80,7 @@ const warpY = baseY + selectedPos.dy;
         p.x = warpX;
         p.y = warpY;
         p.lastPos = { x: warpX, y: warpY };
+        resetDeathRecap(p);
         p.lastMoveTime = Date.now();
         p.authorizedTeleport = { x: warpX, y: warpY, zone: newZone, timestamp: Date.now() };
         onZoneChanged(socket.id, newZone, state, io);
@@ -420,6 +422,7 @@ const warpY = baseY + selectedPos.dy;
             clearPlayerStatusEffects(p);
 
             p.zone = zoneId;
+            resetDeathRecap(p);
             // v4xx: Autoridad del Servidor - Si el salto fue por una puerta configurada en Cartografía (AdminDash),
             // usar las coordenadas targetX/targetY configuradas en el servidor para esa puerta.
             const oldZoneCfg = state.SERVER_CONFIG && state.SERVER_CONFIG.mapsConfig && state.SERVER_CONFIG.mapsConfig[oldZone];

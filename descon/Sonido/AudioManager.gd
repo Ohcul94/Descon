@@ -49,7 +49,7 @@ const IMPACT_PROFILES: Dictionary = {
 	"shield":    { "pitch": 1.20, "jitter": 0.05, "vol_db": -4.0, "max_dist": 1050.0, "cd_ms": 65,  "prio": 2 },
 	"hull":      { "pitch": 0.94, "jitter": 0.06, "vol_db": -3.5, "max_dist": 1050.0, "cd_ms": 65,  "prio": 2 },
 	"crit":      { "pitch": 1.10, "jitter": 0.04, "vol_db": -1.5, "max_dist": 1150.0, "cd_ms": 55,  "prio": 3 },
-	"finisher":  { "pitch": 0.88, "jitter": 0.04, "vol_db": -1.0, "max_dist": 1200.0, "cd_ms": 55,  "prio": 3 },
+	"finisher":  { "pitch": 0.65, "jitter": 0.04, "vol_db": -1.0, "max_dist": 1200.0, "cd_ms": 55,  "prio": 3 },
 	"blocked":   { "pitch": 0.68, "jitter": 0.04, "vol_db": -8.0, "max_dist": 900.0,  "cd_ms": 100, "prio": 1 },
 	"immune":    { "pitch": 0.68, "jitter": 0.04, "vol_db": -8.0, "max_dist": 900.0,  "cd_ms": 100, "prio": 1 },
 	"reflect":   { "pitch": 1.40, "jitter": 0.04, "vol_db": -3.5, "max_dist": 1100.0, "cd_ms": 70,  "prio": 2 },
@@ -304,7 +304,7 @@ func preload_configured_sfx():
 	# Precarga única tras sincronizar config para evitar micro-tirones al disparar por primera vez
 	for p in IMPACT_HULL_SOUNDS:
 		if ResourceLoader.exists(p): _load_sfx(p)
-	for p in [DEFAULT_ENEMY_DEATH_SOUND, PLAYER_DEATH_SOUND, UI_CLICK_SOUND, UI_EQUIP_SOUND, UI_UNEQUIP_SOUND, UI_BUY_CRAFT_SOUND, UI_ERROR_SOUND, LEVEL_UP_SOUND, QUEST_COMPLETE_SOUND, LOOT_OPEN_SOUND, RESOURCE_COLLECT_SOUND, PORTAL_WARP_SOUND]:
+	for p in [DEFAULT_ENEMY_DEATH_SOUND, PLAYER_DEATH_SOUND, UI_CLICK_SOUND, UI_EQUIP_SOUND, UI_UNEQUIP_SOUND, UI_BUY_CRAFT_SOUND, UI_ERROR_SOUND, LEVEL_UP_SOUND, QUEST_COMPLETE_SOUND, LOOT_OPEN_SOUND, RESOURCE_COLLECT_SOUND, PORTAL_WARP_SOUND, "res://Sonido/sfx/Mecanicas/meteor_fall.wav", "res://Sonido/sfx/Mecanicas/meteor_impact.wav"]:
 		if ResourceLoader.exists(p): _load_sfx(p)
 
 	if not GameConstants:
@@ -420,9 +420,8 @@ func play_basic_attack_sound(style_cfg: Dictionary, pos: Variant = Vector2.INF, 
 
 	if is_finisher:
 		if str(style_cfg.get("finisherSound", "")).is_empty():
-			pitch = 0.86
+			pitch = 0.65
 		jitter = 0.04
-		vol_db += 2.0
 	elif step == 2:
 		pitch = 1.06
 	elif step >= 3:
@@ -514,7 +513,7 @@ func play_player_death() -> bool:
 	return play_sfx_path(PLAYER_DEATH_SOUND, Vector2.INF, 0.0, 1200.0, "SFX", 1.0, 0.0, 500, "player_death", 5)
 
 func play_portal_warp() -> bool:
-	return play_sfx_path(PORTAL_WARP_SOUND, Vector2.INF, -0.5, 1200.0, "SFX", 1.0, 0.01, 350, "portal_warp", 4)
+	return play_sfx_path(PORTAL_WARP_SOUND, Vector2.INF, -7.0, 1200.0, "SFX", 1.0, 0.01, 350, "portal_warp", 4)
 
 func play_mechanic_sound(mech_type: String, mech_instance: Variant = null, pos: Variant = Vector2.INF):
 	# Hybrid: si la instancia trae soundOverride/sound no vacío, usa eso; si no, usa lib

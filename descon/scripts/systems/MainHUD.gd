@@ -44,6 +44,12 @@ var _last_applied_layout: Dictionary = {}
 var _last_applied_config: Dictionary = {}
 var _combat_meter: Control = null
 var _tutorial_ui = null
+var _combat_timer_panel: PanelContainer = null
+var _combat_timer_lbl: Label = null
+var _combat_timer_bar: ColorRect = null
+var _combat_in_combat: bool = false
+var _combat_remaining_sec: float = 0.0
+var _combat_total_sec: float = 10.0
 
 func _ready():
 	add_to_group("hud")
@@ -130,6 +136,7 @@ func _ready():
 	
 	# Setup Social Media Camera UI (diferido para no bloquear inicialización de hijos)
 	call_deferred("_setup_social_media_camera_ui")
+	_setup_combat_timer_badge()
 	
 	_aggressive_hide(self)
 	_update_icon_tooltips()
@@ -158,6 +165,12 @@ func _ready():
 		# v260.91: Conexión de Ceguera
 		if not NetworkManager.blind_state.is_connected(_on_blind_state):
 			NetworkManager.blind_state.connect(_on_blind_state)
+		if NetworkManager.has_signal("combat_state_sync") and not NetworkManager.combat_state_sync.is_connected(_on_combat_state_sync):
+			NetworkManager.combat_state_sync.connect(_on_combat_state_sync)
+		if NetworkManager.has_signal("clear_zone_entities") and not NetworkManager.clear_zone_entities.is_connected(_on_combat_timer_clear):
+			NetworkManager.clear_zone_entities.connect(_on_combat_timer_clear)
+		if not NetworkManager.connection_lost.is_connected(_on_combat_timer_clear):
+			NetworkManager.connection_lost.connect(_on_combat_timer_clear)
 		
 		_setup_blind_overlay()
 
@@ -719,6 +732,7 @@ func _on_viewport_resize():
 		cam_pad.position = Vector2(screen_s.x - 210, (screen_s.y / 2.0) - 115)
 
 func _process(_delta):
+	_update_combat_timer_badge(_delta)
 	# Trade Highlight visual feedback
 	if is_selecting_trade_target:
 		var target = _get_entity_under_mouse()
@@ -4331,6 +4345,126 @@ func _perf_toggle_viewport():
 func _on_auth_error_notify(msg) -> void:
 	notify(str(msg), "warn")
 
+func _setup_combat_timer_badge() -> void:
+	if is_instance_valid(_combat_timer_panel):
+		return
+	_combat_timer_panel = PanelContainer.new()
+	_combat_timer_panel.name = "CombatTimerBadge"
+	_combat_timer_panel.z_index = 50
+	_combat_timer_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_combat_timer_panel.visible = false
+	_combat_timer_panel.anchor_left = 0.0
+	_combat_timer_panel.anchor_right = 0.0
+	_combat_timer_panel.anchor_top = 1.0
+	_combat_timer_panel.anchor_bottom = 1.0
+	_combat_timer_panel.offset_left = 14.0
+	_combat_timer_panel.offset_right = 112.0
+	_combat_timer_panel.offset_top = -44.0
+	_combat_timer_panel.offset_bottom = -14.0
+
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(0.14, 0.04, 0.05, 0.86)
+	sb.border_width_left = 2
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 1
+	sb.border_color = Color(1.0, 0.35, 0.25, 0.9)
+	sb.set_corner_radius_all(5)
+	_combat_timer_panel.add_theme_stylebox_override("panel", sb)
+	add_child(_combat_timer_panel)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 2)
+	_combat_timer_panel.add_child(vbox)
+
+	var mc: MarginContainer = MarginContainer.new()
+	mc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mc.add_theme_constant_override("margin_left", 7)
+	mc.add_theme_constant_override("margin_right", 7)
+	mc.add_theme_constant_override("margin_top", 3)
+	mc.add_theme_constant_override("margin_bottom", 1)
+	vbox.add_child(mc)
+
+	_combat_timer_lbl = Label.new()
+	_combat_timer_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_combat_timer_lbl.text = "⚔️⏱ 0s"
+	_combat_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_combat_timer_lbl.add_theme_font_size_override("font_size", 11)
+	_combat_timer_lbl.add_theme_color_override("font_color", Color(1.0, 0.78, 0.35))
+	mc.add_child(_combat_timer_lbl)
+
+	var bar_bg: ColorRect = ColorRect.new()
+	bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar_bg.custom_minimum_size = Vector2(0, 3)
+	bar_bg.color = Color(0.22, 0.08, 0.08, 0.9)
+	vbox.add_child(bar_bg)
+
+	_combat_timer_bar = ColorRect.new()
+	_combat_timer_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_combat_timer_bar.anchor_left = 0.0
+	_combat_timer_bar.anchor_top = 0.0
+	_combat_timer_bar.anchor_bottom = 1.0
+	_combat_timer_bar.anchor_right = 1.0
+	_combat_timer_bar.color = Color(1.0, 0.4, 0.25, 0.95)
+	bar_bg.add_child(_combat_timer_bar)
+
+func _on_combat_state_sync(data: Variant) -> void:
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var d: Dictionary = data
+	var in_c: bool = bool(d.get("inCombat", false))
+	var rem_ms: float = float(d.get("remainingMs", 0.0))
+	var tot_ms: float = float(d.get("totalMs", 10000.0))
+	_combat_in_combat = in_c and rem_ms > 0.0
+	_combat_remaining_sec = maxf(0.0, rem_ms / 1000.0)
+	_combat_total_sec = maxf(1.0, tot_ms / 1000.0)
+	if not _combat_in_combat and is_instance_valid(_combat_timer_panel):
+		_combat_timer_panel.visible = false
+
+func _on_combat_timer_clear(_arg = null) -> void:
+	_combat_in_combat = false
+	_combat_remaining_sec = 0.0
+	if is_instance_valid(_combat_timer_panel):
+		_combat_timer_panel.visible = false
+
+func _update_combat_timer_badge(delta: float) -> void:
+	if not is_instance_valid(_combat_timer_panel):
+		return
+	if not _combat_in_combat:
+		# Respaldo local inmediato si aún no llegó el tick de 1s del servidor
+		var lp: Node = get_tree().get_first_node_in_group("player")
+		if is_instance_valid(lp) and lp.has_method("is_in_combat") and lp.is_in_combat():
+			var lock_ms: float = lp.get_combat_lock_delay_ms() if lp.has_method("get_combat_lock_delay_ms") else 10000.0
+			var lct: float = float(lp.get("last_combat_time")) if lp.get("last_combat_time") != null else 0.0
+			var rem_ms: float = maxf(0.0, lock_ms - (float(Time.get_ticks_msec()) - lct))
+			if rem_ms > 0.0:
+				_combat_in_combat = true
+				_combat_remaining_sec = rem_ms / 1000.0
+				_combat_total_sec = maxf(1.0, lock_ms / 1000.0)
+	if not _combat_in_combat:
+		if _combat_timer_panel.visible:
+			_combat_timer_panel.visible = false
+		return
+	_combat_remaining_sec = maxf(0.0, _combat_remaining_sec - delta)
+	if _combat_remaining_sec <= 0.0:
+		_combat_in_combat = false
+		_combat_timer_panel.visible = false
+		return
+	_combat_timer_panel.visible = true
+	if is_instance_valid(_combat_timer_lbl):
+		var secs_int: int = int(ceil(_combat_remaining_sec))
+		_combat_timer_lbl.text = "⚔️⏱ %ds" % secs_int
+	if is_instance_valid(_combat_timer_bar):
+		_combat_timer_bar.anchor_right = clampf(_combat_remaining_sec / _combat_total_sec, 0.0, 1.0)
+
 func _exit_tree() -> void:
-	if NetworkManager and NetworkManager.auth_error.is_connected(_on_auth_error_notify):
-		NetworkManager.auth_error.disconnect(_on_auth_error_notify)
+	if NetworkManager:
+		if NetworkManager.auth_error.is_connected(_on_auth_error_notify):
+			NetworkManager.auth_error.disconnect(_on_auth_error_notify)
+		if NetworkManager.has_signal("combat_state_sync") and NetworkManager.combat_state_sync.is_connected(_on_combat_state_sync):
+			NetworkManager.combat_state_sync.disconnect(_on_combat_state_sync)
+		if NetworkManager.has_signal("clear_zone_entities") and NetworkManager.clear_zone_entities.is_connected(_on_combat_timer_clear):
+			NetworkManager.clear_zone_entities.disconnect(_on_combat_timer_clear)
+		if NetworkManager.connection_lost.is_connected(_on_combat_timer_clear):
+			NetworkManager.connection_lost.disconnect(_on_combat_timer_clear)

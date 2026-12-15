@@ -63,7 +63,7 @@ function _handleMeteorLogic(mech, mId, target, dist, angle, now, io, players) {
                 const d = Math.hypot(p.x - mt.x, p.y - mt.y);
                 if (d > explosionRadius + playerRadius) return;
                 p.lastCombatTime = Date.now();
-                this._recordRecapHit(p, bulletDamage, 'meteor', 'Meteorito');
+                this._recordRecapHit(p, bulletDamage, 'meteor', 'Lluvia de Meteoros');
                 if (p.shield >= bulletDamage) {
                     p.shield -= bulletDamage;
                 } else {
@@ -151,7 +151,7 @@ function _handleMeteorLogic(mech, mId, target, dist, angle, now, io, players) {
                     const d = Math.hypot(p.x - z.x, p.y - z.y);
                     if (d > explosionRadius + playerRadius) return;
                     p.lastCombatTime = Date.now();
-                    this._recordRecapHit(p, zoneDamage, 'meteor', 'Zona Ardiente (Meteorito)');
+                    this._recordRecapHit(p, zoneDamage, 'meteor', 'Zona Ardiente (Lluvia de Meteoros)');
                     if (p.shield >= zoneDamage) {
                         p.shield -= zoneDamage;
                     } else {

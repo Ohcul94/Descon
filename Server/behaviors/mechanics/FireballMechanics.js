@@ -48,7 +48,7 @@ function _dealDirectDamage(ai, p, dmg, now, io, source = "fireball") {
     p.lastCombatTime = now;
 
     if (ai && ai._recordRecapHit) {
-        ai._recordRecapHit(p, dmg, 'fireball', 'Bola de Fuego');
+        ai._recordRecapHit(p, dmg, 'fireball', 'Bola de Fuego Dinámica');
     }
 
     // Reparto escudo -> casco (autoritativo)

@@ -140,6 +140,7 @@ signal enemy_cast_cancelled(data)
 signal battle_pass_state(data)
 signal combat_meter_update(data)
 signal death_recap_received(data)
+signal combat_state_sync(data)
 
 
 var socket: WebSocketPeer = WebSocketPeer.new()
@@ -414,6 +415,7 @@ func _dispatch_event(e_name: String, e_data: Variant):
 			if typeof(e_data) == TYPE_DICTIONARY:
 				last_death_recap = e_data
 			death_recap_received.emit(e_data)
+		"combatStateSync": combat_state_sync.emit(e_data)
 		"playerInspectData": player_inspect_data.emit(e_data)
 		"shipEquipData": ship_equip_data.emit(e_data)
 		"clearEnemyProjectiles": clear_enemy_projectiles.emit(e_data)

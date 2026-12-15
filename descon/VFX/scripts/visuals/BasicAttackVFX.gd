@@ -354,7 +354,8 @@ func _on_basic_attack_hit(data: Variant) -> void:
 				var sh_val: Variant = tgt_node.get("current_shield")
 				if (sh_val is float or sh_val is int) and float(sh_val) > 0.0:
 					imp_kind = "shield"
-		AudioManager.play_impact_sound(imp_kind, pos2d, is_remote_hit)
+		var imp_extra_db: float = 2.0 if hit_cat == "melee" else 0.5
+		AudioManager.play_impact_sound(imp_kind, pos2d, is_remote_hit, imp_extra_db, hit_cat)
 
 func _build_slash_arc_mesh(radius_px: float, arc_deg: float, ctx: Dictionary, inner_ratio: float = 0.42) -> ArrayMesh:
 	var sf: float = float(ctx.get("sf", 0.02))
