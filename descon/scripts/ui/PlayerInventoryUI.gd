@@ -1765,6 +1765,8 @@ func _equip_item(item: Dictionary):
 
 	if NetworkManager:
 		NetworkManager.send_event("equipItem", {"instanceId": iid, "shipId": viewing_ship_id})
+	if AudioManager and AudioManager.has_method("play_ui_equip"):
+		AudioManager.play_ui_equip()
 
 
 func _unequip_item(slot_type: String, slot_index: int, item_data: Dictionary):
@@ -1789,6 +1791,8 @@ func _unequip_item(slot_type: String, slot_index: int, item_data: Dictionary):
 					"instanceId": item_data.get("instanceId", ""),
 					"shipId": viewing_ship_id
 				})
+			if AudioManager and AudioManager.has_method("play_ui_unequip"):
+				AudioManager.play_ui_unequip()
 
 
 func _use_item(item: Dictionary):

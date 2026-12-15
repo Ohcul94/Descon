@@ -240,6 +240,9 @@ function _applyFail(ai, mech, mId, state, now, io, players) {
     const failedTargets = [];
     if (failMode === 'kill') {
         for (const victim of affected) {
+            if (ai && ai._recordRecapHit) {
+                ai._recordRecapHit(victim, Math.max(1, Math.round(victim.hp || 0)), 'healer_totems', 'Ejecución del Oráculo');
+            }
             victim.hp = 0;
             // _killPlayer marca isDead y procesa el drop autoritativo. No marcarlo antes.
             ai._killPlayer(victim, io);
@@ -270,6 +273,9 @@ function _applyFail(ai, mech, mId, state, now, io, players) {
         const dmg = (p) => Math.max(1, Math.round(mode === 'flat' ? flat : ((Number(p.maxHp) || 0) * failPct / 100)));
         for (const p of affected) {
             const d = dmg(p);
+            if (ai && ai._recordRecapHit) {
+                ai._recordRecapHit(p, d, 'healer_totems', 'Castigo del Oráculo');
+            }
             p.hp = Math.max(0, (Number(p.hp) || 0) - d);
             const dead = p.hp <= 0;
             // _killPlayer marca isDead y procesa el drop autoritativo. No marcarlo antes.

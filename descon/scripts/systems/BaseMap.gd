@@ -3279,6 +3279,8 @@ func _on_map_portal_jump_pressed(target_zone: String, _tx: float, _ty: float, _p
 		# v600.2: Enviar la etiqueta del portal usado para el sello por misión (portal específico)
 		if _portal_label != "":
 			payload["portalLabel"] = _portal_label
+		if AudioManager and AudioManager.has_method("play_portal_warp"):
+			AudioManager.play_portal_warp()
 		NetworkManager.send_event("changeZone", payload)
 
 # Manejador genérico del botón de interacción (portal / vault / market / loot)

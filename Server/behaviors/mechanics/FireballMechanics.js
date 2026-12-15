@@ -47,6 +47,10 @@ function _dealDirectDamage(ai, p, dmg, now, io, source = "fireball") {
     recordPlayerCombat(p, ai.state, now);
     p.lastCombatTime = now;
 
+    if (ai && ai._recordRecapHit) {
+        ai._recordRecapHit(p, dmg, 'fireball', 'Bola de Fuego');
+    }
+
     // Reparto escudo -> casco (autoritativo)
     const initialShield = p.shield || 0;
     if (initialShield >= dmg) {

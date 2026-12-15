@@ -12,6 +12,7 @@ const { applyHealTalentBonus } = require('./statCalculator');
 const { resolveShipModel } = require('../utils/shipUtils');
 const { isSafeZone, normalizeZone, isSameZone, checkCombatLock } = require('../utils/zoneUtils');
 const { checkAndProcessDeathDrop } = require('./deathDropHelper');
+const { computeSplitDamage } = require('./deathRecap');
 const combatTracker = require('./combatTracker');
 const comboSystem = require('./comboSystem');
 const { checkRequirements } = require('./equipRequirements');
@@ -572,11 +573,21 @@ function applyBasicDamageToTarget({ attacker, target, isPvP, rawDamage, isCrit, 
             io.to(target.socketId).emit('stunState', { active: false });
         }
 
+        const splitBasicPvp = computeSplitDamage(target, dmg);
         if (target.shield >= dmg) target.shield -= dmg;
         else { target.hp -= (dmg - target.shield); target.shield = 0; }
 
         combatTracker.trackDamageDealt(attacker.socketId, target.socketId, dmg, 'pvp', state);
-        combatTracker.trackDamageTaken(target.socketId, attacker.socketId, dmg, 'pvp', state);
+        combatTracker.trackDamageTaken(target.socketId, attacker.socketId, dmg, 'pvp', state, {
+            attackerName: attacker.user,
+            attackerKind: 'player',
+            sourceId: styleCfg?.id || 'basic',
+            sourceName: (styleCfg?.name || 'Ataque Básico') + (isFinisher ? ' (Remate)' : ''),
+            sourceCategory: 'basic',
+            shieldDmg: splitBasicPvp.shieldDmg,
+            hpDmg: splitBasicPvp.hpDmg,
+            isCrit: !!isCrit
+        });
 
         let isKill = false;
         if (target.hp <= 0) {
@@ -660,10 +671,24 @@ function applyBasicDamageToTarget({ attacker, target, isPvP, rawDamage, isCrit, 
         const reflectMult = enemy.reflectMult !== undefined ? Number(enemy.reflectMult) : 0.8;
         const reflectedDmg = Math.round(dmg * reflectMult);
         if (reflectedDmg > 0 && !attacker.isInvulnerable && !attacker.inStrangeDimension) {
+            const splitBasicRef = computeSplitDamage(attacker, reflectedDmg);
             if (attacker.shield >= reflectedDmg) attacker.shield -= reflectedDmg;
             else { attacker.hp -= (reflectedDmg - attacker.shield); attacker.shield = 0; }
-            if (attacker.hp <= 0) { attacker.hp = 0; attacker.isDead = true; }
-            combatTracker.trackDamageTaken(attacker.socketId, enemy.id, reflectedDmg, 'reflect', state);
+            combatTracker.trackDamageTaken(attacker.socketId, enemy.id, reflectedDmg, 'reflect', state, {
+                attackerKind: 'enemy',
+                sourceId: 'reflect',
+                sourceName: 'Reflejo de Daño',
+                sourceCategory: 'reflect',
+                shieldDmg: splitBasicRef.shieldDmg,
+                hpDmg: splitBasicRef.hpDmg
+            });
+            if (attacker.hp <= 0) {
+                attacker.hp = 0;
+                if (!attacker.isDead) {
+                    attacker.isDead = true;
+                    checkAndProcessDeathDrop(attacker, io, state);
+                }
+            }
             if (socket) socket.emit('environmentDamage', { damage: reflectedDmg });
             io.to(`zone_${normalizeZone(attacker.zone)}`).emit('playerStatSync', {
                 id: attacker.socketId, hp: Math.ceil(attacker.hp), shield: Math.ceil(attacker.shield),

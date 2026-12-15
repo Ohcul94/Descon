@@ -2363,7 +2363,7 @@ func _resurrect(data: Dictionary):
 	
 	if _ui_wrapper: _ui_wrapper.queue_redraw()
 
-func take_damage(amt: float, attacker_pos: Vector2 = Vector2.ZERO, attacker_id: String = ""):
+func take_damage(amt: float, attacker_pos: Vector2 = Vector2.ZERO, attacker_id: String = "", ammo_type: String = ""):
 	if is_in_strange_dimension or in_strange_dimension: return
 	# v400.10: Control de PvP y modo combate en mapas tranquilos
 	var target_is_player = is_in_group("player") or is_in_group("remote_players")
@@ -2552,7 +2552,7 @@ func take_damage(amt: float, attacker_pos: Vector2 = Vector2.ZERO, attacker_id: 
 			hit_kind = "crit"
 		elif absorbed_by_shield:
 			hit_kind = "shield"
-		AudioManager.play_impact_sound(hit_kind, global_position, not local_involved)
+		AudioManager.play_impact_sound(hit_kind, global_position, not local_involved, 0.0, ammo_type)
 
 	if is_vuln_hit:
 		_spawn_damage_text(str(roundi(amt)) + "!", Color(1.0, 0.86, 0.25))

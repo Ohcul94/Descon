@@ -6,6 +6,7 @@ const { handleEnemyDeath } = require('./enemyLogic');
 const Logger = require('../utils/logger');
 const extractionManager = require('./extractionManager');
 const { checkAndProcessDeathDrop } = require('./deathDropHelper');
+const { computeSplitDamage } = require('./deathRecap');
 const combatTracker = require('./combatTracker');
 const altarDefenseManager = require('./altarDefenseManager');
 const { updatePartyCombatLoop, recordPlayerCombat } = require('../utils/partyUtils');
@@ -638,6 +639,7 @@ function startGameLoop(io, state, aiManager) {
                     if (p.sleepDmgPerSecond > 0 && now >= p.sleepNextTickDmgTime) {
                         p.sleepNextTickDmgTime = now + 1000;
                         const dmg = p.sleepDmgPerSecond;
+                        const splitSleep = computeSplitDamage(p, dmg);
                         recordPlayerCombat(p, state, now);
                         if (p.shield >= dmg) {
                             p.shield -= dmg;
@@ -646,6 +648,14 @@ function startGameLoop(io, state, aiManager) {
                             p.shield = 0;
                         }
                         if (p.hp < 0) p.hp = 0;
+                        combatTracker.trackDamageTaken(p.socketId, 'sleep', dmg, 'sleep', state, {
+                            attackerKind: 'env',
+                            sourceId: 'sleep',
+                            sourceName: 'Pesadilla (Sueño)',
+                            sourceCategory: 'debuff',
+                            shieldDmg: splitSleep.shieldDmg,
+                            hpDmg: splitSleep.hpDmg
+                        });
                         if (p.hp <= 0) {
                             p.hp = 0;
                             p.isDead = true;
@@ -654,7 +664,6 @@ function startGameLoop(io, state, aiManager) {
                             io.to(p.socketId).emit('stunState', { active: false });
                             checkAndProcessDeathDrop(p, io, state);
                         }
-                        combatTracker.trackDamageTaken(p.socketId, 'sleep', dmg, 'sleep', state);
                         
                         io.to(p.socketId).emit('environmentDamage', { damage: dmg });
                         changed = true;
@@ -736,6 +745,7 @@ function startGameLoop(io, state, aiManager) {
             }
 
             if (debuffDmg > 0) {
+                const splitDebuff = computeSplitDamage(p, debuffDmg);
                 recordPlayerCombat(p, state, now);
                 if (p.shield >= debuffDmg) {
                     p.shield -= debuffDmg;
@@ -743,12 +753,18 @@ function startGameLoop(io, state, aiManager) {
                     p.hp -= (debuffDmg - p.shield);
                     p.shield = 0;
                 }
+                combatTracker.trackDamageTaken(p.socketId, 'debuff', debuffDmg, 'debuff', state, {
+                    attackerKind: 'env',
+                    sourceId: debuffType || 'debuff',
+                    sourceCategory: 'debuff',
+                    shieldDmg: splitDebuff.shieldDmg,
+                    hpDmg: splitDebuff.hpDmg
+                });
                 if (p.hp <= 0) {
                     p.hp = 0;
                     p.isDead = true;
                     checkAndProcessDeathDrop(p, io, state);
                 }
-                combatTracker.trackDamageTaken(p.socketId, 'debuff', debuffDmg, 'debuff', state);
 
                 io.to(p.socketId).emit('environmentDamage', { damage: debuffDmg, source: 'debuff', isDebuff: true, debuffType: debuffType || 'bleed' });
                 changed = true;
@@ -1130,15 +1146,23 @@ function startGameLoop(io, state, aiManager) {
                             const lastHit = p.hazardCooldowns[hKey] || 0;
                             if (now - lastHit >= interval) {
                                 p.hazardCooldowns[hKey] = now;
+                                const splitRad = computeSplitDamage(p, dmg);
                                 recordPlayerCombat(p, state, now);
                                 if (p.shield >= dmg) p.shield -= dmg;
                                 else { p.hp -= (dmg - p.shield); p.shield = 0; }
+                                combatTracker.trackDamageTaken(p.socketId, 'environment', dmg, 'radiation', state, {
+                                    attackerKind: 'env',
+                                    sourceId: 'radiation',
+                                    sourceName: 'Radiación Ambiental',
+                                    sourceCategory: 'env',
+                                    shieldDmg: splitRad.shieldDmg,
+                                    hpDmg: splitRad.hpDmg
+                                });
                                 if (p.hp <= 0) {
                                     p.hp = 0;
                                     p.isDead = true;
                                     checkAndProcessDeathDrop(p, io, state);
                                 }
-                                combatTracker.trackDamageTaken(p.socketId, 'environment', dmg, 'radiation', state);
                                 io.to(p.socketId).emit('environmentDamage', { damage: dmg });
                                 io.to(`zone_${p.zone}`).emit('playerStatSync', {
                                     id: p.socketId, hp: Math.ceil(p.hp), shield: Math.ceil(p.shield),
@@ -1659,11 +1683,19 @@ function startGameLoop(io, state, aiManager) {
                             if (now - lastDmg >= dmgInterval) {
                                 p.hazardCooldowns[dmgKey] = now;
                                 const dmg = area.damage || 500;
+                                const splitVortex = computeSplitDamage(p, dmg);
                                 recordPlayerCombat(p, state, now);
                                 if (p.shield >= dmg) p.shield -= dmg;
                                 else { p.hp -= (dmg - p.shield); p.shield = 0; }
                                 if (p.hp < 0) p.hp = 0;
-                                combatTracker.trackDamageTaken(p.socketId, 'vortex', dmg, 'vortex', state);
+                                combatTracker.trackDamageTaken(p.socketId, 'vortex', dmg, 'vortex', state, {
+                                    attackerKind: 'env',
+                                    sourceId: 'vortex',
+                                    sourceName: 'Vórtice Gravitacional',
+                                    sourceCategory: 'env',
+                                    shieldDmg: splitVortex.shieldDmg,
+                                    hpDmg: splitVortex.hpDmg
+                                });
 
                                 // v_fix_dead: Si el vórtex mata al jugador, marcar correctamente y procesar deathDrop
                                 if (p.hp <= 0 && !p.isDead) {

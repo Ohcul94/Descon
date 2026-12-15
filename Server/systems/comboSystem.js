@@ -11,6 +11,7 @@
 const { applyDebuff } = require('../utils/debuffUtils');
 const { applyHealTalentBonus } = require('./statCalculator');
 const combatTracker = require('./combatTracker');
+const { computeSplitDamage, emitDeathRecap } = require('./deathRecap');
 
 const DEFAULT_CLASSIC_COMBOS = {
     ruptura: {
@@ -487,16 +488,28 @@ function _dealAoeDamageToTarget(player, entry, dmg, io, state, socket) {
 
     const realIo = resolveIo(io, socket);
     if (isPvP) {
+        const splitCombo = computeSplitDamage(entity, dmg);
         if (entity.shield >= dmg) entity.shield -= dmg;
         else {
             entity.hp -= (dmg - entity.shield);
             entity.shield = 0;
         }
+        combatTracker.trackDamageTaken(entity.socketId, player.socketId, dmg, 'combo_aoe', state, {
+            attackerName: player.user,
+            attackerKind: 'player',
+            sourceId: 'combo_aoe',
+            sourceName: 'Combo Elemental',
+            sourceCategory: 'combo',
+            shieldDmg: splitCombo.shieldDmg,
+            hpDmg: splitCombo.hpDmg
+        });
         if (entity.hp <= 0) {
             entity.hp = 0;
-            entity.isDead = true;
+            if (!entity.isDead) {
+                entity.isDead = true;
+                emitDeathRecap(entity, realIo, state);
+            }
         }
-        combatTracker.trackDamageTaken(entity.socketId, player.socketId, dmg, 'combo_aoe', state);
         if (realIo) {
             realIo.to(`zone_${entity.zone}`).emit('playerStatSync', {
                 id: entity.socketId,

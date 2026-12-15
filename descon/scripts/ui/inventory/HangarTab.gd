@@ -862,6 +862,8 @@ func _create_item_row(it, parent):
 				inv_main.inv_main_preserve_ship_id = viewing_id
 				call_deferred("update_ui")
 				NetworkManager.send_event("equipItem", {"instanceId": iid, "shipId": viewing_id})
+				if AudioManager and AudioManager.has_method("play_ui_equip"):
+					AudioManager.play_ui_equip()
 			else:
 				NetworkManager.game_notification.emit({
 					"msg": "ERROR: No puedes modificar tu equipamiento en combate.",

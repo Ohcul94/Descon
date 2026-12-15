@@ -781,6 +781,9 @@ func _update_hud_map_name(zone_id):
 		ui_hud.set_map_name(z_name)
 	
 	if is_instance_valid(local_player):
+		if local_player.current_zone != z_id and NetworkManager and NetworkManager.is_logged_in:
+			if AudioManager and AudioManager.has_method("play_portal_warp"):
+				AudioManager.play_portal_warp()
 		local_player.current_zone = z_id
 	
 	# v420.900: Música de la zona en bucle (configurada desde AdminDash > Cartografía)

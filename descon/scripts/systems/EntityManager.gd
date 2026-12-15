@@ -4694,7 +4694,11 @@ func _on_remote_skill_used(data):
 		elif remote_players.has(sender_id):
 			ult_emisor = remote_players[sender_id]
 		if is_instance_valid(ult_emisor):
-			_spawn_ultimate_shockwave_3d(ult_emisor, float(data.get("range", 260.0)), str(data.get("ultEffect", "overload_burst")))
+			var target_p2d: Vector2 = Vector2(
+				float(data.get("posX", ult_emisor.global_position.x)),
+				float(data.get("posY", ult_emisor.global_position.y))
+			)
+			_spawn_ultimate_shockwave_3d(ult_emisor, float(data.get("range", 260.0)), str(data.get("ultEffect", "overload_burst")), target_p2d)
 		return
 
 	if skill_name == "ESFERA DE TERROR":
@@ -4778,15 +4782,21 @@ func _on_remote_skill_used(data):
 				sp = {}
 			target_node.play_skill_vfx(skill_name, float(data.get("powerValue", 0.0)), sp)
 
-func _spawn_ultimate_shockwave_3d(emisor_node, range_px: float, ult_effect: String):
-	if not is_instance_valid(emisor_node) or not is_instance_valid(emisor_node.get("world_root_3d")):
+func _spawn_ultimate_shockwave_3d(emisor_node, range_px: float, ult_effect: String, target_pos2d: Vector2 = Vector2.INF):
+	if not is_instance_valid(emisor_node):
 		return
 	var current_map = get_tree().get_first_node_in_group("map")
-	var s_factor = current_map.scale_factor if is_instance_valid(current_map) and "scale_factor" in current_map else 0.02
-	var correction_z = current_map.correction_z if is_instance_valid(current_map) and "correction_z" in current_map else 1.41421356
-	var target_r3d = maxf(range_px, 140.0) * s_factor
+	var sub_vp = current_map.get("sub_viewport") if is_instance_valid(current_map) else null
+	var parent_3d: Node = sub_vp if is_instance_valid(sub_vp) else emisor_node.get("world_root_3d")
+	if not is_instance_valid(parent_3d):
+		return
+	var s_factor: float = current_map.scale_factor if is_instance_valid(current_map) and "scale_factor" in current_map else 0.02
+	var correction_z: float = current_map.correction_z if is_instance_valid(current_map) and "correction_z" in current_map else 1.41421356
+	var target_r3d: float = maxf(range_px, 140.0) * s_factor
+	var base_y: float = _attack_vfx_base_y() + 0.05
+	var emisor_2d: Vector2 = emisor_node.global_position
 
-	var col = Color(1.0, 0.35, 0.15)
+	var col: Color = Color(1.0, 0.35, 0.15)
 	if ult_effect == "execution_strike":
 		col = Color(1.0, 0.12, 0.25)
 	elif ult_effect == "fortress_pulse":
@@ -4804,35 +4814,88 @@ func _spawn_ultimate_shockwave_3d(emisor_node, range_px: float, ult_effect: Stri
 
 	_ensure_ult_shockwave_static_cache()
 
-	var wave_root = Node3D.new()
+	var wave_root: Node3D = Node3D.new()
 	wave_root.name = "UltShockwave3D"
-	wave_root.scale = Vector3(0.15, 1.0, 0.15 * correction_z)
-	emisor_node.world_root_3d.add_child(wave_root)
-	wave_root.position.y = _attack_vfx_base_y() - emisor_node.world_root_3d.position.y + 0.05
+	wave_root.scale = Vector3(0.15, 1.0, 0.15)
+	parent_3d.add_child(wave_root)
+	if parent_3d == sub_vp:
+		wave_root.position = Vector3(emisor_2d.x * s_factor, base_y, emisor_2d.y * s_factor * correction_z)
+	else:
+		wave_root.position.y = base_y - emisor_node.world_root_3d.position.y
 
-	var disc = MeshInstance3D.new()
+	var disc: MeshInstance3D = MeshInstance3D.new()
 	disc.mesh = _ult_disc_mesh
 	disc.scale = Vector3(target_r3d, 1.0, target_r3d)
-	var d_mat = _ult_disc_mat_template.duplicate() as StandardMaterial3D
+	var d_mat: StandardMaterial3D = _ult_disc_mat_template.duplicate() as StandardMaterial3D
 	d_mat.albedo_color = Color(col.r, col.g, col.b, 0.28)
 	d_mat.emission = col
 	disc.material_override = d_mat
 	wave_root.add_child(disc)
 
-	var ring = MeshInstance3D.new()
+	var ring: MeshInstance3D = MeshInstance3D.new()
 	ring.mesh = _ult_ring_mesh
 	ring.scale = Vector3(target_r3d, 1.0, target_r3d)
-	var r_mat = _ult_ring_mat_template.duplicate() as StandardMaterial3D
+	var r_mat: StandardMaterial3D = _ult_ring_mat_template.duplicate() as StandardMaterial3D
 	r_mat.albedo_color = Color(col.r, col.g, col.b, 0.85)
 	r_mat.emission = col
 	ring.material_override = r_mat
 	wave_root.add_child(ring)
 
-	var tw = wave_root.create_tween().set_parallel(true)
-	tw.tween_property(wave_root, "scale", Vector3(1.0, 1.0, correction_z), 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(d_mat, "albedo_color:a", 0.0, 0.55)
-	tw.tween_property(r_mat, "albedo_color:a", 0.0, 0.55)
-	wave_root.create_tween().tween_callback(wave_root.queue_free).set_delay(0.6)
+	var tw: Tween = wave_root.create_tween().set_parallel(true)
+	tw.tween_property(wave_root, "scale", Vector3(1.0, 1.0, 1.0), 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(d_mat, "albedo_color:a", 0.0, 0.65)
+	tw.tween_property(r_mat, "albedo_color:a", 0.0, 0.65)
+	wave_root.create_tween().tween_callback(wave_root.queue_free).set_delay(0.70)
+
+	# Sentencia de Ejecución: dibujar haz rojo hasta el objetivo golpeado + marca de impacto independiente
+	if ult_effect == "execution_strike" and is_instance_valid(sub_vp) and target_pos2d != Vector2.INF and target_pos2d.distance_to(emisor_2d) > 5.0:
+		var p_start: Vector3 = Vector3(emisor_2d.x * s_factor, base_y + 0.15, emisor_2d.y * s_factor * correction_z)
+		var p_end: Vector3 = Vector3(target_pos2d.x * s_factor, base_y + 0.15, target_pos2d.y * s_factor * correction_z)
+		var diff3d: Vector3 = p_end - p_start
+		var dist3d: float = diff3d.length()
+		if dist3d > 0.05:
+			var beam_root: Node3D = Node3D.new()
+			beam_root.name = "UltExecutionBeam3D"
+			sub_vp.add_child(beam_root)
+			beam_root.position = (p_start + p_end) * 0.5
+			beam_root.rotation.y = atan2(diff3d.x, diff3d.z)
+
+			var beam_mesh: BoxMesh = BoxMesh.new()
+			beam_mesh.size = Vector3(0.28, 0.12, dist3d)
+			var beam_mi: MeshInstance3D = MeshInstance3D.new()
+			beam_mi.mesh = beam_mesh
+			var b_mat: StandardMaterial3D = _ult_ring_mat_template.duplicate() as StandardMaterial3D
+			b_mat.albedo_color = Color(1.0, 0.12, 0.22, 0.95)
+			b_mat.emission = Color(1.0, 0.1, 0.2)
+			b_mat.emission_energy_multiplier = 4.5
+			beam_mi.material_override = b_mat
+			beam_root.add_child(beam_mi)
+
+			var b_tw: Tween = beam_root.create_tween().set_parallel(true)
+			b_tw.tween_property(beam_mi, "scale", Vector3(0.15, 1.0, 1.0), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			b_tw.tween_property(b_mat, "albedo_color:a", 0.0, 0.55)
+			beam_root.create_tween().tween_callback(beam_root.queue_free).set_delay(0.60)
+
+		var hit_root: Node3D = Node3D.new()
+		hit_root.name = "UltExecutionHit3D"
+		hit_root.position = p_end
+		hit_root.scale = Vector3(0.3, 1.0, 0.3)
+		sub_vp.add_child(hit_root)
+
+		var hit_ring: MeshInstance3D = MeshInstance3D.new()
+		hit_ring.mesh = _ult_ring_mesh
+		hit_ring.scale = Vector3(1.8, 1.0, 1.8)
+		var h_mat: StandardMaterial3D = _ult_ring_mat_template.duplicate() as StandardMaterial3D
+		h_mat.albedo_color = Color(1.0, 0.18, 0.25, 0.95)
+		h_mat.emission = Color(1.0, 0.1, 0.2)
+		h_mat.emission_energy_multiplier = 4.0
+		hit_ring.material_override = h_mat
+		hit_root.add_child(hit_ring)
+
+		var h_tw: Tween = hit_root.create_tween().set_parallel(true)
+		h_tw.tween_property(hit_root, "scale", Vector3(1.5, 1.0, 1.5), 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		h_tw.tween_property(h_mat, "albedo_color:a", 0.0, 0.65)
+		hit_root.create_tween().tween_callback(hit_root.queue_free).set_delay(0.70)
 
 func clear_all_entities():
 	for id in enemies:

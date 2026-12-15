@@ -2145,12 +2145,12 @@ func _on_body_entered(body):
 			elif type == "heal":
 				AudioManager.play_impact_sound("heal", global_position, owner_type != "player")
 			elif type == "mine" or type == "orbital_mine":
-				AudioManager.play_impact_sound("explosion", global_position, owner_type != "player")
+				AudioManager.play_impact_sound("explosion", global_position, owner_type != "player", 0.0, type)
 
 		if type != "shield_steal" and type != "life_steal" and type != "execution":
 			if not is_enemy_on_enemy:
 				var local_hit_dmg = roundf(dmg_to_deal * _ult_dmg_mult) if _ult_dmg_mult > 1.0 else dmg_to_deal
-				body.take_damage(local_hit_dmg, global_position, owner_id)
+				body.take_damage(local_hit_dmg, global_position, owner_id, type)
 		
 		if NetworkManager:
 			if owner_type == "player" and body.is_in_group("enemies"):
@@ -2214,7 +2214,7 @@ func _explode():
 	
 	if type == "electron" or type == "bomb":
 		if AudioManager and AudioManager.has_method("play_impact_sound"):
-			AudioManager.play_impact_sound("explosion", global_position, owner_type != "player")
+			AudioManager.play_impact_sound("explosion", global_position, owner_type != "player", 0.0, type)
 		_has_hit = true
 		var radius = _bomb_radius if _bomb_radius > 1.0 else (float(get_meta("explosionRadius", 120.0)) if has_meta("explosionRadius") else 120.0)
 		
@@ -2282,7 +2282,7 @@ func _explode():
 			var eoe = t["eoe"]
 			if not eoe and owner_type == "player":
 				var local_aoe_dmg = roundf(damage * _ult_dmg_mult) if _ult_dmg_mult > 1.0 else damage
-				ent.take_damage(local_aoe_dmg, global_position, owner_id)
+				ent.take_damage(local_aoe_dmg, global_position, owner_id, type)
 			if NetworkManager and owner_type == "player":
 				if ent.is_in_group("enemies"):
 					NetworkManager.send_event("enemyHit", {"enemyId": ent.entity_id, "damage": damage, "bulletType": type})

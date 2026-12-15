@@ -26,6 +26,25 @@ const DEFAULT_IMPACT_SOUND: String = "res://Sonido/sfx/Impactos/impacto_base.ogg
 const FALLBACK_IMPACT_SOUND: String = "res://Sonido/sfx/Impactos/impacto_suave_01.mp3"
 const DEFAULT_ENEMY_DEATH_SOUND: String = "res://Sonido/sfx/Muerte/enemigo_explosion.ogg"
 
+const IMPACT_HULL_SOUNDS: Array = [
+	"res://Sonido/sfx/Impactos/impacto_base.ogg",
+	"res://Sonido/sfx/Impactos/impacto_suave_01.mp3",
+	"res://Sonido/sfx/Impactos/impacto_suave_02.mp3"
+]
+const PLAYER_DEATH_SOUND: String = "res://Sonido/sfx/Muerte/player_death.wav"
+
+const UI_CLICK_SOUND: String = "res://Sonido/sfx/UI/ui_click.wav"
+const UI_EQUIP_SOUND: String = "res://Sonido/sfx/UI/ui_equip.wav"
+const UI_UNEQUIP_SOUND: String = "res://Sonido/sfx/UI/ui_unequip.wav"
+const UI_BUY_CRAFT_SOUND: String = "res://Sonido/sfx/UI/ui_buy_craft.wav"
+const UI_ERROR_SOUND: String = "res://Sonido/sfx/UI/ui_error.wav"
+
+const LEVEL_UP_SOUND: String = "res://Sonido/sfx/Recompensas/level_up.wav"
+const QUEST_COMPLETE_SOUND: String = "res://Sonido/sfx/Recompensas/quest_complete.wav"
+const LOOT_OPEN_SOUND: String = "res://Sonido/sfx/Recompensas/loot_open.wav"
+const RESOURCE_COLLECT_SOUND: String = "res://Sonido/sfx/Recompensas/resource_collect.wav"
+const PORTAL_WARP_SOUND: String = "res://Sonido/sfx/Mecanicas/portal_warp.wav"
+
 const IMPACT_PROFILES: Dictionary = {
 	"shield":    { "pitch": 1.20, "jitter": 0.05, "vol_db": -4.0, "max_dist": 1050.0, "cd_ms": 65,  "prio": 2 },
 	"hull":      { "pitch": 0.94, "jitter": 0.06, "vol_db": -3.5, "max_dist": 1050.0, "cd_ms": 65,  "prio": 2 },
@@ -64,13 +83,89 @@ func _ready():
 	_music_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_music_player)
 
-	var nm = get_node_or_null("/root/NetworkManager")
-	if nm:
+	var nm: Node = get_node_or_null("/root/NetworkManager")
+	if is_instance_valid(nm):
 		if nm.has_signal("config_updated") and not nm.config_updated.is_connected(_on_config_synced):
 			nm.config_updated.connect(_on_config_synced)
 		if nm.has_signal("admin_config_updated") and not nm.admin_config_updated.is_connected(_on_config_synced):
 			nm.admin_config_updated.connect(_on_config_synced)
+		if nm.has_signal("level_up") and not nm.level_up.is_connected(_on_nm_level_up):
+			nm.level_up.connect(_on_nm_level_up)
+		if nm.has_signal("loot_content") and not nm.loot_content.is_connected(_on_nm_loot_content):
+			nm.loot_content.connect(_on_nm_loot_content)
+		if nm.has_signal("resource_collected") and not nm.resource_collected.is_connected(_on_nm_resource_collected):
+			nm.resource_collected.connect(_on_nm_resource_collected)
+		if nm.has_signal("game_notification") and not nm.game_notification.is_connected(_on_nm_game_notification):
+			nm.game_notification.connect(_on_nm_game_notification)
+
+	var tree: SceneTree = get_tree()
+	if is_instance_valid(tree) and not tree.node_added.is_connected(_on_tree_node_added):
+		tree.node_added.connect(_on_tree_node_added)
+		call_deferred("_bind_existing_buttons")
 	call_deferred("preload_configured_sfx")
+
+func _exit_tree():
+	var nm: Node = get_node_or_null("/root/NetworkManager")
+	if is_instance_valid(nm):
+		if nm.has_signal("config_updated") and nm.config_updated.is_connected(_on_config_synced):
+			nm.config_updated.disconnect(_on_config_synced)
+		if nm.has_signal("admin_config_updated") and nm.admin_config_updated.is_connected(_on_config_synced):
+			nm.admin_config_updated.disconnect(_on_config_synced)
+		if nm.has_signal("level_up") and nm.level_up.is_connected(_on_nm_level_up):
+			nm.level_up.disconnect(_on_nm_level_up)
+		if nm.has_signal("loot_content") and nm.loot_content.is_connected(_on_nm_loot_content):
+			nm.loot_content.disconnect(_on_nm_loot_content)
+		if nm.has_signal("resource_collected") and nm.resource_collected.is_connected(_on_nm_resource_collected):
+			nm.resource_collected.disconnect(_on_nm_resource_collected)
+		if nm.has_signal("game_notification") and nm.game_notification.is_connected(_on_nm_game_notification):
+			nm.game_notification.disconnect(_on_nm_game_notification)
+	var tree: SceneTree = get_tree()
+	if is_instance_valid(tree) and tree.node_added.is_connected(_on_tree_node_added):
+		tree.node_added.disconnect(_on_tree_node_added)
+
+func _bind_existing_buttons():
+	var root: Window = get_tree().root
+	if is_instance_valid(root):
+		_scan_and_bind_buttons(root)
+
+func _scan_and_bind_buttons(node: Node):
+	if node is BaseButton:
+		_bind_button(node)
+	for child in node.get_children():
+		_scan_and_bind_buttons(child)
+
+func _on_tree_node_added(node: Node):
+	if node is BaseButton:
+		_bind_button(node)
+
+func _bind_button(btn: BaseButton):
+	if not is_instance_valid(btn):
+		return
+	if not btn.pressed.is_connected(_on_any_button_pressed):
+		btn.pressed.connect(_on_any_button_pressed)
+
+func _on_any_button_pressed():
+	play_ui_click()
+
+func _on_nm_level_up(_data = null):
+	play_level_up()
+
+func _on_nm_loot_content(_data = null):
+	play_loot_open()
+
+func _on_nm_resource_collected(_data = null):
+	play_resource_collect()
+
+func _on_nm_game_notification(data: Variant):
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var d: Dictionary = data
+	var ntype: String = str(d.get("type", "info")).to_lower()
+	var msg: String = str(d.get("msg", "")).to_lower()
+	if ntype == "error":
+		play_ui_error()
+	elif "misión" in msg and ("completad" in msg or "recompensa" in msg):
+		play_quest_complete()
 
 func _on_config_synced(_cfg = null):
 	call_deferred("preload_configured_sfx")
@@ -207,12 +302,10 @@ func _load_sfx(path: String) -> AudioStream:
 
 func preload_configured_sfx():
 	# Precarga única tras sincronizar config para evitar micro-tirones al disparar por primera vez
-	if ResourceLoader.exists(DEFAULT_IMPACT_SOUND):
-		_load_sfx(DEFAULT_IMPACT_SOUND)
-	elif ResourceLoader.exists(FALLBACK_IMPACT_SOUND):
-		_load_sfx(FALLBACK_IMPACT_SOUND)
-	if ResourceLoader.exists(DEFAULT_ENEMY_DEATH_SOUND):
-		_load_sfx(DEFAULT_ENEMY_DEATH_SOUND)
+	for p in IMPACT_HULL_SOUNDS:
+		if ResourceLoader.exists(p): _load_sfx(p)
+	for p in [DEFAULT_ENEMY_DEATH_SOUND, PLAYER_DEATH_SOUND, UI_CLICK_SOUND, UI_EQUIP_SOUND, UI_UNEQUIP_SOUND, UI_BUY_CRAFT_SOUND, UI_ERROR_SOUND, LEVEL_UP_SOUND, QUEST_COMPLETE_SOUND, LOOT_OPEN_SOUND, RESOURCE_COLLECT_SOUND, PORTAL_WARP_SOUND]:
+		if ResourceLoader.exists(p): _load_sfx(p)
 
 	if not GameConstants:
 		return
@@ -345,7 +438,7 @@ func play_basic_attack_sound(style_cfg: Dictionary, pos: Variant = Vector2.INF, 
 	var prio: int = 1 if is_remote else 3
 	return play_sfx_path(path, pos, vol_db, max_dist, "SFX", pitch, jitter, cd_ms, cd_key, prio)
 
-func play_impact_sound(impact_kind: String = "hull", pos: Variant = Vector2.INF, is_remote: bool = false, extra_vol_db: float = 0.0) -> bool:
+func play_impact_sound(impact_kind: String = "hull", pos: Variant = Vector2.INF, is_remote: bool = false, extra_vol_db: float = 0.0, ammo_type: String = "") -> bool:
 	var path: String = DEFAULT_IMPACT_SOUND
 	if not ResourceLoader.exists(path):
 		path = FALLBACK_IMPACT_SOUND
@@ -357,13 +450,25 @@ func play_impact_sound(impact_kind: String = "hull", pos: Variant = Vector2.INF,
 	var cd_ms: int = int(prof.get("cd_ms", 65))
 	var prio: int = int(prof.get("prio", 2))
 
+	# Variante sutil de intensidad sobre el impacto base según munición
+	var ammo_l: String = ammo_type.strip_edges().to_lower()
+	if ammo_l in ["missile", "ice_missile", "mine", "orbital_mine", "bomb"]:
+		vol_db += 2.2
+		pitch *= 0.86
+	elif ammo_l in ["electron", "emp"]:
+		vol_db += 0.8
+		pitch *= 1.10
+	elif ammo_l == "melee":
+		vol_db += 1.2
+		pitch *= 0.94
+
 	if is_remote:
 		vol_db -= 5.5
 		max_dist = minf(max_dist, 850.0)
 		cd_ms = maxi(cd_ms, 110)
 		prio = maxi(0, prio - 1)
 
-	var cd_key: String = ("impact_remote_" if is_remote else "impact_local_") + impact_kind
+	var cd_key: String = ("impact_remote_" if is_remote else "impact_local_") + impact_kind + ("_" + ammo_l if not ammo_l.is_empty() else "")
 	return play_sfx_path(path, pos, vol_db, max_dist, "SFX", pitch, jitter, cd_ms, cd_key, prio)
 
 func play_enemy_death_sound(pos: Variant = Vector2.INF, is_boss: bool = false, custom_path: String = "") -> bool:
@@ -376,6 +481,40 @@ func play_enemy_death_sound(pos: Variant = Vector2.INF, is_boss: bool = false, c
 	var cd_key: String = "enemy_death_boss" if is_boss else "enemy_death_regular"
 	var prio: int = 5 if is_boss else 3
 	return play_sfx_path(path, pos, vol_db, max_dist, "SFX", pitch, jitter, cd_ms, cd_key, prio)
+
+# ─── SFX de UI, Recompensas y Eventos de Jugador ──────────────────────────
+func play_ui_click() -> bool:
+	return play_sfx_path(UI_CLICK_SOUND, Vector2.INF, -7.0, 1200.0, "UI", 1.0, 0.04, 55, "ui_click", 1)
+
+func play_ui_equip() -> bool:
+	return play_sfx_path(UI_EQUIP_SOUND, Vector2.INF, -0.5, 1200.0, "UI", 1.0, 0.03, 70, "ui_equip", 4)
+
+func play_ui_unequip() -> bool:
+	return play_sfx_path(UI_UNEQUIP_SOUND, Vector2.INF, -1.0, 1200.0, "UI", 1.0, 0.03, 70, "ui_unequip", 4)
+
+func play_ui_buy_craft() -> bool:
+	return play_sfx_path(UI_BUY_CRAFT_SOUND, Vector2.INF, -2.0, 1200.0, "UI", 1.0, 0.02, 120, "ui_buy_craft", 3)
+
+func play_ui_error() -> bool:
+	return play_sfx_path(UI_ERROR_SOUND, Vector2.INF, -2.5, 1200.0, "UI", 1.0, 0.02, 180, "ui_error", 3)
+
+func play_level_up() -> bool:
+	return play_sfx_path(LEVEL_UP_SOUND, Vector2.INF, -1.0, 1200.0, "UI", 1.0, 0.0, 300, "level_up", 5)
+
+func play_quest_complete() -> bool:
+	return play_sfx_path(QUEST_COMPLETE_SOUND, Vector2.INF, -1.5, 1200.0, "UI", 1.0, 0.0, 300, "quest_complete", 4)
+
+func play_loot_open() -> bool:
+	return play_sfx_path(LOOT_OPEN_SOUND, Vector2.INF, -2.5, 1200.0, "SFX", 1.0, 0.03, 150, "loot_open", 3)
+
+func play_resource_collect() -> bool:
+	return play_sfx_path(RESOURCE_COLLECT_SOUND, Vector2.INF, -2.0, 1200.0, "SFX", 1.0, 0.03, 150, "resource_collect", 3)
+
+func play_player_death() -> bool:
+	return play_sfx_path(PLAYER_DEATH_SOUND, Vector2.INF, 0.0, 1200.0, "SFX", 1.0, 0.0, 500, "player_death", 5)
+
+func play_portal_warp() -> bool:
+	return play_sfx_path(PORTAL_WARP_SOUND, Vector2.INF, -0.5, 1200.0, "SFX", 1.0, 0.01, 350, "portal_warp", 4)
 
 func play_mechanic_sound(mech_type: String, mech_instance: Variant = null, pos: Variant = Vector2.INF):
 	# Hybrid: si la instancia trae soundOverride/sound no vacío, usa eso; si no, usa lib

@@ -1866,12 +1866,12 @@ func _apply_temp_speed_delta(prev_bonus: float, new_bonus: float):
 	else:
 		speed = maxf(10.0, speed - prev_bonus + new_bonus)
 
-func take_damage(amt: float, attacker_pos: Vector2 = Vector2.ZERO, attacker_id: String = ""):
+func take_damage(amt: float, attacker_pos: Vector2 = Vector2.ZERO, attacker_id: String = "", ammo_type: String = ""):
 	if is_in_strange_dimension or in_strange_dimension:
 		return
 	if amt <= 0.0:
 		return
-	super.take_damage(amt, attacker_pos, attacker_id)
+	super.take_damage(amt, attacker_pos, attacker_id, ammo_type)
 	apply_shake(amt * 0.15) # v260: Shake leve
 	# v240.69: Eliminado envío duplicado al servidor. Projectile.gd ya se encarga de notificar 
 	# el daño exacto con el enemyType correcto. Hacerlo aquí duplicaba el daño (1 hit = 2 hits) 

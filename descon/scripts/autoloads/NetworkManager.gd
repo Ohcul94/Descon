@@ -139,6 +139,7 @@ signal enemy_cast_ended(data)
 signal enemy_cast_cancelled(data)
 signal battle_pass_state(data)
 signal combat_meter_update(data)
+signal death_recap_received(data)
 
 
 var socket: WebSocketPeer = WebSocketPeer.new()
@@ -160,6 +161,7 @@ var is_registering: bool = false # v244.10: Soporte para creación de cuenta
 var current_user_data: Dictionary = {} 
 var support_mailbox: Array = []
 var current_arena_data: Dictionary = {}
+var last_death_recap: Dictionary = {}
 
 # Sincronización segura del tiempo del servidor (Evita hacks de hora local)
 var time_synced: bool = false
@@ -212,6 +214,7 @@ func logout():
 	server_config = {}
 	current_user_data = {}
 	quests_state_loaded = false
+	last_death_recap = {}
 	socket.close()
 	socket = WebSocketPeer.new()
 	network_connected = false
@@ -237,6 +240,7 @@ func _process(_delta):
 			server_config = {}
 			current_user_data = {}
 			quests_state_loaded = false
+			last_death_recap = {}
 			connection_lost.emit()
 			print("[NET] Desconectado.")
 
@@ -288,6 +292,7 @@ func _dispatch_event(e_name: String, e_data: Variant):
 			
 			# v400.0: Solicitar misiones completadas para validar requisitos de equipamiento
 			quests_state_loaded = false
+			last_death_recap = {}
 			send_event("getQuestsState", {})
 			
 			is_logged_in = true
@@ -405,6 +410,10 @@ func _dispatch_event(e_name: String, e_data: Variant):
 		"windPush": wind_push.emit(e_data)
 		"statusEffectsSync": status_effects_sync.emit(e_data)
 		"gameNotification": game_notification.emit(e_data)
+		"deathRecap":
+			if typeof(e_data) == TYPE_DICTIONARY:
+				last_death_recap = e_data
+			death_recap_received.emit(e_data)
 		"playerInspectData": player_inspect_data.emit(e_data)
 		"shipEquipData": ship_equip_data.emit(e_data)
 		"clearEnemyProjectiles": clear_enemy_projectiles.emit(e_data)

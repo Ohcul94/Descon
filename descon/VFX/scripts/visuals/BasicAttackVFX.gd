@@ -324,10 +324,11 @@ func _on_basic_attack_hit(data: Variant) -> void:
 				_active_projectiles.remove_at(idx)
 				break
 
-	_spawn_spark_burst(ctx, pos2d, y_3d, col, 1.45 if is_crit else 1.0)
-
+	# Al regresar y ser atrapado por el dueño, no debe generar explosión/aura ni sonido de impacto
 	if bool(ev.get("caught", false)):
-		_spawn_shock_ring(ctx, pos2d, y_3d, 90.0, col, 0.22)
+		return
+
+	_spawn_spark_burst(ctx, pos2d, y_3d, col, 1.45 if is_crit else 1.0)
 
 	var aoe_r: float = float(ev.get("aoeRadius", 0.0))
 	if aoe_r > 0.0:
@@ -982,8 +983,6 @@ func _process(delta: float) -> void:
 				var dist: float = to_owner.length()
 				var step_ret: float = float(p.get("ret_speed", 1180.0)) * delta
 				if dist <= maxf(55.0, step_ret + 18.0) or float(p["life"]) >= 5.0:
-					_spawn_spark_burst(ctx, target2d, target_y, b_col, 1.05)
-					_spawn_shock_ring(ctx, target2d, target_y, 85.0, b_col, 0.20)
 					p_node.queue_free()
 					_active_projectiles.remove_at(i)
 					continue

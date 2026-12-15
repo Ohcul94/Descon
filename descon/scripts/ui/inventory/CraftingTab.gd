@@ -906,4 +906,6 @@ func _on_craft_pressed(recipe: Dictionary, quantity: int = 1):
 	var msg = "¿Deseas fabricar [color=yellow]" + qty_text + recipe_name + "[/color] consumiendo los materiales necesarios?"
 	inv_main._show_modal("CONFIRMAR CRAFTEO", msg, func():
 		NetworkManager.send_event("craftItem", {"recipeId": recipe_id, "quantity": quantity})
+		if AudioManager and AudioManager.has_method("play_ui_buy_craft"):
+			AudioManager.play_ui_buy_craft()
 	)

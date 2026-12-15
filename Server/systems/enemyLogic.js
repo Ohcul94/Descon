@@ -5,6 +5,7 @@
 const User = require('../models/User');
 const { getPlayerRAMAdapter } = require('../utils/ramAdapter'); // v6.02
 const { checkAndProcessDeathDrop } = require('./deathDropHelper');
+const { computeSplitDamage, recordPlayerDamageHit } = require('./deathRecap');
 const lootManager = require('./lootManager');
 const { processEnemyKillsForUser } = require('./questHandlers');
 const { awardBattlePassExpServer } = require('./battlePassHandlers');
@@ -32,8 +33,19 @@ function executeEnemyExplosion(enemy, io, state) {
         if (p.zone !== enemy.zone || p.isDead || p.isInvulnerable || p.inStrangeDimension) return;
         const dist = Math.hypot(p.x - enemy.x, p.y - enemy.y);
         if (dist <= radius) {
+            const splitExp = computeSplitDamage(p, damage);
             if (p.shield >= damage) p.shield -= damage;
             else { p.hp -= (damage - p.shield); p.shield = 0; }
+            recordPlayerDamageHit(p, {
+                attackerId: enemy.id,
+                attackerName: cfg?.name || enemy.name || null,
+                attackerKind: 'enemy',
+                sourceId: 'kamikaze',
+                sourceName: 'Explosión Kamikaze',
+                sourceCategory: 'mechanic',
+                shieldDmg: splitExp.shieldDmg,
+                hpDmg: splitExp.hpDmg
+            }, state);
             if (p.hp <= 0) { 
                 p.hp = 0; 
                 if (!p.isDead) {

@@ -4,6 +4,7 @@ const { getCleanEnemyData } = require('../utils/entitySanitizer');
 const { clearAllDebuffs } = require('../utils/debuffUtils');
 
 const { normalizeZone } = require('../utils/zoneUtils');
+const { resetDeathRecap } = require('../systems/deathRecap');
 const { resolveShipModel } = require('../utils/shipUtils');
 const { getPlayerRAMAdapter } = require('../utils/ramAdapter');
 const { getSkillSpeedBonus } = require('../systems/statCalculator');
@@ -388,6 +389,7 @@ function registerMovementHandlers(socket, io, state) {
         const oldZone = p.zone;
         p.isDead = false;
         p.isDeadDropProcessed = false;
+        resetDeathRecap(p);
         p.hp = respawnData.hp || p.maxHp || 1000;
         p.shield = respawnData.sh || p.maxShield || 500;
         

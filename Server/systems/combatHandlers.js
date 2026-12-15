@@ -5,6 +5,7 @@ const { calculateFinalStats, applyHealTalentBonus } = require('./statCalculator'
 const { resolveShipModel } = require('../utils/shipUtils');
 const { isSafeZone } = require('../utils/zoneUtils');
 const { checkAndProcessDeathDrop } = require('./deathDropHelper');
+const { computeSplitDamage, recordPlayerDamageHit, emitDeathRecap } = require('./deathRecap');
 const SkillManager = require('./skills/SkillManager');
 const altarDefenseManager = require('./altarDefenseManager');
 const StealthSkill = require('./skills/StealthSkill');
@@ -1424,11 +1425,26 @@ socket.on('playerFire', (fireData) => {
                 const reflectMult = enemy.reflectMult !== undefined ? enemy.reflectMult : 0.8;
                 const reflectedDmg = Math.round(finalDamage * reflectMult);
                 if (reflectedDmg > 0 && !p.isInvulnerable && !p.inStrangeDimension) {
+                    const splitRef = computeSplitDamage(p, reflectedDmg);
                     if (p.shield >= reflectedDmg) p.shield -= reflectedDmg;
                     else { p.hp -= (reflectedDmg - p.shield); p.shield = 0; }
-                    if (p.hp <= 0) { p.hp = 0; p.isDead = true; }
                     recordPlayerCombat(p, state);
-                    combatTracker.trackDamageTaken(socket.id, enemyId, reflectedDmg, 'reflect', state);
+                    combatTracker.trackDamageTaken(socket.id, enemyId, reflectedDmg, 'reflect', state, {
+                        attackerName: enemy.name || state.SERVER_CONFIG?.enemyModels?.[enemy.type]?.name || null,
+                        attackerKind: 'enemy',
+                        sourceId: 'reflect',
+                        sourceName: 'Reflejo de Daño',
+                        sourceCategory: 'reflect',
+                        shieldDmg: splitRef.shieldDmg,
+                        hpDmg: splitRef.hpDmg
+                    });
+                    if (p.hp <= 0) {
+                        p.hp = 0;
+                        if (!p.isDead) {
+                            p.isDead = true;
+                            checkAndProcessDeathDrop(p, io, state);
+                        }
+                    }
                     
                     socket.emit('environmentDamage', { damage: reflectedDmg });
                     
@@ -1605,6 +1621,16 @@ socket.on('playerFire', (fireData) => {
                     // Reset de slow/stun de somnolencia por si existía
                     p.isSlowed = false; p.slowPoints = 0; p.slowEndTime = 0;
                     io.to(p.socketId).emit('slowState', { active: false, isSleep: false });
+
+                    recordPlayerDamageHit(p, {
+                        attackerId,
+                        attackerKind: 'enemy',
+                        sourceId: 'execution',
+                        sourceName: 'Ejecución Mortal',
+                        sourceCategory: 'mechanic',
+                        shieldDmg: Math.max(0, Math.round(p.shield || 0)),
+                        hpDmg: Math.max(1, Math.round(p.hp || 0))
+                    }, state);
 
                     p.hp = 0;
                     p.shield = 0;
@@ -1911,8 +1937,23 @@ socket.on('playerFire', (fireData) => {
             }
 
             const dmgTakenFinal = dmg;
+            const splitPve = computeSplitDamage(p, dmgTakenFinal);
             if (p.shield >= dmg) p.shield -= dmg;
             else { p.hp -= (dmg - p.shield); p.shield = 0; }
+            if (dmgTakenFinal > 0) {
+                combatTracker.trackDamageTaken(socket.id, attackerId, dmgTakenFinal, 'pve', state, {
+                    attackerKind: 'enemy',
+                    sourceId: data.bulletType || 'laser',
+                    sourceCategory: 'mechanic',
+                    shieldDmg: splitPve.shieldDmg,
+                    hpDmg: splitPve.hpDmg
+                });
+                // Sistema de Agro AAA: Tanqueo y Mitigación activa generan amenaza masiva
+                const attackerEnemy = state.enemies ? state.enemies[attackerId] : null;
+                if (attackerEnemy && attackerEnemy.threatTable) {
+                    attackerEnemy.threatTable.addTankingThreat(socket.id, dmgTakenFinal, p);
+                }
+            }
             if (p.hp <= 0) {
                 p.hp = 0;
                 p.isDead = true;
@@ -1929,14 +1970,6 @@ socket.on('playerFire', (fireData) => {
             }
             recordPlayerCombat(p, state);
             p.regenDelay = (attackerType === 'remote') ? 15000 : 5000;
-            if (dmgTakenFinal > 0) {
-                combatTracker.trackDamageTaken(socket.id, attackerId, dmgTakenFinal, 'pve', state);
-                // Sistema de Agro AAA: Tanqueo y Mitigación activa generan amenaza masiva
-                const attackerEnemy = state.enemies ? state.enemies[attackerId] : null;
-                if (attackerEnemy && attackerEnemy.threatTable) {
-                    attackerEnemy.threatTable.addTankingThreat(socket.id, dmgTakenFinal, p);
-                }
-            }
             
             io.to(`zone_${p.zone}`).emit('playerStatSync', { 
                 id: socket.id, hp: Math.ceil(p.hp), shield: Math.ceil(p.shield), 
@@ -2134,10 +2167,19 @@ socket.on('playerFire', (fireData) => {
                         io.to(data.victimId).emit('gameNotification', { msg: "💥 ¡PESADILLA! Te despertás abruptamente tras recibir daño extra.", type: "warning" });
                     }
 
+                    const splitPvp = computeSplitDamage(victim, dmg);
                     if (victim.shield >= dmg) victim.shield -= dmg;
                     else { victim.hp -= (dmg - victim.shield); victim.shield = 0; }
                     combatTracker.trackDamageDealt(socket.id, data.victimId, Math.round(dmg), 'pvp', state);
-                    combatTracker.trackDamageTaken(data.victimId, socket.id, Math.round(dmg), 'pvp', state);
+                    combatTracker.trackDamageTaken(data.victimId, socket.id, Math.round(dmg), 'pvp', state, {
+                        attackerName: attacker.user,
+                        attackerKind: 'player',
+                        sourceId: isReflect ? 'reflect' : (attackerAmmoType || 'pvp'),
+                        sourceName: isReflect ? 'Reflejo de Daño' : (attackerAmmoConfig?.name || null),
+                        sourceCategory: isReflect ? 'reflect' : 'ammo',
+                        shieldDmg: splitPvp.shieldDmg,
+                        hpDmg: splitPvp.hpDmg
+                    });
                 
                 if (victim.hp <= 0) {
                     victim.hp = 0;

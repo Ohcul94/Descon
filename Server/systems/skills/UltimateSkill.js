@@ -4,6 +4,7 @@ const { applyHealTalentBonus, calculateFinalStats } = require('../statCalculator
 const { areInSamePartyBySocket, isFriendlyFireEnabled, recordPlayerCombat } = require('../../utils/partyUtils');
 const { applyDebuff } = require('../../utils/debuffUtils');
 const combatTracker = require('../combatTracker');
+const { computeSplitDamage } = require('../deathRecap');
 
 class UltimateSkill extends BaseSkill {
     constructor(name = 'ULTIMATE') {
@@ -68,6 +69,7 @@ class UltimateSkill extends BaseSkill {
     }
 
     _damagePlayer(p, victim, damage, io, state) {
+        const split = computeSplitDamage(victim, damage);
         let rem = damage;
         if (victim.shield >= rem) {
             victim.shield -= rem;
@@ -78,6 +80,15 @@ class UltimateSkill extends BaseSkill {
         }
         recordPlayerCombat(victim, state);
         recordPlayerCombat(p, state);
+        combatTracker.trackDamageTaken(victim.socketId, p.socketId, damage, 'ultimate', state, {
+            attackerName: p.user,
+            attackerKind: 'player',
+            sourceId: this.id || 'ultimate',
+            sourceName: this.name || 'Habilidad Definitiva',
+            sourceCategory: 'ultimate',
+            shieldDmg: split.shieldDmg,
+            hpDmg: split.hpDmg
+        });
         if (victim.hp <= 0 && !victim.isDead) {
             victim.isDead = true;
             const { checkAndProcessDeathDrop } = require('../deathDropHelper');

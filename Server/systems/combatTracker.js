@@ -1,4 +1,5 @@
 const Logger = require('../utils/logger');
+const deathRecap = require('./deathRecap');
 
 function initCombatTracker(state) {
     state.combatTracker = {};
@@ -48,10 +49,24 @@ function trackDamageDealt(attackerSocketId, targetId, amount, type, state) {
     group.members[pUid].damageDone += Math.round(amount);
 }
 
-function trackDamageTaken(victimSocketId, attackerId, amount, type, state) {
+function trackDamageTaken(victimSocketId, attackerId, amount, type, state, meta = null) {
     if (!amount || amount <= 0) return;
     const p = state.players[victimSocketId];
     if (!p) return;
+    if (!meta || !meta.skipRecap) {
+        deathRecap.recordPlayerDamageHit(p, {
+            attackerId: meta?.attackerId ?? attackerId,
+            attackerName: meta?.attackerName || null,
+            attackerKind: meta?.attackerKind || null,
+            sourceId: meta?.sourceId || type || 'attack',
+            sourceName: meta?.sourceName || null,
+            sourceCategory: meta?.sourceCategory || type || 'attack',
+            damage: Math.round(amount),
+            shieldDmg: meta?.shieldDmg,
+            hpDmg: meta?.hpDmg,
+            isCrit: !!meta?.isCrit
+        }, state);
+    }
     const groupId = getPartyOrId(p, state);
     if (!groupId) return;
     const group = ensureGroup(groupId, p, state);
@@ -74,6 +89,11 @@ function trackHealingDone(healerSocketId, targetId, amount, type, state) {
     group.members[pUid].healingDone += Math.round(amount);
     // v400.60: Acumulador persistente para target "mayor curación" (Sambullida)
     p.healingDoneTotal = (p.healingDoneTotal || 0) + Math.round(amount);
+
+    const healedTarget = targetId ? state.players[targetId] : p;
+    if (healedTarget) {
+        deathRecap.recordPlayerHealHit(healedTarget, amount);
+    }
 
     if (targetId && targetId !== healerSocketId) {
         const target = state.players[targetId];
@@ -134,6 +154,7 @@ function trackHealingReceived(victimSocketId, amount, state) {
     if (!amount || amount <= 0) return;
     const p = state.players[victimSocketId];
     if (!p) return;
+    deathRecap.recordPlayerHealHit(p, amount);
     const groupId = getPartyOrId(p, state);
     if (!groupId) return;
     const group = ensureGroup(groupId, p, state);

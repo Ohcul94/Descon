@@ -4,6 +4,7 @@ const { sendInventoryData } = require('./inventoryHandlers');
 const { calculateFinalStats } = require('./statCalculator');
 const { resolveShipModel } = require('../utils/shipUtils');
 const { isSafeZone } = require('../utils/zoneUtils');
+const { emitDeathRecap, resetDeathRecap } = require('./deathRecap');
 
 /**
  * Procesa la pérdida de todos los ítems equipados e inventario si el mapa tiene activado 'full_drop',
@@ -135,6 +136,20 @@ async function checkAndProcessDeathDrop(p, io, state) {
                 
                 console.log(`[PVP-DROP] Jugador ${p.user} dropeó ${droppedItems.length} ítems en zona ${p.zone} (${mapCfg.pvpMode})`);
             }
+
+            p._lastDeathDropSummary = {
+                pvpMode: mapCfg?.pvpMode || 'safe',
+                lostExtraSlots: !!lostExtraSlots,
+                shipDestroyed: isInferno,
+                items: droppedItems.map(it => ({
+                    name: it.name || it.id || 'Ítem',
+                    amount: Number(it.amount) || 1,
+                    rarity: Number(it.rarity) || 0,
+                    color: it.color || '#ffffff',
+                    type: it.type || 'utility'
+                }))
+            };
+            emitDeathRecap(p, io, state);
 
             // 4. Vaciar en RAM
             p.inventory = [];
@@ -289,6 +304,7 @@ async function checkAndProcessDeathDrop(p, io, state) {
                     // Resetear estado de muerte
                     p.isDead = false;
                     p.isDeadDropProcessed = false;
+                    resetDeathRecap(p);
                 }
             }
             
@@ -304,6 +320,8 @@ async function checkAndProcessDeathDrop(p, io, state) {
         } catch (err) {
             console.error("[PVP-DROP] Error al procesar muerte y vaciar base de datos:", err);
         }
+    } else {
+        emitDeathRecap(p, io, state);
     }
 }
 

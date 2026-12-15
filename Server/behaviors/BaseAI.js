@@ -1,5 +1,6 @@
 const sphereUtils = require('../systems/equipRequirements');
 const { checkAndProcessDeathDrop } = require('../systems/deathDropHelper');
+const { computeSplitDamage, recordPlayerDamageHit, emitDeathRecap } = require('../systems/deathRecap');
 const altarDefenseManager = require('../systems/altarDefenseManager');
 const { recordPlayerCombat } = require('../utils/partyUtils');
 
@@ -58,6 +59,28 @@ module.exports = class BaseAI {
         if (p.isDead) return; // Ya estaba muerto, no re-procesar
         p.isDead = true;
         checkAndProcessDeathDrop(p, io, this.state);
+        emitDeathRecap(p, io, this.state, {
+            attackerName: this.config?.name || this.enemy?.name || 'Enemigo',
+            attackerKind: 'enemy',
+            sourceName: 'Ataque Mortal',
+            sourceCategory: 'mechanic',
+            damage: 0
+        });
+    }
+
+    _recordRecapHit(p, dmg, sourceId, sourceName = null) {
+        if (!p || !dmg || dmg <= 0) return;
+        const split = computeSplitDamage(p, dmg);
+        recordPlayerDamageHit(p, {
+            attackerId: this.enemy?.id || 'enemy',
+            attackerName: this.config?.name || this.enemy?.name || null,
+            attackerKind: 'enemy',
+            sourceId: sourceId || 'mechanic',
+            sourceName: sourceName || null,
+            sourceCategory: 'mechanic',
+            shieldDmg: split.shieldDmg,
+            hpDmg: split.hpDmg
+        }, this.state);
     }
 
     // v900.2: Helper autoritativo para ubicar el Altar del mapa
@@ -1406,6 +1429,7 @@ module.exports = class BaseAI {
                     if (d <= radius) {
                         const dmg = (mech.damage || 100) * (this.damageMult || 1);
                         p.lastCombatTime = Date.now();
+                        this._recordRecapHit(p, dmg, mech.type || 'aoe', mech.name || null);
                         if (p.shield >= dmg) p.shield -= dmg;
                         else { p.hp -= (dmg - p.shield); p.shield = 0; }
                         if (p.hp < 0) p.hp = 0;
@@ -1854,6 +1878,7 @@ module.exports = class BaseAI {
                         const d = Math.hypot(p.x - b.targetX, p.y - b.targetY);
                         if (d <= explosionRadius) {
                             p.lastCombatTime = Date.now();
+                            this._recordRecapHit(p, bulletDamage, 'bomb', 'Bomba de Plasma');
                             if (p.shield >= bulletDamage) {
                                 p.shield -= bulletDamage;
                             } else {
@@ -2053,6 +2078,7 @@ module.exports = class BaseAI {
                         if (Math.abs(diff) <= halfAngleRad) {
                             // Aplicar daño
                             p.lastCombatTime = Date.now();
+                            this._recordRecapHit(p, dmg, 'cone_cast', 'Cono de Energía');
                             if (p.shield >= dmg) {
                                 p.shield -= dmg;
                             } else {
@@ -2220,6 +2246,7 @@ module.exports = class BaseAI {
                         const d = Math.hypot(p.x - state.lockedX, p.y - state.lockedY);
                         if (d <= radius) {
                             p.lastCombatTime = Date.now();
+                            this._recordRecapHit(p, dmg, 'circle_cast', 'Explosión Radial');
                             if (p.shield >= dmg) {
                                 p.shield -= dmg;
                             } else {
@@ -2422,6 +2449,7 @@ module.exports = class BaseAI {
 
                                 // Aplicar daño
                                 recordPlayerCombat(p, this.state, now);
+                                this._recordRecapHit(p, dmg, 'aura', 'Aura Hostil');
                                 if (p.shield >= dmg) {
                                     p.shield -= dmg;
                                 } else {
@@ -2578,6 +2606,7 @@ module.exports = class BaseAI {
             const applyWormDamage = (p, dmg) => {
                 if (p.isInvulnerable || p.inStrangeDimension) return;
                 p.lastCombatTime = Date.now();
+                this._recordRecapHit(p, dmg, 'worm', 'Gusano Subterráneo');
                 if (p.shield >= dmg) {
                     p.shield -= dmg;
                 } else {
@@ -2780,6 +2809,7 @@ module.exports = class BaseAI {
 
             const hitPlayer = (p, ww) => {
                 p.lastCombatTime = Date.now();
+                this._recordRecapHit(p, dmg, 'whip', 'Torbellino');
                 if (p.shield >= dmg) {
                     p.shield -= dmg;
                 } else {
@@ -3048,6 +3078,7 @@ module.exports = class BaseAI {
                     }
                     if (p.isInvulnerable) return;
                     p.lastCombatTime = Date.now();
+                    this._recordRecapHit(p, bulletDamage, 'ice_storm', 'Tormenta Helada');
                     if (p.shield >= bulletDamage) {
                         p.shield -= bulletDamage;
                     } else {
@@ -3145,6 +3176,7 @@ module.exports = class BaseAI {
                     if (hitSet) hitSet.add(p.socketId);
                     p.lastCombatTime = Date.now();
                     const applied = dmgVal;
+                    this._recordRecapHit(p, applied, 'mega_laser', 'Mega Láser');
                     if (p.shield >= applied) {
                         p.shield -= applied;
                     } else {

@@ -679,4 +679,6 @@ func _buy_request(cat, it, cur):
 	msg += _mods_bbcode(it, cat)
 	inv_main._show_modal("CONFIRMAR ADQUISICIÓN", msg, func():
 		NetworkManager.send_event("buyItem", {"category": cat, "itemId": it["id"], "currency": cur, "amount": 1})
+		if AudioManager and AudioManager.has_method("play_ui_buy_craft"):
+			AudioManager.play_ui_buy_craft()
 	)
