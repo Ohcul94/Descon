@@ -12,9 +12,19 @@ window.resolveAssetWebUrl = function(iconPath) {
     if (path.includes('res://assets/')) {
         return activeURL + '/assets/' + encodeRest(path.substring(path.indexOf('res://assets/') + 'res://assets/'.length));
     }
+    if (path.includes('res://Sonido/')) {
+        return activeURL + '/sonido/' + encodeRest(path.substring(path.indexOf('res://Sonido/') + 'res://Sonido/'.length));
+    }
+    if (path.includes('res://sonido/')) {
+        return activeURL + '/sonido/' + encodeRest(path.substring(path.indexOf('res://sonido/') + 'res://sonido/'.length));
+    }
     let idx = path.indexOf('assets/');
     if (idx !== -1) {
         return activeURL + '/assets/' + encodeRest(path.substring(idx + 'assets/'.length));
+    }
+    let sIdx = path.toLowerCase().indexOf('sonido/');
+    if (sIdx !== -1) {
+        return activeURL + '/sonido/' + encodeRest(path.substring(sIdx + 'sonido/'.length));
     }
     return path;
 };

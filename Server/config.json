@@ -19891,10 +19891,10 @@
       ],
       "icon": "🎈",
       "label": "Ascensión Telúrica",
-      "sound": "res://Sonido/sfx/Mecanicas/sentencia_orbital.wav",
+      "sound": "res://Sonido/sfx/Mecanicas/ascension.wav",
       "soundMaxDist": 1500,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 38
+      "soundVolumePercent": 40
     },
     "aura_damage": {
       "desc": "Daña a los jugadores cercanos continuamente.",
@@ -19913,7 +19913,7 @@
       ],
       "icon": "🔥",
       "label": "Aura de Vacío",
-      "sound": "res://Sonido/sfx/Mecanicas/campo_viento.wav",
+      "sound": "res://Sonido/sfx/Mecanicas/aura_damage.wav",
       "soundMaxDist": 1000,
       "soundVolumeDb": 0,
       "soundVolumePercent": 32
@@ -20041,7 +20041,7 @@
       ],
       "icon": "📐",
       "label": "Ataque en Cono Casteable",
-      "sound": "res://Sonido/sfx/Mecanicas/shockwave_cast.wav",
+      "sound": "res://Sonido/sfx/Mecanicas/cone_cast.wav",
       "soundMaxDist": 1200,
       "soundVolumeDb": 0,
       "soundVolumePercent": 38
@@ -20163,9 +20163,9 @@
       ],
       "icon": "🕯️",
       "label": "El Juicio del Oráculo",
-      "sound": "res://Sonido/sfx/Mecanicas/campo_viento.wav",
+      "sound": "res://Sonido/sfx/Mecanicas/healer_totems.wav",
       "soundMaxDist": 1600,
-      "soundVolumePercent": 36
+      "soundVolumePercent": 38
     },
     "hook": {
       "desc": "Atrae al objetivo, lo daña y lo paraliza.",
@@ -20451,7 +20451,7 @@
       ],
       "icon": "🗺️",
       "label": "Polimorfia",
-      "sound": "res://Sonido/sfx/Mecanicas/campo_viento.wav",
+      "sound": "res://Sonido/sfx/Mecanicas/polymorph.wav",
       "soundMaxDist": 1200,
       "soundVolumeDb": 0,
       "soundVolumePercent": 36
@@ -20499,7 +20499,7 @@
       ],
       "icon": "💤",
       "label": "Sueño Inducido",
-      "sound": "res://Sonido/sfx/Mecanicas/campo_viento.wav",
+      "sound": "res://Sonido/sfx/Mecanicas/sleep.wav",
       "soundMaxDist": 1000,
       "soundVolumeDb": 0,
       "soundVolumePercent": 34
@@ -20549,9 +20549,9 @@
       ],
       "icon": "🌌",
       "label": "Dimensión Extraña",
-      "sound": "res://Sonido/sfx/Mecanicas/campo_viento.wav",
+      "sound": "res://Sonido/sfx/Mecanicas/strange_dimension.wav",
       "soundMaxDist": 1200,
-      "soundVolumePercent": 38
+      "soundVolumePercent": 42
     },
     "summoning": {
       "desc": "Invoca una cantidad de esbirros de tu elección por vida o por tiempo.",
@@ -20571,10 +20571,10 @@
       ],
       "icon": "🧟",
       "label": "Invocación",
-      "sound": "res://Sonido/sfx/Mecanicas/campo_viento.wav",
+      "sound": "res://Sonido/sfx/Mecanicas/summoning.wav",
       "soundMaxDist": 1200,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 36
+      "soundVolumePercent": 38
     },
     "survival_dome": {
       "desc": "Carga un ataque masivo creando un domo seguro en una ubicacion aleatoria.",
@@ -20595,10 +20595,10 @@
       ],
       "icon": "🔮",
       "label": "Domo de Supervivencia",
-      "sound": "res://Sonido/sfx/Mecanicas/campo_viento.wav",
+      "sound": "res://Sonido/sfx/Mecanicas/survival_dome.wav",
       "soundMaxDist": 1500,
       "soundVolumeDb": 0,
-      "soundVolumePercent": 36
+      "soundVolumePercent": 40
     },
     "tank_judgment": {
       "desc": "El Coloso clava un ancla de energía en el suelo y convoca al piloto con mayor Vida Máxima. Ese tanque debe permanecer dentro del ancla y en soledad durante el casteo: si lo logra, paga un tributo de vida y el Coloso queda vulnerable; si falla (sale del ancla o alguien más entra), descarga una sentencia que inflige el porcentaje configurado de la Vida Máxima del tanque a toda la party.",
