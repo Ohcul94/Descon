@@ -1,0 +1,169 @@
+[gd_scene format=3]
+
+[sub_resource type="GDScript" id="GDScript_workbench"]
+resource_name = "vfx_workbench"
+script/source = "@tool
+extends Node3D
+
+@export_group(\"Preview Controls\")
+@export var trigger_all: bool = false:
+	set(value):
+		if value:
+			play_all()
+		trigger_all = false
+
+@export var selected_slot_index: int = 0
+@export var trigger_selected: bool = false:
+	set(value):
+		if value:
+			play_slot(selected_slot_index)
+		trigger_selected = false
+
+@export var loop_preview: bool = false
+@export_range(0.3, 10.0, 0.1) var loop_interval: float = 2.0
+
+var _loop_timer: float = 0.0
+
+func _ready() -> void:
+	if Engine.is_editor_hint():
+		return
+	_update_hud()
+	play_all()
+
+func _process(delta: float) -> void:
+	if not loop_preview:
+		_loop_timer = 0.0
+		return
+	_loop_timer += delta
+	if _loop_timer >= loop_interval:
+		_loop_timer = 0.0
+		if selected_slot_index < 0:
+			play_all()
+		else:
+			play_slot(selected_slot_index)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if Engine.is_editor_hint():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_SPACE or event.keycode == KEY_ENTER:
+			if selected_slot_index < 0:
+				play_all()
+			else:
+				play_slot(selected_slot_index)
+		elif event.keycode == KEY_L:
+			loop_preview = not loop_preview
+			_update_hud()
+		elif event.keycode == KEY_0:
+			selected_slot_index = -1
+			play_all()
+			_update_hud()
+		elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
+			selected_slot_index = event.keycode - KEY_1
+			play_slot(selected_slot_index)
+			_update_hud()
+
+func play_all() -> void:
+	var container := get_node_or_null(\"VFX_Slots\")
+	if not container:
+		return
+	for child in container.get_children():
+		_trigger_node_recursive(child)
+
+func play_slot(index: int) -> void:
+	var container := get_node_or_null(\"VFX_Slots\")
+	if not container:
+		return
+	var children := container.get_children()
+	if index < 0 or index >= children.size():
+		return
+	_trigger_node_recursive(children[index])
+
+func _trigger_node_recursive(node: Node) -> void:
+	if node is AnimationPlayer:
+		var anim_name := _pick_animation(node)
+		if anim_name != \"\":
+			node.stop()
+			node.play(anim_name)
+	elif node is GPUParticles3D or node is CPUParticles3D:
+		node.restart()
+		node.emitting = true
+
+	for child in node.get_children():
+		_trigger_node_recursive(child)
+
+func _pick_animation(anim_player: AnimationPlayer) -> String:
+	if anim_player.has_animation(\"Init\"):
+		return \"Init\"
+	for anim_name in anim_player.get_animation_list():
+		if anim_name != \"RESET\":
+			return anim_name
+	return \"\"
+
+func _update_hud() -> void:
+	var label := get_node_or_null(\"HUD/InfoLabel\") as Label
+	if not label:
+		return
+	var slot_txt := \"Todos\" if selected_slot_index < 0 else \"Slot %d\" % (selected_slot_index + 1)
+	var loop_txt := \"ON\" if loop_preview else \"OFF\"
+	label.text = \"[Espacio] Disparar (%s)  |  [0] Todos  |  [1-9] Slot individual  |  [L] Loop: %s\" % [slot_txt, loop_txt]
+"
+
+[sub_resource type="Environment" id="Environment_workbench"]
+background_mode = 1
+background_color = Color(0.08, 0.085, 0.1, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.22, 0.22, 0.25, 1)
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.8
+glow_bloom = 0.2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.18, 0.18, 0.2, 1)
+roughness = 0.9
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+size = Vector2(40, 40)
+
+[node name="VFX_Workbench_Template" type="Node3D"]
+script = SubResource("GDScript_workbench")
+selected_slot_index = -1
+loop_preview = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_workbench")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, 0.75, -0.433013, 0, 8, 0)
+light_energy = 0.45
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.819152, 0.573576, 0, -0.573576, 0.819152, 0, 7.5, 10.5)
+current = true
+fov = 50.0
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+material_override = SubResource("StandardMaterial3D_floor")
+mesh = SubResource("PlaneMesh_floor")
+
+[node name="VFX_Slots" type="Node3D" parent="."]
+
+[node name="Slot_01" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.2, 0)
+
+[node name="Slot_02" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+
+[node name="Slot_03" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.2, 0)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="InfoLabel" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 760.0
+offset_bottom = 42.0
+text = "[Espacio] Disparar (Todos)  |  [0] Todos  |  [1-9] Slot individual  |  [L] Loop: ON"

@@ -1,0 +1,344 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_Hex1_inv.jpg" id="1_hex"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="2_noise"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="3_flare"]
+
+[sub_resource type="Shader" id="Shader_heal_dome"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 base_color : source_color = vec4(0.15, 0.95, 0.5, 1.0);
+uniform vec4 rim_color : source_color = vec4(0.45, 1.15, 0.78, 1.0);
+uniform float intensity : hint_range(0.0, 5.0) = 0.0;
+uniform float fresnel_power : hint_range(0.5, 8.0) = 3.0;
+uniform float reveal : hint_range(-1.5, 1.5) = 1.2;
+uniform float hex_tiling : hint_range(1.0, 12.0) = 4.5;
+uniform vec2 scroll_speed = vec2(0.12, -1.1);
+uniform sampler2D hex_tex : source_color;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_local_y;
+
+void vertex() {
+	v_local_y = VERTEX.y;
+}
+
+void fragment() {
+	vec2 uv_hex = UV * hex_tiling + TIME * scroll_speed;
+	vec2 uv_noise = UV * 2.5 + TIME * vec2(-0.2, -0.9);
+	float hex_val = texture(hex_tex, uv_hex).r;
+	float noise_val = texture(noise_tex, uv_noise).r;
+
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float fresnel = pow(1.0 - clamp(ndotv, 0.0, 1.0), fresnel_power);
+
+	float sweep = 1.0 - smoothstep(reveal - 0.9, reveal + 0.25, v_local_y);
+	float pattern = mix(0.55, 1.05, hex_val) * mix(0.7, 1.1, noise_val);
+	float rim_mask = clamp(fresnel * 1.15 + 0.05, 0.0, 1.0);
+
+	vec3 col = mix(base_color.rgb, rim_color.rgb, fresnel);
+	float alpha = rim_mask * pattern * sweep * intensity;
+
+	ALBEDO = col * (0.9 + fresnel * 1.0);
+	ALPHA = clamp(alpha, 0.0, 1.0);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_heal_dome"]
+render_priority = 1
+shader = SubResource("Shader_heal_dome")
+shader_parameter/base_color = Color(0.15, 0.95, 0.5, 1)
+shader_parameter/rim_color = Color(0.45, 1.15, 0.78, 1)
+shader_parameter/intensity = 0.0
+shader_parameter/fresnel_power = 3.0
+shader_parameter/reveal = -1.2
+shader_parameter/hex_tiling = 4.5
+shader_parameter/scroll_speed = Vector2(0.12, -1.1)
+shader_parameter/hex_tex = ExtResource("1_hex")
+shader_parameter/noise_tex = ExtResource("2_noise")
+
+[sub_resource type="SphereMesh" id="SphereMesh_heal_dome"]
+radius = 1.02
+height = 2.04
+radial_segments = 32
+rings = 16
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_heal_ring"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(0.35, 1.4, 0.8, 0)
+
+[sub_resource type="TorusMesh" id="TorusMesh_heal_ring"]
+inner_radius = 0.99
+outer_radius = 1.04
+rings = 32
+ring_segments = 12
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_heal_particles"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("3_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_heal_particles"]
+offsets = PackedFloat32Array(0, 0.22, 0.65, 1)
+colors = PackedColorArray(0.4, 1.6, 0.9, 0, 0.45, 1.8, 0.95, 0.85, 0.25, 1.3, 0.65, 0.45, 0.15, 0.9, 0.45, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_heal_particles"]
+gradient = SubResource("Gradient_heal_particles")
+
+[sub_resource type="Curve" id="Curve_heal_scale"]
+_data = [Vector2(0, 0), 0.0, 4.5, 0, 0, Vector2(0.25, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), -1.8, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_heal_scale"]
+curve = SubResource("Curve_heal_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_heal"]
+emission_shape = 2
+emission_sphere_radius = 0.95
+direction = Vector3(0, 1, 0)
+spread = 28.0
+initial_velocity_min = 1.1
+initial_velocity_max = 2.2
+gravity = Vector3(0, 0.25, 0)
+radial_accel_min = 0.2
+radial_accel_max = 0.6
+tangential_accel_min = 0.8
+tangential_accel_max = 1.8
+damping_min = 0.6
+damping_max = 1.2
+scale_min = 0.12
+scale_max = 0.26
+scale_curve = SubResource("CurveTexture_heal_scale")
+color = Color(1, 1, 1, 1)
+color_ramp = SubResource("GradientTexture1D_heal_particles")
+
+[sub_resource type="QuadMesh" id="QuadMesh_heal_particle"]
+size = Vector2(0.55, 0.55)
+
+[sub_resource type="Animation" id="Animation_heal_init"]
+resource_name = "Init"
+length = 0.75
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("HealDome:material_override:shader_parameter/intensity")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.38, 0.72),
+"transitions": PackedFloat32Array(0.4, 1, 2.2, 1),
+"update": 0,
+"values": [0.0, 0.72, 0.52, 0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("HealDome:material_override:shader_parameter/reveal")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.18, 0.72),
+"transitions": PackedFloat32Array(0.4, 1, 1),
+"update": 0,
+"values": [-1.1, 1.25, 1.25]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("HealDome:scale")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.14, 0.42, 0.72),
+"transitions": PackedFloat32Array(0.4, 1, 2, 1),
+"update": 0,
+"values": [Vector3(0.85, 0.85, 0.85), Vector3(1, 1, 1), Vector3(1.03, 1.03, 1.03), Vector3(1.12, 1.12, 1.12)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("HealRing:position")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.38),
+"transitions": PackedFloat32Array(0.45, 1),
+"update": 0,
+"values": [Vector3(0, -0.75, 0), Vector3(0, 0.9, 0)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("HealRing:scale")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.16, 0.38),
+"transitions": PackedFloat32Array(0.5, 1.5, 1),
+"update": 0,
+"values": [Vector3(0.65, 0.65, 0.65), Vector3(1.05, 1.05, 1.05), Vector3(1.22, 1.22, 1.22)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("HealRing:material_override:albedo_color")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.08, 0.24, 0.38),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(0.35, 1.4, 0.8, 0), Color(0.4, 1.5, 0.85, 0.38), Color(0.25, 1.2, 0.7, 0.18), Color(0.2, 1.0, 0.6, 0)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("HealLight:light_energy")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.4, 0.72),
+"transitions": PackedFloat32Array(0.5, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.4, 0.8, 0.0]
+}
+
+[sub_resource type="Animation" id="Animation_heal_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("HealDome:material_override:shader_parameter/intensity")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("HealDome:material_override:shader_parameter/reveal")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-1.2]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("HealDome:scale")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(1, 1, 1)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("HealRing:position")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0, -0.75, 0)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("HealRing:scale")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(1, 1, 1)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("HealRing:material_override:albedo_color")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(0.35, 1.4, 0.8, 0)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("HealLight:light_energy")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_heal"]
+_data = {
+&"Init": SubResource("Animation_heal_init"),
+&"RESET": SubResource("Animation_heal_reset")
+}
+
+[node name="VFX_Heal_Pulse" type="Node3D"]
+
+[node name="HealDome" type="MeshInstance3D" parent="."]
+material_override = SubResource("ShaderMaterial_heal_dome")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_heal_dome")
+
+[node name="HealRing" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.75, 0)
+material_override = SubResource("StandardMaterial3D_heal_ring")
+cast_shadow = 0
+mesh = SubResource("TorusMesh_heal_ring")
+
+[node name="HealParticles" type="GPUParticles3D" parent="."]
+material_override = SubResource("StandardMaterial3D_heal_particles")
+cast_shadow = 0
+emitting = false
+amount = 24
+lifetime = 0.65
+one_shot = true
+explosiveness = 0.2
+randomness = 0.35
+process_material = SubResource("ParticleProcessMaterial_heal")
+draw_pass_1 = SubResource("QuadMesh_heal_particle")
+
+[node name="HealLight" type="OmniLight3D" parent="."]
+light_color = Color(0.25, 1, 0.55, 1)
+light_energy = 0.0
+omni_range = 4.5
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_heal")
+}

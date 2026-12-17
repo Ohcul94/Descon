@@ -1,0 +1,463 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_Hex1_inv.jpg" id="1_hex"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="2_flare"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="3_noise"]
+
+[sub_resource type="GDScript" id="GDScript_ult_aura"]
+resource_name = "ult_aura_ctrl"
+script/source = "@tool
+extends Node3D
+
+@export_range(100.0, 1200.0, 10.0) var range_px: float = 300.0:
+	set(value):
+		range_px = value
+		_apply_range()
+
+@export var map_scale_factor: float = 0.02:
+	set(value):
+		map_scale_factor = value
+		_apply_range()
+
+@export var z_correction: float = 1.0:
+	set(value):
+		z_correction = value
+		_apply_range()
+
+@export var expand_progress: float = 1.0:
+	set(value):
+		expand_progress = value
+		_apply_wall_scale()
+
+var _editor_timer: float = 0.0
+
+func _ready() -> void:
+	_apply_range()
+	if Engine.is_editor_hint() and get_parent() == null:
+		play_aura()
+
+func _process(delta: float) -> void:
+	if not Engine.is_editor_hint():
+		return
+	# Si está instanciada dentro de un workbench (Curativas.tscn), el workbench controla el loop
+	if get_parent() and get_parent().get_parent() and get_parent().get_parent().name == \"VFX_Slots\":
+		return
+	_editor_timer += delta
+	if _editor_timer >= 1.8:
+		_editor_timer = 0.0
+		play_aura()
+
+func set_range_px(p_range_px: float, p_scale_factor: float = 0.02, p_z_correction: float = 1.0) -> void:
+	range_px = p_range_px
+	map_scale_factor = p_scale_factor
+	z_correction = p_z_correction
+	_apply_range()
+
+func play_aura() -> void:
+	expand_progress = 0.12
+	var anim := get_node_or_null(\"AnimationPlayer\") as AnimationPlayer
+	if anim and anim.has_animation(\"Init\"):
+		anim.stop()
+		anim.play(\"Init\")
+	for child in get_children():
+		if child is GPUParticles3D:
+			child.restart()
+			child.emitting = true
+
+func _apply_wall_scale() -> void:
+	var radius_3d: float = maxf(range_px, 140.0) * map_scale_factor
+	var cur_r: float = maxf(0.15, radius_3d * expand_progress)
+	for wall_name in [\"AuraWall\", \"AuraWallDown\"]:
+		var wall := get_node_or_null(wall_name) as Node3D
+		if wall:
+			wall.scale = Vector3(cur_r, 1.0, cur_r * z_correction)
+
+func _apply_range() -> void:
+	var radius_3d: float = maxf(range_px, 140.0) * map_scale_factor
+	var disc := get_node_or_null(\"AuraDisc\") as Node3D
+	if disc:
+		disc.scale = Vector3(radius_3d, 1.0, radius_3d * z_correction)
+	_apply_wall_scale()
+	var parts := get_node_or_null(\"AuraParticles\") as GPUParticles3D
+	if parts:
+		parts.scale = Vector3(1.0, 1.0, z_correction)
+		if parts.process_material is ParticleProcessMaterial:
+			(parts.process_material as ParticleProcessMaterial).emission_ring_radius = radius_3d * 0.9
+	var cols := get_node_or_null(\"AuraColumns\") as GPUParticles3D
+	if cols:
+		cols.scale = Vector3(1.0, 1.0, z_correction)
+		if cols.process_material is ParticleProcessMaterial:
+			(cols.process_material as ParticleProcessMaterial).emission_ring_radius = radius_3d * 0.78
+"
+
+[sub_resource type="Shader" id="Shader_ult_sanctuary"]
+code = "shader_type spatial;
+render_mode blend_mix, depth_draw_never, depth_test_disabled, cull_disabled, unshaded;
+
+uniform vec4 core_color : source_color = vec4(0.35, 1.25, 1.35, 1.0);
+uniform vec4 rim_color : source_color = vec4(1.45, 1.35, 0.75, 1.0);
+uniform float progress : hint_range(0.0, 1.2) = 0.0;
+uniform float intensity : hint_range(0.0, 3.0) = 0.0;
+uniform sampler2D hex_tex : source_color;
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float inside = 1.0 - smoothstep(0.95, 1.0, r);
+
+	// Patron hexagonal sagrado en el suelo
+	float hex_val = texture(hex_tex, UV * 5.0 - vec2(0.0, TIME * 0.25)).r;
+	float hex_mask = mix(0.35, 1.35, hex_val);
+
+	// Anillo de purificacion nitido y rapido
+	float purify_ring = exp(-pow((r - progress) * 14.0, 2.0)) * 1.4;
+	// Anillo fijo de santuario en el borde
+	float outer_rim = exp(-pow((r - 0.93) * 28.0, 2.0)) * 0.85;
+	// Cruz/halo sutil en el centro al limpiar debuffs
+	float inner_sanctuary = (1.0 - smoothstep(0.0, 0.55, r)) * 0.35 * (1.0 - progress * 0.5);
+
+	float mask = ((purify_ring + inner_sanctuary) * hex_mask + outer_rim) * inside;
+	vec3 col = mix(core_color.rgb, rim_color.rgb, clamp(purify_ring * 0.7 + outer_rim, 0.0, 1.0));
+
+	ALBEDO = col;
+	ALPHA = clamp(mask * intensity, 0.0, 1.0);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_aura_sanctuary"]
+render_priority = 2
+shader = SubResource("Shader_ult_sanctuary")
+shader_parameter/core_color = Color(0.35, 1.25, 1.35, 1)
+shader_parameter/rim_color = Color(1.45, 1.35, 0.75, 1)
+shader_parameter/progress = 0.0
+shader_parameter/intensity = 0.0
+shader_parameter/hex_tex = ExtResource("1_hex")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ult_disc"]
+size = Vector2(2, 2)
+
+[sub_resource type="Shader" id="Shader_ult_wall"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 base_color : source_color = vec4(0.35, 1.25, 1.35, 1.0);
+uniform vec4 tip_color : source_color = vec4(1.45, 1.35, 0.75, 1.0);
+uniform float wall_alpha : hint_range(0.0, 1.5) = 0.0;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_h;
+
+void vertex() {
+	v_h = clamp((VERTEX.y + 1.1) / 2.2, 0.0, 1.0);
+}
+
+void fragment() {
+	vec2 uv1 = vec2(UV.x * 4.0 + TIME * 0.08, v_h * 1.4 - TIME * 0.95);
+	vec2 uv2 = vec2(UV.x * 7.0 - TIME * 0.12, v_h * 2.2 - TIME * 1.45);
+	float n1 = texture(noise_tex, uv1).r;
+	float n2 = texture(noise_tex, uv2).r;
+	float flames = clamp(n1 * 0.6 + n2 * 0.55, 0.0, 1.0);
+
+	float wave_top = 0.64 + 0.14 * sin(UV.x * 18.84955 + TIME * 2.6) + 0.22 * flames;
+	float top_fade = 1.0 - smoothstep(0.22, clamp(wave_top, 0.3, 1.0), v_h);
+	float bottom_fade = smoothstep(0.0, 0.12, v_h);
+
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float rim = mix(0.45, 1.35, pow(1.0 - clamp(ndotv, 0.0, 1.0), 0.9));
+	float base_glow = exp(-v_h * 4.0) * 0.85;
+
+	float intensity = (flames * 1.1 + base_glow) * top_fade * bottom_fade * rim;
+	vec3 col = mix(base_color.rgb, tip_color.rgb, clamp(flames * 0.75 + base_glow, 0.0, 1.0)) * 1.35;
+
+	ALBEDO = col;
+	ALPHA = clamp(intensity * wall_alpha, 0.0, 0.95);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ult_wall"]
+render_priority = 2
+shader = SubResource("Shader_ult_wall")
+shader_parameter/base_color = Color(0.35, 1.25, 1.35, 1)
+shader_parameter/tip_color = Color(1.45, 1.35, 0.75, 1)
+shader_parameter/wall_alpha = 0.0
+shader_parameter/noise_tex = ExtResource("3_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ult_wall"]
+top_radius = 1.05
+bottom_radius = 1.0
+height = 2.2
+radial_segments = 48
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sanctuary_particles"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("2_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_sanctuary_particles"]
+offsets = PackedFloat32Array(0, 0.18, 0.65, 1)
+colors = PackedColorArray(1.4, 1.35, 0.8, 0, 1.5, 1.45, 0.9, 0.9, 0.4, 1.35, 1.4, 0.5, 0.25, 1.0, 1.1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_sanctuary_particles"]
+gradient = SubResource("Gradient_sanctuary_particles")
+
+[sub_resource type="Curve" id="Curve_heal_scale"]
+_data = [Vector2(0, 0), 0.0, 5.0, 0, 0, Vector2(0.22, 1.1), 0.0, 0.0, 0, 0, Vector2(1, 0), -1.8, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_heal_scale"]
+curve = SubResource("Curve_heal_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_aura_sanctuary"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.25
+emission_ring_radius = 5.4
+emission_ring_inner_radius = 0.2
+direction = Vector3(0, 1, 0)
+spread = 12.0
+initial_velocity_min = 1.8
+initial_velocity_max = 3.2
+gravity = Vector3(0, 0.35, 0)
+damping_min = 0.6
+damping_max = 1.2
+scale_min = 0.35
+scale_max = 0.7
+scale_curve = SubResource("CurveTexture_heal_scale")
+color_ramp = SubResource("GradientTexture1D_sanctuary_particles")
+
+[sub_resource type="QuadMesh" id="QuadMesh_heal_particle"]
+size = Vector2(0.75, 0.75)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_aura_columns"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("2_flare")
+billboard_mode = 2
+billboard_keep_scale = true
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_aura_columns_sanctuary"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.25
+emission_ring_radius = 4.68
+emission_ring_inner_radius = 0.4
+direction = Vector3(0, 1, 0)
+spread = 4.0
+initial_velocity_min = 1.4
+initial_velocity_max = 2.4
+gravity = Vector3(0, 0.2, 0)
+damping_min = 0.6
+damping_max = 1.1
+scale_min = 0.85
+scale_max = 1.5
+scale_curve = SubResource("CurveTexture_heal_scale")
+color_ramp = SubResource("GradientTexture1D_sanctuary_particles")
+
+[sub_resource type="QuadMesh" id="QuadMesh_aura_column"]
+size = Vector2(0.36, 2.8)
+
+[sub_resource type="Animation" id="Animation_aura_init"]
+resource_name = "Init"
+length = 1.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("AuraDisc:material_override:shader_parameter/progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.48, 1.05),
+"transitions": PackedFloat32Array(0.35, 1, 1),
+"update": 0,
+"values": [0.0, 0.98, 1.05]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AuraDisc:material_override:shader_parameter/intensity")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.55, 1.02),
+"transitions": PackedFloat32Array(0.4, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.35, 0.9, 0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("AuraLight:light_energy")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.14, 0.55, 1.0),
+"transitions": PackedFloat32Array(0.5, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.7, 0.9, 0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:expand_progress")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.52, 1.05),
+"transitions": PackedFloat32Array(0.35, 1, 1),
+"update": 0,
+"values": [0.12, 0.98, 1.03]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("AuraWall:material_override:shader_parameter/wall_alpha")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.52, 1.02),
+"transitions": PackedFloat32Array(0.4, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.2, 0.75, 0.0]
+}
+
+[sub_resource type="Animation" id="Animation_aura_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("AuraDisc:material_override:shader_parameter/progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AuraDisc:material_override:shader_parameter/intensity")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("AuraLight:light_energy")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:expand_progress")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("AuraWall:material_override:shader_parameter/wall_alpha")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_aura"]
+_data = {
+&"Init": SubResource("Animation_aura_init"),
+&"RESET": SubResource("Animation_aura_reset")
+}
+
+[node name="VFX_UltAura_PurifySanctuary" type="Node3D"]
+script = SubResource("GDScript_ult_aura")
+range_px = 300.0
+
+[node name="AuraDisc" type="MeshInstance3D" parent="."]
+transform = Transform3D(6, 0, 0, 0, 1, 0, 0, 0, 6, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_aura_sanctuary")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_ult_disc")
+
+[node name="AuraWall" type="MeshInstance3D" parent="."]
+transform = Transform3D(6, 0, 0, 0, 1, 0, 0, 0, 6, 0, 1.1, 0)
+material_override = SubResource("ShaderMaterial_ult_wall")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_ult_wall")
+
+[node name="AuraWallDown" type="MeshInstance3D" parent="."]
+transform = Transform3D(6, 0, 0, 0, -1, -8.74228e-08, 0, 8.74228e-08, -6, 0, -1.1, 0)
+material_override = SubResource("ShaderMaterial_ult_wall")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_ult_wall")
+
+[node name="AuraParticles" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_sanctuary_particles")
+cast_shadow = 0
+emitting = false
+amount = 22
+lifetime = 0.85
+one_shot = true
+explosiveness = 0.4
+randomness = 0.3
+process_material = SubResource("ParticleProcessMaterial_aura_sanctuary")
+draw_pass_1 = SubResource("QuadMesh_heal_particle")
+
+[node name="AuraColumns" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+material_override = SubResource("StandardMaterial3D_aura_columns")
+cast_shadow = 0
+emitting = false
+amount = 12
+lifetime = 0.8
+one_shot = true
+explosiveness = 0.45
+randomness = 0.25
+process_material = SubResource("ParticleProcessMaterial_aura_columns_sanctuary")
+draw_pass_1 = SubResource("QuadMesh_aura_column")
+
+[node name="AuraLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+light_color = Color(0.75, 1, 0.9, 1)
+light_energy = 0.0
+omni_range = 8.0
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_aura")
+}

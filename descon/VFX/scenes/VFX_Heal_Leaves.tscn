@@ -1,0 +1,207 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="1_flare"]
+
+[sub_resource type="Shader" id="Shader_heal_leaf"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform float glow_strength : hint_range(0.5, 4.0) = 1.6;
+
+void vertex() {
+	mat4 bb = mat4(
+		INV_VIEW_MATRIX[0],
+		INV_VIEW_MATRIX[1],
+		INV_VIEW_MATRIX[2],
+		MODEL_MATRIX[3]
+	);
+	float sx = length(MODEL_MATRIX[0].xyz);
+	float sy = length(MODEL_MATRIX[1].xyz);
+	float sz = length(MODEL_MATRIX[2].xyz);
+	MODELVIEW_MATRIX = VIEW_MATRIX * bb * mat4(
+		vec4(sx, 0.0, 0.0, 0.0),
+		vec4(0.0, sy, 0.0, 0.0),
+		vec4(0.0, 0.0, sz, 0.0),
+		vec4(0.0, 0.0, 0.0, 1.0)
+	);
+}
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float y_norm = clamp((p.y + 1.0) * 0.5, 0.0, 1.0);
+	float half_width = sin(y_norm * 3.14159265) * 0.55;
+	float edge_dist = abs(p.x) - half_width;
+	float leaf_mask = 1.0 - smoothstep(-0.12, 0.06, edge_dist);
+	float tip_mask = smoothstep(0.0, 0.14, y_norm) * smoothstep(1.0, 0.86, y_norm);
+	float vein = exp(-abs(p.x) * 14.0) * 0.45 * tip_mask;
+
+	float alpha = clamp((leaf_mask * tip_mask + vein * 0.5) * COLOR.a, 0.0, 1.0);
+	ALBEDO = COLOR.rgb * (glow_strength + vein * 1.2);
+	ALPHA = alpha;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_heal_leaf"]
+render_priority = 1
+shader = SubResource("Shader_heal_leaf")
+shader_parameter/glow_strength = 1.5
+
+[sub_resource type="Gradient" id="Gradient_leaf_colors"]
+offsets = PackedFloat32Array(0, 0.2, 0.7, 1)
+colors = PackedColorArray(0.3, 1.4, 0.65, 0, 0.35, 1.7, 0.75, 0.9, 0.2, 1.2, 0.55, 0.5, 0.15, 0.9, 0.4, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_leaf_colors"]
+gradient = SubResource("Gradient_leaf_colors")
+
+[sub_resource type="Curve" id="Curve_leaf_scale"]
+_data = [Vector2(0, 0), 0.0, 4.8, 0, 0, Vector2(0.26, 1.1), 0.0, 0.0, 0, 0, Vector2(0.75, 0.72), -1.1, -1.1, 0, 0, Vector2(1, 0), -2.2, 0.0, 0, 0]
+point_count = 4
+
+[sub_resource type="CurveTexture" id="CurveTexture_leaf_scale"]
+curve = SubResource("Curve_leaf_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_leaves"]
+emission_shape = 2
+emission_sphere_radius = 0.92
+direction = Vector3(0, 1, 0)
+spread = 22.0
+initial_velocity_min = 0.85
+initial_velocity_max = 1.6
+gravity = Vector3(0, 0.25, 0)
+radial_accel_min = 0.2
+radial_accel_max = 0.5
+tangential_accel_min = 0.6
+tangential_accel_max = 1.2
+damping_min = 0.5
+damping_max = 1.0
+scale_min = 0.38
+scale_max = 0.68
+scale_curve = SubResource("CurveTexture_leaf_scale")
+color = Color(1, 1, 1, 1)
+color_ramp = SubResource("GradientTexture1D_leaf_colors")
+
+[sub_resource type="QuadMesh" id="QuadMesh_leaf"]
+size = Vector2(0.55, 0.68)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_heal_particles"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_heal_particles"]
+offsets = PackedFloat32Array(0, 0.22, 0.65, 1)
+colors = PackedColorArray(0.4, 1.6, 0.9, 0, 0.45, 1.8, 0.95, 0.85, 0.25, 1.3, 0.65, 0.45, 0.15, 0.9, 0.45, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_heal_particles"]
+gradient = SubResource("Gradient_heal_particles")
+
+[sub_resource type="Curve" id="Curve_heal_scale"]
+_data = [Vector2(0, 0), 0.0, 4.5, 0, 0, Vector2(0.25, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), -1.8, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_heal_scale"]
+curve = SubResource("Curve_heal_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_heal"]
+emission_shape = 2
+emission_sphere_radius = 0.95
+direction = Vector3(0, 1, 0)
+spread = 28.0
+initial_velocity_min = 1.1
+initial_velocity_max = 2.2
+gravity = Vector3(0, 0.25, 0)
+radial_accel_min = 0.2
+radial_accel_max = 0.6
+tangential_accel_min = 0.8
+tangential_accel_max = 1.8
+damping_min = 0.6
+damping_max = 1.2
+scale_min = 0.12
+scale_max = 0.26
+scale_curve = SubResource("CurveTexture_heal_scale")
+color = Color(1, 1, 1, 1)
+color_ramp = SubResource("GradientTexture1D_heal_particles")
+
+[sub_resource type="QuadMesh" id="QuadMesh_heal_particle"]
+size = Vector2(0.55, 0.55)
+
+[sub_resource type="Animation" id="Animation_leaves_init"]
+resource_name = "Init"
+length = 0.95
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("HealLight:light_energy")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.18, 0.55, 0.92),
+"transitions": PackedFloat32Array(0.5, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.3, 0.7, 0.0]
+}
+
+[sub_resource type="Animation" id="Animation_leaves_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("HealLight:light_energy")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_leaves"]
+_data = {
+&"Init": SubResource("Animation_leaves_init"),
+&"RESET": SubResource("Animation_leaves_reset")
+}
+
+[node name="VFX_Heal_Leaves" type="Node3D"]
+
+[node name="LeafParticles" type="GPUParticles3D" parent="."]
+material_override = SubResource("ShaderMaterial_heal_leaf")
+cast_shadow = 0
+emitting = false
+amount = 18
+lifetime = 0.9
+one_shot = true
+explosiveness = 0.2
+randomness = 0.4
+process_material = SubResource("ParticleProcessMaterial_leaves")
+draw_pass_1 = SubResource("QuadMesh_leaf")
+
+[node name="SparkleParticles" type="GPUParticles3D" parent="."]
+material_override = SubResource("StandardMaterial3D_heal_particles")
+cast_shadow = 0
+emitting = false
+amount = 14
+lifetime = 0.75
+one_shot = true
+explosiveness = 0.25
+randomness = 0.35
+process_material = SubResource("ParticleProcessMaterial_heal")
+draw_pass_1 = SubResource("QuadMesh_heal_particle")
+
+[node name="HealLight" type="OmniLight3D" parent="."]
+light_color = Color(0.25, 1, 0.55, 1)
+light_energy = 0.0
+omni_range = 4.2
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_leaves")
+}

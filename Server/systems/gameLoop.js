@@ -14,6 +14,7 @@ const { updatePartyCombatLoop, recordPlayerCombat } = require('../utils/partyUti
 const { calculateFinalStats, applyHealTalentBonus, getSkillSpeedBonus } = require('./statCalculator');
 const { tickPlayerCharges } = require('./comboSystem');
 const { tickBasicProjectiles } = require('./basicAttackHandler');
+const HealSkill = require('./skills/HealSkill');
 
 const { normalizeZone, getCombatLockDelayMs } = require('../utils/zoneUtils');
 const { getCleanPlayerData } = require('../utils/entitySanitizer');
@@ -785,6 +786,7 @@ function startGameLoop(io, state, aiManager) {
                     p.isBleeding = true;
                 }
             }
+
             // Sincronizar estados activos al cliente para el visualizador del HUD
             // v266.360: El veneno del sueño (Poison) solo se activa si hay daño por segundo
             if (p.isAsleep && p.sleepDmgPerSecond > 0) {
@@ -1039,6 +1041,7 @@ function startGameLoop(io, state, aiManager) {
         // A. Reset temporal de flags para Jugadores
         Object.values(players).forEach(p => {
             if (now - (p.lastSilenceTime || 0) > 200) p.isSilenced = false;
+            if (p.nanoRegen) HealSkill.processNanoRegen(p, now, io, state);
         });
             
         // v267.500: PROCESAR MECÁNICAS GLOBALES DE MAPA (Sincronizadas)

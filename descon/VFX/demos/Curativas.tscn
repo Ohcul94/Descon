@@ -1,0 +1,345 @@
+[gd_scene format=3 uid="uid://j0g15tyhud10"]
+
+[ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Heal_Leaves.tscn" id="1_leaves"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Heal_Pulse.tscn" id="2_pulse"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/shields/VFX_Shield_green.tscn" id="3_shield_green"]
+[ext_resource type="Script" path="res://VFX/scripts/procedural/Beacon3D.gd" id="4_beacon_script"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/VFX_UltAura_VitalBloom.tscn" id="5_ult_bloom"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/VFX_UltAura_PurifySanctuary.tscn" id="6_ult_sanctuary"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="7_noise"]
+
+[sub_resource type="GDScript" id="GDScript_workbench"]
+resource_name = "vfx_workbench"
+script/source = "@tool
+extends Node3D
+
+@export_group(\"Preview Controls\")
+@export var trigger_all: bool = false:
+	set(value):
+		if value:
+			play_all()
+		trigger_all = false
+
+@export var selected_slot_index: int = 0
+@export var trigger_selected: bool = false:
+	set(value):
+		if value:
+			play_slot(selected_slot_index)
+		trigger_selected = false
+
+@export var loop_preview: bool = false
+@export_range(0.3, 10.0, 0.1) var loop_interval: float = 2.0
+
+var _loop_timer: float = 0.0
+
+func _ready() -> void:
+	if Engine.is_editor_hint():
+		return
+	_update_hud()
+	play_all()
+
+func _process(delta: float) -> void:
+	if not loop_preview:
+		_loop_timer = 0.0
+		return
+	_loop_timer += delta
+	if _loop_timer >= loop_interval:
+		_loop_timer = 0.0
+		if selected_slot_index < 0:
+			play_all()
+		else:
+			play_slot(selected_slot_index)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if Engine.is_editor_hint():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_SPACE or event.keycode == KEY_ENTER:
+			if selected_slot_index < 0:
+				play_all()
+			else:
+				play_slot(selected_slot_index)
+		elif event.keycode == KEY_L:
+			loop_preview = not loop_preview
+			_update_hud()
+		elif event.keycode == KEY_0:
+			selected_slot_index = -1
+			play_all()
+			_update_hud()
+		elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
+			selected_slot_index = event.keycode - KEY_1
+			play_slot(selected_slot_index)
+			_update_hud()
+
+func play_all() -> void:
+	var container := get_node_or_null(\"VFX_Slots\")
+	if not container:
+		return
+	for child in container.get_children():
+		_trigger_node_recursive(child)
+
+func play_slot(index: int) -> void:
+	var container := get_node_or_null(\"VFX_Slots\")
+	if not container:
+		return
+	var children := container.get_children()
+	if index < 0 or index >= children.size():
+		return
+	_trigger_node_recursive(children[index])
+
+func _trigger_node_recursive(node: Node) -> void:
+	if node.has_method(\"play_aura\"):
+		node.play_aura()
+		return
+	if not Engine.is_editor_hint() and node.has_method(\"pulse\"):
+		var r_px: float = float(node.get(\"range_px\")) if \"range_px\" in node else 200.0
+		node.pulse(r_px)
+	if node is AnimationPlayer:
+		var anim_name := _pick_animation(node)
+		if anim_name != \"\":
+			node.stop()
+			node.play(anim_name)
+	elif node is GPUParticles3D or node is CPUParticles3D:
+		node.restart()
+		node.emitting = true
+
+	for child in node.get_children():
+		_trigger_node_recursive(child)
+
+func _pick_animation(anim_player: AnimationPlayer) -> String:
+	if anim_player.has_animation(\"Init\"):
+		return \"Init\"
+	if anim_player.has_animation(\"start_animation\"):
+		return \"start_animation\"
+	for anim_name in anim_player.get_animation_list():
+		if anim_name != \"RESET\":
+			return anim_name
+	return \"\"
+
+func _update_hud() -> void:
+	var label := get_node_or_null(\"HUD/InfoLabel\") as Label
+	if not label:
+		return
+	var slot_txt := \"Todos\" if selected_slot_index < 0 else \"Slot %d\" % (selected_slot_index + 1)
+	var loop_txt := \"ON\" if loop_preview else \"OFF\"
+	label.text = \"[Espacio] Disparar (%s)  |  [0] Todos  |  [1-7] Slot individual  |  [L] Loop: %s\" % [slot_txt, loop_txt]
+"
+
+[sub_resource type="Environment" id="Environment_workbench"]
+background_mode = 1
+background_color = Color(0.08, 0.085, 0.1, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.22, 0.22, 0.25, 1)
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.8
+glow_bloom = 0.2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.18, 0.18, 0.2, 1)
+roughness = 0.9
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+size = Vector2(120, 120)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dummy_ship"]
+albedo_color = Color(0.16, 0.18, 0.22, 1)
+metallic = 0.65
+roughness = 0.35
+
+[sub_resource type="SphereMesh" id="SphereMesh_dummy_ship"]
+radius = 0.72
+height = 1.44
+radial_segments = 32
+rings = 16
+
+[sub_resource type="Shader" id="Shader_vital_link_beam"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 beam_color : source_color = vec4(0.2, 1.4, 0.85, 1.0);
+uniform sampler2D noise_tex : source_color;
+
+void fragment() {
+	float v_edge = 1.0 - abs(UV.y * 2.0 - 1.0);
+	float core = pow(clamp(v_edge, 0.0, 1.0), 2.5);
+	float n = texture(noise_tex, vec2(UV.x * 2.5 - TIME * 2.4, UV.y * 1.2 + sin(TIME * 3.0) * 0.15)).r;
+	float pulse = 0.75 + 0.25 * sin(UV.x * 12.0 - TIME * 8.0);
+	float ends_fade = smoothstep(0.0, 0.08, UV.x) * smoothstep(1.0, 0.92, UV.x);
+	ALBEDO = beam_color.rgb * (0.9 + n * 0.8);
+	ALPHA = clamp(core * mix(0.65, 1.25, n) * pulse * ends_fade, 0.0, 1.0);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_vital_link_beam"]
+render_priority = 1
+shader = SubResource("Shader_vital_link_beam")
+shader_parameter/beam_color = Color(0.2, 1.5, 0.85, 1)
+shader_parameter/noise_tex = ExtResource("7_noise")
+
+[sub_resource type="QuadMesh" id="QuadMesh_vital_link_beam"]
+size = Vector2(3.6, 0.55)
+
+[node name="Curativas" type="Node3D"]
+script = SubResource("GDScript_workbench")
+selected_slot_index = -1
+loop_preview = true
+loop_interval = 1.8
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_workbench")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, 0.75, -0.433013, 0, 8, 0)
+light_energy = 0.45
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.819152, 0.573576, 0, -0.573576, 0.819152, 10, 19, 28)
+current = true
+fov = 50.0
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+material_override = SubResource("StandardMaterial3D_floor")
+mesh = SubResource("PlaneMesh_floor")
+metadata/_edit_lock_ = true
+
+[node name="VFX_Slots" type="Node3D" parent="."]
+
+[node name="01_AutoReparacion" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 1.2, 0)
+
+[node name="DummyShip" type="MeshInstance3D" parent="VFX_Slots/01_AutoReparacion"]
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/01_AutoReparacion"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+billboard = 1
+text = "1. AUTO-REPARACIÓN
+(Hojas Burst)"
+font_size = 42
+
+[node name="VFX_Heal_Leaves" parent="VFX_Slots/01_AutoReparacion" instance=ExtResource("1_leaves")]
+
+[node name="02_NanoRegeneracion" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 1.2, 0)
+
+[node name="DummyShip" type="MeshInstance3D" parent="VFX_Slots/02_NanoRegeneracion"]
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/02_NanoRegeneracion"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+billboard = 1
+text = "2. NANO-REGENERACIÓN
+(Escudo + Pulso Tick)"
+font_size = 42
+
+[node name="VFX_Shield_green" parent="VFX_Slots/02_NanoRegeneracion" instance=ExtResource("3_shield_green")]
+
+[node name="VFX_Heal_Pulse" parent="VFX_Slots/02_NanoRegeneracion" instance=ExtResource("2_pulse")]
+
+[node name="03_RegeneracionAlfa" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 1.2, 0)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/03_RegeneracionAlfa"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+billboard = 1
+text = "3. REGENERACIÓN ALFA
+(Zona Curación)"
+font_size = 42
+
+[node name="VFX_Shield_green_Alfa" parent="VFX_Slots/03_RegeneracionAlfa" instance=ExtResource("3_shield_green")]
+transform = Transform3D(0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0, 0, 0)
+
+[node name="04_Baliza_Curacion" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.05, 0)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/04_Baliza_Curacion"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.35, 0)
+billboard = 1
+text = "4. BALIZA DE CURACIÓN
+(Beacon3D Real)"
+font_size = 42
+
+[node name="Beacon3D" type="Node3D" parent="VFX_Slots/04_Baliza_Curacion"]
+script = ExtResource("4_beacon_script")
+range_px = 200.0
+
+[node name="05_VinculoVital" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 1.2, 0)
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/05_VinculoVital"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.8)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/05_VinculoVital"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.8)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/05_VinculoVital"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+billboard = 1
+text = "5. VÍNCULO VITAL
+(Rayo Demo 3D)"
+font_size = 42
+
+[node name="BeamPlaneH" type="MeshInstance3D" parent="VFX_Slots/05_VinculoVital"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_vital_link_beam")
+cast_shadow = 0
+mesh = SubResource("QuadMesh_vital_link_beam")
+
+[node name="BeamPlaneV" type="MeshInstance3D" parent="VFX_Slots/05_VinculoVital"]
+transform = Transform3D(0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_vital_link_beam")
+cast_shadow = 0
+mesh = SubResource("QuadMesh_vital_link_beam")
+
+[node name="06_Ult_VitalBloom" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 0.05, 0)
+
+[node name="DummyShip" type="MeshInstance3D" parent="VFX_Slots/06_Ult_VitalBloom"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/06_Ult_VitalBloom"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.35, 0)
+billboard = 1
+text = "6. ULT VITAL BLOOM
+(Aura Expansiva)"
+font_size = 42
+
+[node name="VFX_UltAura_VitalBloom" parent="VFX_Slots/06_Ult_VitalBloom" instance=ExtResource("5_ult_bloom")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+
+[node name="07_Ult_PurifySanctuary" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 31, 0.05, 0)
+
+[node name="DummyShip" type="MeshInstance3D" parent="VFX_Slots/07_Ult_PurifySanctuary"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/07_Ult_PurifySanctuary"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.35, 0)
+billboard = 1
+text = "7. ULT PURIFY SANCTUARY
+(Aura Expansiva)"
+font_size = 42
+
+[node name="VFX_UltAura_PurifySanctuary" parent="VFX_Slots/07_Ult_PurifySanctuary" instance=ExtResource("6_ult_sanctuary")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="InfoLabel" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 760.0
+offset_bottom = 42.0
+text = "[Espacio] Disparar (Todos)  |  [0] Todos  |  [1-7] Slot individual  |  [L] Loop: ON"

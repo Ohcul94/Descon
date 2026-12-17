@@ -26,6 +26,8 @@ var boss_action_handler: BossActionHandler = null
 var basic_attack_vfx: Node = null
 var _recently_dead_enemy_pos: Dictionary = {}
 const _DAMAGE_TEXT_SCRIPT = preload("res://scripts/ui/DamageText.gd")
+const VFXUltAuraVitalBloomScene = preload("res://VFX/scenes/VFX_UltAura_VitalBloom.tscn")
+const VFXUltAuraPurifySanctuaryScene = preload("res://VFX/scenes/VFX_UltAura_PurifySanctuary.tscn")
 var zone_cleanup_timer = 0.0
 const ZONE_CLEANUP_INTERVAL = 1.0
 var is_in_strange_dimension: bool = false
@@ -4516,17 +4518,12 @@ func _spawn_heal_beacon_vfx(id, pos, _radius, _data = {}):
 	var beacon = BEACON_3D_SCRIPT.new()
 	beacon.name = id
 	beacon._scale_factor = s_factor
+	beacon._z_correction = correction_z
 	beacon._heal_radius_2d = float(_data.get("radius", 200.0))
+	beacon.range_px = beacon._heal_radius_2d
 	beacon.position = Vector3(pos.x * s_factor, h_b + 0.05, pos.y * s_factor * correction_z)
 	sub_vp.add_child(beacon)
 	active_areas[id] = beacon
-	# Asegurar que el anillo RangeRing sea conformante si se crea a nivel suelo
-	if beacon.has_method("_add_range_indicator"):
-		# Beacon crea su ring a y=0.02, elevarlo y hacerlo no_depth_test
-		var _ring = beacon.get_node_or_null("RangeRing")
-		if _ring and _ring.material_override is StandardMaterial3D:
-			_ring.material_override.no_depth_test = true
-			_ring.material_override.render_priority = 2
 
 func _on_beacon_pulse(data: Dictionary):
 	var id = data.get("id", "")
@@ -4802,6 +4799,30 @@ func _spawn_ultimate_shockwave_3d(emisor_node, range_px: float, ult_effect: Stri
 	var target_r3d: float = maxf(range_px, 140.0) * s_factor
 	var base_y: float = _attack_vfx_base_y() + 0.05
 	var emisor_2d: Vector2 = emisor_node.global_position
+
+	if ult_effect == "vital_bloom" or ult_effect == "purify_sanctuary":
+		var aura_scene: PackedScene = VFXUltAuraVitalBloomScene if ult_effect == "vital_bloom" else VFXUltAuraPurifySanctuaryScene
+		var aura_vfx = VFXSystem.get_vfx_from_pool(aura_scene)
+		if is_instance_valid(aura_vfx):
+			var ship_y: float = base_y
+			if is_instance_valid(emisor_node.get("world_root_3d")):
+				ship_y = emisor_node.world_root_3d.position.y
+			parent_3d.add_child(aura_vfx)
+			if parent_3d == sub_vp:
+				aura_vfx.position = Vector3(emisor_2d.x * s_factor, ship_y, emisor_2d.y * s_factor * correction_z)
+			else:
+				aura_vfx.position = Vector3.ZERO
+			if aura_vfx.has_method("set_range_px"):
+				aura_vfx.set_range_px(range_px, s_factor, correction_z)
+			if aura_vfx.has_method("play_aura"):
+				aura_vfx.play_aura()
+			var tw_aura := aura_vfx.create_tween()
+			tw_aura.tween_interval(1.25)
+			tw_aura.tween_callback(func():
+				if is_instance_valid(aura_vfx):
+					VFXSystem.recycle_vfx_to_pool(aura_vfx)
+			)
+		return
 
 	var col: Color = Color(1.0, 0.35, 0.15)
 	if ult_effect == "execution_strike":

@@ -156,6 +156,8 @@ const VFXShieldHexScene = preload("res://VFX/scenes/shields/VFX_Shield_hex.tscn"
 const VFXShieldDemonScene = preload("res://VFX/scenes/shields/VFX_Shield_demon.tscn")
 const VFXShieldGreenScene = preload("res://VFX/scenes/shields/VFX_Shield_green.tscn")
 const VFXShieldYellowScene = preload("res://VFX/scenes/shields/VFX_Shield_yellow.tscn")
+var _vfx_heal_pulse_scene: PackedScene = null
+var _vfx_heal_leaves_scene: PackedScene = null
 
 const VFXHitHexScene = preload("res://VFX/scenes/hits/VFX_Hit_Hex_Sphere.tscn")
 const VFXHitDemonScene = preload("res://VFX/scenes/hits/VFX_Hit_sphere_demon.tscn")
@@ -456,6 +458,8 @@ var reflect_timer: float = 0.0
 var _last_reflect_vfx_ms: int = 0 # Anti-spam del VFX de impacto de reflect
 var shield_visual_timer: float = 0.0
 var heal_visual_timer: float = 0.0
+var ult_heal_buff_timer: float = 0.0
+var _ult_heal_buff_particles: GPUParticles3D = null
 var invulnerable_timer: float = 0.0
 var is_invulnerable: bool = false # v2.7: Sincronía autoritativa
 var vulnerability_timer: float = 0.0 # v903.3: Ventana de vulnerabilidad (El Juicio del Coloso)
@@ -3069,9 +3073,13 @@ func die():
 	# 5. Lógica de pooling/limpieza para enemigos
 	if not is_in_group("player") and not is_in_group("remote_players"): 
 		if is_special_defense:
+			ult_heal_buff_timer = 0.0
+			_ult_heal_buff_particles = null
 			_safe_free_world_root_3d()
 			queue_free()
 		else:
+			ult_heal_buff_timer = 0.0
+			_ult_heal_buff_particles = null
 			_safe_free_world_root_3d()
 			deactivate_for_pooling()
 
@@ -3324,6 +3332,8 @@ func _create_anim(lib: AnimationLibrary, a_name: String, start: int, count: int,
 
 func _setup_enemy_visuals():
 	# Limpieza de modelos 3D y Viewports anteriores (evita heredar naves/sprites del pool)
+	ult_heal_buff_timer = 0.0
+	_ult_heal_buff_particles = null
 	_safe_free_world_root_3d()
 	_3d_model = null
 	_3d_propulsion = null
@@ -3867,9 +3877,11 @@ func play_skill_vfx(skill_name: String, amount: float = 0.0, skill_params: Dicti
 			shield_visual_timer = _get_skill_duration("ESCUDO CELULAR", {}, 2.0) # Activar visual 3D pro
 			# v260.20: Se eliminó el Sprite2D viejo para limpiar la visual 3D
 
-		"AUTO-REPARACIÓN", "NANO-REGENERACIÓN":
-			heal_visual_timer = _get_skill_duration(skill_name, {}, 2.0) # Activar visual 3D pro de curación
-			# v260.30: Se eliminó el Sprite2D de curación en favor del efecto 3D
+		"AUTO-REPARACIÓN":
+			_spawn_heal_leaves_vfx()
+
+		"NANO-REGENERACIÓN":
+			heal_visual_timer = _get_skill_duration(skill_name, skill_params, 5.0) # Escudo verde durante los ticks de curación
 
 		"REGENERACIÓN ALFA":
 			pass
@@ -4353,6 +4365,8 @@ func _setup_3d_visuals(glb_path: String, rot_offset: float = 0.0, pitch_offset: 
 	# print("[3D] Inicializando renderizado para: ", glb_path)
 	
 	# v306.4: Evitar duplicaciones de naves huérfanas al reconstruir el layout 3D en cambios de mapa
+	ult_heal_buff_timer = 0.0
+	_ult_heal_buff_particles = null
 	_safe_free_world_root_3d()
 	_3d_propulsion = null
 	_3d_propulsion_extra = []
@@ -4798,7 +4812,7 @@ func _on_remote_skill_used(data: Dictionary):
 	else:
 		final_match = (str(data.get("id")) == my_id)
 
-	if str(data.get("id", "")) == my_id and is_in_group("player"):
+	if str(data.get("id", "")) == my_id and is_in_group("player") and not bool(data.get("isHotTick", false)):
 		var used_skill = str(data.get("skillName", ""))
 		var skill_icon = get_action_icon_texture(used_skill)
 		if skill_icon != null and has_method("_spawn_damage_text"):
@@ -4812,9 +4826,15 @@ func _on_remote_skill_used(data: Dictionary):
 		elif s_name == "ESCUDO CELULAR":
 			shield_visual_timer = _get_skill_duration(s_name, data, 2.0)
 			print("[SKILL-SYNC] Activando visual de ESCUDO para aliado: ", username, " por ", shield_visual_timer, "s")
-		elif s_name == "AUTO-REPARACIÓN" or s_name == "NANO-REGENERACIÓN":
-			heal_visual_timer = _get_skill_duration(s_name, data, 2.0)
-			print("[SKILL-SYNC] Activando visual de CURACION para aliado: ", username, " por ", heal_visual_timer, "s")
+		elif s_name == "AUTO-REPARACIÓN":
+			_spawn_heal_leaves_vfx()
+			print("[SKILL-SYNC] Activando hojas de AUTO-REPARACIÓN para: ", username)
+		elif s_name == "NANO-REGENERACIÓN":
+			if bool(data.get("isHotTick", false)):
+				_spawn_heal_pulse_vfx()
+			else:
+				heal_visual_timer = _get_skill_duration(s_name, data, 5.0)
+				print("[SKILL-SYNC] Activando visual de NANO-REGENERACIÓN para: ", username, " por ", heal_visual_timer, "s")
 		elif s_name == "REGENERACIÓN ALFA":
 			pass
 		elif "SMOKE" in s_name or "BOMBA" in s_name or "VIENTO" in s_name or "WIND" in s_name:
@@ -4828,13 +4848,15 @@ func _on_remote_skill_used(data: Dictionary):
 			if ult_eff in ["fortress_pulse", "disruptor_pulse"]:
 				shield_visual_timer = max(shield_visual_timer, 3.0)
 			elif ult_eff in ["vital_bloom", "purify_sanctuary"]:
-				heal_visual_timer = max(heal_visual_timer, 2.5)
+				ult_heal_buff_timer = max(ult_heal_buff_timer, _get_skill_duration(s_name, data, 2.5))
 			elif ult_eff == "overload_burst":
 				reflect_timer = max(reflect_timer, 2.0)
 
 func _update_3d_shield(delta: float):
 	if shield_visual_timer > 0: shield_visual_timer -= delta
 	if heal_visual_timer > 0: heal_visual_timer -= delta
+	if ult_heal_buff_timer > 0: ult_heal_buff_timer -= delta
+	_update_ult_heal_buff_indicator(ult_heal_buff_timer > 0.0)
 	if invulnerable_timer > 0: invulnerable_timer -= delta
 
 	# Determinar el tipo de escudo activo prioritario
@@ -4907,6 +4929,88 @@ func _update_3d_shield(delta: float):
 					var anim = vfx.get_node_or_null("AnimationPlayer")
 					if anim and anim.has_animation("start_animation"):
 						anim.play("start_animation")
+
+func _update_ult_heal_buff_indicator(active: bool) -> void:
+	if not active:
+		if is_instance_valid(_ult_heal_buff_particles):
+			_ult_heal_buff_particles.emitting = false
+		return
+	if not is_instance_valid(_3d_model):
+		return
+	if not is_instance_valid(_ult_heal_buff_particles):
+		var p := GPUParticles3D.new()
+		p.name = "UltHealBuffParticles"
+		p.amount = 8
+		p.lifetime = 0.85
+		p.one_shot = false
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.position = Vector3(0.0, 0.15, 0.0)
+		var mat := StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.vertex_color_use_as_albedo = true
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.albedo_texture = preload("res://VFX/textures/T_VFX_Flare_15.PNG")
+		p.material_override = mat
+		var pm := ParticleProcessMaterial.new()
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		pm.emission_sphere_radius = 0.62
+		pm.direction = Vector3(0.0, 1.0, 0.0)
+		pm.spread = 25.0
+		pm.initial_velocity_min = 0.35
+		pm.initial_velocity_max = 0.75
+		pm.gravity = Vector3.ZERO
+		pm.scale_min = 0.1
+		pm.scale_max = 0.18
+		var grad := Gradient.new()
+		grad.offsets = PackedFloat32Array([0.0, 0.25, 0.75, 1.0])
+		grad.colors = PackedColorArray([Color(0.35, 1.5, 0.85, 0.0), Color(0.4, 1.6, 0.95, 0.75), Color(0.25, 1.2, 0.7, 0.35), Color(0.2, 0.9, 0.5, 0.0)])
+		var grad_tex := GradientTexture1D.new()
+		grad_tex.gradient = grad
+		pm.color_ramp = grad_tex
+		p.process_material = pm
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.45, 0.45)
+		p.draw_pass_1 = qm
+		_3d_model.add_child(p)
+		_ult_heal_buff_particles = p
+	_ult_heal_buff_particles.emitting = true
+
+func _spawn_heal_pulse_vfx() -> void:
+	if _vfx_heal_pulse_scene == null:
+		_vfx_heal_pulse_scene = load("res://VFX/scenes/VFX_Heal_Pulse.tscn") as PackedScene
+	_spawn_one_shot_heal_vfx(_vfx_heal_pulse_scene, "Init", 0.85)
+
+func _spawn_heal_leaves_vfx() -> void:
+	if _vfx_heal_leaves_scene == null:
+		_vfx_heal_leaves_scene = load("res://VFX/scenes/VFX_Heal_Leaves.tscn") as PackedScene
+	_spawn_one_shot_heal_vfx(_vfx_heal_leaves_scene, "Init", 1.05)
+
+func _spawn_one_shot_heal_vfx(scene: PackedScene, anim_name: String = "Init", recycle_delay: float = 0.95) -> void:
+	if not is_instance_valid(_3d_model) or not scene:
+		return
+	var vfx = VFXSystem.get_vfx_from_pool(scene)
+	if not is_instance_valid(vfx):
+		return
+	_3d_model.add_child(vfx)
+	vfx.scale = Vector3(0.65, 0.65, 0.65)
+	vfx.position = Vector3(0.0, 0.12, 0.0)
+	var anim = vfx.get_node_or_null("AnimationPlayer")
+	if anim and anim.has_animation(anim_name):
+		anim.stop()
+		anim.play(anim_name)
+	for child in vfx.get_children():
+		if child is GPUParticles3D:
+			child.restart()
+			child.emitting = true
+	var tw = vfx.create_tween()
+	tw.tween_interval(recycle_delay)
+	tw.tween_callback(func():
+		if is_instance_valid(vfx):
+			VFXSystem.recycle_vfx_to_pool(vfx)
+	)
 
 
 # Radio orbital de esferas configurable desde AdminDash (pilotConfig.sphereOrbitRadius).
@@ -5614,6 +5718,8 @@ func _get_skill_duration(s_name: String, data: Dictionary, default_val: float) -
 	# 1. Intentar leer del paquete de red
 	if data.has("duration"):
 		dur = float(data["duration"])
+	elif data.has("durationMs"):
+		dur = float(data["durationMs"])
 	elif data.has("taunt_duration"):
 		dur = float(data["taunt_duration"])
 	# 2. Intentar leer de las constantes sincronizadas del servidor
@@ -5621,8 +5727,8 @@ func _get_skill_duration(s_name: String, data: Dictionary, default_val: float) -
 		var s_data = GameConstants.SKILLS_DATA[s_name]
 		if s_data.has("duration"):
 			dur = float(s_data["duration"])
-		elif s_data.has("taunt_duration"):
-			dur = float(s_data["taunt_duration"])
+		elif s_data.has("durationMs"):
+			dur = float(s_data["durationMs"])
 		elif s_data.has("taunt_duration"):
 			dur = float(s_data["taunt_duration"])
 	
@@ -5802,6 +5908,8 @@ static func _get_wreckage_bar_mat() -> StandardMaterial3D:
 	return _wreckage_bar_mat
 
 func _exit_tree():
+	ult_heal_buff_timer = 0.0
+	_ult_heal_buff_particles = null
 	_safe_free_world_root_3d()
 
 func deactivate_for_pooling():
@@ -5828,6 +5936,8 @@ func deactivate_for_pooling():
 	_clear_vulnerability_visual()
 	vulnerability_timer = 0.0
 	vulnerability_mult = 1.0
+	ult_heal_buff_timer = 0.0
+	_ult_heal_buff_particles = null
 	_safe_free_world_root_3d()
 	_3d_model = null
 	accessory_pivot_3d = null

@@ -23595,6 +23595,9 @@
     },
     "NANO-REGENERACIÓN": {
       "amount": 300,
+      "healPerTick": 60,
+      "durationMs": 5000,
+      "tickIntervalMs": 1000,
       "canTargetOthers": true,
       "castTimeMs": 0,
       "cd": 12000,
