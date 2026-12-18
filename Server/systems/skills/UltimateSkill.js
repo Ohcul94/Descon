@@ -98,43 +98,65 @@ class UltimateSkill extends BaseSkill {
         combatTracker.trackDamageDealt(p.socketId, victim.socketId, damage, 'ultimate', state);
     }
 
-    _applyAreaEffects(p, radius, damage, { slowAmount = 0, silenceMs = 0, durationMs = 3000 }, io, state) {
+    _applyAreaEffects(p, radius, damage, { slowAmount = 0, silenceMs = 0, durationMs = 3000, targetFilters = null }, io, state) {
         const now = Date.now();
-        Object.values(state.enemies || {}).forEach(enemy => {
-            if (!enemy || enemy.zone !== p.zone || enemy.isDeadProcessed || enemy.hp <= 0) return;
-            const dist = Math.hypot(enemy.x - p.x, enemy.y - p.y);
-            if (dist <= radius) {
-                if (slowAmount > 0) {
-                    enemy.isSlowed = true;
-                    enemy.slowEndTime = Math.max(enemy.slowEndTime || 0, now + durationMs);
-                    enemy.slowAmount = slowAmount * 100;
-                }
-                if (silenceMs > 0) {
-                    enemy.isSilenced = true;
-                    enemy.silencedUntil = Math.max(enemy.silencedUntil || 0, now + silenceMs);
-                }
-                if (damage > 0) {
-                    this._damageEnemy(p, enemy, damage, io, state);
-                }
-            }
-        });
+        const filters = targetFilters || { enemies: true, bosses: true, players: true };
+        const allowEnemies = !!filters.enemies;
+        const allowBosses = !!filters.bosses;
+        const allowPlayers = !!filters.players;
+        const slowedEnemyIds = [];
+        const slowedPlayerIds = [];
 
-        Object.values(state.players || {}).forEach(victim => {
-            if (!victim || victim.zone !== p.zone) return;
-            if (!this._canDamagePlayer(p, victim, state)) return;
-            const dist = Math.hypot(victim.x - p.x, victim.y - p.y);
-            if (dist <= radius) {
-                if (slowAmount > 0) {
-                    applyDebuff(victim, { type: 'slow', duration: durationMs, amount: slowAmount * 100, isPercentage: true }, io, p.user || 'Definitiva');
+        if (allowEnemies || allowBosses) {
+            Object.values(state.enemies || {}).forEach(enemy => {
+                if (!enemy || enemy.zone !== p.zone || enemy.isDeadProcessed || enemy.hp <= 0) return;
+                const isBoss = !!(enemy.isBoss || enemy.type === 4 || enemy.type === 10 || enemy.type === 11 || Number(enemy.type) >= 101);
+                if (isBoss && !allowBosses) return;
+                if (!isBoss && !allowEnemies) return;
+                const dist = Math.hypot(enemy.x - p.x, enemy.y - p.y);
+                if (dist <= radius) {
+                    if (slowAmount > 0 && durationMs > 0) {
+                        const slowPct = Math.min(90, Math.max(0, slowAmount * 100));
+                        enemy.isSlowed = true;
+                        enemy.slowEndTime = Math.max(enemy.slowEndTime || 0, now + durationMs);
+                        enemy.slowAmount = Math.max(enemy.slowAmount || 0, slowPct);
+                        enemy.slowMultiplier = Math.min(enemy.slowMultiplier || 1.0, Math.max(0.1, 1 - (Math.min(90, enemy.slowAmount) / 100)));
+                        enemy.lastSlowTime = now;
+                        slowedEnemyIds.push(String(enemy.id));
+                    }
+                    if (silenceMs > 0) {
+                        enemy.isSilenced = true;
+                        enemy.silencedUntil = Math.max(enemy.silencedUntil || 0, now + silenceMs);
+                        enemy.lastSilenceTime = now;
+                    }
+                    if (damage > 0) {
+                        this._damageEnemy(p, enemy, damage, io, state);
+                    }
                 }
-                if (silenceMs > 0) {
-                    applyDebuff(victim, { type: 'silence', duration: silenceMs }, io, p.user || 'Definitiva');
+            });
+        }
+
+        if (allowPlayers) {
+            Object.values(state.players || {}).forEach(victim => {
+                if (!victim || victim.zone !== p.zone) return;
+                if (!this._canDamagePlayer(p, victim, state)) return;
+                const dist = Math.hypot(victim.x - p.x, victim.y - p.y);
+                if (dist <= radius) {
+                    if (slowAmount > 0 && durationMs > 0) {
+                        applyDebuff(victim, { type: 'slow', duration: durationMs, amount: slowAmount * 100, isPercentage: true }, io, p.user || 'Definitiva');
+                        slowedPlayerIds.push(String(victim.socketId));
+                    }
+                    if (silenceMs > 0) {
+                        applyDebuff(victim, { type: 'silence', duration: silenceMs }, io, p.user || 'Definitiva');
+                    }
+                    if (damage > 0) {
+                        this._damagePlayer(p, victim, damage, io, state);
+                    }
                 }
-                if (damage > 0) {
-                    this._damagePlayer(p, victim, damage, io, state);
-                }
-            }
-        });
+            });
+        }
+
+        return { slowedEnemyIds, slowedPlayerIds };
     }
 
     _cleansePlayerDebuffs(ally, io) {
@@ -162,9 +184,13 @@ class UltimateSkill extends BaseSkill {
         const amount = Number(cfg.amount) || 300;
         const range = Number(cfg.range) || 260;
         const duration = Number(cfg.duration) || 5000;
-        const slowAmount = Number(cfg.slow_amount) || 0.4;
+        const slowAmount = Number(cfg.slow_amount !== undefined ? cfg.slow_amount : 0.4);
         const now = Date.now();
         let visualPos = { x: p.x, y: p.y };
+        let allyDrTargetIds = [];
+        let allyShieldTargetIds = [];
+        let slowedTargetIds = [];
+        let slowDurationMs = 0;
 
         if (ultEffect === 'overload_burst') {
             const dmgBuffPct = Number(cfg.dmgBuffPct !== undefined ? cfg.dmgBuffPct : 25);
@@ -210,14 +236,73 @@ class UltimateSkill extends BaseSkill {
         } else if (ultEffect === 'fortress_pulse') {
             p.shield = Math.min(p.maxShield, p.shield + amount);
             this._syncPlayer(p, io);
-            this._applyAreaEffects(p, range, 0, { slowAmount, durationMs: duration }, io, state);
+
+            const filters = cfg.targetFilters || { allies: true, enemies: true, bosses: false, players: true, clan: false };
+            const allowAllies = !!filters.allies;
+            const allowClan = !!filters.clan;
+            if (allowAllies || allowClan) {
+                const allyShieldAmt = Math.max(0, Number(cfg.allyShieldAmount !== undefined ? cfg.allyShieldAmount : amount));
+                if (allyShieldAmt > 0) {
+                    Object.values(state.players || {}).forEach(ally => {
+                        if (!ally || ally.socketId === p.socketId || ally.zone !== p.zone || ally.isDead) return;
+                        const sameClan = !!(p.clanId && ally.clanId && String(p.clanId) === String(ally.clanId));
+                        const isValidAlly = (allowAllies && this._isAlly(p, ally, state)) || (allowClan && sameClan);
+                        if (!isValidAlly) return;
+                        if (Math.hypot(ally.x - p.x, ally.y - p.y) <= range) {
+                            ally.shield = Math.min(ally.maxShield, ally.shield + allyShieldAmt);
+                            this._syncPlayer(ally, io);
+                            allyShieldTargetIds.push(ally.socketId);
+                        }
+                    });
+                }
+            }
+
+            const areaRes = this._applyAreaEffects(p, range, 0, { slowAmount, durationMs: duration, targetFilters: filters }, io, state);
+            slowedTargetIds = [...areaRes.slowedEnemyIds, ...areaRes.slowedPlayerIds];
+            if (slowAmount > 0 && duration > 0) {
+                slowDurationMs = duration;
+            }
         } else if (ultEffect === 'disruptor_pulse') {
             const silenceMs = Number(cfg.silenceMs !== undefined ? cfg.silenceMs : 1500);
             const dmgRedPct = Number(cfg.dmgReductionPct !== undefined ? cfg.dmgReductionPct : 30);
             p.ultDmgReductionPct = dmgRedPct;
             p.ultDmgReductionUntil = now + duration;
             socket.emit('statusEffectsSync', { ult_dr: duration });
-            this._applyAreaEffects(p, range, 0, { slowAmount, silenceMs, durationMs: duration }, io, state);
+
+            const filters = cfg.targetFilters || {};
+            const allowAllies = !!filters.allies;
+            const allowClan = !!filters.clan;
+            if (allowAllies || allowClan) {
+                const allyDrPct = Math.max(0, Number(cfg.allyDrPct !== undefined ? cfg.allyDrPct : dmgRedPct));
+                const allyDrMaxTargets = Math.max(0, parseInt(cfg.allyDrMaxTargets, 10) || 0);
+                if (allyDrPct > 0) {
+                    const candidates = [];
+                    Object.values(state.players || {}).forEach(ally => {
+                        if (!ally || ally.socketId === p.socketId || ally.zone !== p.zone || ally.isDead) return;
+                        const sameClan = !!(p.clanId && ally.clanId && String(p.clanId) === String(ally.clanId));
+                        const isValidAlly = (allowAllies && this._isAlly(p, ally, state)) || (allowClan && sameClan);
+                        if (!isValidAlly) return;
+                        const dist = Math.hypot(ally.x - p.x, ally.y - p.y);
+                        if (dist <= range) {
+                            candidates.push({ ally, dist });
+                        }
+                    });
+                    candidates.sort((a, b) => a.dist - b.dist);
+                    const selected = allyDrMaxTargets > 0 ? candidates.slice(0, allyDrMaxTargets) : candidates;
+                    selected.forEach(({ ally }) => {
+                        ally.ultDmgReductionPct = allyDrPct;
+                        ally.ultDmgReductionUntil = now + duration;
+                        allyDrTargetIds.push(ally.socketId);
+                        io.to(ally.socketId).emit('statusEffectsSync', { ult_dr: duration });
+                    });
+                }
+            }
+
+            const disruptRes = this._applyAreaEffects(p, range, 0, { slowAmount, silenceMs, durationMs: duration }, io, state);
+            slowedTargetIds = [...disruptRes.slowedEnemyIds, ...disruptRes.slowedPlayerIds];
+            if (slowAmount > 0 && duration > 0) {
+                slowDurationMs = duration;
+            }
         } else if (ultEffect === 'phantom_surge') {
             p.electronSpeedBuffActive = true;
             p.electronSpeedBuffPct = Math.max(p.electronSpeedBuffPct || 0, amount);
@@ -289,6 +374,10 @@ class UltimateSkill extends BaseSkill {
             range: range,
             duration: duration,
             targetId: socket.id,
+            allyDrTargetIds: allyDrTargetIds,
+            allyShieldTargetIds: allyShieldTargetIds,
+            slowedTargetIds: slowedTargetIds,
+            slowDurationMs: slowDurationMs,
             powerValue: amount,
             posX: visualPos.x,
             posY: visualPos.y

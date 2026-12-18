@@ -1,0 +1,407 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://VFX/meshes/sm_curved_plane.obj" id="1_curved_plane"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_Hex1_inv.jpg" id="2_hex"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="3_noise"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Smoke_4_alpha.PNG" id="4_smoke_sheet"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="5_flare"]
+
+[sub_resource type="GDScript" id="GDScript_wind_barrier"]
+resource_name = "wind_barrier_ctrl"
+script/source = "@tool
+extends Node3D
+
+# Mide el ancho de la barrera desde AdminDash (width en px)
+@export_range(80.0, 600.0, 10.0) var width_px: float = 200.0:
+	set(value):
+		width_px = value
+		_apply_dimensions()
+
+@export var map_scale_factor: float = 0.02:
+	set(value):
+		map_scale_factor = value
+		_apply_dimensions()
+
+# Altura total del muro (la mitad hacia arriba y la mitad hacia abajo respecto a la nave)
+@export_range(1.2, 8.0, 0.1) var shield_height: float = 3.8:
+	set(value):
+		shield_height = value
+		_apply_dimensions()
+
+@export var deploy_progress: float = 1.0:
+	set(value):
+		deploy_progress = clampf(value, 0.01, 1.0)
+		_apply_dimensions()
+
+# AABB real de sm_curved_plane.obj: X [-2.7375..+2.7375] (5.475), Y [0..3.3413], Z [0..0.8008]
+const MESH_BASE_WIDTH: float = 5.474964
+const MESH_BASE_HEIGHT: float = 3.341279
+const MESH_BASE_DEPTH: float = 0.800781
+
+var _fade_mult: float = 1.0
+
+func _ready() -> void:
+	for n in [\"ShieldPanel\", \"WindStreams\"]:
+		var m := get_node_or_null(\"WallPivot/\" + n) as MeshInstance3D
+		if m and m.material_override:
+			m.material_override = m.material_override.duplicate()
+	_apply_dimensions()
+
+func set_width_px(p_width_px: float, p_scale_factor: float = 0.02) -> void:
+	width_px = p_width_px
+	map_scale_factor = p_scale_factor
+	_fade_mult = 1.0
+	_set_fade_mult(1.0)
+	_set_particles_emitting(true)
+	_apply_dimensions()
+	var anim := get_node_or_null(\"AnimationPlayer\") as AnimationPlayer
+	if anim and anim.has_animation(\"Init\"):
+		anim.stop()
+		anim.play(\"Init\")
+
+func stop_and_fade(fade_time: float = 0.45) -> void:
+	_set_particles_emitting(false)
+	var tw := create_tween()
+	tw.tween_method(_set_fade_mult, _fade_mult, 0.0, maxf(0.12, fade_time)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+
+func _set_particles_emitting(state: bool) -> void:
+	for p_name in [\"WindWisps\", \"WindSparks\"]:
+		var p := get_node_or_null(p_name) as GPUParticles3D
+		if p:
+			p.emitting = state
+
+func _set_fade_mult(v: float) -> void:
+	_fade_mult = clampf(v, 0.0, 1.0)
+	for n in [\"ShieldPanel\", \"WindStreams\"]:
+		var m := get_node_or_null(\"WallPivot/\" + n) as MeshInstance3D
+		if m and m.material_override is ShaderMaterial:
+			(m.material_override as ShaderMaterial).set_shader_parameter(\"master_alpha\", _fade_mult)
+	var l := get_node_or_null(\"BarrierLight\") as OmniLight3D
+	if l:
+		l.light_energy = 1.15 * _fade_mult
+
+func _apply_dimensions() -> void:
+	var target_w: float = maxf(width_px, 80.0) * map_scale_factor * 1.15 * deploy_progress
+	var target_h: float = shield_height * lerpf(0.55, 1.0, deploy_progress)
+	var target_d: float = clampf(target_w * 0.2, 0.55, 1.45)
+
+	var sx: float = target_w / MESH_BASE_WIDTH
+	var sy: float = target_h / MESH_BASE_HEIGHT
+	var sz: float = target_d / MESH_BASE_DEPTH
+
+	# WallPivot tiene rotacion Y=90 para que el ancho vaya por Z (perpendicular al frente +X)
+	# y desplazamos cada mesh en Y = -target_h * 0.5 para centrarlo EXACTAMENTE mitad arriba y mitad abajo
+	var pivot := get_node_or_null(\"WallPivot\") as Node3D
+	if pivot:
+		pivot.position = Vector3(-target_d * 0.35, -target_h * 0.5, 0.0)
+		var panel := pivot.get_node_or_null(\"ShieldPanel\") as MeshInstance3D
+		if panel:
+			panel.scale = Vector3(sx, sy, sz)
+		var streams := pivot.get_node_or_null(\"WindStreams\") as MeshInstance3D
+		if streams:
+			streams.scale = Vector3(sx * 1.015, sy * 1.015, sz * 1.06)
+
+	var half_w: float = target_w * 0.45
+	var half_h: float = target_h * 0.44
+	for p_name in [\"WindWisps\", \"WindSparks\"]:
+		var p := get_node_or_null(p_name) as GPUParticles3D
+		if p and p.process_material is ParticleProcessMaterial:
+			var ppm := p.process_material as ParticleProcessMaterial
+			ppm.emission_box_extents = Vector3(0.28, half_h, half_w)
+"
+
+[sub_resource type="Shader" id="Shader_wind_shield_panel"]
+code = "shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 shield_blue : source_color = vec4(0.16, 0.58, 0.96, 1.0);
+uniform vec4 wind_cyan : source_color = vec4(0.56, 1.05, 1.28, 1.0);
+uniform vec4 rim_white : source_color = vec4(0.95, 1.25, 1.45, 1.0);
+uniform float master_alpha : hint_range(0.0, 1.0) = 1.0;
+uniform float flash_boost : hint_range(0.0, 2.0) = 0.0;
+uniform sampler2D hex_tex : source_color;
+uniform sampler2D noise_tex : source_color;
+
+void fragment() {
+	// Coordenadas centradas (-1..1) para dar forma de escudo tactico con bordes redondeados
+	vec2 q = abs(UV * 2.0 - 1.0);
+	float corner_round = length(max(q - vec2(0.82, 0.72), 0.0));
+	float shape_mask = 1.0 - smoothstep(0.14, 0.24, corner_round);
+
+	// Marco luminoso de escudo (bordes superior, inferior y costados reforzados)
+	float edge_x = smoothstep(0.84, 0.98, q.x);
+	float edge_y = smoothstep(0.8, 0.97, q.y);
+	float outer_frame = max(edge_x, edge_y);
+	float inner_bevel = exp(-pow((max(q.x, q.y) - 0.87) * 24.0, 2.0)) * 0.85;
+
+	// Malla hexagonal de escudo + rafagas de viento cruzando el panel
+	vec2 uv_hex = vec2(UV.x * 9.0, UV.y * 5.0) + vec2(TIME * 0.06, -TIME * 0.04);
+	float hex_val = texture(hex_tex, uv_hex).r;
+	float hex_lines = smoothstep(0.32, 0.82, hex_val);
+
+	float w1 = texture(noise_tex, vec2(UV.x * 2.2 - TIME * 1.15, UV.y * 1.6 + sin(UV.x * 6.0 + TIME * 2.0) * 0.08)).r;
+	float w2 = texture(noise_tex, vec2(UV.x * 3.8 + TIME * 0.95, UV.y * 2.4 - TIME * 0.35)).r;
+	float wind_flow = clamp(w1 * 0.6 + w2 * 0.4, 0.0, 1.0);
+	float wind_bands = pow(wind_flow, 1.65) * 0.85;
+
+	// Pulso defensivo viajando desde el centro hacia afuera
+	float pulse_wave = exp(-pow((q.x - fract(TIME * 0.55)) * 9.0, 2.0)) * 0.45;
+
+	// Fresnel para darle cuerpo 3D al escudo curvo
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float fresnel = pow(1.0 - clamp(ndotv, 0.0, 1.0), 1.8);
+
+	// Composicion de color: azul escudo -> celeste viento -> blanco brillante en el marco y rafagas
+	vec3 col = mix(shield_blue.rgb, wind_cyan.rgb, clamp(wind_flow * 0.65 + hex_lines * 0.45 + fresnel * 0.35, 0.0, 1.0));
+	col = mix(col, rim_white.rgb, clamp(outer_frame * 0.85 + inner_bevel * 0.75 + pulse_wave * 0.5 + flash_boost * 0.5, 0.0, 1.0));
+
+	float body_alpha = 0.24 + hex_lines * 0.26 + wind_bands * 0.3 + fresnel * 0.28 + pulse_wave * 0.25;
+	float frame_alpha = outer_frame * 0.72 + inner_bevel * 0.55;
+	float alpha = (body_alpha + frame_alpha + flash_boost * 0.3) * shape_mask * master_alpha;
+
+	ALBEDO = col * (1.0 + flash_boost * 0.45);
+	ALPHA = clamp(alpha, 0.0, 0.92);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_wind_shield_panel"]
+render_priority = 2
+shader = SubResource("Shader_wind_shield_panel")
+shader_parameter/shield_blue = Color(0.16, 0.58, 0.96, 1)
+shader_parameter/wind_cyan = Color(0.56, 1.05, 1.28, 1)
+shader_parameter/rim_white = Color(0.95, 1.25, 1.45, 1)
+shader_parameter/master_alpha = 1.0
+shader_parameter/flash_boost = 0.0
+shader_parameter/hex_tex = ExtResource("2_hex")
+shader_parameter/noise_tex = ExtResource("3_noise")
+
+[sub_resource type="Shader" id="Shader_wind_streaks"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 streak_color : source_color = vec4(0.65, 1.12, 1.38, 1.0);
+uniform float master_alpha : hint_range(0.0, 1.0) = 1.0;
+uniform sampler2D noise_tex : source_color;
+
+void fragment() {
+	vec2 q = abs(UV * 2.0 - 1.0);
+	float edge_fade = (1.0 - smoothstep(0.76, 1.0, q.x)) * (1.0 - smoothstep(0.76, 1.0, q.y));
+
+	// Corrientes aerodinamicas veloces cruzando en bandas horizontales onduladas
+	float wave_y = UV.y + sin(UV.x * 9.0 - TIME * 4.5) * 0.04;
+	float s1 = texture(noise_tex, vec2(UV.x * 1.2 - TIME * 1.9, wave_y * 4.8)).r;
+	float s2 = texture(noise_tex, vec2(UV.x * 1.6 + TIME * 1.45, wave_y * 6.2 + 0.37)).r;
+	float ribbons = smoothstep(0.56, 0.88, s1) * 0.8 + smoothstep(0.6, 0.9, s2) * 0.55;
+
+	// Linea central sutil de flujo del escudo
+	float mid_ribbon = exp(-pow((UV.y - 0.5 + sin(UV.x * 10.0 - TIME * 6.0) * 0.07) * 14.0, 2.0)) * 0.55 * s1;
+
+	float mask = (ribbons + mid_ribbon) * edge_fade * master_alpha;
+	ALBEDO = streak_color.rgb * 1.15;
+	ALPHA = clamp(mask * 0.65, 0.0, 0.85);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_wind_streaks"]
+render_priority = 3
+shader = SubResource("Shader_wind_streaks")
+shader_parameter/streak_color = Color(0.65, 1.12, 1.38, 1)
+shader_parameter/master_alpha = 1.0
+shader_parameter/noise_tex = ExtResource("3_noise")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wind_wisps"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("4_smoke_sheet")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 4
+particles_anim_v_frames = 4
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_wind_wisps"]
+offsets = PackedFloat32Array(0, 0.25, 0.72, 1)
+colors = PackedColorArray(0.68, 0.95, 1.15, 0, 0.72, 0.98, 1.2, 0.28, 0.5, 0.85, 1.1, 0.16, 0.4, 0.75, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_wind_wisps"]
+gradient = SubResource("Gradient_wind_wisps")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_wind_wisps"]
+emission_shape = 3
+emission_box_extents = Vector3(0.28, 1.0, 2.05)
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(0, 0.15, 1)
+spread = 30.0
+initial_velocity_min = 0.8
+initial_velocity_max = 2.0
+angular_velocity_min = -40.0
+angular_velocity_max = 40.0
+gravity = Vector3(0, 0.1, 0)
+scale_min = 0.55
+scale_max = 1.05
+color_ramp = SubResource("GradientTexture1D_wind_wisps")
+anim_speed_min = 0.9
+anim_speed_max = 1.2
+
+[sub_resource type="QuadMesh" id="QuadMesh_wind_wisp"]
+size = Vector2(1.0, 1.0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wind_sparks"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("5_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_wind_sparks"]
+offsets = PackedFloat32Array(0, 0.2, 0.7, 1)
+colors = PackedColorArray(0.85, 1.25, 1.5, 0, 0.75, 1.2, 1.55, 0.9, 0.35, 0.88, 1.35, 0.5, 0.2, 0.6, 1.1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_wind_sparks"]
+gradient = SubResource("Gradient_wind_sparks")
+
+[sub_resource type="Curve" id="Curve_wind_spark_scale"]
+_data = [Vector2(0, 0.1), 0.0, 4.5, 0, 0, Vector2(0.25, 1.0), 0.0, 0.0, 0, 0, Vector2(1, 0), -1.8, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_wind_spark_scale"]
+curve = SubResource("Curve_wind_spark_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_wind_sparks"]
+emission_shape = 3
+emission_box_extents = Vector3(0.28, 1.0, 2.05)
+direction = Vector3(0.25, 0.1, 1)
+spread = 45.0
+initial_velocity_min = 1.1
+initial_velocity_max = 2.6
+gravity = Vector3(0, 0.05, 0)
+damping_min = 1.5
+damping_max = 3.0
+scale_min = 0.2
+scale_max = 0.44
+scale_curve = SubResource("CurveTexture_wind_spark_scale")
+color_ramp = SubResource("GradientTexture1D_wind_sparks")
+
+[sub_resource type="QuadMesh" id="QuadMesh_wind_spark"]
+size = Vector2(0.45, 0.45)
+
+[sub_resource type="Animation" id="Animation_wind_init"]
+resource_name = "Init"
+length = 0.35
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:deploy_progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.28),
+"transitions": PackedFloat32Array(0.32, 1),
+"update": 0,
+"values": [0.05, 1.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("WallPivot/ShieldPanel:material_override:shader_parameter/flash_boost")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.34),
+"transitions": PackedFloat32Array(0.4, 1.8, 1),
+"update": 0,
+"values": [1.4, 0.9, 0.0]
+}
+
+[sub_resource type="Animation" id="Animation_wind_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:deploy_progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("WallPivot/ShieldPanel:material_override:shader_parameter/flash_boost")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_wind"]
+_data = {
+&"Init": SubResource("Animation_wind_init"),
+&"RESET": SubResource("Animation_wind_reset")
+}
+
+[node name="VFX_Wind_Barrier" type="Node3D"]
+script = SubResource("GDScript_wind_barrier")
+width_px = 200.0
+shield_height = 3.8
+
+[node name="WallPivot" type="Node3D" parent="."]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, -0.32, -1.9, 0)
+
+[node name="ShieldPanel" type="MeshInstance3D" parent="WallPivot"]
+transform = Transform3D(0.84, 0, 0, 0, 1.137, 0, 0, 0, 1.15, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_wind_shield_panel")
+cast_shadow = 0
+mesh = ExtResource("1_curved_plane")
+
+[node name="WindStreams" type="MeshInstance3D" parent="WallPivot"]
+transform = Transform3D(0.85, 0, 0, 0, 1.154, 0, 0, 0, 1.22, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_wind_streaks")
+cast_shadow = 0
+mesh = ExtResource("1_curved_plane")
+
+[node name="WindWisps" type="GPUParticles3D" parent="."]
+material_override = SubResource("StandardMaterial3D_wind_wisps")
+cast_shadow = 0
+amount = 16
+lifetime = 0.9
+preprocess = 0.45
+randomness = 0.55
+process_material = SubResource("ParticleProcessMaterial_wind_wisps")
+draw_pass_1 = SubResource("QuadMesh_wind_wisp")
+
+[node name="WindSparks" type="GPUParticles3D" parent="."]
+material_override = SubResource("StandardMaterial3D_wind_sparks")
+cast_shadow = 0
+amount = 20
+lifetime = 0.65
+preprocess = 0.3
+randomness = 0.45
+process_material = SubResource("ParticleProcessMaterial_wind_sparks")
+draw_pass_1 = SubResource("QuadMesh_wind_spark")
+
+[node name="BarrierLight" type="OmniLight3D" parent="."]
+light_color = Color(0.55, 0.9, 1, 1)
+light_energy = 1.25
+omni_range = 7.5
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_wind")
+}

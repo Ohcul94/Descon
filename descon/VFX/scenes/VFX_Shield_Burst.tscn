@@ -1,0 +1,397 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_Hex1_inv.jpg" id="1_hex"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="2_noise"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="3_flare"]
+
+[sub_resource type="GDScript" id="GDScript_shield_burst"]
+resource_name = "shield_burst_ctrl"
+script/source = "@tool
+extends Node3D
+
+@export_range(0.0, 1.0, 0.01) var assemble_progress: float = 0.0:
+	set(value):
+		assemble_progress = clampf(value, 0.0, 1.0)
+		_update_shards()
+
+@export var start_radius: float = 2.65:
+	set(value):
+		start_radius = value
+		_update_shards()
+
+@export var target_radius: float = 1.04:
+	set(value):
+		target_radius = value
+		_update_shards()
+
+var _dirs: Array[Vector3] = []
+var _bases: Array[Basis] = []
+
+func _ready() -> void:
+	_build_uniform_dirs()
+	_update_shards()
+
+func _build_uniform_dirs() -> void:
+	if not _dirs.is_empty():
+		return
+	var raw_dirs: Array[Vector3] = []
+	# 20 direcciones simetricas uniformes sobre la esfera (2 polos + 3 anillos intercalados de 6)
+	raw_dirs.append(Vector3(0.0, 1.0, 0.0))
+	raw_dirs.append(Vector3(0.0, -1.0, 0.0))
+	var lat_rad: float = deg_to_rad(38.0)
+	var cos_lat: float = cos(lat_rad)
+	var sin_lat: float = sin(lat_rad)
+	for i in range(6):
+		var a_top: float = float(i) * TAU / 6.0
+		raw_dirs.append(Vector3(cos(a_top) * cos_lat, sin_lat, sin(a_top) * cos_lat).normalized())
+		raw_dirs.append(Vector3(cos(a_top) * cos_lat, -sin_lat, sin(a_top) * cos_lat).normalized())
+		var a_eq: float = a_top + TAU / 12.0
+		raw_dirs.append(Vector3(cos(a_eq), 0.0, sin(a_eq)).normalized())
+	_dirs = raw_dirs
+	_bases.clear()
+	for d in _dirs:
+		var up_ref: Vector3 = Vector3.FORWARD if absf(d.y) > 0.95 else Vector3.UP
+		var right: Vector3 = up_ref.cross(d).normalized()
+		var fwd: Vector3 = d.cross(right).normalized()
+		# Eje +Y del CylinderMesh alineado con la normal saliente 'd'
+		_bases.append(Basis(right, d, fwd))
+
+func _update_shards() -> void:
+	var mmi := get_node_or_null(\"HexShards\") as MultiMeshInstance3D
+	if not mmi or not mmi.multimesh:
+		return
+	_build_uniform_dirs()
+	var mm: MultiMesh = mmi.multimesh
+	var count: int = _dirs.size()
+	if mm.instance_count != count:
+		mm.instance_count = count
+	# Aceleracion magnetica hacia la nave y encaje uniforme
+	var ease_in: float = pow(assemble_progress, 1.35)
+	var cur_r: float = lerpf(start_radius, target_radius, ease_in)
+	var cur_s: float = lerpf(0.66, 1.0, smoothstep(0.0, 0.85, assemble_progress))
+	var twist: float = lerpf(0.46, 0.0, ease_in)
+	var tilt: float = lerpf(0.26, 0.0, ease_in)
+	for i in range(count):
+		var d: Vector3 = _dirs[i]
+		var b: Basis = _bases[i]
+		var dir_sign: float = 1.0 if (i % 2 == 0) else -1.0
+		var rot_b: Basis = b * Basis(Vector3.UP, twist * dir_sign) * Basis(Vector3.RIGHT, tilt * dir_sign)
+		rot_b = rot_b.scaled(Vector3(cur_s, 1.0, cur_s))
+		mm.set_instance_transform(i, Transform3D(rot_b, d * cur_r))
+"
+
+[sub_resource type="Shader" id="Shader_hex_shard"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 shard_blue : source_color = vec4(0.08, 0.36, 1.15, 1.0);
+uniform vec4 shard_edge_cyan : source_color = vec4(0.35, 0.98, 1.48, 1.0);
+uniform float shard_alpha : hint_range(0.0, 2.5) = 0.0;
+uniform float shard_radius = 0.43;
+
+varying vec2 v_hex_xz;
+
+void vertex() {
+	v_hex_xz = VERTEX.xz / max(shard_radius, 0.001);
+}
+
+void fragment() {
+	vec2 q = abs(v_hex_xz);
+	// Distancia exacta al perimetro del hexagono regular (0 en centro, 1 en las 6 aristas)
+	float hex_edge = max(q.x, q.x * 0.5 + q.y * 0.8660254) / 0.8660254;
+	float border = smoothstep(0.7, 0.96, hex_edge);
+	float inner_glow = 0.24 + 0.18 * (1.0 - clamp(hex_edge, 0.0, 1.0));
+	float core_ring = exp(-pow((hex_edge - 0.88) * 14.0, 2.0)) * 0.55;
+
+	vec3 col = mix(shard_blue.rgb, shard_edge_cyan.rgb, clamp(border + core_ring * 0.5, 0.0, 1.0));
+	float alpha = (inner_glow + border * 0.78 + core_ring * 0.35) * shard_alpha;
+
+	ALBEDO = col * (0.85 + border * 0.55);
+	ALPHA = clamp(alpha, 0.0, 0.88);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hex_shard"]
+render_priority = 3
+shader = SubResource("Shader_hex_shard")
+shader_parameter/shard_blue = Color(0.08, 0.36, 1.15, 1)
+shader_parameter/shard_edge_cyan = Color(0.35, 0.98, 1.48, 1)
+shader_parameter/shard_alpha = 0.0
+shader_parameter/shard_radius = 0.43
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hex_shard"]
+top_radius = 0.43
+bottom_radius = 0.43
+height = 0.045
+radial_segments = 6
+rings = 0
+
+[sub_resource type="MultiMesh" id="MultiMesh_hex_shards"]
+transform_format = 1
+instance_count = 20
+mesh = SubResource("CylinderMesh_hex_shard")
+
+[sub_resource type="Shader" id="Shader_shield_complete_dome"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 blue_color : source_color = vec4(0.08, 0.38, 1.2, 1.0);
+uniform vec4 cyan_rim : source_color = vec4(0.35, 1.0, 1.45, 1.0);
+uniform float intensity : hint_range(0.0, 5.0) = 0.0;
+uniform float fresnel_power : hint_range(0.5, 8.0) = 2.6;
+uniform float hex_tiling : hint_range(1.0, 14.0) = 6.0;
+uniform sampler2D hex_tex : source_color;
+uniform sampler2D noise_tex : source_color;
+
+void fragment() {
+	vec2 uv_hex = UV * hex_tiling + vec2(TIME * 0.08, -TIME * 0.14);
+	vec2 uv_noise = UV * 3.0 + vec2(-TIME * 0.18, TIME * 0.22);
+	float hex_val = texture(hex_tex, uv_hex).r;
+	float noise_val = texture(noise_tex, uv_noise).r;
+
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float fresnel = pow(1.0 - clamp(ndotv, 0.0, 1.0), fresnel_power);
+
+	// Escudo completo ensamblado con malla hexagonal nitida y borde celeste
+	float hex_lines = smoothstep(0.35, 0.84, hex_val);
+	float body_mask = clamp(fresnel * 1.15 + hex_lines * 0.42 + 0.08, 0.0, 1.2);
+	vec3 col = mix(blue_color.rgb, cyan_rim.rgb, clamp(fresnel * 0.85 + hex_lines * 0.42, 0.0, 1.0));
+	float alpha = body_mask * mix(0.84, 1.12, noise_val) * intensity;
+
+	ALBEDO = col * (0.88 + fresnel * 0.65 + hex_lines * 0.25);
+	ALPHA = clamp(alpha, 0.0, 0.88);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_shield_complete_dome"]
+render_priority = 2
+shader = SubResource("Shader_shield_complete_dome")
+shader_parameter/blue_color = Color(0.08, 0.38, 1.2, 1)
+shader_parameter/cyan_rim = Color(0.35, 1.0, 1.45, 1)
+shader_parameter/intensity = 0.0
+shader_parameter/fresnel_power = 2.6
+shader_parameter/hex_tiling = 6.0
+shader_parameter/hex_tex = ExtResource("1_hex")
+shader_parameter/noise_tex = ExtResource("2_noise")
+
+[sub_resource type="SphereMesh" id="SphereMesh_shield_complete_dome"]
+radius = 1.04
+height = 2.08
+radial_segments = 32
+rings = 16
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_inward_sparks"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("3_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_inward_sparks"]
+offsets = PackedFloat32Array(0, 0.22, 0.72, 1)
+colors = PackedColorArray(0.35, 0.85, 1.85, 0, 0.55, 1.35, 2.0, 0.92, 0.18, 0.65, 1.65, 0.7, 0.1, 0.35, 1.2, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_inward_sparks"]
+gradient = SubResource("Gradient_inward_sparks")
+
+[sub_resource type="Curve" id="Curve_inward_spark_scale"]
+_data = [Vector2(0, 0.15), 0.0, 4.5, 0, 0, Vector2(0.3, 1.0), 0.0, 0.0, 0, 0, Vector2(1, 0.05), -1.8, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_inward_spark_scale"]
+curve = SubResource("Curve_inward_spark_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_inward_sparks"]
+emission_shape = 2
+emission_sphere_radius = 2.25
+direction = Vector3(0, 0, 0)
+spread = 180.0
+initial_velocity_min = 0.0
+initial_velocity_max = 0.15
+gravity = Vector3(0, 0, 0)
+radial_accel_min = -13.5
+radial_accel_max = -9.5
+damping_min = 1.5
+damping_max = 2.5
+scale_min = 0.16
+scale_max = 0.34
+scale_curve = SubResource("CurveTexture_inward_spark_scale")
+color = Color(1, 1, 1, 1)
+color_ramp = SubResource("GradientTexture1D_inward_sparks")
+
+[sub_resource type="QuadMesh" id="QuadMesh_inward_spark"]
+size = Vector2(0.52, 0.52)
+
+[sub_resource type="Animation" id="Animation_shield_burst_init"]
+resource_name = "Init"
+length = 1.0
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:assemble_progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.42, 1.0),
+"transitions": PackedFloat32Array(1.0, 1.0, 1.0),
+"update": 0,
+"values": [0.0, 1.0, 1.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("HexShards:material_override:shader_parameter/shard_alpha")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.08, 0.36, 0.54),
+"transitions": PackedFloat32Array(0.4, 1.0, 1.6, 1.0),
+"update": 0,
+"values": [0.0, 0.78, 0.82, 0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("ShieldDome:material_override:shader_parameter/intensity")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.36, 0.46, 0.7, 0.98),
+"transitions": PackedFloat32Array(1.0, 0.35, 1.0, 2.0, 1.0),
+"update": 0,
+"values": [0.0, 0.0, 0.82, 0.52, 0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("ShieldDome:scale")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0.36, 0.46, 0.74, 0.98),
+"transitions": PackedFloat32Array(0.35, 1.0, 1.8, 1.0),
+"update": 0,
+"values": [Vector3(0.96, 0.96, 0.96), Vector3(1.01, 1.01, 1.01), Vector3(1.04, 1.04, 1.04), Vector3(1.1, 1.1, 1.1)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("ShieldLight:light_energy")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.28, 0.46, 0.76, 0.98),
+"transitions": PackedFloat32Array(1.0, 0.5, 1.0, 2.0, 1.0),
+"update": 0,
+"values": [0.0, 0.75, 1.45, 0.65, 0.0]
+}
+
+[sub_resource type="Animation" id="Animation_shield_burst_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:assemble_progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("HexShards:material_override:shader_parameter/shard_alpha")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("ShieldDome:material_override:shader_parameter/intensity")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("ShieldDome:scale")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(1, 1, 1)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("ShieldLight:light_energy")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_shield_burst"]
+_data = {
+&"Init": SubResource("Animation_shield_burst_init"),
+&"RESET": SubResource("Animation_shield_burst_reset")
+}
+
+[node name="VFX_Shield_Burst" type="Node3D"]
+script = SubResource("GDScript_shield_burst")
+
+[node name="HexShards" type="MultiMeshInstance3D" parent="."]
+material_override = SubResource("ShaderMaterial_hex_shard")
+cast_shadow = 0
+multimesh = SubResource("MultiMesh_hex_shards")
+
+[node name="ShieldDome" type="MeshInstance3D" parent="."]
+material_override = SubResource("ShaderMaterial_shield_complete_dome")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_shield_complete_dome")
+
+[node name="ShieldSparks" type="GPUParticles3D" parent="."]
+material_override = SubResource("StandardMaterial3D_inward_sparks")
+cast_shadow = 0
+emitting = false
+amount = 18
+lifetime = 0.42
+one_shot = true
+explosiveness = 0.85
+randomness = 0.2
+process_material = SubResource("ParticleProcessMaterial_inward_sparks")
+draw_pass_1 = SubResource("QuadMesh_inward_spark")
+
+[node name="ShieldLight" type="OmniLight3D" parent="."]
+light_color = Color(0.3, 0.82, 1, 1)
+light_energy = 0.0
+omni_range = 5.0
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_shield_burst")
+}

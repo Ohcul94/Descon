@@ -43,6 +43,21 @@ const getStatusEffects = (ent) => {
     };
 };
 
+const getStatusTimers = (ent, now) => {
+    const timers = {};
+    if (ent.slowEndTime && now < ent.slowEndTime) timers.slow = ent.slowEndTime - now;
+    if (ent.stunEndTime && now < ent.stunEndTime) timers.stun = ent.stunEndTime - now;
+    if (ent.bleedEndTime && now < ent.bleedEndTime) timers.bleed = ent.bleedEndTime - now;
+    if (ent.poisonEndTime && now < ent.poisonEndTime) timers.poison = ent.poisonEndTime - now;
+    if (ent.freezeEndTime && now < ent.freezeEndTime) timers.freeze = ent.freezeEndTime - now;
+    if (ent.fearEndTime && now < ent.fearEndTime) timers.fear = ent.fearEndTime - now;
+    if (ent.tauntEndTime && now < ent.tauntEndTime && ent.forcedTarget) timers.provoked = ent.tauntEndTime - now;
+    if (ent.polyEndTime && now < ent.polyEndTime) timers.poly = ent.polyEndTime - now;
+    if (ent.rootEndTime && now < ent.rootEndTime) timers.root = ent.rootEndTime - now;
+    if (ent.silencedUntil && now < ent.silencedUntil) timers.silence = ent.silencedUntil - now;
+    return timers;
+};
+
 const getEnemyRealSpeedPxPerSec = (e, now) => {
     if (!e) return 0;
     const lockedByCC = !!(
@@ -300,6 +315,8 @@ function startGameLoop(io, state, aiManager) {
                                     const isBurrowed = !!e.isBurrowed;
                                     const currentSpeed = getEnemyRealSpeedPxPerSec(e, now);
                                     const status_effects = getStatusEffects(e);
+                                    const slowEndSnap = Number(e.slowEndTime || 0);
+                                    const silenceEndSnap = Number(e.silencedUntil || 0);
                                     const last = p._lastSentEnemies[e.id];
                                     let shouldSend = false;
 
@@ -318,7 +335,9 @@ function startGameLoop(io, state, aiManager) {
                                                             last_se.provoked !== status_effects.provoked ||
                                                             last_se.rooted !== status_effects.rooted ||
                                                             last_se.polymorphed !== status_effects.polymorphed ||
-                                                            last_se.silenced !== status_effects.silenced;
+                                                            last_se.silenced !== status_effects.silenced ||
+                                                            (last.slowEndTime || 0) !== slowEndSnap ||
+                                                            (last.silencedUntil || 0) !== silenceEndSnap;
                                         const stateChanged = last.hp !== roundedHp || 
                                                              last.maxHp !== roundedMaxHp ||
                                                              last.shield !== roundedShield || 
@@ -353,7 +372,8 @@ function startGameLoop(io, state, aiManager) {
                                             isInvisible: isInvisible,
                                             isCamouflaged: isCamouflaged,
                                             isBurrowed: isBurrowed,
-                                            status_effects: Object.assign({}, e.status_effects || {}, status_effects)
+                                            status_effects: Object.assign({}, e.status_effects || {}, status_effects),
+                                            statusTimers: getStatusTimers(e, now)
                                         };
                                         if (!last || !last.type || last.maxHp !== roundedMaxHp || last.maxShield !== roundedMaxShield) {
                                             aoiData[e.id].type = e.type;
@@ -379,6 +399,8 @@ function startGameLoop(io, state, aiManager) {
                                             isInvisible: isInvisible,
                                             isCamouflaged: isCamouflaged,
                                             isBurrowed: isBurrowed,
+                                            slowEndTime: slowEndSnap,
+                                            silencedUntil: silenceEndSnap,
                                             status_effects: Object.assign({}, status_effects)
                                         };
                                         count++;

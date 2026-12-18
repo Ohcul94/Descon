@@ -23921,6 +23921,7 @@
     },
     "ULT_BASTION": {
       "aimType": 3,
+      "allyShieldAmount": 400,
       "amount": 1200,
       "canTargetOthers": false,
       "castTimeMs": 100,
@@ -23975,7 +23976,7 @@
         "blockProjectiles": false,
         "bosses": false,
         "clan": false,
-        "enemies": false,
+        "enemies": true,
         "players": true
       },
       "type": "Defensa",
@@ -24398,6 +24399,8 @@
         }
       ],
       "silenceMs": 1500,
+      "allyDrPct": 20,
+      "allyDrMaxTargets": 0,
       "slow_amount": 0.45,
       "sound": "res://Sonido/sfx/Habilidades/ult_vortice.ogg",
       "soundMaxDist": 1650,

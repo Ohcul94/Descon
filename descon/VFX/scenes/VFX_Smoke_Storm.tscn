@@ -1,0 +1,579 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Smoke_4_alpha.PNG" id="1_smoke_sheet"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_smoke_1.PNG" id="2_smoke_puff"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="3_noise"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_thunder_texture.png" id="4_thunder"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="5_flare"]
+
+[sub_resource type="GDScript" id="GDScript_smoke_storm"]
+resource_name = "smoke_storm_ctrl"
+script/source = "@tool
+extends Node3D
+
+@export_range(60.0, 600.0, 10.0) var radius_px: float = 180.0:
+	set(value):
+		radius_px = value
+		_apply_radius()
+
+@export var map_scale_factor: float = 0.02:
+	set(value):
+		map_scale_factor = value
+		_apply_radius()
+
+@export var z_correction: float = 1.0:
+	set(value):
+		z_correction = value
+		_apply_radius()
+
+var _arc_timers: PackedFloat32Array = PackedFloat32Array([0.08, 0.24, 0.41])
+var _arc_durations: PackedFloat32Array = PackedFloat32Array([0.14, 0.16, 0.13])
+var _arc_active: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0])
+var _fading_out: bool = false
+var _fade_mult: float = 1.0
+var _light_flash: float = 0.0
+
+func _ready() -> void:
+	_apply_radius()
+	# Asegurar materiales unicos por instancia para animar opacidad y flashes sin afectar otras instancias
+	var disc := get_node_or_null(\"StormGroundDisc\") as MeshInstance3D
+	if disc and disc.material_override:
+		disc.material_override = disc.material_override.duplicate()
+	var arcs_root := get_node_or_null(\"ArcsPivot\") as Node3D
+	if arcs_root:
+		for arc_name in [\"StormArcA\", \"StormArcB\", \"StormArcC\"]:
+			var arc := arcs_root.get_node_or_null(arc_name) as MeshInstance3D
+			if arc and arc.material_override:
+				arc.material_override = arc.material_override.duplicate()
+
+func set_radius_px(p_radius_px: float, p_scale_factor: float = 0.02, p_z_correction: float = 1.0) -> void:
+	radius_px = p_radius_px
+	map_scale_factor = p_scale_factor
+	z_correction = p_z_correction
+	_fading_out = false
+	_fade_mult = 1.0
+	_apply_radius()
+	_set_emitting_all(true)
+
+func _set_emitting_all(state: bool) -> void:
+	for p_name in [\"SmokeBillows\", \"StormCoreSmoke\", \"LightningBolts\", \"ElectricSparks\"]:
+		var p := get_node_or_null(p_name) as GPUParticles3D
+		if p:
+			p.emitting = state
+
+func stop_and_fade(fade_time: float = 1.0) -> void:
+	_fading_out = true
+	_set_emitting_all(false)
+	var tw := create_tween()
+	tw.tween_method(_set_fade_mult, _fade_mult, 0.0, maxf(0.15, fade_time)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+
+func _set_fade_mult(v: float) -> void:
+	_fade_mult = clampf(v, 0.0, 1.0)
+	var disc := get_node_or_null(\"StormGroundDisc\") as MeshInstance3D
+	if disc and disc.material_override is ShaderMaterial:
+		(disc.material_override as ShaderMaterial).set_shader_parameter(\"master_alpha\", _fade_mult)
+
+func _apply_radius() -> void:
+	var r3d: float = maxf(radius_px, 60.0) * map_scale_factor
+	var disc := get_node_or_null(\"StormGroundDisc\") as MeshInstance3D
+	if disc:
+		disc.scale = Vector3(r3d, 1.0, r3d * z_correction)
+		if disc.material_override is ShaderMaterial:
+			(disc.material_override as ShaderMaterial).set_shader_parameter(\"master_alpha\", _fade_mult)
+
+	var billows := get_node_or_null(\"SmokeBillows\") as GPUParticles3D
+	if billows:
+		billows.scale = Vector3(1.0, 1.0, z_correction)
+		if billows.process_material is ParticleProcessMaterial:
+			var ppm := billows.process_material as ParticleProcessMaterial
+			ppm.emission_ring_radius = r3d * 0.68
+			ppm.emission_ring_inner_radius = 0.0
+
+	var core := get_node_or_null(\"StormCoreSmoke\") as GPUParticles3D
+	if core:
+		core.scale = Vector3(1.0, 1.0, z_correction)
+		if core.process_material is ParticleProcessMaterial:
+			var ppm2 := core.process_material as ParticleProcessMaterial
+			ppm2.emission_ring_radius = r3d * 0.56
+			ppm2.emission_ring_inner_radius = 0.0
+
+	var bolts := get_node_or_null(\"LightningBolts\") as GPUParticles3D
+	if bolts:
+		bolts.scale = Vector3(1.0, 1.0, z_correction)
+		if bolts.process_material is ParticleProcessMaterial:
+			var ppm3 := bolts.process_material as ParticleProcessMaterial
+			ppm3.emission_ring_radius = r3d * 0.66
+			ppm3.emission_ring_inner_radius = 0.0
+
+	var sparks := get_node_or_null(\"ElectricSparks\") as GPUParticles3D
+	if sparks:
+		sparks.scale = Vector3(1.0, 1.0, z_correction)
+		if sparks.process_material is ParticleProcessMaterial:
+			var ppm4 := sparks.process_material as ParticleProcessMaterial
+			ppm4.emission_ring_radius = r3d * 0.78
+			ppm4.emission_ring_inner_radius = r3d * 0.12
+
+	var arcs_root := get_node_or_null(\"ArcsPivot\") as Node3D
+	if arcs_root:
+		var arc_scale: float = r3d / 3.6
+		arcs_root.scale = Vector3(arc_scale, maxf(0.85, arc_scale * 0.85), arc_scale * z_correction)
+
+func _process(delta: float) -> void:
+	var arc_names: Array[String] = [\"StormArcA\", \"StormArcB\", \"StormArcC\"]
+	var max_flash: float = 0.0
+	var arcs_root := get_node_or_null(\"ArcsPivot\") as Node3D
+	for i in range(3):
+		var arc: MeshInstance3D = null
+		if arcs_root:
+			arc = arcs_root.get_node_or_null(arc_names[i]) as MeshInstance3D
+		if not arc:
+			continue
+		if _fading_out:
+			_arc_active[i] = maxf(0.0, _arc_active[i] - delta * 6.0)
+		else:
+			_arc_timers[i] -= delta
+			if _arc_timers[i] <= 0.0:
+				if _arc_active[i] <= 0.01:
+					# Disparar nuevo relampago en posicion y rotacion aleatoria dentro de la nube
+					_arc_active[i] = 1.0
+					_arc_durations[i] = randf_range(0.11, 0.22)
+					_arc_timers[i] = _arc_durations[i]
+					arc.rotation = Vector3(
+						randf_range(-0.45, 0.45),
+						randf_range(0.0, TAU),
+						randf_range(-0.35, 0.35)
+					)
+					var off_a: float = randf_range(0.0, TAU)
+					var off_r: float = randf_range(0.15, 1.35)
+					arc.position = Vector3(cos(off_a) * off_r, randf_range(0.75, 2.55), sin(off_a) * off_r)
+					if arc.material_override is ShaderMaterial:
+						(arc.material_override as ShaderMaterial).set_shader_parameter(\"uv_seed\", randf_range(0.0, 10.0))
+				else:
+					_arc_active[i] = 0.0
+					_arc_timers[i] = randf_range(0.18, 0.58)
+		var intensity: float = 0.0
+		if _arc_active[i] > 0.0:
+			var t_norm: float = clampf(_arc_timers[i] / maxf(_arc_durations[i], 0.05), 0.0, 1.0)
+			# Doble parpadeo electrico realista durante el destello
+			var flicker: float = 0.65 + 0.35 * sin(t_norm * 25.0)
+			intensity = sin(t_norm * PI) * flicker * 1.45 * _fade_mult
+		arc.visible = intensity > 0.02
+		if arc.material_override is ShaderMaterial:
+			(arc.material_override as ShaderMaterial).set_shader_parameter(\"bolt_alpha\", intensity)
+		max_flash = maxf(max_flash, intensity)
+
+	_light_flash = lerpf(_light_flash, max_flash, minf(1.0, delta * 24.0))
+	var light := get_node_or_null(\"StormLight\") as OmniLight3D
+	if light:
+		light.light_energy = (0.35 + _light_flash * 1.85) * _fade_mult
+	var disc := get_node_or_null(\"StormGroundDisc\") as MeshInstance3D
+	if disc and disc.material_override is ShaderMaterial:
+		(disc.material_override as ShaderMaterial).set_shader_parameter(\"flash_boost\", _light_flash)
+"
+
+[sub_resource type="Shader" id="Shader_storm_ground"]
+code = "shader_type spatial;
+render_mode blend_mix, depth_draw_never, depth_test_disabled, cull_disabled, unshaded;
+
+uniform vec4 smoke_dark : source_color = vec4(0.1, 0.12, 0.16, 1.0);
+uniform vec4 smoke_edge : source_color = vec4(0.22, 0.25, 0.31, 1.0);
+uniform vec4 electric_cyan : source_color = vec4(0.32, 0.85, 1.55, 1.0);
+uniform float master_alpha : hint_range(0.0, 1.0) = 1.0;
+uniform float flash_boost : hint_range(0.0, 2.5) = 0.0;
+uniform sampler2D noise_tex : source_color;
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float ang = atan(p.y, p.x);
+
+	// Dos capas de ruido rotando lentamente para dar contorno organico e irregular respetando r <= 1.0
+	float n1 = texture(noise_tex, vec2(ang / 6.283185 * 2.0 + TIME * 0.05, r * 1.4 - TIME * 0.08)).r;
+	float n2 = texture(noise_tex, p * 1.15 + vec2(-TIME * 0.07, TIME * 0.06)).r;
+	float lobe = (n1 - 0.5) * 0.18 + (n2 - 0.5) * 0.12 + sin(ang * 3.0 + TIME * 0.35) * 0.045 + cos(ang * 5.0 - TIME * 0.25) * 0.03;
+
+	// Limite irregular contenido dentro del area real de ceguera (r <= 1.0)
+	float edge_r = clamp(0.88 + lobe, 0.68, 0.99);
+	float body = 1.0 - smoothstep(edge_r - 0.32, edge_r, r);
+	float hard_clip = 1.0 - smoothstep(0.95, 1.0, r);
+
+	// Filamentos electricos tenues serpenteando en el suelo de la tormenta
+	float vein_n = abs(texture(noise_tex, p * 2.3 + vec2(TIME * 0.22, -TIME * 0.18)).r - 0.5);
+	float veins = exp(-vein_n * 38.0) * smoothstep(0.1, 0.75, r) * body * (0.28 + flash_boost * 0.65);
+
+	// Borde sutilmente iluminado por la tormenta para leer el rango de ceguera sin verse geometrico
+	float rim_band = exp(-pow((r - (edge_r - 0.05)) * 12.0, 2.0)) * (0.22 + n2 * 0.22);
+
+	vec3 col = mix(smoke_dark.rgb, smoke_edge.rgb, clamp(n2 * 0.65 + rim_band, 0.0, 1.0));
+	col = mix(col, electric_cyan.rgb, clamp(veins + rim_band * (0.35 + flash_boost * 0.28), 0.0, 0.85));
+	col += electric_cyan.rgb * flash_boost * 0.12 * body;
+
+	float alpha = (body * (0.58 + n1 * 0.22) + rim_band * 0.55 + veins * 0.6) * hard_clip * master_alpha;
+	ALBEDO = col;
+	ALPHA = clamp(alpha, 0.0, 0.82);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_storm_ground"]
+render_priority = 0
+shader = SubResource("Shader_storm_ground")
+shader_parameter/smoke_dark = Color(0.1, 0.12, 0.16, 1)
+shader_parameter/smoke_edge = Color(0.22, 0.25, 0.31, 1)
+shader_parameter/electric_cyan = Color(0.32, 0.85, 1.55, 1)
+shader_parameter/master_alpha = 1.0
+shader_parameter/flash_boost = 0.0
+shader_parameter/noise_tex = ExtResource("3_noise")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_storm_ground"]
+size = Vector2(2, 2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_smoke_billows"]
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_smoke_sheet")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 4
+particles_anim_v_frames = 4
+particles_anim_loop = false
+
+[sub_resource type="Curve" id="Curve_billow_scale"]
+_data = [Vector2(0, 0.45), 0.0, 2.4, 0, 0, Vector2(0.28, 1.0), 0.0, 0.0, 0, 0, Vector2(0.75, 1.28), 0.0, 0.0, 0, 0, Vector2(1, 1.48), 0.0, 0.0, 0, 0]
+point_count = 4
+
+[sub_resource type="CurveTexture" id="CurveTexture_billow_scale"]
+curve = SubResource("Curve_billow_scale")
+
+[sub_resource type="Gradient" id="Gradient_billow_color"]
+offsets = PackedFloat32Array(0, 0.16, 0.52, 0.82, 1)
+colors = PackedColorArray(0.14, 0.16, 0.21, 0, 0.21, 0.23, 0.29, 0.88, 0.26, 0.29, 0.35, 0.72, 0.32, 0.35, 0.42, 0.32, 0.38, 0.41, 0.48, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_billow_color"]
+gradient = SubResource("Gradient_billow_color")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_smoke_billows"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 1.95
+emission_ring_radius = 2.45
+emission_ring_inner_radius = 0.0
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(0, 1, 0)
+spread = 48.0
+initial_velocity_min = 0.25
+initial_velocity_max = 0.78
+angular_velocity_min = -24.0
+angular_velocity_max = 24.0
+gravity = Vector3(0, 0.28, 0)
+tangential_accel_min = 0.15
+tangential_accel_max = 0.45
+damping_min = 0.22
+damping_max = 0.45
+scale_min = 1.85
+scale_max = 3.1
+scale_curve = SubResource("CurveTexture_billow_scale")
+color_ramp = SubResource("GradientTexture1D_billow_color")
+anim_speed_min = 0.85
+anim_speed_max = 1.15
+
+[sub_resource type="QuadMesh" id="QuadMesh_smoke_billow"]
+size = Vector2(1.25, 1.25)
+
+[sub_resource type="Shader" id="Shader_core_smoke_puff"]
+code = "shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
+
+uniform sampler2D puff_tex : source_color;
+
+void vertex() {
+	float a = INSTANCE_CUSTOM.x;
+	mat4 mat_world = mat4(normalize(INV_VIEW_MATRIX[0]), normalize(INV_VIEW_MATRIX[1]), normalize(INV_VIEW_MATRIX[2]), MODEL_MATRIX[3]);
+	mat_world = mat_world * mat4(vec4(cos(a), -sin(a), 0.0, 0.0), vec4(sin(a), cos(a), 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat_world;
+	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+}
+
+void fragment() {
+	float v = texture(puff_tex, UV).r;
+	float rad = length(UV * 2.0 - 1.0);
+	float soft_circle = 1.0 - smoothstep(0.62, 1.0, rad);
+	float alpha = smoothstep(0.05, 0.55, v) * soft_circle * COLOR.a;
+	ALBEDO = COLOR.rgb * mix(0.75, 1.15, v);
+	ALPHA = clamp(alpha, 0.0, 0.85);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_core_smoke"]
+render_priority = 0
+shader = SubResource("Shader_core_smoke_puff")
+shader_parameter/puff_tex = ExtResource("2_smoke_puff")
+
+[sub_resource type="Gradient" id="Gradient_core_smoke"]
+offsets = PackedFloat32Array(0, 0.2, 0.65, 1)
+colors = PackedColorArray(0.08, 0.1, 0.14, 0, 0.12, 0.14, 0.19, 0.72, 0.15, 0.18, 0.24, 0.55, 0.18, 0.21, 0.28, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_core_smoke"]
+gradient = SubResource("Gradient_core_smoke")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_core_smoke"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 1.55
+emission_ring_radius = 2.0
+emission_ring_inner_radius = 0.0
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(0, 1, 0)
+spread = 42.0
+initial_velocity_min = 0.18
+initial_velocity_max = 0.55
+angular_velocity_min = -18.0
+angular_velocity_max = 18.0
+gravity = Vector3(0, 0.18, 0)
+scale_min = 1.8
+scale_max = 3.1
+scale_curve = SubResource("CurveTexture_billow_scale")
+color_ramp = SubResource("GradientTexture1D_core_smoke")
+
+[sub_resource type="QuadMesh" id="QuadMesh_core_smoke"]
+size = Vector2(1.4, 1.4)
+
+[sub_resource type="Shader" id="Shader_lightning_particle"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 bolt_core_col : source_color = vec4(1.4, 1.85, 2.35, 1.0);
+uniform vec4 bolt_glow_col : source_color = vec4(0.24, 0.72, 1.95, 1.0);
+uniform sampler2D thunder_tex : source_color;
+
+varying float v_life;
+
+void vertex() {
+	float a = INSTANCE_CUSTOM.x;
+	v_life = INSTANCE_CUSTOM.y;
+	mat4 mat_world = mat4(normalize(INV_VIEW_MATRIX[0]), normalize(INV_VIEW_MATRIX[1]), normalize(INV_VIEW_MATRIX[2]), MODEL_MATRIX[3]);
+	mat_world = mat_world * mat4(vec4(cos(a), -sin(a), 0.0, 0.0), vec4(sin(a), cos(a), 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat_world;
+	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+}
+
+void fragment() {
+	// Desplaza el fragmento del rayo en pasos rapidos para simular descarga electrica viva
+	float step_t = floor(TIME * 22.0 + v_life * 5.0) * 0.27;
+	vec2 uv = vec2(fract(UV.x * 0.55 + step_t), UV.y);
+	float raw = texture(thunder_tex, uv).r;
+
+	float core = smoothstep(0.54, 0.78, raw);
+	float glow = pow(smoothstep(0.35, 0.68, raw), 1.8) * 0.52;
+	float edge_fade = smoothstep(0.0, 0.16, UV.x) * smoothstep(1.0, 0.84, UV.x) * smoothstep(0.0, 0.16, UV.y) * smoothstep(1.0, 0.84, UV.y);
+	float flicker = 0.72 + 0.28 * sin(TIME * 55.0 + v_life * 20.0);
+
+	vec3 col = mix(bolt_glow_col.rgb, bolt_core_col.rgb, core) * COLOR.rgb;
+	float alpha = (core * 1.45 + glow) * edge_fade * flicker * COLOR.a;
+	ALBEDO = col;
+	ALPHA = clamp(alpha, 0.0, 1.0);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_lightning_particle"]
+render_priority = 4
+shader = SubResource("Shader_lightning_particle")
+shader_parameter/bolt_core_col = Color(1.65, 2.05, 2.6, 1)
+shader_parameter/bolt_glow_col = Color(0.26, 0.82, 2.15, 1)
+shader_parameter/thunder_tex = ExtResource("4_thunder")
+
+[sub_resource type="Gradient" id="Gradient_lightning_bolt"]
+offsets = PackedFloat32Array(0, 0.15, 0.55, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 1, 0.75, 0.9, 1, 0.7, 0.4, 0.65, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_lightning_bolt"]
+gradient = SubResource("Gradient_lightning_bolt")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_lightning_bolts"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 2.2
+emission_ring_radius = 2.38
+emission_ring_inner_radius = 0.0
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(0, 1, 0)
+spread = 180.0
+initial_velocity_min = 0.05
+initial_velocity_max = 0.25
+gravity = Vector3(0, 0, 0)
+scale_min = 0.85
+scale_max = 1.65
+color_ramp = SubResource("GradientTexture1D_lightning_bolt")
+
+[sub_resource type="QuadMesh" id="QuadMesh_lightning_bolt"]
+size = Vector2(2.3, 1.15)
+
+[sub_resource type="Shader" id="Shader_storm_arc_3d"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 arc_core : source_color = vec4(1.45, 1.9, 2.4, 1.0);
+uniform vec4 arc_glow : source_color = vec4(0.22, 0.72, 2.0, 1.0);
+uniform float bolt_alpha : hint_range(0.0, 2.5) = 0.0;
+uniform float uv_seed = 0.0;
+uniform sampler2D thunder_tex : source_color;
+
+void fragment() {
+	float jitter = floor(TIME * 26.0 + uv_seed) * 0.19;
+	vec2 uv = vec2(fract(UV.x * 0.75 + jitter), UV.y);
+	float raw = texture(thunder_tex, uv).r;
+
+	float core = smoothstep(0.54, 0.78, raw);
+	float glow = pow(smoothstep(0.35, 0.68, raw), 1.8) * 0.52;
+	float edge_fade = smoothstep(0.0, 0.15, UV.x) * smoothstep(1.0, 0.85, UV.x) * smoothstep(0.0, 0.16, UV.y) * smoothstep(1.0, 0.84, UV.y);
+
+	vec3 col = mix(arc_glow.rgb, arc_core.rgb, core);
+	float alpha = (core * 1.45 + glow) * edge_fade * bolt_alpha;
+	ALBEDO = col;
+	ALPHA = clamp(alpha, 0.0, 1.0);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_storm_arc"]
+render_priority = 4
+shader = SubResource("Shader_storm_arc_3d")
+shader_parameter/arc_core = Color(1.65, 2.05, 2.6, 1)
+shader_parameter/arc_glow = Color(0.26, 0.82, 2.15, 1)
+shader_parameter/bolt_alpha = 0.0
+shader_parameter/uv_seed = 0.0
+shader_parameter/thunder_tex = ExtResource("4_thunder")
+
+[sub_resource type="QuadMesh" id="QuadMesh_storm_arc"]
+size = Vector2(3.6, 1.45)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_electric_sparks"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("5_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_electric_sparks"]
+offsets = PackedFloat32Array(0, 0.2, 0.65, 1)
+colors = PackedColorArray(1.2, 1.6, 2.2, 0, 0.6, 1.35, 2.2, 0.95, 0.2, 0.65, 1.75, 0.55, 0.1, 0.3, 1.0, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_electric_sparks"]
+gradient = SubResource("Gradient_electric_sparks")
+
+[sub_resource type="Curve" id="Curve_spark_scale"]
+_data = [Vector2(0, 0.15), 0.0, 5.0, 0, 0, Vector2(0.25, 1.0), 0.0, 0.0, 0, 0, Vector2(1, 0), -1.8, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_spark_scale"]
+curve = SubResource("Curve_spark_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_electric_sparks"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 2.2
+emission_ring_radius = 2.8
+emission_ring_inner_radius = 0.4
+direction = Vector3(0, 1, 0)
+spread = 180.0
+initial_velocity_min = 0.6
+initial_velocity_max = 1.9
+gravity = Vector3(0, -0.35, 0)
+damping_min = 2.0
+damping_max = 4.0
+scale_min = 0.22
+scale_max = 0.52
+scale_curve = SubResource("CurveTexture_spark_scale")
+color_ramp = SubResource("GradientTexture1D_electric_sparks")
+
+[sub_resource type="QuadMesh" id="QuadMesh_electric_spark"]
+size = Vector2(0.55, 0.55)
+
+[node name="VFX_Smoke_Storm" type="Node3D"]
+script = SubResource("GDScript_smoke_storm")
+radius_px = 180.0
+
+[node name="StormGroundDisc" type="MeshInstance3D" parent="."]
+transform = Transform3D(3.6, 0, 0, 0, 1, 0, 0, 0, 3.6, 0, 0.05, 0)
+material_override = SubResource("ShaderMaterial_storm_ground")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_storm_ground")
+
+[node name="StormCoreSmoke" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
+material_override = SubResource("ShaderMaterial_core_smoke")
+cast_shadow = 0
+amount = 26
+lifetime = 2.5
+preprocess = 1.2
+randomness = 0.65
+process_material = SubResource("ParticleProcessMaterial_core_smoke")
+draw_pass_1 = SubResource("QuadMesh_core_smoke")
+
+[node name="SmokeBillows" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.85, 0)
+material_override = SubResource("StandardMaterial3D_smoke_billows")
+cast_shadow = 0
+amount = 58
+lifetime = 2.25
+preprocess = 1.1
+randomness = 0.75
+process_material = SubResource("ParticleProcessMaterial_smoke_billows")
+draw_pass_1 = SubResource("QuadMesh_smoke_billow")
+
+[node name="LightningBolts" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 0)
+material_override = SubResource("ShaderMaterial_lightning_particle")
+cast_shadow = 0
+amount = 6
+lifetime = 0.28
+preprocess = 0.2
+randomness = 0.65
+process_material = SubResource("ParticleProcessMaterial_lightning_bolts")
+draw_pass_1 = SubResource("QuadMesh_lightning_bolt")
+
+[node name="ArcsPivot" type="Node3D" parent="."]
+
+[node name="StormArcA" type="MeshInstance3D" parent="ArcsPivot"]
+transform = Transform3D(1, 0, 0, 0, 0.866025, -0.5, 0, 0.5, 0.866025, 0, 1.1, 0)
+material_override = SubResource("ShaderMaterial_storm_arc")
+cast_shadow = 0
+mesh = SubResource("QuadMesh_storm_arc")
+
+[node name="StormArcB" type="MeshInstance3D" parent="ArcsPivot"]
+transform = Transform3D(0.5, 0.433013, 0.75, 0, 0.866025, -0.5, -0.866025, 0.25, 0.433013, 0.5, 1.35, -0.4)
+material_override = SubResource("ShaderMaterial_storm_arc")
+cast_shadow = 0
+mesh = SubResource("QuadMesh_storm_arc")
+
+[node name="StormArcC" type="MeshInstance3D" parent="ArcsPivot"]
+transform = Transform3D(-0.5, -0.35, 0.79, 0.25, 0.88, 0.4, -0.83, 0.3, -0.46, -0.6, 0.9, 0.5)
+material_override = SubResource("ShaderMaterial_storm_arc")
+cast_shadow = 0
+mesh = SubResource("QuadMesh_storm_arc")
+
+[node name="ElectricSparks" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 0)
+material_override = SubResource("StandardMaterial3D_electric_sparks")
+cast_shadow = 0
+amount = 18
+lifetime = 0.4
+preprocess = 0.2
+randomness = 0.5
+process_material = SubResource("ParticleProcessMaterial_electric_sparks")
+draw_pass_1 = SubResource("QuadMesh_electric_spark")
+
+[node name="StormLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0)
+light_color = Color(0.38, 0.78, 1, 1)
+light_energy = 0.6
+omni_range = 7.5

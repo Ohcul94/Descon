@@ -26,8 +26,12 @@ var boss_action_handler: BossActionHandler = null
 var basic_attack_vfx: Node = null
 var _recently_dead_enemy_pos: Dictionary = {}
 const _DAMAGE_TEXT_SCRIPT = preload("res://scripts/ui/DamageText.gd")
-const VFXUltAuraVitalBloomScene = preload("res://VFX/scenes/VFX_UltAura_VitalBloom.tscn")
-const VFXUltAuraPurifySanctuaryScene = preload("res://VFX/scenes/VFX_UltAura_PurifySanctuary.tscn")
+var _vfx_ult_bloom_scene: PackedScene = null
+var _vfx_ult_sanctuary_scene: PackedScene = null
+var _vfx_ult_disruptor_scene: PackedScene = null
+var _vfx_ult_fortress_scene: PackedScene = null
+var _vfx_smoke_storm_scene: PackedScene = null
+var _vfx_wind_barrier_scene: PackedScene = null
 var zone_cleanup_timer = 0.0
 const ZONE_CLEANUP_INTERVAL = 1.0
 var is_in_strange_dimension: bool = false
@@ -4419,6 +4423,20 @@ func _on_remove_area(data: Dictionary):
 				var twm = area.create_tween()
 				twm.tween_method(func(v: float): _fade_ice_mats(area, v), 1.0, 0.0, 1.0)
 				twm.tween_callback(area.queue_free)
+			elif area is Node3D and area.has_method("stop_and_fade"):
+				area.stop_and_fade(1.0)
+				var tw_sm: Tween = area.create_tween()
+				tw_sm.tween_interval(1.35)
+				if area.has_meta("pool_scene_path"):
+					tw_sm.tween_callback(func():
+						if is_instance_valid(area):
+							VFXSystem.recycle_vfx_to_pool(area)
+					)
+				else:
+					tw_sm.tween_callback(func():
+						if is_instance_valid(area):
+							area.queue_free()
+					)
 			elif area is Node3D:
 				var particles = area.get_node_or_null("SmokeCloud") as GPUParticles3D
 				if is_instance_valid(particles):
@@ -4542,81 +4560,27 @@ func _spawn_smoke_cloud(id, pos, radius, data = {}):
 	var correction_z = current_map.correction_z if "correction_z" in current_map else 1.41421356
 	var sub_vp = current_map.sub_viewport
 
-	var smoke = Node3D.new()
+	if _vfx_smoke_storm_scene == null:
+		_vfx_smoke_storm_scene = load("res://VFX/scenes/VFX_Smoke_Storm.tscn") as PackedScene
+	var smoke = VFXSystem.get_vfx_from_pool(_vfx_smoke_storm_scene)
+	if not is_instance_valid(smoke):
+		return
+	var h_g: float = 0.0
+	if is_instance_valid(current_map.get("terrain_node")):
+		h_g = _sample_terrain_height(pos, current_map)
 	smoke.name = id
-	var radius_3d = max(float(radius), 1.0) * s_factor
-	smoke.position = Vector3(pos.x * s_factor, 1.5, pos.y * s_factor * correction_z)
+	smoke.visible = true
+	smoke.position = Vector3(pos.x * s_factor, h_g + 0.05, pos.y * s_factor * correction_z)
 	sub_vp.add_child(smoke)
 	active_areas[id] = smoke
 
-	var _duration = float(data.get("duration", 6.0))
+	var rad_px: float = maxf(float(radius), 60.0)
+	if smoke.has_method("set_radius_px"):
+		smoke.set_radius_px(rad_px, s_factor, correction_z)
 
-	var parts = GPUParticles3D.new()
-	parts.name = "SmokeCloud"
-	parts.amount = 120
-	parts.lifetime = 2.0
-	parts.one_shot = false
-	parts.explosiveness = 0.0
-	parts.randomness = 0.85
-	parts.preprocess = 1.0
-
-	var mesh = QuadMesh.new()
-	mesh.size = Vector2(2.5, 2.5) # Partículas gigantes para que se solapen y formen volumen denso
-	var mat = StandardMaterial3D.new()
-	mat.albedo_texture = SMOKE_TEXTURE
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.vertex_color_use_as_albedo = true # Para que el gradiente afecte al albedo correctamente
-	mesh.material = mat
-	parts.draw_pass_1 = mesh
-
-	var pm = ParticleProcessMaterial.new()
-	pm.direction = Vector3.UP
-	pm.spread = 180.0
-	pm.initial_velocity_min = 0.1
-	pm.initial_velocity_max = 0.4
-	pm.gravity = Vector3(0, 0.15, 0) # Elevación térmica ligera del humo caliente
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	pm.emission_sphere_radius = 0.35 # Radio de emisión pequeño para que nazcan agrupadas y formen un cuerpo
-	
-	pm.scale_min = 1.0
-	pm.scale_max = 1.8
-
-	# Curva de escala: expandir el humo rápidamente al nacer
-	var curve = Curve.new()
-	curve.add_point(Vector2(0.0, 0.2))
-	curve.add_point(Vector2(0.15, 0.95))
-	curve.add_point(Vector2(0.6, 1.25))
-	curve.add_point(Vector2(1.0, 1.5))
-	var curve_tex = CurveTexture.new()
-	curve_tex.curve = curve
-	pm.scale_curve = curve_tex
-
-	# Gradiente de humo ceniza oscuro muy denso (como la imagen militar de referencia)
-	var grad = Gradient.new()
-	grad.set_color(0, Color(0.24, 0.23, 0.22, 0.0)) # Nace invisible
-	grad.add_point(0.12, Color(0.28, 0.27, 0.25, 0.92)) # Opacidad altísima rápida en el centro
-	grad.add_point(0.45, Color(0.32, 0.31, 0.29, 0.8)) # Masa de humo
-	grad.add_point(0.75, Color(0.38, 0.37, 0.35, 0.4)) # Disipándose
-	grad.set_color(grad.get_point_count() - 1, Color(0.45, 0.44, 0.42, 0.0)) # Termina invisible
-	pm.color_ramp = GradientTexture1D.new()
-	pm.color_ramp.gradient = grad
-
-	# Rotación y velocidad angular para simular turbulencias
-	pm.angle_min = -180.0
-	pm.angle_max = 180.0
-	pm.angular_velocity_min = -25.0
-	pm.angular_velocity_max = 25.0
-
-	parts.process_material = pm
-	parts.scale = Vector3(radius_3d, radius_3d, radius_3d)
-	smoke.add_child(parts)
-	parts.emitting = true
-
-	smoke.scale = Vector3.ZERO
+	smoke.scale = Vector3(0.08, 0.08, 0.08)
 	var tw = create_tween().set_parallel(true)
-	tw.tween_property(smoke, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(smoke, "scale", Vector3.ONE, 0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _on_remote_stat_sync(data: Dictionary):
 	if typeof(data) != TYPE_DICTIONARY: return
@@ -4800,8 +4764,24 @@ func _spawn_ultimate_shockwave_3d(emisor_node, range_px: float, ult_effect: Stri
 	var base_y: float = _attack_vfx_base_y() + 0.05
 	var emisor_2d: Vector2 = emisor_node.global_position
 
-	if ult_effect == "vital_bloom" or ult_effect == "purify_sanctuary":
-		var aura_scene: PackedScene = VFXUltAuraVitalBloomScene if ult_effect == "vital_bloom" else VFXUltAuraPurifySanctuaryScene
+	if ult_effect == "vital_bloom" or ult_effect == "purify_sanctuary" or ult_effect == "disruptor_pulse" or ult_effect == "fortress_pulse":
+		var aura_scene: PackedScene = null
+		if ult_effect == "vital_bloom":
+			if _vfx_ult_bloom_scene == null:
+				_vfx_ult_bloom_scene = load("res://VFX/scenes/VFX_UltAura_VitalBloom.tscn") as PackedScene
+			aura_scene = _vfx_ult_bloom_scene
+		elif ult_effect == "purify_sanctuary":
+			if _vfx_ult_sanctuary_scene == null:
+				_vfx_ult_sanctuary_scene = load("res://VFX/scenes/VFX_UltAura_PurifySanctuary.tscn") as PackedScene
+			aura_scene = _vfx_ult_sanctuary_scene
+		elif ult_effect == "fortress_pulse":
+			if _vfx_ult_fortress_scene == null:
+				_vfx_ult_fortress_scene = load("res://VFX/scenes/VFX_UltAura_FortressPulse.tscn") as PackedScene
+			aura_scene = _vfx_ult_fortress_scene
+		else:
+			if _vfx_ult_disruptor_scene == null:
+				_vfx_ult_disruptor_scene = load("res://VFX/scenes/VFX_UltAura_DisruptorPulse.tscn") as PackedScene
+			aura_scene = _vfx_ult_disruptor_scene
 		var aura_vfx = VFXSystem.get_vfx_from_pool(aura_scene)
 		if is_instance_valid(aura_vfx):
 			var ship_y: float = base_y
@@ -5121,12 +5101,22 @@ func _spawn_wind_barrier_vfx(id, pos, _radius, _data = {}):
 
 	var angle = float(_data.get("angle", 0.0))
 	var width = float(_data.get("radius", _data.get("width", 150)))
-	var radius_3d = width * s_factor
 
-	var barrier = Node3D.new()
+	if _vfx_wind_barrier_scene == null:
+		_vfx_wind_barrier_scene = load("res://VFX/scenes/VFX_Wind_Barrier.tscn") as PackedScene
+	var barrier = VFXSystem.get_vfx_from_pool(_vfx_wind_barrier_scene)
+	if not is_instance_valid(barrier):
+		return
+
+	var barrier_y: float = _attack_vfx_base_y() + 0.3
+	if is_instance_valid(current_map.get("terrain_node")):
+		barrier_y = maxf(_attack_vfx_base_y() + 0.3, _sample_terrain_height(pos, current_map) + 1.85)
+
 	barrier.name = id
-	barrier.position = Vector3(pos.x * s_factor, 1.0, pos.y * s_factor * correction_z)
-	barrier.rotation.y = -angle
+	barrier.visible = true
+	barrier.scale = Vector3.ONE
+	barrier.position = Vector3(pos.x * s_factor, barrier_y, pos.y * s_factor * correction_z)
+	barrier.rotation = Vector3(0.0, -angle, 0.0)
 	barrier.set_meta("barrier_angle", angle)
 	barrier.set_meta("barrier_width", width)
 	barrier.set_meta("barrier_pos", pos)
@@ -5134,28 +5124,8 @@ func _spawn_wind_barrier_vfx(id, pos, _radius, _data = {}):
 	sub_vp.add_child(barrier)
 	active_areas[id] = barrier
 
-	var vfx_scene = WIND_BARRIER_VFX_SCENE
-	if vfx_scene:
-		var vfx = VFXSystem.get_vfx_from_pool(vfx_scene)
-		vfx.scale = Vector3(radius_3d, radius_3d, radius_3d)
-		vfx.rotation_degrees.y = 90
-		barrier.add_child(vfx)
-
-		var wind_grad = Gradient.new()
-		wind_grad.set_color(0, Color(0.6, 0.8, 1.0, 0.8))
-		wind_grad.add_point(0.4, Color(0.75, 0.88, 1.0, 0.4))
-		wind_grad.set_color(1, Color(0.85, 0.92, 1.0, 0.0))
-		var wind_tex = GradientTexture1D.new()
-		wind_tex.gradient = wind_grad
-
-		for child in vfx.get_children():
-			if child is MeshInstance3D and child.material_override:
-				var mat = child.material_override
-				mat.set("shader_parameter/Gradient_1D_Color", wind_tex)
-
-	barrier.scale = Vector3.ZERO
-	var tw = create_tween()
-	tw.tween_property(barrier, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if barrier.has_method("set_width_px"):
+		barrier.set_width_px(width, s_factor)
 
 func _get_projected_position(pos: Vector2) -> Vector2:
 	var current_map = get_tree().get_first_node_in_group("map")

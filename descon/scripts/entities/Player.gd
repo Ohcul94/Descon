@@ -1353,10 +1353,19 @@ func _get_skill_cast_ms(skill_name: String) -> float:
 		return 0.0
 	var key = skill_name.to_upper().strip_edges().replace("Ó","O").replace("É","E").replace("Í","I").replace("Á","A").replace("Ú","U")
 	var cfg = {}
-	if GameConstants.SKILLS_DATA.has(skill_name):
-		cfg = GameConstants.SKILLS_DATA[skill_name]
-	elif GameConstants.SKILLS_DATA.has(key):
-		cfg = GameConstants.SKILLS_DATA[key]
+	# Priorizar NetworkManager.server_config (siempre actualizado tras guardar en AdminDash)
+	if NetworkManager and typeof(NetworkManager.server_config) == TYPE_DICTIONARY:
+		var live_sd = NetworkManager.server_config.get("skillsData", {})
+		if typeof(live_sd) == TYPE_DICTIONARY:
+			if live_sd.has(skill_name):
+				cfg = live_sd[skill_name]
+			elif live_sd.has(key):
+				cfg = live_sd[key]
+	if (typeof(cfg) != TYPE_DICTIONARY or cfg.is_empty()) and GameConstants and "SKILLS_DATA" in GameConstants:
+		if GameConstants.SKILLS_DATA.has(skill_name):
+			cfg = GameConstants.SKILLS_DATA[skill_name]
+		elif GameConstants.SKILLS_DATA.has(key):
+			cfg = GameConstants.SKILLS_DATA[key]
 	if typeof(cfg) == TYPE_DICTIONARY and not cfg.is_empty():
 		var base_ms = float(cfg.get("castTimeMs", 0))
 		var sk_id = str(cfg.get("id", ""))
@@ -1497,7 +1506,13 @@ func _execute_cast():
 		_do_sphere_skill_immediate(sid, pdata)
 	elif was_type == "ultimate":
 		if NetworkManager:
-			NetworkManager.send_event("playerUseUltimate", {})
+			var upos = payload.get("pos", global_position)
+			NetworkManager.send_event("playerUseUltimate", {
+				"skillName": str(payload.get("skillName", equipped_ultimate)),
+				"angle": was_angle,
+				"x": upos.x if typeof(upos) == TYPE_VECTOR2 else global_position.x,
+				"y": upos.y if typeof(upos) == TYPE_VECTOR2 else global_position.y
+			})
 	elif was_type == "basic":
 		_execute_basic_attack_immediate(was_angle, str(payload.get("targetId", "")), bool(payload.get("wasMoving", false)))
 	
@@ -2772,10 +2787,6 @@ func _execute_ultimate(p_data: Dictionary = {}):
 	if float(cooldowns.get("ultimate", 0.0)) > 0.05:
 		return
 	var cast_ms: float = _get_skill_cast_ms(equipped_ultimate)
-	if cast_ms <= 0.0 and NetworkManager and NetworkManager.server_config:
-		var u_cfg = NetworkManager.server_config.get("skillsData", {}).get(equipped_ultimate, {})
-		if typeof(u_cfg) == TYPE_DICTIONARY:
-			cast_ms = float(u_cfg.get("castTimeMs", 0.0))
 	var ult_angle = float(p_data.get("angle", rotation))
 	var ult_pos = p_data.get("pos", global_position)
 	if cast_ms > 0.0:

@@ -1,0 +1,483 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="1_noise"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="2_flare"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_Hex1_inv.jpg" id="3_hex"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Glo31.png" id="4_glo"]
+
+[sub_resource type="GDScript" id="GDScript_ult_fortress"]
+resource_name = "ult_fortress_ctrl"
+script/source = "@tool
+extends Node3D
+
+@export_range(100.0, 1200.0, 10.0) var range_px: float = 280.0:
+	set(value):
+		range_px = value
+		_apply_range()
+
+@export var map_scale_factor: float = 0.02:
+	set(value):
+		map_scale_factor = value
+		_apply_range()
+
+@export var z_correction: float = 1.0:
+	set(value):
+		z_correction = value
+		_apply_range()
+
+@export var expand_progress: float = 1.0:
+	set(value):
+		expand_progress = value
+		_apply_wall_scale()
+
+var _editor_timer: float = 0.0
+
+func _ready() -> void:
+	_apply_range()
+	if Engine.is_editor_hint() and get_parent() == null:
+		play_aura()
+
+func _process(delta: float) -> void:
+	if not Engine.is_editor_hint():
+		return
+	if get_parent() and get_parent().get_parent() and get_parent().get_parent().name == \"VFX_Slots\":
+		return
+	_editor_timer += delta
+	if _editor_timer >= 2.1:
+		_editor_timer = 0.0
+		play_aura()
+
+func set_range_px(p_range_px: float, p_scale_factor: float = 0.02, p_z_correction: float = 1.0) -> void:
+	range_px = p_range_px
+	map_scale_factor = p_scale_factor
+	z_correction = p_z_correction
+	_apply_range()
+
+func play_aura() -> void:
+	expand_progress = 0.1
+	var anim := get_node_or_null(\"AnimationPlayer\") as AnimationPlayer
+	if anim and anim.has_animation(\"Init\"):
+		anim.stop()
+		anim.play(\"Init\")
+	for child in get_children():
+		if child is GPUParticles3D:
+			child.restart()
+			child.emitting = true
+
+func _apply_wall_scale() -> void:
+	var radius_3d: float = maxf(range_px, 140.0) * map_scale_factor
+	var cur_r: float = maxf(0.15, radius_3d * expand_progress)
+	for wall_name in [\"AuraWall\", \"AuraWallDown\"]:
+		var wall := get_node_or_null(wall_name) as Node3D
+		if wall:
+			wall.scale = Vector3(cur_r, 1.0, cur_r * z_correction)
+
+func _apply_range() -> void:
+	var radius_3d: float = maxf(range_px, 140.0) * map_scale_factor
+	var disc := get_node_or_null(\"AuraDisc\") as Node3D
+	if disc:
+		disc.scale = Vector3(radius_3d, 1.0, radius_3d * z_correction)
+	_apply_wall_scale()
+	for p_name in [\"CyanSparkles\", \"BlueGlints\"]:
+		var parts := get_node_or_null(p_name) as GPUParticles3D
+		if parts:
+			parts.scale = Vector3(1.0, 1.0, z_correction)
+			if parts.process_material is ParticleProcessMaterial:
+				var ppm := parts.process_material as ParticleProcessMaterial
+				var spd: float = radius_3d / (0.42 if p_name == \"CyanSparkles\" else 0.5)
+				ppm.initial_velocity_min = spd * 0.58
+				ppm.initial_velocity_max = spd * 1.18
+"
+
+[sub_resource type="Shader" id="Shader_fortress_disc"]
+code = "shader_type spatial;
+render_mode blend_mix, depth_draw_never, depth_test_disabled, cull_disabled, unshaded;
+
+uniform vec4 deep_blue : source_color = vec4(0.1, 0.42, 1.32, 1.0);
+uniform vec4 bright_cyan : source_color = vec4(0.38, 1.08, 1.55, 1.0);
+uniform vec4 ice_glint : source_color = vec4(0.88, 1.25, 1.5, 1.0);
+uniform float progress : hint_range(0.0, 1.25) = 0.0;
+uniform float intensity : hint_range(0.0, 3.0) = 0.0;
+uniform sampler2D noise_tex : source_color;
+uniform sampler2D hex_tex : source_color;
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float angle = atan(p.y, p.x);
+	float inside = 1.0 - smoothstep(0.95, 1.0, r);
+
+	float n = texture(noise_tex, vec2(angle / 6.283185 * 2.0 + TIME * 0.18, r * 2.4 - TIME * 0.9)).r;
+	float hex = texture(hex_tex, p * 2.8 + vec2(TIME * 0.08, -TIME * 0.12)).r;
+	float rr = r + (n - 0.5) * 0.032;
+
+	// Frente principal celeste brillante + onda secundaria azul escudo/escarcha
+	float w1 = exp(-pow((rr - progress) * 14.5, 2.0)) * 1.35;
+	float p2 = max(0.0, progress - 0.16);
+	float w2 = exp(-pow((rr - p2) * 15.0, 2.0)) * 0.85 * step(0.02, p2);
+
+	// Estela cristalina hexagonal detras de la onda
+	float trail_mask = (1.0 - smoothstep(progress - 0.04, progress + 0.02, r)) * smoothstep(max(0.0, progress - 0.52), progress, r);
+	float trail = trail_mask * (0.24 + 0.34 * hex * mix(0.6, 1.25, n));
+
+	// Destellos radiales sutiles dentro del frente
+	float sparkles = pow(max(0.0, sin(angle * 12.0 + n * 6.0 - TIME * 5.0)), 8.0) * (w1 + trail_mask * 0.65);
+
+	// Borde limite del rango configurado
+	float outer_rim = exp(-pow((r - 0.94) * 24.0, 2.0)) * 0.58;
+
+	vec3 col = mix(deep_blue.rgb, bright_cyan.rgb, clamp(w1 * 0.85 + hex * 0.35 + outer_rim * 0.5, 0.0, 1.0));
+	col = mix(col, ice_glint.rgb, clamp(w1 * 0.45 + sparkles * 0.85, 0.0, 1.0));
+
+	float alpha = (w1 + w2 * 0.8 + trail + sparkles * 0.45 + outer_rim) * inside * intensity;
+	ALBEDO = col;
+	ALPHA = clamp(alpha, 0.0, 0.92);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fortress_disc"]
+render_priority = 2
+shader = SubResource("Shader_fortress_disc")
+shader_parameter/deep_blue = Color(0.1, 0.42, 1.32, 1)
+shader_parameter/bright_cyan = Color(0.38, 1.08, 1.55, 1)
+shader_parameter/ice_glint = Color(0.88, 1.25, 1.5, 1)
+shader_parameter/progress = 0.0
+shader_parameter/intensity = 0.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+shader_parameter/hex_tex = ExtResource("3_hex")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ult_disc"]
+size = Vector2(2, 2)
+
+[sub_resource type="Shader" id="Shader_fortress_wall"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 deep_blue : source_color = vec4(0.1, 0.42, 1.45, 1.0);
+uniform vec4 bright_cyan : source_color = vec4(0.42, 1.15, 1.65, 1.0);
+uniform float wall_alpha : hint_range(0.0, 1.8) = 0.0;
+uniform sampler2D noise_tex : source_color;
+uniform sampler2D hex_tex : source_color;
+
+varying float v_h;
+
+void vertex() {
+	v_h = clamp((VERTEX.y + 1.05) / 2.1, 0.0, 1.0);
+}
+
+void fragment() {
+	float n1 = texture(noise_tex, vec2(UV.x * 5.0 + TIME * 0.28, v_h * 1.7 - TIME * 1.25)).r;
+	float n2 = texture(noise_tex, vec2(UV.x * 8.0 - TIME * 0.36, v_h * 2.5 - TIME * 1.8)).r;
+	float hex = texture(hex_tex, vec2(UV.x * 10.0, v_h * 3.0 - TIME * 0.85)).r;
+	float turb = clamp(n1 * 0.55 + n2 * 0.45, 0.0, 1.0);
+
+	// Cresta ondulada organica con volumen de escudo + escarcha
+	float wave_top = 0.66 + 0.14 * sin(UV.x * 18.8495 + TIME * 4.2) + 0.2 * turb;
+	float top_fade = 1.0 - smoothstep(0.18, clamp(wave_top, 0.32, 1.0), v_h);
+	float bottom_fade = smoothstep(0.0, 0.1, v_h);
+
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float rim = mix(0.45, 1.38, pow(1.0 - clamp(ndotv, 0.0, 1.0), 0.88));
+	float core_ring = exp(-v_h * 4.8) * 0.95;
+	float glint_crest = pow(turb, 2.2) * 0.75 + hex * 0.42;
+
+	float mask = ((turb * 0.85 + glint_crest * 0.55) + core_ring) * top_fade * bottom_fade * rim;
+	float cyan_mix = clamp(pow(turb, 1.35) * 0.75 + exp(-v_h * 6.5) * 0.55 + hex * 0.28, 0.0, 1.0);
+	vec3 col = mix(deep_blue.rgb, bright_cyan.rgb, cyan_mix) * 1.22;
+
+	ALBEDO = col;
+	ALPHA = clamp(mask * wall_alpha, 0.0, 0.92);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fortress_wall"]
+render_priority = 2
+shader = SubResource("Shader_fortress_wall")
+shader_parameter/deep_blue = Color(0.1, 0.42, 1.45, 1)
+shader_parameter/bright_cyan = Color(0.42, 1.15, 1.65, 1)
+shader_parameter/wall_alpha = 0.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+shader_parameter/hex_tex = ExtResource("3_hex")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_fortress_wall"]
+top_radius = 1.08
+bottom_radius = 1.0
+height = 2.1
+radial_segments = 48
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cyan_sparkles"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("2_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_cyan_sparkles"]
+offsets = PackedFloat32Array(0, 0.14, 0.58, 1)
+colors = PackedColorArray(0.95, 1.4, 1.9, 0, 0.55, 1.35, 1.9, 0.98, 0.28, 0.95, 1.6, 0.62, 0.1, 0.55, 1.2, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_cyan_sparkles"]
+gradient = SubResource("Gradient_cyan_sparkles")
+
+[sub_resource type="Curve" id="Curve_spark_scale"]
+_data = [Vector2(0, 0.1), 0.0, 5.2, 0, 0, Vector2(0.2, 1.15), 0.0, 0.0, 0, 0, Vector2(1, 0), -1.7, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_spark_scale"]
+curve = SubResource("Curve_spark_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_cyan_sparkles"]
+emission_shape = 2
+emission_sphere_radius = 0.55
+direction = Vector3(1, 0, 0)
+spread = 180.0
+flatness = 0.68
+initial_velocity_min = 7.5
+initial_velocity_max = 15.0
+gravity = Vector3(0, 0.15, 0)
+damping_min = 5.5
+damping_max = 9.5
+scale_min = 0.45
+scale_max = 0.95
+scale_curve = SubResource("CurveTexture_spark_scale")
+color_ramp = SubResource("GradientTexture1D_cyan_sparkles")
+
+[sub_resource type="QuadMesh" id="QuadMesh_cyan_spark"]
+size = Vector2(0.82, 0.82)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_blue_glints"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("4_glo")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_blue_glints"]
+offsets = PackedFloat32Array(0, 0.16, 0.62, 1)
+colors = PackedColorArray(0.35, 0.78, 1.85, 0, 0.18, 0.58, 1.8, 0.92, 0.08, 0.34, 1.45, 0.55, 0.04, 0.18, 0.95, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_blue_glints"]
+gradient = SubResource("Gradient_blue_glints")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_blue_glints"]
+emission_shape = 2
+emission_sphere_radius = 0.65
+direction = Vector3(1, 0, 0)
+spread = 180.0
+flatness = 0.74
+initial_velocity_min = 6.2
+initial_velocity_max = 12.6
+gravity = Vector3(0, 0.08, 0)
+damping_min = 4.8
+damping_max = 8.5
+scale_min = 0.5
+scale_max = 1.05
+scale_curve = SubResource("CurveTexture_spark_scale")
+color_ramp = SubResource("GradientTexture1D_blue_glints")
+
+[sub_resource type="QuadMesh" id="QuadMesh_blue_glint"]
+size = Vector2(0.92, 0.92)
+
+[sub_resource type="Animation" id="Animation_fortress_init"]
+resource_name = "Init"
+length = 1.0
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("AuraDisc:material_override:shader_parameter/progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.48, 1.0),
+"transitions": PackedFloat32Array(0.32, 1, 1),
+"update": 0,
+"values": [0.0, 1.0, 1.08]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AuraDisc:material_override:shader_parameter/intensity")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.08, 0.5, 0.96),
+"transitions": PackedFloat32Array(0.35, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.45, 0.9, 0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("AuraLight:light_energy")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.48, 0.92),
+"transitions": PackedFloat32Array(0.4, 1, 2, 1),
+"update": 0,
+"values": [0.0, 2.3, 1.05, 0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:expand_progress")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.48, 0.96),
+"transitions": PackedFloat32Array(0.32, 1, 1),
+"update": 0,
+"values": [0.1, 1.0, 1.05]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("AuraWall:material_override:shader_parameter/wall_alpha")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.09, 0.5, 0.95),
+"transitions": PackedFloat32Array(0.35, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.38, 0.85, 0.0]
+}
+
+[sub_resource type="Animation" id="Animation_fortress_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("AuraDisc:material_override:shader_parameter/progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AuraDisc:material_override:shader_parameter/intensity")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("AuraLight:light_energy")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:expand_progress")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("AuraWall:material_override:shader_parameter/wall_alpha")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_fortress"]
+_data = {
+&"Init": SubResource("Animation_fortress_init"),
+&"RESET": SubResource("Animation_fortress_reset")
+}
+
+[node name="VFX_UltAura_FortressPulse" type="Node3D"]
+script = SubResource("GDScript_ult_fortress")
+range_px = 280.0
+
+[node name="AuraDisc" type="MeshInstance3D" parent="."]
+transform = Transform3D(5.6, 0, 0, 0, 1, 0, 0, 0, 5.6, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_fortress_disc")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_ult_disc")
+
+[node name="AuraWall" type="MeshInstance3D" parent="."]
+transform = Transform3D(5.6, 0, 0, 0, 1, 0, 0, 0, 5.6, 0, 1.05, 0)
+material_override = SubResource("ShaderMaterial_fortress_wall")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_fortress_wall")
+
+[node name="AuraWallDown" type="MeshInstance3D" parent="."]
+transform = Transform3D(5.6, 0, 0, 0, -1, -8.74228e-08, 0, 8.74228e-08, -5.6, 0, -1.05, 0)
+material_override = SubResource("ShaderMaterial_fortress_wall")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_fortress_wall")
+
+[node name="CyanSparkles" type="GPUParticles3D" parent="."]
+material_override = SubResource("StandardMaterial3D_cyan_sparkles")
+cast_shadow = 0
+emitting = false
+amount = 28
+lifetime = 0.76
+one_shot = true
+explosiveness = 0.82
+randomness = 0.28
+process_material = SubResource("ParticleProcessMaterial_cyan_sparkles")
+draw_pass_1 = SubResource("QuadMesh_cyan_spark")
+
+[node name="BlueGlints" type="GPUParticles3D" parent="."]
+material_override = SubResource("StandardMaterial3D_blue_glints")
+cast_shadow = 0
+emitting = false
+amount = 22
+lifetime = 0.82
+one_shot = true
+explosiveness = 0.78
+randomness = 0.32
+process_material = SubResource("ParticleProcessMaterial_blue_glints")
+draw_pass_1 = SubResource("QuadMesh_blue_glint")
+
+[node name="AuraLight" type="OmniLight3D" parent="."]
+light_color = Color(0.28, 0.78, 1, 1)
+light_energy = 0.0
+omni_range = 8.5
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_fortress")
+}

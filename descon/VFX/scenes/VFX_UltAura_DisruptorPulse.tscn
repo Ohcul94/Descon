@@ -1,0 +1,527 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="1_noise"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="2_flare"]
+
+[sub_resource type="GDScript" id="GDScript_ult_disruptor"]
+resource_name = "ult_disruptor_ctrl"
+script/source = "@tool
+extends Node3D
+
+@export_range(100.0, 1200.0, 10.0) var range_px: float = 260.0:
+	set(value):
+		range_px = value
+		_apply_range()
+
+@export var map_scale_factor: float = 0.02:
+	set(value):
+		map_scale_factor = value
+		_apply_range()
+
+@export var z_correction: float = 1.0:
+	set(value):
+		z_correction = value
+		_apply_range()
+
+@export var expand_progress: float = 1.0:
+	set(value):
+		expand_progress = value
+		_apply_wall_scale()
+
+var _editor_timer: float = 0.0
+
+func _ready() -> void:
+	_apply_range()
+	if Engine.is_editor_hint() and get_parent() == null:
+		play_aura()
+
+func _process(delta: float) -> void:
+	if not Engine.is_editor_hint():
+		return
+	if get_parent() and get_parent().get_parent() and get_parent().get_parent().name == \"VFX_Slots\":
+		return
+	_editor_timer += delta
+	if _editor_timer >= 2.0:
+		_editor_timer = 0.0
+		play_aura()
+
+func set_range_px(p_range_px: float, p_scale_factor: float = 0.02, p_z_correction: float = 1.0) -> void:
+	range_px = p_range_px
+	map_scale_factor = p_scale_factor
+	z_correction = p_z_correction
+	_apply_range()
+
+func play_aura() -> void:
+	expand_progress = 0.1
+	var anim := get_node_or_null(\"AnimationPlayer\") as AnimationPlayer
+	if anim and anim.has_animation(\"Init\"):
+		anim.stop()
+		anim.play(\"Init\")
+	for child in get_children():
+		if child is GPUParticles3D:
+			child.restart()
+			child.emitting = true
+
+func _apply_wall_scale() -> void:
+	var radius_3d: float = maxf(range_px, 140.0) * map_scale_factor
+	var cur_r: float = maxf(0.15, radius_3d * expand_progress)
+	for wall_name in [\"AuraWall\", \"AuraWallDown\"]:
+		var wall := get_node_or_null(wall_name) as Node3D
+		if wall:
+			wall.scale = Vector3(cur_r, 1.0, cur_r * z_correction)
+
+func _apply_range() -> void:
+	var radius_3d: float = maxf(range_px, 140.0) * map_scale_factor
+	var disc := get_node_or_null(\"AuraDisc\") as Node3D
+	if disc:
+		disc.scale = Vector3(radius_3d, 1.0, radius_3d * z_correction)
+	_apply_wall_scale()
+	var parts := get_node_or_null(\"SonicParticles\") as GPUParticles3D
+	if parts:
+		parts.scale = Vector3(1.0, 1.0, z_correction)
+		if parts.process_material is ParticleProcessMaterial:
+			var ppm := parts.process_material as ParticleProcessMaterial
+			var spd: float = radius_3d / 0.42
+			ppm.initial_velocity_min = spd * 0.65
+			ppm.initial_velocity_max = spd * 1.15
+"
+
+[sub_resource type="Shader" id="Shader_sonic_disc"]
+code = "shader_type spatial;
+render_mode blend_mix, depth_draw_never, depth_test_disabled, cull_disabled, unshaded;
+
+uniform vec4 sonic_gray : source_color = vec4(0.72, 0.77, 0.85, 1.0);
+uniform vec4 sonic_bright : source_color = vec4(1.05, 1.1, 1.18, 1.0);
+uniform vec4 silence_violet : source_color = vec4(0.72, 0.2, 1.45, 1.0);
+uniform float progress : hint_range(0.0, 1.25) = 0.0;
+uniform float intensity : hint_range(0.0, 3.0) = 0.0;
+uniform sampler2D noise_tex : source_color;
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float angle = atan(p.y, p.x);
+	float inside = 1.0 - smoothstep(0.95, 1.0, r);
+
+	// Distorsion acustica radial (sensacion ensordecedora)
+	float n = texture(noise_tex, vec2(angle / 6.283185 * 2.0 + TIME * 0.25, r * 2.2 - TIME * 1.1)).r;
+	float jitter = (n - 0.5) * 0.045;
+	float rr = r + jitter;
+
+	// Triple frente de onda sonica (presion de sonido)
+	float w1 = exp(-pow((rr - progress) * 16.0, 2.0)) * 1.35;
+	float p2 = max(0.0, progress - 0.14);
+	float w2 = exp(-pow((rr - p2) * 18.0, 2.0)) * 0.9 * step(0.02, p2);
+	float p3 = max(0.0, progress - 0.28);
+	float w3 = exp(-pow((rr - p3) * 20.0, 2.0)) * 0.55 * step(0.02, p3);
+
+	// Anillo limite sutil del rango
+	float outer_rim = exp(-pow((r - 0.94) * 26.0, 2.0)) * 0.55;
+	// Bruma gris-violeta detras de la onda (interferencia de silencio)
+	float trail = (1.0 - smoothstep(progress - 0.04, progress + 0.02, r)) * smoothstep(max(0.0, progress - 0.45), progress, r) * (0.28 + 0.18 * n);
+
+	float violet_mix = clamp(w2 * 0.75 + trail * 1.4 + sin(angle * 6.0 + TIME * 10.0) * 0.15 * w1, 0.0, 1.0);
+	vec3 col = mix(sonic_gray.rgb, sonic_bright.rgb, clamp(w1, 0.0, 1.0));
+	col = mix(col, silence_violet.rgb, violet_mix * 0.65);
+
+	float alpha = (w1 + w2 * 0.85 + w3 * 0.7 + trail + outer_rim) * inside * intensity;
+	ALBEDO = col;
+	ALPHA = clamp(alpha, 0.0, 0.92);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sonic_disc"]
+render_priority = 2
+shader = SubResource("Shader_sonic_disc")
+shader_parameter/sonic_gray = Color(0.72, 0.77, 0.85, 1)
+shader_parameter/sonic_bright = Color(1.05, 1.1, 1.18, 1)
+shader_parameter/silence_violet = Color(0.72, 0.2, 1.45, 1)
+shader_parameter/progress = 0.0
+shader_parameter/intensity = 0.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ult_disc"]
+size = Vector2(2, 2)
+
+[sub_resource type="Shader" id="Shader_sonic_wall"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 sonic_gray : source_color = vec4(0.68, 0.74, 0.82, 1.0);
+uniform vec4 silence_violet : source_color = vec4(0.75, 0.22, 1.45, 1.0);
+uniform float wall_alpha : hint_range(0.0, 1.8) = 0.0;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_h;
+
+void vertex() {
+	v_h = clamp((VERTEX.y + 1.05) / 2.1, 0.0, 1.0);
+}
+
+void fragment() {
+	// Ondas de vibracion acustica (bandas horizontales + ruido turbulento)
+	float n1 = texture(noise_tex, vec2(UV.x * 5.0 + TIME * 0.35, v_h * 1.8 - TIME * 1.4)).r;
+	float n2 = texture(noise_tex, vec2(UV.x * 9.0 - TIME * 0.45, v_h * 2.8 - TIME * 2.1)).r;
+	float sonic_bands = 0.55 + 0.45 * sin(v_h * 24.0 - TIME * 18.0 + n1 * 4.5);
+	float turb = clamp(n1 * 0.55 + n2 * 0.45, 0.0, 1.0);
+
+	// Borde superior ondulado como ola de choque de aire
+	float wave_top = 0.68 + 0.14 * sin(UV.x * 25.1327 + TIME * 6.0) + 0.18 * turb;
+	float top_fade = 1.0 - smoothstep(0.18, clamp(wave_top, 0.3, 1.0), v_h);
+	float bottom_fade = smoothstep(0.0, 0.1, v_h);
+
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float rim = mix(0.42, 1.35, pow(1.0 - clamp(ndotv, 0.0, 1.0), 0.9));
+	float core_ring = exp(-v_h * 5.2) * 0.9;
+
+	float mask = (sonic_bands * turb * 1.05 + core_ring) * top_fade * bottom_fade * rim;
+	// Gris-plata en el cuerpo de presion, destello violeta de silencio en las crestas y base
+	float v_mix = clamp(pow(turb, 1.6) * 0.85 + exp(-v_h * 8.0) * 0.45, 0.0, 1.0);
+	vec3 col = mix(sonic_gray.rgb, silence_violet.rgb, v_mix * 0.55) * 1.25;
+
+	ALBEDO = col;
+	ALPHA = clamp(mask * wall_alpha, 0.0, 0.92);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sonic_wall"]
+render_priority = 2
+shader = SubResource("Shader_sonic_wall")
+shader_parameter/sonic_gray = Color(0.68, 0.74, 0.82, 1)
+shader_parameter/silence_violet = Color(0.75, 0.22, 1.45, 1)
+shader_parameter/wall_alpha = 0.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_sonic_wall"]
+top_radius = 1.08
+bottom_radius = 1.0
+height = 2.1
+radial_segments = 48
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="Shader" id="Shader_silence_beam"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 beam_violet : source_color = vec4(0.8, 0.22, 1.65, 1.0);
+uniform vec4 beam_core : source_color = vec4(1.15, 0.95, 1.35, 1.0);
+uniform float beam_alpha : hint_range(0.0, 2.0) = 0.0;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_y;
+
+void vertex() {
+	v_y = clamp((VERTEX.y + 3.0) / 6.0, 0.0, 1.0);
+}
+
+void fragment() {
+	float n = texture(noise_tex, vec2(UV.x * 3.0 + TIME * 0.6, v_y * 2.5 - TIME * 2.8)).r;
+	// Fade suave en ambos extremos (arriba y abajo del haz vertical)
+	float ends = smoothstep(0.0, 0.22, v_y) * smoothstep(1.0, 0.78, v_y);
+	// Mas brillante en el centro del haz (a la altura de la nave)
+	float center_boost = exp(-pow((v_y - 0.5) * 3.2, 2.0)) * 0.75 + 0.35;
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float core_fresnel = pow(clamp(ndotv, 0.0, 1.0), 1.3);
+
+	float mask = core_fresnel * ends * center_boost * mix(0.65, 1.35, n);
+	vec3 col = mix(beam_violet.rgb, beam_core.rgb, core_fresnel * 0.55);
+
+	ALBEDO = col * 1.2;
+	ALPHA = clamp(mask * beam_alpha, 0.0, 0.95);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_silence_beam"]
+render_priority = 3
+shader = SubResource("Shader_silence_beam")
+shader_parameter/beam_violet = Color(0.8, 0.22, 1.65, 1)
+shader_parameter/beam_core = Color(1.15, 0.95, 1.35, 1)
+shader_parameter/beam_alpha = 0.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_silence_beam"]
+top_radius = 0.85
+bottom_radius = 0.85
+height = 6.0
+radial_segments = 24
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sonic_particles"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("2_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_sonic_particles"]
+offsets = PackedFloat32Array(0, 0.14, 0.55, 1)
+colors = PackedColorArray(1.1, 1.15, 1.25, 0, 0.95, 0.45, 1.65, 0.95, 0.72, 0.78, 0.88, 0.55, 0.45, 0.25, 0.8, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_sonic_particles"]
+gradient = SubResource("Gradient_sonic_particles")
+
+[sub_resource type="Curve" id="Curve_sonic_scale"]
+_data = [Vector2(0, 0.1), 0.0, 5.0, 0, 0, Vector2(0.2, 1.1), 0.0, 0.0, 0, 0, Vector2(1, 0), -1.8, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_sonic_scale"]
+curve = SubResource("Curve_sonic_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_sonic"]
+emission_shape = 2
+emission_sphere_radius = 0.45
+direction = Vector3(1, 0, 0)
+spread = 180.0
+flatness = 0.82
+initial_velocity_min = 8.0
+initial_velocity_max = 14.0
+gravity = Vector3(0, 0, 0)
+damping_min = 6.0
+damping_max = 10.0
+scale_min = 0.4
+scale_max = 0.85
+scale_curve = SubResource("CurveTexture_sonic_scale")
+color_ramp = SubResource("GradientTexture1D_sonic_particles")
+
+[sub_resource type="QuadMesh" id="QuadMesh_sonic_particle"]
+size = Vector2(0.75, 0.75)
+
+[sub_resource type="Animation" id="Animation_disruptor_init"]
+resource_name = "Init"
+length = 0.95
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("AuraDisc:material_override:shader_parameter/progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.45, 0.95),
+"transitions": PackedFloat32Array(0.32, 1, 1),
+"update": 0,
+"values": [0.0, 1.0, 1.08]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AuraDisc:material_override:shader_parameter/intensity")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.08, 0.48, 0.92),
+"transitions": PackedFloat32Array(0.35, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.4, 0.85, 0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("AuraLight:light_energy")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.45, 0.88),
+"transitions": PackedFloat32Array(0.4, 1, 2, 1),
+"update": 0,
+"values": [0.0, 2.2, 1.0, 0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:expand_progress")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.46, 0.92),
+"transitions": PackedFloat32Array(0.32, 1, 1),
+"update": 0,
+"values": [0.1, 1.0, 1.05]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("AuraWall:material_override:shader_parameter/wall_alpha")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.08, 0.46, 0.9),
+"transitions": PackedFloat32Array(0.35, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.35, 0.8, 0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("SilenceBeam:material_override:shader_parameter/beam_alpha")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.28, 0.72),
+"transitions": PackedFloat32Array(0.35, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.5, 0.9, 0.0]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("SilenceBeam:scale")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.14, 0.72),
+"transitions": PackedFloat32Array(0.35, 1.6, 1),
+"update": 0,
+"values": [Vector3(0.35, 0.7, 0.35), Vector3(1.15, 1.15, 1.15), Vector3(1.8, 1.0, 1.8)]
+}
+
+[sub_resource type="Animation" id="Animation_disruptor_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("AuraDisc:material_override:shader_parameter/progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AuraDisc:material_override:shader_parameter/intensity")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("AuraLight:light_energy")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:expand_progress")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("AuraWall:material_override:shader_parameter/wall_alpha")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("SilenceBeam:material_override:shader_parameter/beam_alpha")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("SilenceBeam:scale")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(1, 1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_disruptor"]
+_data = {
+&"Init": SubResource("Animation_disruptor_init"),
+&"RESET": SubResource("Animation_disruptor_reset")
+}
+
+[node name="VFX_UltAura_DisruptorPulse" type="Node3D"]
+script = SubResource("GDScript_ult_disruptor")
+range_px = 260.0
+
+[node name="AuraDisc" type="MeshInstance3D" parent="."]
+transform = Transform3D(5.2, 0, 0, 0, 1, 0, 0, 0, 5.2, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_sonic_disc")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_ult_disc")
+
+[node name="AuraWall" type="MeshInstance3D" parent="."]
+transform = Transform3D(5.2, 0, 0, 0, 1, 0, 0, 0, 5.2, 0, 1.05, 0)
+material_override = SubResource("ShaderMaterial_sonic_wall")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_sonic_wall")
+
+[node name="AuraWallDown" type="MeshInstance3D" parent="."]
+transform = Transform3D(5.2, 0, 0, 0, -1, -8.74228e-08, 0, 8.74228e-08, -5.2, 0, -1.05, 0)
+material_override = SubResource("ShaderMaterial_sonic_wall")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_sonic_wall")
+
+[node name="SilenceBeam" type="MeshInstance3D" parent="."]
+material_override = SubResource("ShaderMaterial_silence_beam")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_silence_beam")
+
+[node name="SonicParticles" type="GPUParticles3D" parent="."]
+material_override = SubResource("StandardMaterial3D_sonic_particles")
+cast_shadow = 0
+emitting = false
+amount = 24
+lifetime = 0.65
+one_shot = true
+explosiveness = 0.85
+randomness = 0.25
+process_material = SubResource("ParticleProcessMaterial_sonic")
+draw_pass_1 = SubResource("QuadMesh_sonic_particle")
+
+[node name="AuraLight" type="OmniLight3D" parent="."]
+light_color = Color(0.75, 0.5, 1, 1)
+light_energy = 0.0
+omni_range = 8.0
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_disruptor")
+}

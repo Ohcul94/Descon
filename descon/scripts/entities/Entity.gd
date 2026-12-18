@@ -158,6 +158,9 @@ const VFXShieldGreenScene = preload("res://VFX/scenes/shields/VFX_Shield_green.t
 const VFXShieldYellowScene = preload("res://VFX/scenes/shields/VFX_Shield_yellow.tscn")
 var _vfx_heal_pulse_scene: PackedScene = null
 var _vfx_heal_leaves_scene: PackedScene = null
+var _vfx_shield_burst_scene: PackedScene = null
+var _vfx_shield_cellular_scene: PackedScene = null
+var _last_shield_cell_ms: int = 0
 
 const VFXHitHexScene = preload("res://VFX/scenes/hits/VFX_Hit_Hex_Sphere.tscn")
 const VFXHitDemonScene = preload("res://VFX/scenes/hits/VFX_Hit_sphere_demon.tscn")
@@ -1758,7 +1761,10 @@ func update_stats(data):
 					modulate = Color.WHITE
 				
 		status_effects["polymorphed"] = _poly_authoritative
-		_refresh_debuffs_from_status_effects()
+		var srv_timers = data.get("statusTimers", {})
+		if typeof(srv_timers) != TYPE_DICTIONARY:
+			srv_timers = {}
+		_refresh_debuffs_from_status_effects(srv_timers)
 	if data.has("polymorphed") or data.has("isPolymorphed"):
 		# v410.3: SOLO estos campos (de playerStatSync) pueden cambiar el estado autoritativo de poly
 		var p_active = bool(data.get("isPolymorphed", data.get("polymorphed", false)))
@@ -2254,7 +2260,7 @@ func set_debuff_timer(debuff_type: String, time_left: float, stacks: int = 1):
 
 var _debuff_cooldown: Dictionary = {}
 
-func _refresh_debuffs_from_status_effects():
+func _refresh_debuffs_from_status_effects(status_timers: Dictionary = {}):
 	if is_in_group("player"):
 		return
 	var changed = false
@@ -2262,8 +2268,22 @@ func _refresh_debuffs_from_status_effects():
 	for se_key in DEBUFF_MAP:
 		var info = DEBUFF_MAP[se_key]
 		var is_active = status_effects.get(se_key, false)
+		var has_srv_timer = status_timers.has(info.type) and float(status_timers[info.type]) > 0.0
 		if is_active:
-			if not debuffs.has(info.type):
+			if has_srv_timer:
+				var srv_sec: float = float(status_timers[info.type]) / 1000.0
+				if not debuffs.has(info.type):
+					debuffs[info.type] = {"time_left": srv_sec, "total": srv_sec, "stacks": 1}
+					changed = true
+				else:
+					var cur_left: float = float(debuffs[info.type].get("time_left", 0.0))
+					var cur_tot: float = float(debuffs[info.type].get("total", srv_sec))
+					if srv_sec > cur_left + 0.15 or absf(srv_sec - cur_left) > 0.45:
+						debuffs[info.type]["time_left"] = srv_sec
+						if srv_sec > cur_tot:
+							debuffs[info.type]["total"] = srv_sec
+						changed = true
+			elif not debuffs.has(info.type):
 				if _debuff_cooldown.get(info.type, 0) > now - 1000:
 					continue
 				var duration = 3.0
@@ -3874,8 +3894,7 @@ func play_skill_vfx(skill_name: String, amount: float = 0.0, skill_params: Dicti
 			else:
 				_spawn_hyper_dash_particles()
 		"ESCUDO CELULAR":
-			shield_visual_timer = _get_skill_duration("ESCUDO CELULAR", {}, 2.0) # Activar visual 3D pro
-			# v260.20: Se eliminó el Sprite2D viejo para limpiar la visual 3D
+			_spawn_shield_cellular_vfx()
 
 		"AUTO-REPARACIÓN":
 			_spawn_heal_leaves_vfx()
@@ -4824,8 +4843,8 @@ func _on_remote_skill_used(data: Dictionary):
 			reflect_timer = _get_skill_duration(s_name, data, 3.0)
 			print("[SKILL-SYNC] Activando visual de REFLECT para aliado: ", username, " por ", reflect_timer, "s")
 		elif s_name == "ESCUDO CELULAR":
-			shield_visual_timer = _get_skill_duration(s_name, data, 2.0)
-			print("[SKILL-SYNC] Activando visual de ESCUDO para aliado: ", username, " por ", shield_visual_timer, "s")
+			_spawn_shield_cellular_vfx()
+			print("[SKILL-SYNC] Activando burst celular de ESCUDO para: ", username)
 		elif s_name == "AUTO-REPARACIÓN":
 			_spawn_heal_leaves_vfx()
 			print("[SKILL-SYNC] Activando hojas de AUTO-REPARACIÓN para: ", username)
@@ -4845,12 +4864,40 @@ func _on_remote_skill_used(data: Dictionary):
 			print("[SKILL-SYNC] Activando visual de INVULNERABILIDAD para aliado: ", username, " por ", invulnerable_timer, "s")
 		elif bool(data.get("isUltimate", false)):
 			var ult_eff = str(data.get("ultEffect", "overload_burst"))
-			if ult_eff in ["fortress_pulse", "disruptor_pulse"]:
-				shield_visual_timer = max(shield_visual_timer, 3.0)
+			if ult_eff == "disruptor_pulse":
+				shield_visual_timer = max(shield_visual_timer, _get_skill_duration(s_name, data, 4.0))
+			elif ult_eff == "fortress_pulse":
+				_spawn_shield_burst_vfx()
 			elif ult_eff in ["vital_bloom", "purify_sanctuary"]:
 				ult_heal_buff_timer = max(ult_heal_buff_timer, _get_skill_duration(s_name, data, 2.5))
 			elif ult_eff == "overload_burst":
 				reflect_timer = max(reflect_timer, 2.0)
+	elif bool(data.get("isUltimate", false)):
+		var ult_eff_other = str(data.get("ultEffect", ""))
+		if ult_eff_other == "disruptor_pulse":
+			var ally_ids = data.get("allyDrTargetIds", [])
+			if typeof(ally_ids) == TYPE_ARRAY:
+				for aid in ally_ids:
+					if str(aid) == my_id:
+						var s_name_ally = str(data.get("skillName", ""))
+						shield_visual_timer = max(shield_visual_timer, _get_skill_duration(s_name_ally, data, 4.0))
+						break
+		elif ult_eff_other == "fortress_pulse":
+			var ally_shield_ids = data.get("allyShieldTargetIds", [])
+			if typeof(ally_shield_ids) == TYPE_ARRAY:
+				for aid in ally_shield_ids:
+					if str(aid) == my_id:
+						_spawn_shield_burst_vfx()
+						break
+		if not is_in_group("player"):
+			var slow_dur_ms = float(data.get("slowDurationMs", 0.0))
+			var slowed_ids = data.get("slowedTargetIds", [])
+			if slow_dur_ms > 0.0 and typeof(slowed_ids) == TYPE_ARRAY:
+				for sid in slowed_ids:
+					if str(sid) == my_id:
+						status_effects["slowed"] = true
+						set_debuff_timer("slow", slow_dur_ms / 1000.0)
+						break
 
 func _update_3d_shield(delta: float):
 	if shield_visual_timer > 0: shield_visual_timer -= delta
@@ -4987,6 +5034,20 @@ func _spawn_heal_leaves_vfx() -> void:
 	if _vfx_heal_leaves_scene == null:
 		_vfx_heal_leaves_scene = load("res://VFX/scenes/VFX_Heal_Leaves.tscn") as PackedScene
 	_spawn_one_shot_heal_vfx(_vfx_heal_leaves_scene, "Init", 1.05)
+
+func _spawn_shield_burst_vfx() -> void:
+	if _vfx_shield_burst_scene == null:
+		_vfx_shield_burst_scene = load("res://VFX/scenes/VFX_Shield_Burst.tscn") as PackedScene
+	_spawn_one_shot_heal_vfx(_vfx_shield_burst_scene, "Init", 1.12)
+
+func _spawn_shield_cellular_vfx() -> void:
+	var now_ms: int = Time.get_ticks_msec()
+	if now_ms - _last_shield_cell_ms < 250:
+		return
+	_last_shield_cell_ms = now_ms
+	if _vfx_shield_cellular_scene == null:
+		_vfx_shield_cellular_scene = load("res://VFX/scenes/VFX_Shield_Cellular.tscn") as PackedScene
+	_spawn_one_shot_heal_vfx(_vfx_shield_cellular_scene, "Init", 0.96)
 
 func _spawn_one_shot_heal_vfx(scene: PackedScene, anim_name: String = "Init", recycle_delay: float = 0.95) -> void:
 	if not is_instance_valid(_3d_model) or not scene:
