@@ -1,0 +1,731 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://VFX/scenes/shields/VFX_Shield_yellow.tscn" id="1_shield_yellow"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_sparks112.jpg" id="2_sparks112"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Turbo_Impulse.tscn" id="3_turbo_impulse"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Hyper_Dash.tscn" id="4_hyper_dash"]
+
+[sub_resource type="GDScript" id="GDScript_workbench"]
+resource_name = "vfx_workbench"
+script/source = "@tool
+extends Node3D
+
+@export_group(\"Preview Controls\")
+@export var trigger_all: bool = false:
+	set(value):
+		if value:
+			play_all()
+		trigger_all = false
+
+@export var selected_slot_index: int = 0
+@export var trigger_selected: bool = false:
+	set(value):
+		if value:
+			play_slot(selected_slot_index)
+		trigger_selected = false
+
+@export var loop_preview: bool = false
+@export_range(0.3, 10.0, 0.1) var loop_interval: float = 2.2
+
+var _loop_timer: float = 0.0
+
+func _ready() -> void:
+	if Engine.is_editor_hint():
+		return
+	_update_hud()
+	play_all()
+
+func _process(delta: float) -> void:
+	if not loop_preview:
+		_loop_timer = 0.0
+		return
+	_loop_timer += delta
+	if _loop_timer >= loop_interval:
+		_loop_timer = 0.0
+		if selected_slot_index < 0:
+			play_all()
+		else:
+			play_slot(selected_slot_index)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if Engine.is_editor_hint():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_SPACE or event.keycode == KEY_ENTER:
+			if selected_slot_index < 0:
+				play_all()
+			else:
+				play_slot(selected_slot_index)
+		elif event.keycode == KEY_L:
+			loop_preview = not loop_preview
+			_update_hud()
+		elif event.keycode == KEY_0:
+			selected_slot_index = -1
+			play_all()
+			_update_hud()
+		elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
+			selected_slot_index = event.keycode - KEY_1
+			play_slot(selected_slot_index)
+			_update_hud()
+
+func play_all() -> void:
+	var container := get_node_or_null(\"VFX_Slots\")
+	if not container:
+		return
+	for child in container.get_children():
+		_trigger_node_recursive(child)
+
+func play_slot(index: int) -> void:
+	var container := get_node_or_null(\"VFX_Slots\")
+	if not container:
+		return
+	var children := container.get_children()
+	if index < 0 or index >= children.size():
+		return
+	_trigger_node_recursive(children[index])
+
+func _trigger_node_recursive(node: Node) -> void:
+	if node.has_method(\"play_aura\"):
+		node.play_aura()
+		return
+	if node is AnimationPlayer:
+		var anim_name := _pick_animation(node)
+		if anim_name != \"\":
+			node.stop()
+			node.play(anim_name)
+	elif node is GPUParticles3D or node is CPUParticles3D:
+		if node.one_shot:
+			node.restart()
+			node.emitting = true
+		elif not node.emitting:
+			node.emitting = true
+
+	for child in node.get_children():
+		_trigger_node_recursive(child)
+
+func _pick_animation(anim_player: AnimationPlayer) -> String:
+	if anim_player.has_animation(\"Init\"):
+		return \"Init\"
+	if anim_player.has_animation(\"start_animation\"):
+		return \"start_animation\"
+	for anim_name in anim_player.get_animation_list():
+		if anim_name != \"RESET\":
+			return anim_name
+	return \"\"
+
+func _update_hud() -> void:
+	var label := get_node_or_null(\"HUD/InfoLabel\") as Label
+	if not label:
+		return
+	var slot_txt := \"Todos\" if selected_slot_index < 0 else \"Slot %d\" % (selected_slot_index + 1)
+	var loop_txt := \"ON\" if loop_preview else \"OFF\"
+	label.text = \"[Espacio] Disparar (%s)  |  [0] Todos  |  [1-8] Slot individual  |  [L] Loop: %s\" % [slot_txt, loop_txt]
+"
+
+[sub_resource type="Environment" id="Environment_workbench"]
+background_mode = 1
+background_color = Color(0.08, 0.085, 0.1, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.22, 0.22, 0.25, 1)
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.8
+glow_bloom = 0.2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.18, 0.18, 0.2, 1)
+roughness = 0.9
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+size = Vector2(160, 160)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dummy_ship"]
+albedo_color = Color(0.16, 0.18, 0.22, 1)
+metallic = 0.65
+roughness = 0.35
+
+[sub_resource type="SphereMesh" id="SphereMesh_dummy_ship"]
+radius = 0.72
+height = 1.44
+radial_segments = 32
+rings = 16
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_blink_core"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(3.2, 2.5, 1.4, 0)
+
+[sub_resource type="SphereMesh" id="SphereMesh_blink_core"]
+radius = 0.24
+height = 0.48
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_blink_spark"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="SphereMesh" id="SphereMesh_blink_spark"]
+material = SubResource("StandardMaterial3D_blink_spark")
+radius = 0.045
+height = 0.09
+radial_segments = 6
+rings = 3
+
+[sub_resource type="Gradient" id="Gradient_blink_sparks"]
+offsets = PackedFloat32Array(0, 0.2, 0.55, 0.85, 1)
+colors = PackedColorArray(3.2, 2.8, 1.8, 1, 2.6, 1.6, 0.3, 1, 2, 0.7, 0.08, 0.85, 1, 0.2, 0.02, 0.35, 0.2, 0, 0, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_blink_chip"]
+transparency = 1
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.7, 0.42, 0.25, 1)
+emission_enabled = true
+emission = Color(1.8, 1, 0.3, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_blink_chip"]
+material = SubResource("StandardMaterial3D_blink_chip")
+size = Vector3(0.08, 0.08, 0.08)
+
+[sub_resource type="Gradient" id="Gradient_blink_chips"]
+offsets = PackedFloat32Array(0, 0.6, 1)
+colors = PackedColorArray(1, 1, 1, 1, 0.8, 0.5, 0.3, 0.9, 0.25, 0.15, 0.1, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_blink_dust"]
+transparency = 1
+vertex_color_use_as_albedo = true
+
+[sub_resource type="SphereMesh" id="SphereMesh_blink_dust"]
+material = SubResource("StandardMaterial3D_blink_dust")
+radius = 0.06
+height = 0.12
+radial_segments = 6
+rings = 3
+
+[sub_resource type="Gradient" id="Gradient_blink_dust"]
+offsets = PackedFloat32Array(0, 0.4, 1)
+colors = PackedColorArray(0.85, 0.75, 0.6, 0.55, 0.75, 0.65, 0.5, 0.35, 0.5, 0.4, 0.3, 0)
+
+[sub_resource type="Animation" id="Animation_blink_init"]
+resource_name = "Init"
+length = 0.65
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("WarpOutCore:scale")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.14),
+"transitions": PackedFloat32Array(0.4, 1),
+"update": 0,
+"values": [Vector3(0.6, 0.6, 0.6), Vector3(2.4, 2.4, 2.4)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("WarpOutCore:material_override:albedo_color")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.18),
+"transitions": PackedFloat32Array(1, 1.5, 1),
+"update": 0,
+"values": [Color(3.2, 2.5, 1.4, 0.95), Color(3.2, 2.5, 1.4, 0.85), Color(3.2, 2.5, 1.4, 0)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("WarpOutLight:light_energy")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.2),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [3.2, 0.0]
+}
+
+[sub_resource type="Animation" id="Animation_blink_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("WarpOutCore:scale")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(1, 1, 1)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("WarpOutCore:material_override:albedo_color")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(3.2, 2.5, 1.4, 0)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("WarpOutLight:light_energy")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_blink"]
+_data = {
+&"Init": SubResource("Animation_blink_init"),
+&"RESET": SubResource("Animation_blink_reset")
+}
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_stealth_holo"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.15, 0.65, 0.95, 0.28)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_resurrect"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("2_sparks112")
+billboard_mode = 1
+billboard_keep_scale = true
+
+[sub_resource type="Gradient" id="Gradient_resurrect"]
+offsets = PackedFloat32Array(0, 0.3, 0.6, 1)
+colors = PackedColorArray(0.9, 0.2, 0.9, 1, 0.7, 0.1, 0.9, 0.8, 0.4, 0, 0.7, 0.4, 0.2, 0, 0.3, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_resurrect"]
+gradient = SubResource("Gradient_resurrect")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_resurrect"]
+direction = Vector3(0, 1, 0)
+spread = 45.0
+initial_velocity_min = 2.0
+initial_velocity_max = 6.0
+gravity = Vector3(0, 3, 0)
+color_ramp = SubResource("GradientTexture1D_resurrect")
+
+[sub_resource type="QuadMesh" id="QuadMesh_resurrect"]
+size = Vector2(0.6, 0.6)
+
+[sub_resource type="TorusMesh" id="TorusMesh_ult_ring"]
+inner_radius = 0.92
+outer_radius = 1.0
+rings = 48
+ring_segments = 12
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ult_phantom"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(0.78, 0.45, 1, 0)
+
+[sub_resource type="Animation" id="Animation_ult_phantom_init"]
+resource_name = "Init"
+length = 0.7
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("ShockRing:scale")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(0.45, 1),
+"update": 0,
+"values": [Vector3(0.45, 1, 0.45), Vector3(3.2, 1, 3.2)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("ShockRing:material_override:albedo_color")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.62),
+"transitions": PackedFloat32Array(1, 1.5, 1),
+"update": 0,
+"values": [Color(0.78, 0.45, 1, 0.95), Color(0.9, 0.6, 1.25, 0.85), Color(0.78, 0.45, 1, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_ult_phantom_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("ShockRing:scale")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0.45, 1, 0.45)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("ShockRing:material_override:albedo_color")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(0.78, 0.45, 1, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_ult_phantom"]
+_data = {
+&"Init": SubResource("Animation_ult_phantom_init"),
+&"RESET": SubResource("Animation_ult_phantom_reset")
+}
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ult_overclock"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(0.2, 0.95, 0.95, 0)
+
+[sub_resource type="Animation" id="Animation_ult_overclock_init"]
+resource_name = "Init"
+length = 0.7
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("ShockRing:scale")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(0.45, 1),
+"update": 0,
+"values": [Vector3(0.55, 1, 0.55), Vector3(3.6, 1, 3.6)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("ShockRing:material_override:albedo_color")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.62),
+"transitions": PackedFloat32Array(1, 1.5, 1),
+"update": 0,
+"values": [Color(0.2, 0.95, 0.95, 0.95), Color(0.35, 1.2, 1.25, 0.85), Color(0.2, 0.95, 0.95, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_ult_overclock_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("ShockRing:scale")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0.55, 1, 0.55)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("ShockRing:material_override:albedo_color")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(0.2, 0.95, 0.95, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_ult_overclock"]
+_data = {
+&"Init": SubResource("Animation_ult_overclock_init"),
+&"RESET": SubResource("Animation_ult_overclock_reset")
+}
+
+[node name="Utilidades" type="Node3D"]
+script = SubResource("GDScript_workbench")
+selected_slot_index = -1
+loop_preview = true
+loop_interval = 2.2
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_workbench")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, 0.75, -0.433013, 0, 8, 0)
+light_energy = 0.45
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.819152, 0.573576, 0, -0.573576, 0.819152, -1, 22, 38)
+current = true
+fov = 50.0
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+material_override = SubResource("StandardMaterial3D_floor")
+mesh = SubResource("PlaneMesh_floor")
+metadata/_edit_lock_ = true
+
+[node name="VFX_Slots" type="Node3D" parent="."]
+
+[node name="01_TurboImpulso" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 1.2, 0)
+
+[node name="DummyShip" type="MeshInstance3D" parent="VFX_Slots/01_TurboImpulso"]
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/01_TurboImpulso"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 1
+text = "1. TURBO-IMPULSO
+(Postcombustión Progresiva)"
+font_size = 42
+
+[node name="VFX_Turbo_Impulse" parent="VFX_Slots/01_TurboImpulso" instance=ExtResource("3_turbo_impulse")]
+
+[node name="02_HiperImpulso" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22, 1.2, 0)
+
+[node name="DummyShip" type="MeshInstance3D" parent="VFX_Slots/02_HiperImpulso"]
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/02_HiperImpulso"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 1
+text = "2. HIPER-IMPULSO
+(Ruptura Supersónica Cian)"
+font_size = 42
+
+[node name="VFX_Hyper_Dash" parent="VFX_Slots/02_HiperImpulso" instance=ExtResource("4_hyper_dash")]
+
+[node name="03_Invulnerabilidad" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 1.2, 0)
+
+[node name="DummyShip" type="MeshInstance3D" parent="VFX_Slots/03_Invulnerabilidad"]
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/03_Invulnerabilidad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+text = "3. INVULNERABILIDAD
+(Actual: VFX_Shield_yellow)"
+font_size = 42
+
+[node name="VFX_Shield_yellow" parent="VFX_Slots/03_Invulnerabilidad" instance=ExtResource("1_shield_yellow")]
+
+[node name="04_Destello" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 1.2, 0)
+
+[node name="DummyShip" type="MeshInstance3D" parent="VFX_Slots/04_Destello"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 0, 0)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/04_Destello"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 1
+text = "4. DESTELLO (BLINK)
+(Actual: Salida Chispas / Llegada Polvo)"
+font_size = 42
+
+[node name="WarpOutCore" type="MeshInstance3D" parent="VFX_Slots/04_Destello"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, 0, 0)
+material_override = SubResource("StandardMaterial3D_blink_core")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_blink_core")
+
+[node name="WarpOutLight" type="OmniLight3D" parent="VFX_Slots/04_Destello"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, 0, 0)
+light_color = Color(1, 0.72, 0.28, 1)
+light_energy = 0.0
+omni_range = 6.5
+
+[node name="WarpOutSparks" type="CPUParticles3D" parent="VFX_Slots/04_Destello"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, 0, 0)
+cast_shadow = 0
+emitting = false
+amount = 52
+lifetime = 0.5
+one_shot = true
+explosiveness = 0.97
+mesh = SubResource("SphereMesh_blink_spark")
+direction = Vector3(0, 1, 0)
+spread = 180.0
+gravity = Vector3(0, -9.8, 0)
+initial_velocity_min = 3.8
+initial_velocity_max = 8.2
+damping_min = 3.0
+damping_max = 5.5
+color_ramp = SubResource("Gradient_blink_sparks")
+
+[node name="WarpOutChips" type="CPUParticles3D" parent="VFX_Slots/04_Destello"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, 0, 0)
+cast_shadow = 0
+emitting = false
+amount = 18
+lifetime = 0.55
+one_shot = true
+explosiveness = 0.98
+mesh = SubResource("BoxMesh_blink_chip")
+direction = Vector3(0, 1, 0)
+spread = 160.0
+gravity = Vector3(0, -11.5, 0)
+initial_velocity_min = 2.5
+initial_velocity_max = 5.8
+angular_velocity_min = -18.0
+angular_velocity_max = 18.0
+damping_min = 2.0
+damping_max = 4.0
+color_ramp = SubResource("Gradient_blink_chips")
+
+[node name="WarpInDust" type="CPUParticles3D" parent="VFX_Slots/04_Destello"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, -0.35, 0)
+cast_shadow = 0
+emitting = false
+amount = 18
+lifetime = 0.45
+one_shot = true
+explosiveness = 0.92
+mesh = SubResource("SphereMesh_blink_dust")
+direction = Vector3(1, 0.1, 1)
+spread = 180.0
+gravity = Vector3(0, -1.2, 0)
+initial_velocity_min = 1.2
+initial_velocity_max = 2.4
+damping_min = 4.0
+damping_max = 6.0
+color_ramp = SubResource("Gradient_blink_dust")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="VFX_Slots/04_Destello"]
+libraries = {
+&"": SubResource("AnimationLibrary_blink")
+}
+
+[node name="05_Invisibilidad" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.2, 0)
+
+[node name="DummyShipStealth" type="MeshInstance3D" parent="VFX_Slots/05_Invisibilidad"]
+material_override = SubResource("StandardMaterial3D_stealth_holo")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/05_Invisibilidad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
+billboard = 1
+text = "5. INVISIBILIDAD
+(Actual: Holograma Cian)"
+font_size = 42
+
+[node name="06_Resurreccion" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.2, 0)
+
+[node name="DummyShip" type="MeshInstance3D" parent="VFX_Slots/06_Resurreccion"]
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/06_Resurreccion"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
+billboard = 1
+text = "6. RESURRECCIÓN
+(Actual: Chispas Violetas)"
+font_size = 42
+
+[node name="ResurrectParticles" type="GPUParticles3D" parent="VFX_Slots/06_Resurreccion"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.1, 0)
+material_override = SubResource("StandardMaterial3D_resurrect")
+cast_shadow = 0
+amount = 40
+lifetime = 0.8
+explosiveness = 0.5
+preprocess = 0.4
+process_material = SubResource("ParticleProcessMaterial_resurrect")
+draw_pass_1 = SubResource("QuadMesh_resurrect")
+
+[node name="07_Ult_PasoFantasma" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 1.2, 0)
+
+[node name="DummyShip" type="MeshInstance3D" parent="VFX_Slots/07_Ult_PasoFantasma"]
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/07_Ult_PasoFantasma"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
+billboard = 1
+text = "7. ULT PASO FANTASMA
+(Actual: Aro Violeta)"
+font_size = 42
+
+[node name="ShockRing" type="MeshInstance3D" parent="VFX_Slots/07_Ult_PasoFantasma"]
+transform = Transform3D(0.45, 0, 0, 0, 1, 0, 0, 0, 0.45, 0, -0.5, 0)
+material_override = SubResource("StandardMaterial3D_ult_phantom")
+cast_shadow = 0
+mesh = SubResource("TorusMesh_ult_ring")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="VFX_Slots/07_Ult_PasoFantasma"]
+libraries = {
+&"": SubResource("AnimationLibrary_ult_phantom")
+}
+
+[node name="08_Ult_OverclockTemporal" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 1.2, 0)
+
+[node name="DummyShip" type="MeshInstance3D" parent="VFX_Slots/08_Ult_OverclockTemporal"]
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/08_Ult_OverclockTemporal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
+billboard = 1
+text = "8. ULT OVERCLOCK TEMPORAL
+(Actual: Aro Cian)"
+font_size = 42
+
+[node name="ShockRing" type="MeshInstance3D" parent="VFX_Slots/08_Ult_OverclockTemporal"]
+transform = Transform3D(0.55, 0, 0, 0, 1, 0, 0, 0, 0.55, 0, -0.5, 0)
+material_override = SubResource("StandardMaterial3D_ult_overclock")
+cast_shadow = 0
+mesh = SubResource("TorusMesh_ult_ring")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="VFX_Slots/08_Ult_OverclockTemporal"]
+libraries = {
+&"": SubResource("AnimationLibrary_ult_overclock")
+}
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="InfoLabel" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 760.0
+offset_bottom = 42.0
+text = "[Espacio] Disparar (Todos)  |  [0] Todos  |  [1-8] Slot individual  |  [L] Loop: ON"

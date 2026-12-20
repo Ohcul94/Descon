@@ -1,0 +1,540 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="1_noise"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="2_flare"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Smoke_4_alpha.PNG" id="3_smoke_sheet"]
+
+[sub_resource type="GDScript" id="GDScript_turbo_impulse"]
+resource_name = "turbo_impulse_ctrl"
+script/source = "@tool
+extends Node3D
+
+@export_range(0.0, 1.0, 0.01) var power: float = 0.85:
+	set(value):
+		power = clampf(value, 0.0, 1.0)
+		_apply_visual_state()
+
+# Fase visual continua: 0.0 = Acelerando (rampUp), 1.0 = Velocidad Maxima (holdMax), 2.0 = Frenando (rampDown)
+@export_range(0.0, 2.0, 0.01) var phase_blend: float = 1.0:
+	set(value):
+		phase_blend = clampf(value, 0.0, 2.0)
+		_apply_visual_state()
+
+var _auto_curve_active: bool = false
+var _auto_elapsed: float = 0.0
+var _ramp_up: float = 1.5
+var _hold_max: float = 2.0
+var _ramp_down: float = 1.0
+var _external_driven: bool = false
+
+func _ready() -> void:
+	for n in [\"AfterburnerPivot/AfterburnerOuter\", \"AfterburnerPivot/AfterburnerCore\", \"MaxSpeedLines\"]:
+		var m := get_node_or_null(n) as MeshInstance3D
+		if m and m.material_override:
+			m.material_override = m.material_override.duplicate()
+	var plume := get_node_or_null(\"AfterburnerPivot/FlamePlume\") as GPUParticles3D
+	if plume and plume.material_override:
+		plume.material_override = plume.material_override.duplicate()
+	_apply_visual_state()
+
+func start_turbo(p_ramp_up: float = 1.5, p_hold_max: float = 2.0, p_ramp_down: float = 1.0, p_external_driven: bool = false) -> void:
+	_ramp_up = maxf(0.0, p_ramp_up)
+	_hold_max = maxf(0.0, p_hold_max)
+	_ramp_down = maxf(0.0, p_ramp_down)
+	_external_driven = p_external_driven
+	_auto_elapsed = 0.0
+	_auto_curve_active = not p_external_driven
+	var anim := get_node_or_null(\"AnimationPlayer\") as AnimationPlayer
+	if anim and anim.is_playing():
+		anim.stop()
+	power = 0.22
+	phase_blend = 0.0 if _ramp_up > 0.05 else 1.0
+	for p_name in [\"TurboEmbers\", \"AfterburnerPivot/FlamePlume\"]:
+		var pt := get_node_or_null(p_name) as GPUParticles3D
+		if pt:
+			pt.emitting = true
+
+func set_turbo_state(p_ratio: float, p_phase: float) -> void:
+	_external_driven = true
+	_auto_curve_active = false
+	power = clampf(p_ratio, 0.0, 1.0)
+	phase_blend = clampf(p_phase, 0.0, 2.0)
+
+func set_power(p_ratio: float) -> void:
+	_external_driven = true
+	_auto_curve_active = false
+	power = clampf(p_ratio, 0.0, 1.0)
+
+func stop_and_fade(fade_time: float = 0.3) -> void:
+	_auto_curve_active = false
+	for p_name in [\"TurboEmbers\", \"AfterburnerPivot/FlamePlume\"]:
+		var pt := get_node_or_null(p_name) as GPUParticles3D
+		if pt:
+			pt.emitting = false
+	var tw := create_tween()
+	tw.tween_method(func(v: float):
+		power = v
+		phase_blend = 2.0
+	, power, 0.0, maxf(0.1, fade_time)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+
+func _process(delta: float) -> void:
+	if not _auto_curve_active:
+		return
+	_auto_elapsed += delta
+	var total: float = _ramp_up + _hold_max + _ramp_down
+	if total <= 0.01 or _auto_elapsed >= total:
+		_auto_curve_active = false
+		power = 0.0
+		phase_blend = 2.0
+		for p_name in [\"TurboEmbers\", \"AfterburnerPivot/FlamePlume\"]:
+			var pt := get_node_or_null(p_name) as GPUParticles3D
+			if pt:
+				pt.emitting = false
+		return
+	if _ramp_up > 0.01 and _auto_elapsed < _ramp_up:
+		var u: float = _auto_elapsed / _ramp_up
+		var s: float = u * u * (3.0 - 2.0 * u)
+		power = lerpf(0.22, 0.92, s)
+		phase_blend = lerpf(0.0, 0.65, s)
+	elif _auto_elapsed < _ramp_up + _hold_max:
+		power = 1.0
+		phase_blend = 1.0
+	else:
+		var d: float = (_auto_elapsed - _ramp_up - _hold_max) / maxf(0.05, _ramp_down)
+		var s_dn: float = d * d * (3.0 - 2.0 * d)
+		power = lerpf(0.88, 0.0, s_dn)
+		phase_blend = lerpf(1.35, 2.0, s_dn)
+
+func _apply_visual_state() -> void:
+	var p: float = clampf(power, 0.0, 1.0)
+	var peak_w: float = clampf(1.0 - absf(phase_blend - 1.0) * 1.45, 0.0, 1.0)
+	var brake_w: float = clampf((phase_blend - 1.0), 0.0, 1.0)
+
+	var pivot := get_node_or_null(\"AfterburnerPivot\") as Node3D
+	if pivot:
+		var len_s: float = lerpf(0.32, 1.04, p) * lerpf(1.0, 0.72, brake_w)
+		var rad_s: float = lerpf(0.62, 1.0, p) * lerpf(1.0, 0.8, brake_w)
+		pivot.scale = Vector3(len_s, rad_s, rad_s)
+		pivot.visible = p > 0.015
+
+	var outer := get_node_or_null(\"AfterburnerPivot/AfterburnerOuter\") as MeshInstance3D
+	if outer and outer.material_override is ShaderMaterial:
+		var sm := outer.material_override as ShaderMaterial
+		sm.set_shader_parameter(\"power\", p)
+		sm.set_shader_parameter(\"peak_weight\", peak_w)
+		sm.set_shader_parameter(\"brake_weight\", brake_w)
+
+	var core := get_node_or_null(\"AfterburnerPivot/AfterburnerCore\") as MeshInstance3D
+	if core:
+		var core_p: float = p * lerpf(0.3, 1.0, peak_w) * (1.0 - brake_w * 0.92)
+		core.visible = core_p > 0.02
+		if core.material_override is ShaderMaterial:
+			var sm_c := core.material_override as ShaderMaterial
+			sm_c.set_shader_parameter(\"power\", core_p)
+			sm_c.set_shader_parameter(\"peak_weight\", peak_w)
+			sm_c.set_shader_parameter(\"brake_weight\", brake_w)
+
+	var plume := get_node_or_null(\"AfterburnerPivot/FlamePlume\") as GPUParticles3D
+	if plume and plume.material_override is StandardMaterial3D:
+		var col_a := Color(1.15, 0.62, 0.16, 0.85 * p)
+		var col_p := Color(1.45, 1.02, 0.34, 0.95 * p)
+		var col_b := Color(0.95, 0.28, 0.07, 0.62 * p)
+		(plume.material_override as StandardMaterial3D).albedo_color = col_a.lerp(col_p, peak_w).lerp(col_b, brake_w)
+
+	var lines := get_node_or_null(\"MaxSpeedLines\") as MeshInstance3D
+	if lines:
+		var lines_p: float = peak_w * p
+		lines.visible = lines_p > 0.03
+		if lines.material_override is ShaderMaterial:
+			(lines.material_override as ShaderMaterial).set_shader_parameter(\"power\", lines_p)
+
+	var light := get_node_or_null(\"TurboLight\") as OmniLight3D
+	if light:
+		light.light_energy = p * lerpf(0.72, 1.15, peak_w) * lerpf(1.0, 0.45, brake_w)
+		var c := Color(1.0, 0.65, 0.18).lerp(Color(1.0, 0.85, 0.35), peak_w).lerp(Color(0.95, 0.32, 0.08), brake_w)
+		light.light_color = c
+
+	if not Engine.is_editor_hint() and p <= 0.02:
+		for p_name in [\"TurboEmbers\", \"AfterburnerPivot/FlamePlume\"]:
+			var pt := get_node_or_null(p_name) as GPUParticles3D
+			if pt and pt.emitting:
+				pt.emitting = false
+"
+
+[sub_resource type="Shader" id="Shader_turbo_flame"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 accel_col : source_color = vec4(1.25, 0.62, 0.12, 1.0);
+uniform vec4 peak_core : source_color = vec4(1.58, 1.32, 0.68, 1.0);
+uniform vec4 peak_gold : source_color = vec4(1.38, 0.78, 0.14, 1.0);
+uniform vec4 brake_ember : source_color = vec4(1.12, 0.25, 0.05, 1.0);
+uniform float power : hint_range(0.0, 1.0) = 0.85;
+uniform float peak_weight : hint_range(0.0, 1.0) = 1.0;
+uniform float brake_weight : hint_range(0.0, 1.0) = 0.0;
+uniform float flame_boost : hint_range(0.4, 2.0) = 0.85;
+uniform float base_radius = 0.25;
+uniform float plume_len = 2.0;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_t;
+
+void vertex() {
+	v_t = clamp((VERTEX.y + plume_len * 0.5) / max(plume_len, 0.01), 0.0, 1.0);
+	float ang = atan(VERTEX.z, VERTEX.x);
+	float radial_r = max(length(VERTEX.xz), 0.0001);
+	vec2 dir_xz = VERTEX.xz / radial_r;
+
+	// Perfil organico de propulsion real (se expande por presion cerca de la tobera y luego ondula irregularmente)
+	float jet_profile = mix(0.72, 1.18, sin(min(v_t * 2.6, 1.5708))) * (1.0 - pow(v_t, 1.35) * 0.82);
+	float speed_w = mix(18.0, 30.0, peak_weight) * mix(1.0, 0.5, brake_weight);
+	float wobble = (sin(v_t * 14.0 - TIME * speed_w + ang * 2.0) * 0.18 + cos(v_t * 23.0 - TIME * (speed_w * 1.35) - ang * 3.0) * 0.12) * smoothstep(0.06, 0.55, v_t);
+	float lateral_sway = sin(v_t * 10.0 - TIME * (speed_w * 0.85)) * 0.075 * v_t;
+	float final_r = max(0.015, base_radius * (jet_profile + wobble));
+
+	VERTEX.xz = dir_xz * final_r + vec2(lateral_sway, cos(v_t * 9.0 - TIME * 16.0) * 0.055 * v_t);
+}
+
+void fragment() {
+	float speed_mult = mix(4.6, 9.0, peak_weight) * mix(1.0, 0.45, brake_weight);
+	float n1 = texture(noise_tex, vec2(UV.x * 3.0 + sin(v_t * 5.0 - TIME * 4.0) * 0.12, v_t * 1.8 - TIME * speed_mult)).r;
+	float n2 = texture(noise_tex, vec2(UV.x * 6.0 - TIME * 0.45, v_t * 3.4 - TIME * (speed_mult * 1.55))).r;
+	float turb = clamp(n1 * 0.56 + n2 * 0.44, 0.0, 1.0);
+
+	// Erosion de lenguas de fuego para romper totalmente cualquier silueta geometrica de cono
+	float root_fade = smoothstep(0.0, 0.12, v_t);
+	float dissolve = smoothstep(v_t * 0.82 + 0.05, v_t * 0.82 + 0.42, turb + (1.0 - v_t) * 0.45);
+	float tail_fade = (1.0 - smoothstep(0.28, 0.98, v_t)) * dissolve;
+
+	// Fresnel alto en bordes para que el contorno lateral sea gaseoso y nunca recto
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float soft_edge = pow(clamp(ndotv, 0.0, 1.0), 1.45);
+
+	// Pulsos internos de combustion (sutiles, irregulares)
+	float mach = pow(0.5 + 0.5 * sin(v_t * 18.0 - TIME * 24.0 + n1 * 3.0), 4.0) * (1.0 - v_t) * mix(0.2, 0.75, peak_weight) * (1.0 - brake_weight);
+
+	vec3 col_a = mix(accel_col.rgb, brake_ember.rgb, smoothstep(0.22, 0.9, v_t));
+	vec3 col_p = mix(peak_core.rgb, peak_gold.rgb, smoothstep(0.08, 0.52, v_t));
+	col_p = mix(col_p, brake_ember.rgb, smoothstep(0.54, 0.95, v_t));
+	vec3 col_b = mix(brake_ember.rgb * 1.15, vec3(0.5, 0.1, 0.02), smoothstep(0.14, 0.86, v_t));
+
+	vec3 col = mix(col_a, col_p, peak_weight);
+	col = mix(col, col_b, brake_weight);
+	col += peak_core.rgb * mach * 0.32;
+
+	float mask = (0.32 + turb * 0.95 + mach * 0.5) * root_fade * tail_fade * soft_edge;
+	ALBEDO = col * flame_boost;
+	ALPHA = clamp(mask * power * mix(0.75, 0.92, peak_weight) * mix(1.0, 0.65, brake_weight), 0.0, 0.88);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_turbo_outer"]
+render_priority = 2
+shader = SubResource("Shader_turbo_flame")
+shader_parameter/accel_col = Color(1.25, 0.62, 0.12, 1)
+shader_parameter/peak_core = Color(1.58, 1.32, 0.68, 1)
+shader_parameter/peak_gold = Color(1.38, 0.78, 0.14, 1)
+shader_parameter/brake_ember = Color(1.12, 0.25, 0.05, 1)
+shader_parameter/power = 0.85
+shader_parameter/peak_weight = 1.0
+shader_parameter/brake_weight = 0.0
+shader_parameter/flame_boost = 0.88
+shader_parameter/base_radius = 0.28
+shader_parameter/plume_len = 2.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_turbo_outer"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 2.0
+radial_segments = 24
+rings = 14
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_turbo_core"]
+render_priority = 3
+shader = SubResource("Shader_turbo_flame")
+shader_parameter/accel_col = Color(1.45, 0.95, 0.35, 1)
+shader_parameter/peak_core = Color(1.9, 1.65, 1.05, 1)
+shader_parameter/peak_gold = Color(1.55, 1.05, 0.32, 1)
+shader_parameter/brake_ember = Color(1.15, 0.35, 0.08, 1)
+shader_parameter/power = 0.85
+shader_parameter/peak_weight = 1.0
+shader_parameter/brake_weight = 0.0
+shader_parameter/flame_boost = 1.02
+shader_parameter/base_radius = 0.14
+shader_parameter/plume_len = 1.45
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_turbo_core"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 1.45
+radial_segments = 18
+rings = 12
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_flame_plume"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_color = Color(1.4, 0.95, 0.3, 0.9)
+albedo_texture = ExtResource("3_smoke_sheet")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 4
+particles_anim_v_frames = 4
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_flame_plume"]
+offsets = PackedFloat32Array(0, 0.18, 0.62, 1)
+colors = PackedColorArray(1.3, 1.15, 0.85, 0, 1.15, 0.85, 0.45, 0.72, 0.95, 0.42, 0.12, 0.38, 0.5, 0.12, 0.02, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_flame_plume"]
+gradient = SubResource("Gradient_flame_plume")
+
+[sub_resource type="Curve" id="Curve_plume_scale"]
+_data = [Vector2(0, 0.35), 0.0, 2.8, 0, 0, Vector2(0.35, 0.95), 0.0, 0.0, 0, 0, Vector2(1, 0.2), -1.4, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_plume_scale"]
+curve = SubResource("Curve_plume_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_flame_plume"]
+emission_shape = 1
+emission_sphere_radius = 0.12
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(-1, 0, 0)
+spread = 11.0
+initial_velocity_min = 3.8
+initial_velocity_max = 6.5
+angular_velocity_min = -95.0
+angular_velocity_max = 95.0
+gravity = Vector3(0, 0.08, 0)
+damping_min = 1.6
+damping_max = 2.8
+scale_min = 0.42
+scale_max = 0.78
+scale_curve = SubResource("CurveTexture_plume_scale")
+color_ramp = SubResource("GradientTexture1D_flame_plume")
+anim_speed_min = 1.0
+anim_speed_max = 1.35
+
+[sub_resource type="QuadMesh" id="QuadMesh_flame_plume"]
+size = Vector2(0.75, 0.55)
+
+[sub_resource type="Shader" id="Shader_max_speed_lines"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 gold_col : source_color = vec4(1.35, 0.95, 0.28, 1.0);
+uniform float power : hint_range(0.0, 1.0) = 0.8;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_t;
+
+void vertex() {
+	v_t = clamp((VERTEX.y + 0.9) / 1.8, 0.0, 1.0);
+	float radial_r = max(length(VERTEX.xz), 0.0001);
+	float arch_r = mix(0.72, 0.98, sin(v_t * 3.14159));
+	VERTEX.xz = (VERTEX.xz / radial_r) * arch_r;
+}
+
+void fragment() {
+	float s1 = texture(noise_tex, vec2(UV.x * 8.0, v_t * 1.1 - TIME * 6.5)).r;
+	float thin_lines = pow(smoothstep(0.58, 0.9, s1), 1.6);
+	float ends = smoothstep(0.0, 0.34, v_t) * smoothstep(1.0, 0.64, v_t);
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float rim = pow(1.0 - clamp(ndotv, 0.0, 1.0), 1.85);
+
+	float mask = thin_lines * ends * rim * power;
+	ALBEDO = gold_col.rgb;
+	ALPHA = clamp(mask * 0.7, 0.0, 0.7);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_max_speed_lines"]
+render_priority = 2
+shader = SubResource("Shader_max_speed_lines")
+shader_parameter/gold_col = Color(1.35, 0.95, 0.28, 1)
+shader_parameter/power = 0.8
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_max_speed_lines"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 1.8
+radial_segments = 24
+rings = 8
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_turbo_embers"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("2_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_turbo_embers"]
+offsets = PackedFloat32Array(0, 0.18, 0.62, 1)
+colors = PackedColorArray(1.6, 1.35, 0.65, 0, 1.5, 0.92, 0.22, 0.82, 1.2, 0.35, 0.06, 0.45, 0.65, 0.12, 0.02, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_turbo_embers"]
+gradient = SubResource("Gradient_turbo_embers")
+
+[sub_resource type="Curve" id="Curve_ember_scale"]
+_data = [Vector2(0, 0.2), 0.0, 4.5, 0, 0, Vector2(0.22, 1.0), 0.0, 0.0, 0, 0, Vector2(1, 0), -1.6, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_ember_scale"]
+curve = SubResource("Curve_ember_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_turbo_embers"]
+emission_shape = 1
+emission_sphere_radius = 0.18
+direction = Vector3(-1, 0, 0)
+spread = 16.0
+initial_velocity_min = 3.2
+initial_velocity_max = 6.4
+gravity = Vector3(0, 0.1, 0)
+damping_min = 2.0
+damping_max = 3.8
+scale_min = 0.18
+scale_max = 0.38
+scale_curve = SubResource("CurveTexture_ember_scale")
+color_ramp = SubResource("GradientTexture1D_turbo_embers")
+
+[sub_resource type="QuadMesh" id="QuadMesh_turbo_ember"]
+size = Vector2(0.32, 0.14)
+
+[sub_resource type="Animation" id="Animation_turbo_init"]
+resource_name = "Init"
+length = 2.15
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:power")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.7, 1.45, 2.12),
+"transitions": PackedFloat32Array(0.65, 1.0, 1.6, 1.0),
+"update": 0,
+"values": [0.22, 1.0, 1.0, 0.18]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:phase_blend")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.62, 0.72, 1.42, 1.6, 2.12),
+"transitions": PackedFloat32Array(1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
+"update": 0,
+"values": [0.0, 0.35, 1.0, 1.0, 1.65, 2.0]
+}
+
+[sub_resource type="Animation" id="Animation_turbo_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:power")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.85]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:phase_blend")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_turbo"]
+_data = {
+&"Init": SubResource("Animation_turbo_init"),
+&"RESET": SubResource("Animation_turbo_reset")
+}
+
+[node name="VFX_Turbo_Impulse" type="Node3D"]
+script = SubResource("GDScript_turbo_impulse")
+power = 0.85
+phase_blend = 1.0
+
+[node name="AfterburnerPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.62, 0, 0)
+
+[node name="AfterburnerOuter" type="MeshInstance3D" parent="AfterburnerPivot"]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, -1.0, 0, 0)
+material_override = SubResource("ShaderMaterial_turbo_outer")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_turbo_outer")
+
+[node name="AfterburnerCore" type="MeshInstance3D" parent="AfterburnerPivot"]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, -0.72, 0, 0)
+material_override = SubResource("ShaderMaterial_turbo_core")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_turbo_core")
+
+[node name="FlamePlume" type="GPUParticles3D" parent="AfterburnerPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 0, 0)
+material_override = SubResource("StandardMaterial3D_flame_plume")
+cast_shadow = 0
+amount = 22
+lifetime = 0.36
+preprocess = 0.2
+randomness = 0.45
+process_material = SubResource("ParticleProcessMaterial_flame_plume")
+draw_pass_1 = SubResource("QuadMesh_flame_plume")
+
+[node name="MaxSpeedLines" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, -0.05, 0, 0)
+material_override = SubResource("ShaderMaterial_max_speed_lines")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_max_speed_lines")
+
+[node name="TurboEmbers" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.68, 0, 0)
+material_override = SubResource("StandardMaterial3D_turbo_embers")
+cast_shadow = 0
+amount = 24
+lifetime = 0.48
+preprocess = 0.2
+randomness = 0.35
+process_material = SubResource("ParticleProcessMaterial_turbo_embers")
+draw_pass_1 = SubResource("QuadMesh_turbo_ember")
+
+[node name="TurboLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.88, 0.1, 0)
+light_color = Color(1, 0.78, 0.28, 1)
+light_energy = 1.0
+omni_range = 4.5
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_turbo")
+}

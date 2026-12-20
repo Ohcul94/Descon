@@ -160,6 +160,8 @@ var _vfx_heal_pulse_scene: PackedScene = null
 var _vfx_heal_leaves_scene: PackedScene = null
 var _vfx_shield_burst_scene: PackedScene = null
 var _vfx_shield_cellular_scene: PackedScene = null
+var _vfx_turbo_impulse_scene: PackedScene = null
+var _vfx_hyper_dash_scene: PackedScene = null
 var _last_shield_cell_ms: int = 0
 
 const VFXHitHexScene = preload("res://VFX/scenes/hits/VFX_Hit_Hex_Sphere.tscn")
@@ -379,6 +381,8 @@ const PROPULSION_RAMP_SPEED := 60.0
 
 var entity_id: String = ""
 var _3d_propulsion: GPUParticles3D = null
+var _vfx_ship_propulsion_scene: PackedScene = null
+var _3d_propulsion_jets: Array = [] # Instancias de VFX_Ship_Propulsion por cada ancla Thruster
 var _prop_ignition: float = 0.0 # 0→1: encendido suave de la llama (alfa, sin recortar partículas)
 var _prop_mesh_mat: StandardMaterial3D = null # Material propio por entidad (alpha animable)
 var _prop_proc_mat: ParticleProcessMaterial = null # Process material propio (color_ramp por velocidad)
@@ -411,7 +415,8 @@ var _turbo_active: bool = false
 var _turbo_elapsed: float = 0.0
 var _turbo_cfg: Dictionary = {}
 var _turbo_speed_bonus: float = 0.0
-var _turbo_vfx_node: GPUParticles3D = null
+var _turbo_vfx_node: Node3D = null
+var _hyper_vfx_node: Node3D = null
 var _last_prop_pos: Vector2 = Vector2.ZERO
 var _last_debuff_popup_time: int = 0
 var target_position: Vector2 = Vector2.ZERO
@@ -774,10 +779,11 @@ func _process(delta):
 
 	if _dash_timer > 0.0:
 		_dash_timer -= delta
-		if _dash_timer <= 0.0:
+		if _dash_timer <= 0.0 or is_dead:
 			_dash_timer = 0.0
 			_dash_speed_bonus = 0.0
 			_reapply_temp_speed_bonus()
+			_fade_and_clear_hyper_vfx()
 
 	if _turbo_active:
 		_turbo_elapsed += delta
@@ -787,10 +793,29 @@ func _process(delta):
 			_turbo_elapsed = 0.0
 			_turbo_speed_bonus = 0.0
 			_reapply_temp_speed_bonus()
-			_clear_turbo_vfx()
+			_fade_and_clear_turbo_vfx()
 		else:
 			_turbo_speed_bonus = _eval_progressive_turbo_bonus(_turbo_cfg, _turbo_elapsed)
 			_reapply_temp_speed_bonus()
+			if is_instance_valid(_turbo_vfx_node):
+				var max_s: float = maxf(1.0, float(_turbo_cfg.get("maxSpeed", 250.0)))
+				var ratio: float = clampf(_turbo_speed_bonus / max_s, 0.16, 1.0)
+				var elapsed_ms: float = _turbo_elapsed * 1000.0
+				var ru_ms: float = maxf(0.0, float(_turbo_cfg.get("rampUpMs", 1500.0)))
+				var hm_ms: float = maxf(0.0, float(_turbo_cfg.get("holdMaxMs", 500.0)))
+				var rd_ms: float = maxf(0.0, float(_turbo_cfg.get("rampDownMs", 2000.0)))
+				var phase_val: float = 1.0
+				if ru_ms > 1.0 and elapsed_ms < ru_ms:
+					phase_val = lerpf(0.0, 0.65, clampf(elapsed_ms / ru_ms, 0.0, 1.0))
+				elif elapsed_ms < ru_ms + hm_ms:
+					phase_val = 1.0
+				else:
+					var dn_r: float = clampf((elapsed_ms - ru_ms - hm_ms) / maxf(1.0, rd_ms), 0.0, 1.0)
+					phase_val = lerpf(1.35, 2.0, dn_r)
+				if _turbo_vfx_node.has_method("set_turbo_state"):
+					_turbo_vfx_node.set_turbo_state(ratio, phase_val)
+				elif _turbo_vfx_node.has_method("set_power"):
+					_turbo_vfx_node.set_power(ratio)
 	
 	# v311.2: Calcular visibilidad en pantalla antes de procesar visuales costosos
 	var screen_visible = true
@@ -852,6 +877,9 @@ func _process(delta):
 				_vfx_container_2d.visible = false
 			if is_instance_valid(sprite) and sprite.visible:
 				sprite.visible = false
+			for jet in _3d_propulsion_jets:
+				if is_instance_valid(jet):
+					jet.stop_immediate()
 			if is_instance_valid(_3d_propulsion) and _3d_propulsion.emitting:
 				_3d_propulsion.emitting = false
 			for p in _3d_propulsion_extra:
@@ -1354,8 +1382,8 @@ func _process(delta):
 			var heading := atan2(-fwd.z, fwd.x)
 			_3d_model.rotation.y += angle_difference(heading, target_yaw)
 		
-		# Propulsión 3D: encendido tipo soplete/calefactor (Solo naves de jugadores, nunca enemigos/bosses)
-		if not is_in_group("enemies") and is_instance_valid(_3d_propulsion):
+		# Propulsión 3D: encendido orgánico tipo plasma/fuego (Solo naves de jugadores, nunca enemigos/bosses)
+		if not is_in_group("enemies") and (not _3d_propulsion_jets.is_empty() or is_instance_valid(_3d_propulsion)):
 			var spd := 0.0
 			if is_in_group("player"):
 				spd = velocity.length()
@@ -1371,29 +1399,43 @@ func _process(delta):
 			intensity = smoothstep(0.0, 1.0, intensity)
 			_prop_ignition = lerp(_prop_ignition, intensity, 1.0 - exp(-9.0 * delta))
 			# Color SIEMPRE por stats de velocidad (estable al acelerar/desacelerar/slow)
-			if not is_dead and is_instance_valid(_prop_proc_mat):
+			if not is_dead:
 				var tier = _propulsion_color_tier(_get_propulsion_stats_speed())
 				if tier != _prop_color_tier:
 					_prop_color_tier = tier
-					_prop_proc_mat.color_ramp = _get_prop_tier_ramp(tier)
-			# Alfa de la llama + pulso premium dorado (solo tier 4; sin inflar el azul → no se pone blanco)
-			if is_instance_valid(_prop_mesh_mat):
-				var a = _prop_ignition
-				if _prop_color_tier == 4 and not is_dead:
-					var t := Time.get_ticks_msec() * 0.001
-					var pulse := 1.0 + sin(t * 7.0) * 0.10 + sin(t * 13.0) * 0.05
-					_prop_mesh_mat.albedo_color = Color(pulse, pulse * 0.9, pulse * 0.75, a)
-				else:
-					_prop_mesh_mat.albedo_color = Color(1.0, 1.0, 1.0, a)
-			_3d_propulsion.scale = Vector3.ONE
-			_3d_propulsion.amount_ratio = 1.0
-			_3d_propulsion.emitting = _prop_ignition > 0.02
-			for p in _3d_propulsion_extra:
-				if is_instance_valid(p):
-					p.emitting = _prop_ignition > 0.02
+					for jet in _3d_propulsion_jets:
+						if is_instance_valid(jet):
+							jet.set_tier(tier)
+					if is_instance_valid(_prop_proc_mat):
+						_prop_proc_mat.color_ramp = _get_prop_tier_ramp(tier)
+			# Pulso premium dorado (solo tier 4) + atenuación si la nave está en sigilo/camuflaje
+			var pulse := 1.0
+			if _prop_color_tier == 4 and not is_dead:
+				var t := Time.get_ticks_msec() * 0.001
+				pulse = 1.0 + sin(t * 7.0) * 0.10 + sin(t * 13.0) * 0.05
+			var stealth_mult := 0.35 if (_is_currently_invisible or _is_currently_camouflaged) else 1.0
+			if not _3d_propulsion_jets.is_empty():
+				var eff_ign := 0.0 if is_dead else _prop_ignition
+				for jet in _3d_propulsion_jets:
+					if is_instance_valid(jet):
+						jet.set_ignition(eff_ign, pulse, stealth_mult)
+			else:
+				if is_instance_valid(_prop_mesh_mat):
+					var a = _prop_ignition * stealth_mult
+					if _prop_color_tier == 4 and not is_dead:
+						_prop_mesh_mat.albedo_color = Color(pulse, pulse * 0.9, pulse * 0.75, a)
+					else:
+						_prop_mesh_mat.albedo_color = Color(1.0, 1.0, 1.0, a)
+				if is_instance_valid(_3d_propulsion):
+					_3d_propulsion.scale = Vector3.ONE
+					_3d_propulsion.amount_ratio = 1.0
+					_3d_propulsion.emitting = _prop_ignition > 0.02
+				for p in _3d_propulsion_extra:
+					if is_instance_valid(p):
+						p.emitting = _prop_ignition > 0.02
 			# Chispas premium: SOLO activas en el tier dorado y con llama encendida
 			if is_instance_valid(_prop_sparks):
-				var spark_a := _prop_ignition if (_prop_color_tier == 4 and not is_dead) else 0.0
+				var spark_a := (_prop_ignition * stealth_mult) if (_prop_color_tier == 4 and not is_dead) else 0.0
 				if is_instance_valid(_prop_spark_mat):
 					_prop_spark_mat.albedo_color.a = spark_a
 				_prop_sparks.emitting = spark_a > 0.05
@@ -3029,6 +3071,9 @@ func die():
 	if is_instance_valid(_combat_text_layer): _combat_text_layer.visible = false
 	if is_instance_valid(world_root_3d): world_root_3d.visible = false
 	
+	for jet in _3d_propulsion_jets:
+		if is_instance_valid(jet):
+			jet.stop_immediate()
 	if is_instance_valid(_3d_propulsion):
 		_3d_propulsion.emitting = false
 	for p in _3d_propulsion_extra:
@@ -3358,6 +3403,7 @@ func _setup_enemy_visuals():
 	_3d_model = null
 	_3d_propulsion = null
 	_3d_propulsion_extra = []
+	_3d_propulsion_jets = []
 	_prop_mesh_mat = null
 	_prop_proc_mat = null
 	_prop_sparks = null
@@ -3693,10 +3739,51 @@ func _reapply_temp_speed_bonus():
 	_temp_speed_bonus = maxf(0.0, _dash_speed_bonus + _turbo_speed_bonus)
 	_apply_temp_speed_delta(prev_bonus, _temp_speed_bonus)
 
+func _recycle_or_free_speed_vfx(node: Node3D) -> void:
+	if not is_instance_valid(node):
+		return
+	if node.has_meta("pool_scene_path"):
+		VFXSystem.recycle_vfx_to_pool(node)
+	else:
+		node.queue_free()
+
 func _clear_turbo_vfx():
 	if is_instance_valid(_turbo_vfx_node):
-		_turbo_vfx_node.queue_free()
+		_recycle_or_free_speed_vfx(_turbo_vfx_node)
 	_turbo_vfx_node = null
+
+func _fade_and_clear_turbo_vfx():
+	if not is_instance_valid(_turbo_vfx_node):
+		_turbo_vfx_node = null
+		return
+	var vfx_ref: Node3D = _turbo_vfx_node
+	_turbo_vfx_node = null
+	if vfx_ref.has_method("stop_and_fade"):
+		vfx_ref.stop_and_fade(0.32)
+		var tw := vfx_ref.create_tween()
+		tw.tween_interval(0.55)
+		tw.tween_callback(func(): _recycle_or_free_speed_vfx(vfx_ref))
+	else:
+		_recycle_or_free_speed_vfx(vfx_ref)
+
+func _clear_hyper_vfx():
+	if is_instance_valid(_hyper_vfx_node):
+		_recycle_or_free_speed_vfx(_hyper_vfx_node)
+	_hyper_vfx_node = null
+
+func _fade_and_clear_hyper_vfx():
+	if not is_instance_valid(_hyper_vfx_node):
+		_hyper_vfx_node = null
+		return
+	var vfx_ref: Node3D = _hyper_vfx_node
+	_hyper_vfx_node = null
+	if vfx_ref.has_method("stop_and_fade"):
+		vfx_ref.stop_and_fade(0.3)
+		var tw := vfx_ref.create_tween()
+		tw.tween_interval(0.5)
+		tw.tween_callback(func(): _recycle_or_free_speed_vfx(vfx_ref))
+	else:
+		_recycle_or_free_speed_vfx(vfx_ref)
 
 func _clear_temp_speed_buffs():
 	_dash_timer = 0.0
@@ -3706,6 +3793,7 @@ func _clear_temp_speed_buffs():
 	_turbo_speed_bonus = 0.0
 	_turbo_cfg.clear()
 	_clear_turbo_vfx()
+	_clear_hyper_vfx()
 	_reapply_temp_speed_bonus()
 
 func _apply_speed_curve_ratio(ratio: float, curve: String) -> float:
@@ -3738,10 +3826,17 @@ func _eval_progressive_turbo_bonus(cfg: Dictionary, elapsed_s: float) -> float:
 		return max_spd * (1.0 - r)
 	return 0.0
 
+func _get_live_skill_cfg(skill_key: String) -> Dictionary:
+	if NetworkManager and "server_config" in NetworkManager and typeof(NetworkManager.server_config) == TYPE_DICTIONARY and NetworkManager.server_config.has("skillsData"):
+		var srv_skills = NetworkManager.server_config["skillsData"]
+		if typeof(srv_skills) == TYPE_DICTIONARY and srv_skills.has(skill_key) and typeof(srv_skills[skill_key]) == TYPE_DICTIONARY:
+			return srv_skills[skill_key]
+	if GameConstants and "SKILLS_DATA" in GameConstants and GameConstants.SKILLS_DATA.has(skill_key) and typeof(GameConstants.SKILLS_DATA[skill_key]) == TYPE_DICTIONARY:
+		return GameConstants.SKILLS_DATA[skill_key]
+	return {}
+
 func _resolve_turbo_config(cfg_in: Dictionary = {}) -> Dictionary:
-	var base_cfg = {}
-	if GameConstants and "SKILLS_DATA" in GameConstants and GameConstants.SKILLS_DATA.has("TURBO-IMPULSO"):
-		base_cfg = GameConstants.SKILLS_DATA["TURBO-IMPULSO"]
+	var base_cfg = _get_live_skill_cfg("TURBO-IMPULSO")
 	var merged = {}
 	if typeof(base_cfg) == TYPE_DICTIONARY:
 		merged = base_cfg.duplicate()
@@ -3776,57 +3871,69 @@ func _resolve_turbo_config(cfg_in: Dictionary = {}) -> Dictionary:
 		"totalSec": total_ms / 1000.0
 	}
 
-func _spawn_turbo_particles(duration_sec: float):
+func _spawn_turbo_particles(duration_sec: float, resolved_cfg: Dictionary = {}):
 	_clear_turbo_vfx()
-	if is_instance_valid(_3d_model):
-		_ensure_entity_vfx_static_cache()
-		var parts = GPUParticles3D.new()
-		parts.amount = 40
-		parts.lifetime = 0.5
-		parts.one_shot = false
-		parts.explosiveness = 0.0
-		parts.position = Vector3(-0.5, 0.1, 0.0)
-		parts.draw_pass_1 = _turbo_mesh
-		parts.process_material = _turbo_pm
+	if not is_instance_valid(_3d_model):
+		return
+	if _vfx_turbo_impulse_scene == null:
+		_vfx_turbo_impulse_scene = load("res://VFX/scenes/VFX_Turbo_Impulse.tscn") as PackedScene
+	var vfx: Node3D = VFXSystem.get_vfx_from_pool(_vfx_turbo_impulse_scene) as Node3D
+	if not is_instance_valid(vfx):
+		return
+	vfx.visible = true
+	vfx.scale = Vector3(0.65, 0.65, 0.65)
+	vfx.position = Vector3(0.0, 0.08, 0.0)
+	_3d_model.add_child(vfx)
+	_turbo_vfx_node = vfx
 
-		_3d_model.add_child(parts)
-		parts.emitting = true
-		_turbo_vfx_node = parts
+	var r_up: float = maxf(0.0, float(resolved_cfg.get("rampUpMs", 1500.0)) / 1000.0)
+	var h_max: float = maxf(0.0, float(resolved_cfg.get("holdMaxMs", 1500.0)) / 1000.0)
+	var r_dn: float = maxf(0.0, float(resolved_cfg.get("rampDownMs", 1000.0)) / 1000.0)
+	var is_local_ent: bool = is_in_group("player")
+	if vfx.has_method("start_turbo"):
+		vfx.start_turbo(r_up, h_max, r_dn, is_local_ent)
 
-		var tw_pulse = create_tween().set_loops()
-		tw_pulse.bind_node(parts)
-		tw_pulse.tween_property(parts, "scale", Vector3(1.3, 0.7, 1.0), 0.1)
-		tw_pulse.tween_property(parts, "scale", Vector3(0.7, 1.3, 1.0), 0.1)
-
-		var tw_free = create_tween()
-		tw_free.bind_node(parts)
-		tw_free.tween_interval(maxf(0.1, duration_sec))
+	if not is_local_ent:
+		var tw_free := vfx.create_tween()
+		tw_free.tween_interval(maxf(0.2, duration_sec))
 		var self_ref: WeakRef = weakref(self)
 		tw_free.tween_callback(func():
 			var ent = self_ref.get_ref()
-			if is_instance_valid(ent) and ent._turbo_vfx_node == parts:
-				ent._turbo_vfx_node = null
-			if is_instance_valid(parts):
-				parts.queue_free()
+			if is_instance_valid(ent) and ent._turbo_vfx_node == vfx:
+				ent._fade_and_clear_turbo_vfx()
+			elif is_instance_valid(vfx):
+				_recycle_or_free_speed_vfx(vfx)
 		)
 
-func _spawn_hyper_dash_particles():
-	if is_instance_valid(_3d_model):
-		_ensure_entity_vfx_static_cache()
-		var parts = GPUParticles3D.new()
-		parts.amount = 30
-		parts.lifetime = 0.4
-		parts.one_shot = true
-		parts.explosiveness = 0.8
-		parts.position = Vector3(-0.5, 0.0, 0.0)
-		parts.process_material = _hyper_pm
-		parts.draw_pass_1 = _hyper_mesh
-		_3d_model.add_child(parts)
-		parts.emitting = true
-		var tw = create_tween()
-		tw.bind_node(parts)
-		tw.tween_interval(parts.lifetime + 0.5)
-		tw.tween_callback(parts.queue_free)
+func _spawn_hyper_dash_particles(duration_sec: float = 4.0):
+	_clear_hyper_vfx()
+	if not is_instance_valid(_3d_model):
+		return
+	if _vfx_hyper_dash_scene == null:
+		_vfx_hyper_dash_scene = load("res://VFX/scenes/VFX_Hyper_Dash.tscn") as PackedScene
+	var vfx: Node3D = VFXSystem.get_vfx_from_pool(_vfx_hyper_dash_scene) as Node3D
+	if not is_instance_valid(vfx):
+		return
+	vfx.visible = true
+	vfx.scale = Vector3(0.65, 0.65, 0.65)
+	vfx.position = Vector3(0.0, 0.08, 0.0)
+	_3d_model.add_child(vfx)
+	_hyper_vfx_node = vfx
+
+	if vfx.has_method("start_dash"):
+		vfx.start_dash()
+
+	if not is_in_group("player"):
+		var tw_free := vfx.create_tween()
+		tw_free.tween_interval(maxf(0.2, duration_sec))
+		var self_ref: WeakRef = weakref(self)
+		tw_free.tween_callback(func():
+			var ent = self_ref.get_ref()
+			if is_instance_valid(ent) and ent._hyper_vfx_node == vfx:
+				ent._fade_and_clear_hyper_vfx()
+			elif is_instance_valid(vfx):
+				_recycle_or_free_speed_vfx(vfx)
+		)
 
 func _apply_progressive_turbo(cfg_in: Dictionary = {}):
 	var resolved = _resolve_turbo_config(cfg_in)
@@ -3840,19 +3947,19 @@ func _apply_progressive_turbo(cfg_in: Dictionary = {}):
 	if has_method("_spawn_damage_text"):
 		var spd_icon = get_action_icon_texture("TURBO-IMPULSO")
 		_spawn_damage_text("+VEL PROGRESIVA", Color(1.0, 0.86, 0.22), spd_icon, true, _norm_action_key("TURBO-IMPULSO"))
-	_spawn_turbo_particles(total_sec)
+	_spawn_turbo_particles(total_sec, resolved)
 
 func _apply_dash(power_value: float, duration_override: float = -1.0):
 	var dash_duration = 0.6
 	var bonus = maxf(0.0, power_value)
+	var live_dash_cfg = _get_live_skill_cfg("HYPER-DASH")
 	if duration_override > 0.0:
 		dash_duration = duration_override
-	elif GameConstants and "SKILLS_DATA" in GameConstants and GameConstants.SKILLS_DATA.has("HYPER-DASH"):
-		var s_data = GameConstants.SKILLS_DATA["HYPER-DASH"]
-		if s_data.has("duration"):
-			dash_duration = float(s_data["duration"])
-		if s_data.has("speed") and bonus <= 0.0:
-			bonus = float(s_data["speed"])
+	elif not live_dash_cfg.is_empty():
+		if live_dash_cfg.has("duration"):
+			dash_duration = float(live_dash_cfg["duration"])
+		if live_dash_cfg.has("speed") and bonus <= 0.0:
+			bonus = float(live_dash_cfg["speed"])
 	if dash_duration > 50.0:
 		dash_duration = dash_duration / 1000.0
 	dash_duration = maxf(0.05, dash_duration)
@@ -3864,7 +3971,7 @@ func _apply_dash(power_value: float, duration_override: float = -1.0):
 	if has_method("_spawn_damage_text"):
 		var spd_icon = get_action_icon_texture("HYPER-DASH")
 		_spawn_damage_text("+VEL", Color(0.35, 0.9, 1.0), spd_icon, true, _norm_action_key("HYPER-DASH"))
-	_spawn_hyper_dash_particles()
+	_spawn_hyper_dash_particles(dash_duration)
 
 func play_skill_vfx(skill_name: String, amount: float = 0.0, skill_params: Dictionary = {}):
 	# Mostrar siempre los números de retroalimentación
@@ -3885,14 +3992,21 @@ func play_skill_vfx(skill_name: String, amount: float = 0.0, skill_params: Dicti
 				_apply_progressive_turbo(skill_params)
 			else:
 				var resolved = _resolve_turbo_config(skill_params)
-				_spawn_turbo_particles(float(resolved.get("totalSec", 4.0)))
+				_spawn_turbo_particles(float(resolved.get("totalSec", 4.0)), resolved)
 		"HYPER-DASH":
 			if is_in_group("player"):
 				var dur_ms = float(skill_params.get("duration", -1.0))
 				var dur_sec = (dur_ms / 1000.0) if dur_ms > 50.0 else dur_ms
 				_apply_dash(float(skill_params.get("speed", amount)), dur_sec)
 			else:
-				_spawn_hyper_dash_particles()
+				var rem_dur = float(skill_params.get("duration", -1.0))
+				if rem_dur <= 0.0:
+					var live_hd = _get_live_skill_cfg("HYPER-DASH")
+					if not live_hd.is_empty():
+						rem_dur = float(live_hd.get("duration", 4000.0))
+				if rem_dur > 50.0:
+					rem_dur = rem_dur / 1000.0
+				_spawn_hyper_dash_particles(maxf(0.2, rem_dur))
 		"ESCUDO CELULAR":
 			_spawn_shield_cellular_vfx()
 
@@ -4389,6 +4503,7 @@ func _setup_3d_visuals(glb_path: String, rot_offset: float = 0.0, pitch_offset: 
 	_safe_free_world_root_3d()
 	_3d_propulsion = null
 	_3d_propulsion_extra = []
+	_3d_propulsion_jets = []
 	_prop_mesh_mat = null
 	_prop_proc_mat = null
 	_prop_sparks = null
@@ -4618,32 +4733,19 @@ func _setup_propulsion_particles(parent: Node3D):
 		return
 	_3d_propulsion = null
 	_3d_propulsion_extra = []
+	_3d_propulsion_jets = []
+	_prop_mesh_mat = null
 	_prop_proc_mat = null
 	_prop_sparks = null
 	_prop_sparks_extra = []
 	_prop_spark_mat = null
-	_prop_color_tier = -1
+	_prop_color_tier = _propulsion_color_tier(_get_propulsion_stats_speed())
 	
-	# 1. Materiales precargados en const (sin load en runtime → sin hitch de FPS)
-	if not _prop_proc_material:
-		_prop_proc_material = PropProcMaterial
+	# 1. Cargar escena VFX orgánica de propulsión (con fallback al sistema anterior si faltase)
+	if _vfx_ship_propulsion_scene == null:
+		_vfx_ship_propulsion_scene = load("res://VFX/scenes/VFX_Ship_Propulsion.tscn") as PackedScene
 	if not _prop_material:
 		_prop_material = PropMeshMaterial
-
-	# Material propio por entidad → poder fundir el alfa sin tocar a las demás naves
-	_prop_mesh_mat = (_prop_material as StandardMaterial3D).duplicate() as StandardMaterial3D
-	_prop_mesh_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_prop_mesh_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_prop_mesh_mat.albedo_color = Color(1, 1, 1, 0.0)
-
-	# Process material propio → color_ramp según stats de velocidad
-	_prop_proc_mat = (_prop_proc_material as ParticleProcessMaterial).duplicate() as ParticleProcessMaterial
-	_prop_color_tier = _propulsion_color_tier(_get_propulsion_stats_speed())
-	_prop_proc_mat.color_ramp = _get_prop_tier_ramp(_prop_color_tier)
-
-	var prop_mesh = QuadMesh.new()
-	prop_mesh.material = _prop_mesh_mat
-	prop_mesh.size = Vector2(0.12, 0.12) # Ancho fino actual (no se toca)
 
 	# 2. Determinar la posición según el modelo de nave
 	# Si el GLB trae marcador/es "Thruster" (Empty de Blender), la llama sale de ahí.
@@ -4665,8 +4767,10 @@ func _setup_propulsion_particles(parent: Node3D):
 				_:
 					offset = Vector3(-0.35, 0.0, 0.0)
 		anchors.append({"node": parent, "pos": offset})
-	_3d_propulsion_extra = []
-	_prop_sparks_extra = []
+
+	# Escala fina según cantidad de toberas de la skin para respetar el tamaño real sin solaparse
+	var anchor_count := anchors.size()
+	var jet_scale := 1.06 if anchor_count <= 1 else (0.94 if anchor_count == 2 else (0.86 if anchor_count == 3 else 0.76))
 
 	# 3. Material de chispas premium (tier dorado 451+): rayitos dorados hacia ATRÁS (-X)
 	_prop_spark_mat = (_prop_material as StandardMaterial3D).duplicate() as StandardMaterial3D
@@ -4674,48 +4778,97 @@ func _setup_propulsion_particles(parent: Node3D):
 	_prop_spark_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_prop_spark_mat.albedo_color = Color(1, 1, 1, 0.0)
 	var spark_mesh := QuadMesh.new()
-	spark_mesh.size = Vector2(0.14, 0.028) # Rayito alargado, no punto redondo
+	spark_mesh.size = Vector2(0.14, 0.028) * clampf(jet_scale, 0.78, 1.05) # Rayito alargado, no punto redondo
 	spark_mesh.material = _prop_spark_mat
 
-	# 4. Instanciar un emisor por ancla (1 marcador = 1 llama; sin marcador = genérica de antes)
+	# 4. Instanciar un propulsor orgánico por ancla (1 marcador = 1 llama; sin marcador = genérica de antes)
 	var first := true
-	for a in anchors:
-		var host: Node3D = a["node"]
-		var local_pos: Vector3 = a["pos"]
-		var particles = GPUParticles3D.new()
-		particles.name = "ThrusterParticles"
-		particles.amount = 96 # Muchas partículas pequeñas → chorro compacto y suave
-		particles.lifetime = 0.04 # Chorro más corto y creíble (colores = rampa normalizada)
-		particles.preprocess = 0.04
-		particles.local_coords = true # Llama anclada a la tobera (se mueve rígida con la nave)
-		particles.visibility_aabb = AABB(Vector3(-1.5, -1.5, -1.5), Vector3(3, 3, 3))
-		particles.amount_ratio = 1.0 # Densidad siempre plena (el encendido es por alfa)
-		particles.process_material = _prop_proc_mat
-		particles.draw_pass_1 = prop_mesh
-		host.add_child(particles)
-		particles.position = local_pos
-		particles.emitting = false # Se enciende con fundido de alfa al ganar velocidad
-		var sparks := GPUParticles3D.new()
-		sparks.name = "ThrusterSparks"
-		sparks.amount = 10 # Pocos → más lectura de rayito, menos costo
-		sparks.lifetime = 0.12
-		sparks.preprocess = 0.12
-		sparks.randomness = 1.0
-		sparks.local_coords = true
-		sparks.visibility_aabb = AABB(Vector3(-1.5, -1.5, -1.5), Vector3(3, 3, 3))
-		sparks.amount_ratio = 1.0
-		sparks.process_material = PropSparkProcMaterial # Precargado, compartido, barato
-		sparks.draw_pass_1 = spark_mesh
-		sparks.position = local_pos
-		sparks.emitting = false
-		host.add_child(sparks)
-		if first:
-			_3d_propulsion = particles
-			_prop_sparks = sparks
-			first = false
-		else:
-			_3d_propulsion_extra.append(particles)
-			_prop_sparks_extra.append(sparks)
+	if _vfx_ship_propulsion_scene != null:
+		for a in anchors:
+			var host: Node3D = a["node"]
+			var local_pos: Vector3 = a["pos"]
+			var jet: Node3D = _vfx_ship_propulsion_scene.instantiate() as Node3D
+			jet.name = "VFX_ShipPropulsion" # Protegido contra _apply_material_recursive y excluido de _collect_thrusters
+			host.add_child(jet)
+			jet.position = local_pos
+			jet.set_jet_scale(jet_scale)
+			jet.set_tier(_prop_color_tier)
+			jet.stop_immediate()
+			_3d_propulsion_jets.append(jet)
+
+			var plume: GPUParticles3D = jet.get_plume_particles()
+			var sparks := GPUParticles3D.new()
+			sparks.name = "ThrusterSparks"
+			sparks.amount = 10 # Pocos → más lectura de rayito, menos costo
+			sparks.lifetime = 0.12
+			sparks.preprocess = 0.12
+			sparks.randomness = 1.0
+			sparks.local_coords = true
+			sparks.visibility_aabb = AABB(Vector3(-1.5, -1.5, -1.5), Vector3(3, 3, 3))
+			sparks.amount_ratio = 1.0
+			sparks.process_material = PropSparkProcMaterial # Precargado, compartido, barato
+			sparks.draw_pass_1 = spark_mesh
+			sparks.position = local_pos
+			sparks.emitting = false
+			host.add_child(sparks)
+			if first:
+				_3d_propulsion = plume
+				_prop_sparks = sparks
+				first = false
+			else:
+				if plume:
+					_3d_propulsion_extra.append(plume)
+				_prop_sparks_extra.append(sparks)
+	else:
+		# Fallback de emergencia al sistema de partículas clásico
+		if not _prop_proc_material:
+			_prop_proc_material = PropProcMaterial
+		_prop_mesh_mat = (_prop_material as StandardMaterial3D).duplicate() as StandardMaterial3D
+		_prop_mesh_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_prop_mesh_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_prop_mesh_mat.albedo_color = Color(1, 1, 1, 0.0)
+		_prop_proc_mat = (_prop_proc_material as ParticleProcessMaterial).duplicate() as ParticleProcessMaterial
+		_prop_proc_mat.color_ramp = _get_prop_tier_ramp(_prop_color_tier)
+		var prop_mesh = QuadMesh.new()
+		prop_mesh.material = _prop_mesh_mat
+		prop_mesh.size = Vector2(0.12, 0.12)
+		for a in anchors:
+			var host: Node3D = a["node"]
+			var local_pos: Vector3 = a["pos"]
+			var particles = GPUParticles3D.new()
+			particles.name = "ThrusterParticles"
+			particles.amount = 96
+			particles.lifetime = 0.04
+			particles.preprocess = 0.04
+			particles.local_coords = true
+			particles.visibility_aabb = AABB(Vector3(-1.5, -1.5, -1.5), Vector3(3, 3, 3))
+			particles.amount_ratio = 1.0
+			particles.process_material = _prop_proc_mat
+			particles.draw_pass_1 = prop_mesh
+			host.add_child(particles)
+			particles.position = local_pos
+			particles.emitting = false
+			var sparks := GPUParticles3D.new()
+			sparks.name = "ThrusterSparks"
+			sparks.amount = 10
+			sparks.lifetime = 0.12
+			sparks.preprocess = 0.12
+			sparks.randomness = 1.0
+			sparks.local_coords = true
+			sparks.visibility_aabb = AABB(Vector3(-1.5, -1.5, -1.5), Vector3(3, 3, 3))
+			sparks.amount_ratio = 1.0
+			sparks.process_material = PropSparkProcMaterial
+			sparks.draw_pass_1 = spark_mesh
+			sparks.position = local_pos
+			sparks.emitting = false
+			host.add_child(sparks)
+			if first:
+				_3d_propulsion = particles
+				_prop_sparks = sparks
+				first = false
+			else:
+				_3d_propulsion_extra.append(particles)
+				_prop_sparks_extra.append(sparks)
 	_prop_ignition = 0.0
 
 # Tramos de color de propulsión según STATS de velocidad (px/s), NO velocity actual:
@@ -4859,6 +5012,24 @@ func _on_remote_skill_used(data: Dictionary):
 		elif "SMOKE" in s_name or "BOMBA" in s_name or "VIENTO" in s_name or "WIND" in s_name:
 			pass # Ignorar visuales locales para bomba de humo y barrera de viento
 
+		elif s_name == "HYPER-DASH":
+			var sp_hd = data.get("skillParams", {})
+			if typeof(sp_hd) == TYPE_DICTIONARY and sp_hd.has("duration") and is_in_group("player"):
+				var srv_dur: float = float(sp_hd.get("duration", 0.0))
+				if srv_dur > 50.0:
+					srv_dur /= 1000.0
+				if srv_dur > 0.05:
+					_dash_timer = srv_dur
+					set_debuff_timer("hyper_dash", srv_dur)
+					if not is_instance_valid(_hyper_vfx_node):
+						_spawn_hyper_dash_particles(srv_dur)
+		elif s_name == "TURBO-IMPULSO":
+			var sp_tb = data.get("skillParams", {})
+			if typeof(sp_tb) == TYPE_DICTIONARY and not sp_tb.is_empty() and is_in_group("player"):
+				var srv_res = _resolve_turbo_config(sp_tb)
+				_turbo_cfg = srv_res
+				var srv_tot = float(srv_res.get("totalSec", 4.0))
+				set_debuff_timer("turbo", maxf(0.05, srv_tot - _turbo_elapsed))
 		elif s_name == "INVULNERABILIDAD":
 			invulnerable_timer = _get_skill_duration(s_name, data, 2.0)
 			print("[SKILL-SYNC] Activando visual de INVULNERABILIDAD para aliado: ", username, " por ", invulnerable_timer, "s")
@@ -6237,6 +6408,7 @@ func _spawn_wreckage_marker():
 				ent._3d_model = null
 				ent._3d_propulsion = null
 				ent._3d_propulsion_extra = []
+				ent._3d_propulsion_jets = []
 				ent._prop_mesh_mat = null
 				ent._prop_proc_mat = null
 				ent._prop_sparks = null

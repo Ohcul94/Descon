@@ -1,0 +1,614 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="1_noise"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="2_flare"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Smoke_4_alpha.PNG" id="3_smoke_sheet"]
+
+[sub_resource type="GDScript" id="GDScript_hyper_dash"]
+resource_name = "hyper_dash_ctrl"
+script/source = "@tool
+extends Node3D
+
+@export_range(0.0, 1.0, 0.01) var active_intensity: float = 1.0:
+	set(value):
+		active_intensity = clampf(value, 0.0, 1.0)
+		_apply_intensity()
+
+func _ready() -> void:
+	for n in [\"HyperSlipstream\", \"HyperJetCore\", \"SonicBoomCone\", \"SonicBoomRing\"]:
+		var m := get_node_or_null(n) as MeshInstance3D
+		if m and m.material_override:
+			m.material_override = m.material_override.duplicate()
+	_apply_intensity()
+
+func start_dash() -> void:
+	active_intensity = 1.0
+	for p_name in [\"HyperStreaks\", \"PlasmaPlume\"]:
+		var p := get_node_or_null(p_name) as GPUParticles3D
+		if p:
+			p.emitting = true
+	var boom_parts := get_node_or_null(\"BoomBurst\") as GPUParticles3D
+	if boom_parts:
+		boom_parts.restart()
+		boom_parts.emitting = true
+	var anim := get_node_or_null(\"AnimationPlayer\") as AnimationPlayer
+	if anim and anim.has_animation(\"Init\"):
+		anim.stop()
+		anim.play(\"Init\")
+
+func stop_and_fade(fade_time: float = 0.3) -> void:
+	for p_name in [\"HyperStreaks\", \"PlasmaPlume\"]:
+		var p := get_node_or_null(p_name) as GPUParticles3D
+		if p:
+			p.emitting = false
+	var tw := create_tween()
+	tw.tween_method(func(v: float): active_intensity = v, active_intensity, 0.0, maxf(0.1, fade_time)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+
+func _apply_intensity() -> void:
+	var a: float = clampf(active_intensity, 0.0, 1.0)
+	var slip := get_node_or_null(\"HyperSlipstream\") as MeshInstance3D
+	if slip:
+		slip.visible = a > 0.01
+		if slip.material_override is ShaderMaterial:
+			(slip.material_override as ShaderMaterial).set_shader_parameter(\"intensity\", a)
+
+	var jet := get_node_or_null(\"HyperJetCore\") as MeshInstance3D
+	if jet:
+		jet.visible = a > 0.01
+		if jet.material_override is ShaderMaterial:
+			(jet.material_override as ShaderMaterial).set_shader_parameter(\"intensity\", a)
+
+	var light := get_node_or_null(\"HyperLight\") as OmniLight3D
+	if light:
+		light.light_energy = maxf(light.light_energy * a, a * 1.3)
+"
+
+[sub_resource type="Shader" id="Shader_hyper_slipstream"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 cyan_stream : source_color = vec4(0.24, 0.98, 1.65, 1.0);
+uniform vec4 white_nose : source_color = vec4(1.35, 1.75, 2.0, 1.0);
+uniform float intensity : hint_range(0.0, 1.5) = 1.0;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_t;
+
+void vertex() {
+	v_t = clamp((1.1 - VERTEX.y) / 2.2, 0.0, 1.0);
+	float ang = atan(VERTEX.z, VERTEX.x);
+	float radial_r = max(length(VERTEX.xz), 0.0001);
+	// Curva parabolica irregular (bow shock supersonico vibrando con el aire)
+	float ripple = sin(v_t * 15.0 - TIME * 24.0 + ang * 3.0) * 0.05 * v_t;
+	float bow_r = mix(0.22, 1.22, pow(v_t, 0.52)) + ripple;
+	VERTEX.xz = (VERTEX.xz / radial_r) * bow_r;
+}
+
+void fragment() {
+	float s1 = texture(noise_tex, vec2(UV.x * 6.0, v_t * 1.4 - TIME * 7.2)).r;
+	float s2 = texture(noise_tex, vec2(UV.x * 11.0 + 0.3, v_t * 2.1 - TIME * 11.5)).r;
+	float ribbons = smoothstep(0.46, 0.84, s1) * 0.85 + smoothstep(0.56, 0.9, s2) * 0.65;
+
+	float nose_fade = smoothstep(0.0, 0.16, v_t);
+	float tail_fade = 1.0 - smoothstep(0.4, 0.95, v_t);
+	float nose_arc = exp(-pow((v_t - 0.14) * 5.2, 2.0)) * 0.82;
+
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float rim = pow(1.0 - clamp(ndotv, 0.0, 1.0), 1.45);
+
+	vec3 col = mix(cyan_stream.rgb, white_nose.rgb, clamp(nose_arc + smoothstep(0.7, 0.95, s2) * 0.55, 0.0, 1.0));
+	float mask = (ribbons * 0.72 + nose_arc * 0.75) * nose_fade * tail_fade * mix(0.2, 1.3, rim);
+
+	ALBEDO = col;
+	ALPHA = clamp(mask * intensity * 0.85, 0.0, 0.88);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hyper_slipstream"]
+render_priority = 2
+shader = SubResource("Shader_hyper_slipstream")
+shader_parameter/cyan_stream = Color(0.24, 0.98, 1.65, 1)
+shader_parameter/white_nose = Color(1.35, 1.75, 2, 1)
+shader_parameter/intensity = 1.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hyper_slipstream"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 2.2
+radial_segments = 28
+rings = 10
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="Shader" id="Shader_hyper_jet"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 jet_white : source_color = vec4(1.45, 1.95, 2.35, 1.0);
+uniform vec4 jet_cyan : source_color = vec4(0.18, 0.88, 1.85, 1.0);
+uniform vec4 jet_blue : source_color = vec4(0.08, 0.45, 1.45, 1.0);
+uniform float intensity : hint_range(0.0, 1.5) = 1.0;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_t;
+
+void vertex() {
+	v_t = clamp((VERTEX.y + 1.45) / 2.9, 0.0, 1.0);
+	float ang = atan(VERTEX.z, VERTEX.x);
+	float radial_r = max(length(VERTEX.xz), 0.0001);
+	vec2 dir_xz = VERTEX.xz / radial_r;
+
+	// Perfil irregular de chorro de plasma supersonico (sin forma rigida de cono)
+	float profile = mix(0.75, 1.16, sin(min(v_t * 3.0, 1.5708))) * (1.0 - pow(v_t, 1.25) * 0.84);
+	float wobble = (sin(v_t * 18.0 - TIME * 34.0 + ang * 2.0) * 0.2 + cos(v_t * 28.0 - TIME * 44.0 - ang * 3.0) * 0.14) * smoothstep(0.05, 0.45, v_t);
+	float sway_x = sin(v_t * 12.0 - TIME * 28.0) * 0.065 * v_t;
+	float sway_z = cos(v_t * 11.0 - TIME * 24.0) * 0.055 * v_t;
+	float final_r = max(0.012, 0.26 * (profile + wobble));
+
+	VERTEX.xz = dir_xz * final_r + vec2(sway_x, sway_z);
+}
+
+void fragment() {
+	float n1 = texture(noise_tex, vec2(UV.x * 3.5 + sin(v_t * 6.0 - TIME * 6.0) * 0.1, v_t * 2.2 - TIME * 12.5)).r;
+	float n2 = texture(noise_tex, vec2(UV.x * 7.0 - TIME * 0.6, v_t * 3.8 - TIME * 17.5)).r;
+	float turb = clamp(n1 * 0.55 + n2 * 0.45, 0.0, 1.0);
+
+	float root_fade = smoothstep(0.0, 0.1, v_t);
+	float dissolve = smoothstep(v_t * 0.8 + 0.04, v_t * 0.8 + 0.4, turb + (1.0 - v_t) * 0.45);
+	float tail_fade = (1.0 - smoothstep(0.24, 0.98, v_t)) * dissolve;
+	float pulse = 0.72 + 0.28 * sin(v_t * 26.0 - TIME * 36.0 + n1 * 3.5);
+
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float core_soft = pow(clamp(ndotv, 0.0, 1.0), 1.45);
+
+	vec3 col = mix(jet_white.rgb, jet_cyan.rgb, smoothstep(0.06, 0.48, v_t));
+	col = mix(col, jet_blue.rgb, smoothstep(0.5, 0.92, v_t));
+	float mask = (0.35 + turb * 1.0) * pulse * root_fade * tail_fade * core_soft;
+	ALBEDO = col;
+	ALPHA = clamp(mask * intensity * 0.92, 0.0, 0.92);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hyper_jet"]
+render_priority = 3
+shader = SubResource("Shader_hyper_jet")
+shader_parameter/jet_white = Color(1.45, 1.95, 2.35, 1)
+shader_parameter/jet_cyan = Color(0.18, 0.88, 1.85, 1)
+shader_parameter/jet_blue = Color(0.08, 0.45, 1.45, 1)
+shader_parameter/intensity = 1.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hyper_jet"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 2.9
+radial_segments = 22
+rings = 16
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_plasma_plume"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("3_smoke_sheet")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 4
+particles_anim_v_frames = 4
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_plasma_plume"]
+offsets = PackedFloat32Array(0, 0.16, 0.58, 1)
+colors = PackedColorArray(1.25, 1.75, 2.2, 0, 0.45, 1.35, 2.0, 0.72, 0.12, 0.65, 1.65, 0.36, 0.05, 0.25, 1.0, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_plasma_plume"]
+gradient = SubResource("Gradient_plasma_plume")
+
+[sub_resource type="Curve" id="Curve_plasma_plume_scale"]
+_data = [Vector2(0, 0.32), 0.0, 3.0, 0, 0, Vector2(0.32, 0.95), 0.0, 0.0, 0, 0, Vector2(1, 0.18), -1.5, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_plasma_plume_scale"]
+curve = SubResource("Curve_plasma_plume_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_plasma_plume"]
+emission_shape = 1
+emission_sphere_radius = 0.12
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(-1, 0, 0)
+spread = 9.0
+initial_velocity_min = 6.2
+initial_velocity_max = 10.5
+angular_velocity_min = -110.0
+angular_velocity_max = 110.0
+gravity = Vector3(0, 0, 0)
+damping_min = 1.8
+damping_max = 3.2
+scale_min = 0.38
+scale_max = 0.72
+scale_curve = SubResource("CurveTexture_plasma_plume_scale")
+color_ramp = SubResource("GradientTexture1D_plasma_plume")
+anim_speed_min = 1.1
+anim_speed_max = 1.45
+
+[sub_resource type="QuadMesh" id="QuadMesh_plasma_plume"]
+size = Vector2(0.82, 0.48)
+
+[sub_resource type="Shader" id="Shader_sonic_boom"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 boom_cyan : source_color = vec4(0.38, 1.25, 2.0, 1.0);
+uniform vec4 boom_white : source_color = vec4(1.6, 2.0, 2.4, 1.0);
+uniform float boom_alpha : hint_range(0.0, 2.0) = 0.0;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_t;
+
+void vertex() {
+	v_t = clamp((0.65 - VERTEX.y) / 1.3, 0.0, 1.0);
+}
+
+void fragment() {
+	float n = texture(noise_tex, vec2(UV.x * 6.0, v_t * 2.0 - TIME * 6.0)).r;
+	float front_ring = exp(-pow((v_t - 0.16) * 10.0, 2.0)) * 1.2;
+	float fade = smoothstep(0.0, 0.1, v_t) * (1.0 - smoothstep(0.28, 0.96, v_t));
+	vec3 col = mix(boom_cyan.rgb, boom_white.rgb, clamp(front_ring * 0.8, 0.0, 1.0));
+	float mask = (front_ring + n * 0.55 * fade) * fade;
+	ALBEDO = col;
+	ALPHA = clamp(mask * boom_alpha, 0.0, 0.95);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sonic_boom"]
+render_priority = 4
+shader = SubResource("Shader_sonic_boom")
+shader_parameter/boom_cyan = Color(0.38, 1.25, 2, 1)
+shader_parameter/boom_white = Color(1.6, 2, 2.4, 1)
+shader_parameter/boom_alpha = 0.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_sonic_boom"]
+top_radius = 0.42
+bottom_radius = 1.65
+height = 1.3
+radial_segments = 32
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_boom_ring"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(0.65, 1.55, 2.1, 0)
+
+[sub_resource type="TorusMesh" id="TorusMesh_boom_ring"]
+inner_radius = 0.92
+outer_radius = 1.04
+rings = 32
+ring_segments = 10
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hyper_streaks"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("2_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_hyper_streaks"]
+offsets = PackedFloat32Array(0, 0.16, 0.65, 1)
+colors = PackedColorArray(1.4, 1.9, 2.3, 0, 0.45, 1.35, 2.0, 0.95, 0.18, 0.78, 1.65, 0.5, 0.08, 0.35, 1.1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_hyper_streaks"]
+gradient = SubResource("Gradient_hyper_streaks")
+
+[sub_resource type="Curve" id="Curve_streak_scale"]
+_data = [Vector2(0, 0.15), 0.0, 5.0, 0, 0, Vector2(0.22, 1.0), 0.0, 0.0, 0, 0, Vector2(1, 0), -1.8, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_streak_scale"]
+curve = SubResource("Curve_streak_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_hyper_streaks"]
+emission_shape = 3
+emission_box_extents = Vector3(0.45, 0.65, 0.75)
+direction = Vector3(-1, 0, 0)
+spread = 8.0
+initial_velocity_min = 7.5
+initial_velocity_max = 13.5
+gravity = Vector3(0, 0, 0)
+damping_min = 2.0
+damping_max = 4.0
+scale_min = 0.45
+scale_max = 0.9
+scale_curve = SubResource("CurveTexture_streak_scale")
+color_ramp = SubResource("GradientTexture1D_hyper_streaks")
+
+[sub_resource type="QuadMesh" id="QuadMesh_hyper_streak"]
+size = Vector2(0.85, 0.18)
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_boom_burst"]
+emission_shape = 2
+emission_sphere_radius = 0.6
+direction = Vector3(-0.6, 0, 0)
+spread = 115.0
+initial_velocity_min = 4.5
+initial_velocity_max = 9.5
+gravity = Vector3(0, 0, 0)
+damping_min = 5.5
+damping_max = 9.5
+scale_min = 0.32
+scale_max = 0.7
+scale_curve = SubResource("CurveTexture_streak_scale")
+color_ramp = SubResource("GradientTexture1D_hyper_streaks")
+
+[sub_resource type="QuadMesh" id="QuadMesh_boom_spark"]
+size = Vector2(0.55, 0.55)
+
+[sub_resource type="Animation" id="Animation_hyper_init"]
+resource_name = "Init"
+length = 0.5
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("SonicBoomCone:scale")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.36),
+"transitions": PackedFloat32Array(0.32, 1),
+"update": 0,
+"values": [Vector3(0.45, 0.5, 0.45), Vector3(1.55, 1.35, 1.55)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("SonicBoomCone:position")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.36),
+"transitions": PackedFloat32Array(0.35, 1),
+"update": 0,
+"values": [Vector3(0.35, 0, 0), Vector3(-1.35, 0, 0)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("SonicBoomCone:material_override:shader_parameter/boom_alpha")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.06, 0.38),
+"transitions": PackedFloat32Array(0.4, 1.8, 1),
+"update": 0,
+"values": [0.0, 1.55, 0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("SonicBoomRing:scale")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.34),
+"transitions": PackedFloat32Array(0.32, 1),
+"update": 0,
+"values": [Vector3(0.55, 1, 0.55), Vector3(2.25, 1, 2.25)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("SonicBoomRing:position")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.34),
+"transitions": PackedFloat32Array(0.35, 1),
+"update": 0,
+"values": [Vector3(0.2, 0, 0), Vector3(-1.25, 0, 0)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("SonicBoomRing:material_override:albedo_color")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.35),
+"transitions": PackedFloat32Array(1, 1.8, 1),
+"update": 0,
+"values": [Color(0.65, 1.55, 2.1, 0), Color(0.85, 1.85, 2.35, 0.92), Color(0.25, 1.0, 1.8, 0)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("HyperLight:light_energy")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.42),
+"transitions": PackedFloat32Array(0.4, 1.6, 1),
+"update": 0,
+"values": [1.3, 3.0, 1.3]
+}
+
+[sub_resource type="Animation" id="Animation_hyper_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("SonicBoomCone:scale")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0.45, 0.5, 0.45)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("SonicBoomCone:position")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0.35, 0, 0)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("SonicBoomCone:material_override:shader_parameter/boom_alpha")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("SonicBoomRing:scale")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0.55, 1, 0.55)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("SonicBoomRing:position")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0.2, 0, 0)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("SonicBoomRing:material_override:albedo_color")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(0.65, 1.55, 2.1, 0)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("HyperLight:light_energy")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.3]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_hyper"]
+_data = {
+&"Init": SubResource("Animation_hyper_init"),
+&"RESET": SubResource("Animation_hyper_reset")
+}
+
+[node name="VFX_Hyper_Dash" type="Node3D"]
+script = SubResource("GDScript_hyper_dash")
+active_intensity = 1.0
+
+[node name="HyperSlipstream" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 0, 0, 1, 0.05, 0, 0)
+material_override = SubResource("ShaderMaterial_hyper_slipstream")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_hyper_slipstream")
+
+[node name="HyperJetCore" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, -1.9, 0, 0)
+material_override = SubResource("ShaderMaterial_hyper_jet")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_hyper_jet")
+
+[node name="PlasmaPlume" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.72, 0, 0)
+material_override = SubResource("StandardMaterial3D_plasma_plume")
+cast_shadow = 0
+amount = 24
+lifetime = 0.3
+preprocess = 0.15
+randomness = 0.4
+process_material = SubResource("ParticleProcessMaterial_plasma_plume")
+draw_pass_1 = SubResource("QuadMesh_plasma_plume")
+
+[node name="SonicBoomCone" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 0, 0, 1, 0.35, 0, 0)
+material_override = SubResource("ShaderMaterial_sonic_boom")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_sonic_boom")
+
+[node name="SonicBoomRing" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 0, 0, 1, 0.2, 0, 0)
+material_override = SubResource("StandardMaterial3D_boom_ring")
+cast_shadow = 0
+mesh = SubResource("TorusMesh_boom_ring")
+
+[node name="HyperStreaks" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.25, 0, 0)
+material_override = SubResource("StandardMaterial3D_hyper_streaks")
+cast_shadow = 0
+amount = 34
+lifetime = 0.34
+preprocess = 0.2
+randomness = 0.25
+process_material = SubResource("ParticleProcessMaterial_hyper_streaks")
+draw_pass_1 = SubResource("QuadMesh_hyper_streak")
+
+[node name="BoomBurst" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_hyper_streaks")
+cast_shadow = 0
+emitting = false
+amount = 24
+lifetime = 0.38
+one_shot = true
+explosiveness = 0.92
+randomness = 0.25
+process_material = SubResource("ParticleProcessMaterial_boom_burst")
+draw_pass_1 = SubResource("QuadMesh_boom_spark")
+
+[node name="HyperLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 0.1, 0)
+light_color = Color(0.28, 0.92, 1, 1)
+light_energy = 1.3
+omni_range = 6.0
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_hyper")
+}

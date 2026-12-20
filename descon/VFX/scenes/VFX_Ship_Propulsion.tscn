@@ -1,0 +1,406 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="1_noise"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Smoke_4_alpha.PNG" id="2_smoke_sheet"]
+
+[sub_resource type="GDScript" id="GDScript_ship_propulsion"]
+resource_name = "ship_propulsion_ctrl"
+script/source = "@tool
+extends Node3D
+
+@export_range(0.0, 1.0, 0.01) var ignition: float = 1.0:
+	set(value):
+		ignition = clampf(value, 0.0, 1.0)
+		if is_node_ready():
+			_apply_ignition()
+
+@export_range(0, 4, 1) var color_tier: int = 0:
+	set(value):
+		color_tier = clampi(value, 0, 4)
+		if is_node_ready():
+			_apply_tier()
+
+@export_range(0.4, 2.0, 0.02) var jet_scale: float = 1.0:
+	set(value):
+		jet_scale = clampf(value, 0.4, 2.0)
+		if is_node_ready():
+			_apply_ignition()
+
+# Paletas por tier de velocidad (idéntica progresión a Entity._propulsion_color_tier):
+# 0: 0-300 Celeste | 1: 301-350 Azul puro | 2: 351-400 Naranja-amarillo | 3: 401-450 Rojo intenso | 4: 451+ Dorado PREMIUM
+const TIER_PALETTES := [
+	{
+		\"outer_core\": Color(0.55, 1.62, 2.02, 1.0),
+		\"outer_mid\": Color(0.12, 1.08, 1.72, 1.0),
+		\"outer_tip\": Color(0.03, 0.42, 0.98, 1.0),
+		\"core_hot\": Color(0.88, 1.82, 2.12, 1.0),
+		\"core_mid\": Color(0.28, 1.32, 1.88, 1.0),
+		\"plume\": Color(0.28, 1.25, 1.82, 0.72),
+	},
+	{
+		\"outer_core\": Color(0.32, 0.68, 2.20, 1.0),
+		\"outer_mid\": Color(0.08, 0.24, 2.05, 1.0),
+		\"outer_tip\": Color(0.02, 0.07, 1.22, 1.0),
+		\"core_hot\": Color(0.55, 0.88, 2.30, 1.0),
+		\"core_mid\": Color(0.16, 0.40, 2.10, 1.0),
+		\"plume\": Color(0.14, 0.38, 1.95, 0.78),
+	},
+	{
+		\"outer_core\": Color(2.04, 1.04, 0.14, 1.0),
+		\"outer_mid\": Color(1.82, 0.56, 0.04, 1.0),
+		\"outer_tip\": Color(1.18, 0.18, 0.01, 1.0),
+		\"core_hot\": Color(2.12, 1.32, 0.28, 1.0),
+		\"core_mid\": Color(1.92, 0.72, 0.06, 1.0),
+		\"plume\": Color(1.66, 0.62, 0.08, 0.78),
+	},
+	{
+		\"outer_core\": Color(2.12, 0.34, 0.16, 1.0),
+		\"outer_mid\": Color(1.92, 0.10, 0.06, 1.0),
+		\"outer_tip\": Color(1.12, 0.02, 0.02, 1.0),
+		\"core_hot\": Color(2.22, 0.62, 0.32, 1.0),
+		\"core_mid\": Color(2.02, 0.18, 0.10, 1.0),
+		\"plume\": Color(1.75, 0.18, 0.09, 0.78),
+	},
+	{
+		\"outer_core\": Color(2.08, 1.56, 0.30, 1.0),
+		\"outer_mid\": Color(1.86, 1.12, 0.12, 1.0),
+		\"outer_tip\": Color(1.26, 0.56, 0.04, 1.0),
+		\"core_hot\": Color(2.18, 1.76, 0.48, 1.0),
+		\"core_mid\": Color(1.96, 1.32, 0.20, 1.0),
+		\"plume\": Color(1.82, 1.28, 0.22, 0.82),
+	},
+]
+
+var _pivot: Node3D = null
+var _outer: MeshInstance3D = null
+var _core: MeshInstance3D = null
+var _plume: GPUParticles3D = null
+var _outer_mat: ShaderMaterial = null
+var _core_mat: ShaderMaterial = null
+var _plume_mat: StandardMaterial3D = null
+var _plume_base_col: Color = Color(0.28, 1.25, 1.82, 0.72)
+var _pulse: float = 1.0
+var _alpha_mult: float = 1.0
+var _is_off_cached: bool = false
+var _initialized: bool = false
+
+func _ready() -> void:
+	_init_nodes()
+	_apply_tier()
+	_apply_ignition()
+
+func _init_nodes() -> void:
+	if _initialized:
+		return
+	_pivot = get_node_or_null(\"JetPivot\") as Node3D
+	_outer = get_node_or_null(\"JetPivot/PropOuter\") as MeshInstance3D
+	_core = get_node_or_null(\"JetPivot/PropCore\") as MeshInstance3D
+	_plume = get_node_or_null(\"JetPivot/PropPlume\") as GPUParticles3D
+	if _pivot == null or _outer == null:
+		return
+
+	var phase_rnd := 0.0 if Engine.is_editor_hint() else randf_range(0.0, 17.0)
+	if _outer and _outer.material_override is ShaderMaterial:
+		_outer_mat = (_outer.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+		_outer_mat.set_shader_parameter(\"time_offset\", phase_rnd)
+		_outer.material_override = _outer_mat
+	if _core and _core.material_override is ShaderMaterial:
+		_core_mat = (_core.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+		_core_mat.set_shader_parameter(\"time_offset\", phase_rnd + 3.1)
+		_core.material_override = _core_mat
+	if _plume and _plume.material_override is StandardMaterial3D:
+		_plume_mat = (_plume.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+		_plume.material_override = _plume_mat
+	_initialized = true
+
+func set_tier(p_tier: int) -> void:
+	var clamped := clampi(p_tier, 0, TIER_PALETTES.size() - 1)
+	if color_tier == clamped and _initialized:
+		return
+	color_tier = clamped
+	if not _initialized:
+		_init_nodes()
+	_apply_tier()
+
+func set_jet_scale(p_scale: float) -> void:
+	jet_scale = clampf(p_scale, 0.4, 2.0)
+
+func set_ignition(p_ign: float, p_pulse: float = 1.0, p_alpha_mult: float = 1.0) -> void:
+	if not _initialized:
+		_init_nodes()
+	var next_ign := clampf(p_ign, 0.0, 1.0)
+	if next_ign <= 0.015 and _is_off_cached:
+		ignition = next_ign
+		return
+	ignition = next_ign
+	_pulse = p_pulse
+	_alpha_mult = clampf(p_alpha_mult, 0.0, 1.0)
+	_apply_ignition()
+
+func stop_immediate() -> void:
+	if not _initialized:
+		_init_nodes()
+	ignition = 0.0
+	_pulse = 1.0
+	_is_off_cached = true
+	if _pivot:
+		_pivot.visible = false
+	if _plume:
+		_plume.emitting = false
+
+func get_plume_particles() -> GPUParticles3D:
+	if not _initialized:
+		_init_nodes()
+	return _plume
+
+func _apply_tier() -> void:
+	if not _initialized:
+		_init_nodes()
+	var pal: Dictionary = TIER_PALETTES[clampi(color_tier, 0, TIER_PALETTES.size() - 1)]
+	var is_gold := (color_tier == 4)
+	if _outer_mat:
+		_outer_mat.set_shader_parameter(\"core_col\", pal[\"outer_core\"])
+		_outer_mat.set_shader_parameter(\"mid_col\", pal[\"outer_mid\"])
+		_outer_mat.set_shader_parameter(\"tip_col\", pal[\"outer_tip\"])
+		_outer_mat.set_shader_parameter(\"flame_boost\", 1.04 if is_gold else 0.94)
+	if _core_mat:
+		_core_mat.set_shader_parameter(\"core_col\", pal[\"core_hot\"])
+		_core_mat.set_shader_parameter(\"mid_col\", pal[\"core_mid\"])
+		_core_mat.set_shader_parameter(\"tip_col\", pal[\"outer_mid\"])
+		_core_mat.set_shader_parameter(\"flame_boost\", 1.12 if is_gold else 1.02)
+	_plume_base_col = pal[\"plume\"]
+	_apply_plume_color()
+
+func _apply_ignition() -> void:
+	if not _initialized:
+		return
+	var p := clampf(ignition, 0.0, 1.0)
+	var active := (p > 0.015 and _alpha_mult > 0.01)
+	_is_off_cached = not active
+
+	if _pivot:
+		_pivot.visible = active
+		if active:
+			var len_s := lerpf(0.30, 1.06, p) * jet_scale * lerpf(1.0, 1.05, clampf(_pulse - 0.95, 0.0, 0.3))
+			var rad_s := lerpf(0.62, 1.0, p) * jet_scale
+			_pivot.scale = Vector3(len_s, rad_s, rad_s)
+
+	var eff_p := p * _alpha_mult
+	if _outer_mat:
+		_outer_mat.set_shader_parameter(\"power\", eff_p)
+		_outer_mat.set_shader_parameter(\"pulse_mult\", _pulse)
+	if _core_mat:
+		_core_mat.set_shader_parameter(\"power\", eff_p)
+		_core_mat.set_shader_parameter(\"pulse_mult\", _pulse)
+	if _plume:
+		var should_emit := (p > 0.025 and _alpha_mult > 0.05)
+		if _plume.emitting != should_emit:
+			_plume.emitting = should_emit
+		_apply_plume_color()
+
+func _apply_plume_color() -> void:
+	if not _plume_mat:
+		return
+	var c := _plume_base_col
+	if color_tier == 4:
+		_plume_mat.albedo_color = Color(c.r * _pulse, c.g * (_pulse * 0.94), c.b * (_pulse * 0.80), c.a * ignition * _alpha_mult)
+	else:
+		_plume_mat.albedo_color = Color(c.r, c.g, c.b, c.a * ignition * _alpha_mult)
+"
+
+[sub_resource type="Shader" id="Shader_ship_propulsion"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 core_col : source_color = vec4(0.55, 1.62, 2.02, 1.0);
+uniform vec4 mid_col : source_color = vec4(0.12, 1.08, 1.72, 1.0);
+uniform vec4 tip_col : source_color = vec4(0.03, 0.42, 0.98, 1.0);
+uniform float power : hint_range(0.0, 1.0) = 1.0;
+uniform float pulse_mult : hint_range(0.5, 1.6) = 1.0;
+uniform float flame_boost : hint_range(0.4, 2.0) = 0.94;
+uniform float base_radius = 0.052;
+uniform float plume_len = 0.42;
+uniform float time_offset = 0.0;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_t;
+
+void vertex() {
+	float t_now = TIME + time_offset;
+	v_t = clamp((VERTEX.y + plume_len * 0.5) / max(plume_len, 0.001), 0.0, 1.0);
+	float ang = atan(VERTEX.z, VERTEX.x);
+	float radial_r = max(length(VERTEX.xz), 0.0001);
+	vec2 dir_xz = VERTEX.xz / radial_r;
+
+	// Perfil orgánico de propulsión (expansión leve al salir de la tobera + estela turbulenta irregular)
+	float jet_profile = mix(0.76, 1.18, sin(min(v_t * 2.5, 1.5708))) * (1.0 - pow(v_t, 1.32) * 0.84);
+	float wobble = (sin(v_t * 14.0 - t_now * 26.0 + ang * 2.0) * 0.17 + cos(v_t * 23.0 - t_now * 35.0 - ang * 3.0) * 0.11) * smoothstep(0.06, 0.55, v_t);
+	float final_r = max(base_radius * 0.08, base_radius * (jet_profile + wobble));
+
+	// Oscilación lateral proporcional al radio real de la tobera (nunca se despega del motor)
+	vec2 sway = vec2(
+		sin(v_t * 10.0 - t_now * 22.0) * 0.24,
+		cos(v_t * 9.0 - t_now * 17.0) * 0.18
+	) * base_radius * v_t;
+
+	VERTEX.xz = dir_xz * final_r + sway;
+}
+
+void fragment() {
+	float t_now = TIME + time_offset;
+	float n1 = texture(noise_tex, vec2(UV.x * 3.0 + sin(v_t * 5.0 - t_now * 4.5) * 0.10, v_t * 1.9 - t_now * 7.8)).r;
+	float n2 = texture(noise_tex, vec2(UV.x * 6.0 - t_now * 0.55, v_t * 3.4 - t_now * 12.2)).r;
+	float turb = clamp(n1 * 0.56 + n2 * 0.44, 0.0, 1.0);
+
+	// Erosión en lenguas para romper cualquier silueta rígida de cono o cilindro
+	float root_fade = smoothstep(0.0, 0.11, v_t);
+	float dissolve = smoothstep(v_t * 0.82 + 0.04, v_t * 0.82 + 0.42, turb + (1.0 - v_t) * 0.46);
+	float tail_fade = (1.0 - smoothstep(0.26, 0.98, v_t)) * dissolve;
+
+	// Fresnel alto en los bordes para un contorno gaseoso suave
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float soft_edge = pow(clamp(ndotv, 0.0, 1.0), 1.42);
+
+	// Pulsos internos de combustión irregulares cerca de la salida
+	float mach = pow(0.5 + 0.5 * sin(v_t * 17.0 - t_now * 24.0 + n1 * 2.8), 4.0) * (1.0 - v_t) * 0.55;
+
+	vec3 col = mix(core_col.rgb, mid_col.rgb, smoothstep(0.08, 0.50, v_t));
+	col = mix(col, tip_col.rgb, smoothstep(0.52, 0.95, v_t));
+	col += core_col.rgb * mach * 0.28;
+
+	float mask = (0.34 + turb * 0.95 + mach * 0.45) * root_fade * tail_fade * soft_edge;
+	ALBEDO = col * flame_boost * pulse_mult;
+	ALPHA = clamp(mask * power * 0.90, 0.0, 0.90);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_prop_outer"]
+render_priority = 2
+shader = SubResource("Shader_ship_propulsion")
+shader_parameter/core_col = Color(0.55, 1.62, 2.02, 1)
+shader_parameter/mid_col = Color(0.12, 1.08, 1.72, 1)
+shader_parameter/tip_col = Color(0.03, 0.42, 0.98, 1)
+shader_parameter/power = 1.0
+shader_parameter/pulse_mult = 1.0
+shader_parameter/flame_boost = 0.94
+shader_parameter/base_radius = 0.052
+shader_parameter/plume_len = 0.42
+shader_parameter/time_offset = 0.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_prop_outer"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 0.42
+radial_segments = 16
+rings = 10
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_prop_core"]
+render_priority = 3
+shader = SubResource("Shader_ship_propulsion")
+shader_parameter/core_col = Color(0.88, 1.82, 2.12, 1)
+shader_parameter/mid_col = Color(0.28, 1.32, 1.88, 1)
+shader_parameter/tip_col = Color(0.12, 1.08, 1.72, 1)
+shader_parameter/power = 1.0
+shader_parameter/pulse_mult = 1.0
+shader_parameter/flame_boost = 1.02
+shader_parameter/base_radius = 0.026
+shader_parameter/plume_len = 0.28
+shader_parameter/time_offset = 3.1
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_prop_core"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 0.28
+radial_segments = 12
+rings = 8
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_prop_plume"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.28, 1.25, 1.82, 0.72)
+albedo_texture = ExtResource("2_smoke_sheet")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 4
+particles_anim_v_frames = 4
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_prop_plume"]
+offsets = PackedFloat32Array(0, 0.2, 0.65, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.78, 0.85, 0.85, 0.85, 0.42, 0.4, 0.4, 0.4, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_prop_plume"]
+gradient = SubResource("Gradient_prop_plume")
+
+[sub_resource type="Curve" id="Curve_prop_plume_scale"]
+_data = [Vector2(0, 0.35), 0.0, 2.8, 0, 0, Vector2(0.35, 0.95), 0.0, 0.0, 0, 0, Vector2(1, 0.18), -1.4, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_prop_plume_scale"]
+curve = SubResource("Curve_prop_plume_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_prop_plume"]
+emission_shape = 1
+emission_sphere_radius = 0.02
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(-1, 0, 0)
+spread = 11.0
+initial_velocity_min = 1.6
+initial_velocity_max = 2.7
+angular_velocity_min = -110.0
+angular_velocity_max = 110.0
+gravity = Vector3(0, 0, 0)
+damping_min = 3.6
+damping_max = 5.4
+scale_min = 0.42
+scale_max = 0.82
+scale_curve = SubResource("CurveTexture_prop_plume_scale")
+color_ramp = SubResource("GradientTexture1D_prop_plume")
+anim_speed_min = 1.0
+anim_speed_max = 1.4
+
+[sub_resource type="QuadMesh" id="QuadMesh_prop_plume"]
+size = Vector2(0.11, 0.085)
+
+[node name="VFX_ShipPropulsion" type="Node3D"]
+script = SubResource("GDScript_ship_propulsion")
+ignition = 1.0
+color_tier = 0
+jet_scale = 1.0
+
+[node name="JetPivot" type="Node3D" parent="."]
+
+[node name="PropOuter" type="MeshInstance3D" parent="JetPivot"]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, -0.21, 0, 0)
+material_override = SubResource("ShaderMaterial_prop_outer")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_prop_outer")
+
+[node name="PropCore" type="MeshInstance3D" parent="JetPivot"]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, -0.14, 0, 0)
+material_override = SubResource("ShaderMaterial_prop_core")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_prop_core")
+
+[node name="PropPlume" type="GPUParticles3D" parent="JetPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.02, 0, 0)
+material_override = SubResource("StandardMaterial3D_prop_plume")
+cast_shadow = 0
+amount = 10
+lifetime = 0.14
+preprocess = 0.14
+randomness = 0.45
+local_coords = true
+visibility_aabb = AABB(-1.2, -0.8, -0.8, 2.4, 1.6, 1.6)
+process_material = SubResource("ParticleProcessMaterial_prop_plume")
+draw_pass_1 = SubResource("QuadMesh_prop_plume")

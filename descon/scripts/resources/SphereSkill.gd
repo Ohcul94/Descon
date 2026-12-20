@@ -47,7 +47,13 @@ func activate(player: CharacterBody2D):
 			_apply_healing(player)
 
 func _apply_utility(player):
-	var skills_cfg = GameConstants.SKILLS_DATA if (GameConstants and "SKILLS_DATA" in GameConstants) else {}
+	var skills_cfg: Dictionary = {}
+	if NetworkManager and "server_config" in NetworkManager and typeof(NetworkManager.server_config) == TYPE_DICTIONARY and NetworkManager.server_config.has("skillsData"):
+		var srv_skills = NetworkManager.server_config["skillsData"]
+		if typeof(srv_skills) == TYPE_DICTIONARY:
+			skills_cfg = srv_skills
+	if skills_cfg.is_empty() and GameConstants and "SKILLS_DATA" in GameConstants:
+		skills_cfg = GameConstants.SKILLS_DATA
 	if skill_name == "HYPER-DASH":
 		var s_data = skills_cfg.get("HYPER-DASH", {})
 		var spd = float(s_data.get("speed", power_value))
