@@ -1882,6 +1882,7 @@ socket.on('playerFire', (fireData) => {
                         // Programar el fin del tirón (Atracción física autoritativa)
                         p._hookPullTimer = setTimeout(() => {
                             p._hookPullTimer = null;
+                            if (!state.players[socket.id] || p.isDead) return;
                             if (!p._activeHookPull || p._activeHookPull.id !== pullId) return;
 
                             p._activeHookPull = null;

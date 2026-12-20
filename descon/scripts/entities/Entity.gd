@@ -60,13 +60,29 @@ const _COMBAT_SKILL_ICON_FALLBACKS: Dictionary = {
 	"alpha regen": "res://assets/Skills/Iconos/Cura/Regeneracion Alfa/Regeneracion Alfa.png",
 	"baliza de curacion": "res://assets/Skills/Iconos/Cura/Baliza Curativa/Baliza Curativa.png",
 	"auto reparacion": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
-	"nano regeneracion": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
+	"nano regeneracion": "res://assets/Skills/Iconos/Cura/Nano Regeneracion/Nano Regeneracion.png",
 	"heal": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
 	"escudo celular": "res://assets/Skills/Iconos/Defensa/Escudo Celular/Escudo Celular.png",
 	"shield": "res://assets/Skills/Iconos/Defensa/Escudo Celular/Escudo Celular.png",
 	"smoke bomb": "res://assets/Skills/Iconos/Defensa/Bomba de Humo/Bomba de Humo.png",
 	"frost trail": "res://assets/Skills/Iconos/Defensa/Camino de Hielo/Camino de Hielo.png",
 	"barrera de viento": "res://assets/Skills/Iconos/Defensa/Barrera de Viento/Barrera de Viento.png",
+	"ult sobrecarga": "res://assets/Skills/Iconos/Definitivas/Sobrecarga Omega/Sobrecarga Omega.png",
+	"sobrecarga omega": "res://assets/Skills/Iconos/Definitivas/Sobrecarga Omega/Sobrecarga Omega.png",
+	"ult ejecucion": "res://assets/Skills/Iconos/Definitivas/Sentencia de Ejecucion/Sentencia de Ejecucion.png",
+	"sentencia de ejecucion": "res://assets/Skills/Iconos/Definitivas/Sentencia de Ejecucion/Sentencia de Ejecucion.png",
+	"ult bastion": "res://assets/Skills/Iconos/Definitivas/Bastion Colosal/Bastion Colosal.png",
+	"bastion colosal": "res://assets/Skills/Iconos/Definitivas/Bastion Colosal/Bastion Colosal.png",
+	"ult vortice": "res://assets/Skills/Iconos/Definitivas/Pulso Disruptor/Pulso Disruptor.png",
+	"pulso disruptor": "res://assets/Skills/Iconos/Definitivas/Pulso Disruptor/Pulso Disruptor.png",
+	"ult florecer": "res://assets/Skills/Iconos/Definitivas/Florecer Vital/Florecer Vital.png",
+	"florecer vital": "res://assets/Skills/Iconos/Definitivas/Florecer Vital/Florecer Vital.png",
+	"ult santuario": "res://assets/Skills/Iconos/Definitivas/Santuario Purificador/Santuario Purificador.png",
+	"santuario purificador": "res://assets/Skills/Iconos/Definitivas/Santuario Purificador/Santuario Purificador.png",
+	"ult fantasma": "res://assets/Skills/Iconos/Definitivas/Paso Fantasma/Paso Fantasma.png",
+	"paso fantasma": "res://assets/Skills/Iconos/Definitivas/Paso Fantasma/Paso Fantasma.png",
+	"ult overclock": "res://assets/Skills/Iconos/Definitivas/Overclock Temporal/Overclock Temporal.png",
+	"overclock temporal": "res://assets/Skills/Iconos/Definitivas/Overclock Temporal/Overclock Temporal.png",
 }
 
 static func _norm_action_key(raw: String) -> String:
@@ -468,6 +484,12 @@ var shield_visual_timer: float = 0.0
 var heal_visual_timer: float = 0.0
 var ult_heal_buff_timer: float = 0.0
 var _ult_heal_buff_particles: GPUParticles3D = null
+var ult_phantom_timer: float = 0.0
+var _ult_phantom_vfx: Node3D = null
+var _vfx_ult_phantom_scene: PackedScene = null
+var ult_overclock_timer: float = 0.0
+var _ult_overclock_vfx: Node3D = null
+var _vfx_ult_overclock_scene: PackedScene = null
 var invulnerable_timer: float = 0.0
 var is_invulnerable: bool = false # v2.7: Sincronía autoritativa
 var vulnerability_timer: float = 0.0 # v903.3: Ventana de vulnerabilidad (El Juicio del Coloso)
@@ -1497,7 +1519,8 @@ func _process(delta):
 		# MISMO PATRÓN que Ataque Orbital (Projectile.gd): la posición se calcula en unidades 2D
 		# del mundo (radio/velocidad configurables desde AdminDash) y se convierte a 3D con
 		# scale_factor + correction_z del mapa, exactamente como los proyectiles orbitales.
-		_spheres_angle += delta * _get_sphere_orbit_speed()
+		var overclock_orbit_mult: float = 2.6 if ult_overclock_timer > 0.0 else 1.0
+		_spheres_angle += delta * _get_sphere_orbit_speed() * overclock_orbit_mult
 		if is_instance_valid(accessory_pivot_3d):
 			var map_node = _get_map_node()
 			var sf: float = map_node.scale_factor if is_instance_valid(map_node) and "scale_factor" in map_node else 0.02
@@ -1846,8 +1869,10 @@ func update_stats(data):
 	
 	# v164.94: Sincronía de Popups de Daño (Antes de pisar los valores)
 	var is_enemy_ent: bool = is_in_group("enemies")
+	var is_remote_ent: bool = is_in_group("remote_players")
 	var is_first_enemy_sync: bool = is_enemy_ent and not _has_synced_stats
-	if is_enemy_ent:
+	var is_first_remote_sync: bool = is_remote_ent and not _has_synced_stats
+	if is_enemy_ent or is_remote_ent:
 		_has_synced_stats = true
 
 	var old_total = current_hp + current_shield
@@ -1894,7 +1919,7 @@ func update_stats(data):
 			var b_key_sh = t_key_sh.split("-")[0]
 			var e_cfg_sh = GameConstants.ENEMY_MODELS.get(t_key_sh, GameConstants.ENEMY_MODELS.get(b_key_sh, {}))
 			max_shield = _safe_float(e_cfg_sh.get("shield"), current_shield) if (typeof(e_cfg_sh) == TYPE_DICTIONARY and e_cfg_sh.has("shield")) else current_shield
-	if is_first_enemy_sync:
+	if is_first_enemy_sync or is_first_remote_sync:
 		_display_hp = current_hp
 		_display_shield = current_shield
 	
@@ -1949,7 +1974,7 @@ func update_stats(data):
 	var damage_taken = old_total - new_total
 	var dying_now: bool = (data.has("isDead") and bool(data.isDead)) or (current_hp <= 0.0)
 	
-	var suppress_popup = is_first_enemy_sync or bool(data.get("suppressDamagePopup", false))
+	var suppress_popup = is_first_enemy_sync or is_first_remote_sync or bool(data.get("suppressDamagePopup", false))
 
 	# Popups de daño por Debuffs (Veneno: Verde, Hemorragia: Rojo Sangre)
 	if data.has("debuffDamage"):
@@ -1988,18 +2013,18 @@ func update_stats(data):
 		elif not is_dead and dead_on_server:
 			# v_fix_dead: El jugador LOCAL no muere por señal de red — solo entidades remotas/enemigos.
 			if not is_in_group("player"):
-				die()
-	elif current_hp > 0 and is_dead:
+				die(is_first_remote_sync)
+	elif data.has("hp") and current_hp > 0 and is_dead:
 		_resurrect(data)
 	elif current_hp <= 0 and not is_dead:
 		if not is_in_group("player") and _has_synced_stats:
-			die()
+			die(is_first_remote_sync)
 	
 	# v400.15: Detección y visualización de Curación local (Vida en verde, Escudo en celeste) para TODOS
 	var dh_int = roundi(current_hp) - roundi(old_hp)
 	var ds_int = roundi(current_shield) - roundi(old_shield)
 	
-	if not is_first_enemy_sync and not bool(data.get("suppressHealPopup", false)):
+	if not is_first_enemy_sync and not is_first_remote_sync and not bool(data.get("suppressHealPopup", false)):
 		var h_val = 0
 		if data.has("healPopup"):
 			h_val = roundi(float(data.healPopup))
@@ -2012,7 +2037,7 @@ func update_stats(data):
 			if dh_int > 0 and old_hp > 0.0:
 				_spawn_damage_text("+" + str(dh_int), Color.GREEN)
 			
-	if not is_first_enemy_sync and ds_int > 0 and not (from_movement and is_in_group("enemies")) and not bool(data.get("suppressShieldPopup", false)):
+	if not is_first_enemy_sync and not is_first_remote_sync and ds_int > 0 and not (from_movement and is_in_group("enemies")) and not bool(data.get("suppressShieldPopup", false)):
 		_spawn_damage_text("+" + str(ds_int), Color(0.0, 0.9, 0.9)) # Celeste / Cian
 		
 	if data.has("spheres"):
@@ -3057,9 +3082,11 @@ func _spawn_damage_text(txt: String, clr: Color, icon_tex: Texture2D = null, sid
 			var pk := 1.28 if is_big else 1.18
 			dt.configure_motion(Vector2(0.0, -105.0), dur, fsize, 0.0, 0.94, 0.90, pk)
 
-func die():
-	if is_dead: return
+func die(silent_visuals: bool = false):
+	if is_dead or get_meta("is_pooled", false): return
 	is_dead = true
+	current_hp = 0.0
+	_display_hp = 0.0
 	
 	# 1. Detener toda la lógica del objeto inmediatamente
 	set_physics_process(false)
@@ -3090,6 +3117,14 @@ func die():
 	if is_instance_valid(_prop_spark_mat):
 		_prop_spark_mat.albedo_color.a = 0.0
 	
+	ult_phantom_timer = 0.0
+	if is_instance_valid(_ult_phantom_vfx):
+		if _ult_phantom_vfx.has_method("stop_and_fade"):
+			_ult_phantom_vfx.stop_and_fade(0.15)
+	ult_overclock_timer = 0.0
+	if is_instance_valid(_ult_overclock_vfx):
+		if _ult_overclock_vfx.has_method("stop_and_fade"):
+			_ult_overclock_vfx.stop_and_fade(0.15)
 	# Limpieza explícita de esferas 3D en muerte para evitar que queden flotando y agrandadas
 	for s in _3d_spheres:
 		if is_instance_valid(s):
@@ -3116,11 +3151,12 @@ func die():
 		if is_instance_valid(ch_marker): ch_marker.queue_free()
 		remove_meta("choque_marker_3d")
 		
-	# 4. Spawnear la explosión (VFX) justo donde estaba la nave
-	_spawn_death_vfx()
+	# 4. Spawnear la explosión (VFX) justo donde estaba la nave (omitir si entró al AOI ya caído)
+	if not silent_visuals:
+		_spawn_death_vfx()
 
 	var is_special_defense = entity_type == 200 or entity_type == 201 or "pillar" in entity_id or "orb" in entity_id
-	if not is_in_group("player") and not is_in_group("remote_players") and not is_special_defense:
+	if not silent_visuals and not is_in_group("player") and not is_in_group("remote_players") and not is_special_defense:
 		if AudioManager and AudioManager.has_method("play_enemy_death_sound"):
 			var is_boss_ent: bool = (entity_type >= 101 and entity_type < 200) or (has_meta("is_boss") and get_meta("is_boss") == true) or (get("is_boss") == true)
 			AudioManager.play_enemy_death_sound(global_position, is_boss_ent)
@@ -3399,6 +3435,10 @@ func _setup_enemy_visuals():
 	# Limpieza de modelos 3D y Viewports anteriores (evita heredar naves/sprites del pool)
 	ult_heal_buff_timer = 0.0
 	_ult_heal_buff_particles = null
+	ult_phantom_timer = 0.0
+	_ult_phantom_vfx = null
+	ult_overclock_timer = 0.0
+	_ult_overclock_vfx = null
 	_safe_free_world_root_3d()
 	_3d_model = null
 	_3d_propulsion = null
@@ -4500,6 +4540,10 @@ func _setup_3d_visuals(glb_path: String, rot_offset: float = 0.0, pitch_offset: 
 	# v306.4: Evitar duplicaciones de naves huérfanas al reconstruir el layout 3D en cambios de mapa
 	ult_heal_buff_timer = 0.0
 	_ult_heal_buff_particles = null
+	ult_phantom_timer = 0.0
+	_ult_phantom_vfx = null
+	ult_overclock_timer = 0.0
+	_ult_overclock_vfx = null
 	_safe_free_world_root_3d()
 	_3d_propulsion = null
 	_3d_propulsion_extra = []
@@ -5041,6 +5085,10 @@ func _on_remote_skill_used(data: Dictionary):
 				_spawn_shield_burst_vfx()
 			elif ult_eff in ["vital_bloom", "purify_sanctuary"]:
 				ult_heal_buff_timer = max(ult_heal_buff_timer, _get_skill_duration(s_name, data, 2.5))
+			elif ult_eff == "phantom_surge":
+				_activate_ult_phantom_vfx(_get_skill_duration(s_name, data, 5.0))
+			elif ult_eff == "temporal_overclock":
+				_activate_ult_overclock_vfx(_get_skill_duration(s_name, data, 4.0))
 			elif ult_eff == "overload_burst":
 				reflect_timer = max(reflect_timer, 2.0)
 	elif bool(data.get("isUltimate", false)):
@@ -5075,6 +5123,8 @@ func _update_3d_shield(delta: float):
 	if heal_visual_timer > 0: heal_visual_timer -= delta
 	if ult_heal_buff_timer > 0: ult_heal_buff_timer -= delta
 	_update_ult_heal_buff_indicator(ult_heal_buff_timer > 0.0)
+	if ult_phantom_timer > 0: ult_phantom_timer = maxf(0.0, ult_phantom_timer - delta)
+	if ult_overclock_timer > 0: ult_overclock_timer = maxf(0.0, ult_overclock_timer - delta)
 	if invulnerable_timer > 0: invulnerable_timer -= delta
 
 	# Determinar el tipo de escudo activo prioritario
@@ -5195,6 +5245,59 @@ func _update_ult_heal_buff_indicator(active: bool) -> void:
 		_3d_model.add_child(p)
 		_ult_heal_buff_particles = p
 	_ult_heal_buff_particles.emitting = true
+
+func _activate_ult_phantom_vfx(duration_sec: float) -> void:
+	var dur: float = maxf(duration_sec, 0.8)
+	ult_phantom_timer = maxf(ult_phantom_timer, dur)
+	if not is_instance_valid(_3d_model):
+		return
+	if not is_instance_valid(_ult_phantom_vfx):
+		if _vfx_ult_phantom_scene == null:
+			_vfx_ult_phantom_scene = load("res://VFX/scenes/VFX_Ult_PhantomSurge.tscn") as PackedScene
+		if _vfx_ult_phantom_scene == null:
+			return
+		var vfx: Node3D = _vfx_ult_phantom_scene.instantiate() as Node3D
+		if not is_instance_valid(vfx):
+			return
+		vfx.name = "VFX_UltPhantomSurge"
+		vfx.scale = Vector3(0.55, 0.55, 0.55)
+		vfx.position = Vector3(0.0, 0.08, 0.0)
+		_3d_model.add_child(vfx)
+		_ult_phantom_vfx = vfx
+	if _ult_phantom_vfx.has_method("start_phantom"):
+		_ult_phantom_vfx.start_phantom(dur)
+
+func _activate_ult_overclock_vfx(duration_sec: float) -> void:
+	var dur: float = clampf(duration_sec, 1.6, 2.5)
+	ult_overclock_timer = maxf(ult_overclock_timer, 1.8)
+	var parent_3d: Node3D = accessory_pivot_3d if is_instance_valid(accessory_pivot_3d) else world_root_3d
+	if is_instance_valid(parent_3d):
+		if not is_instance_valid(_ult_overclock_vfx):
+			if _vfx_ult_overclock_scene == null:
+				_vfx_ult_overclock_scene = load("res://VFX/scenes/VFX_Ult_TemporalOverclock.tscn") as PackedScene
+			if _vfx_ult_overclock_scene != null:
+				var vfx: Node3D = _vfx_ult_overclock_scene.instantiate() as Node3D
+				if is_instance_valid(vfx):
+					var map_node = _get_map_node()
+					var cz: float = map_node.correction_z if is_instance_valid(map_node) and "correction_z" in map_node else 1.41421356
+					vfx.name = "VFX_UltTemporalOverclock"
+					vfx.scale = Vector3.ONE
+					vfx.position = Vector3(0.0, 0.12, 0.0)
+					parent_3d.add_child(vfx)
+					if vfx.has_method("set_z_correction"):
+						vfx.set_z_correction(cz)
+					_ult_overclock_vfx = vfx
+		if is_instance_valid(_ult_overclock_vfx) and _ult_overclock_vfx.has_method("start_overclock"):
+			_ult_overclock_vfx.start_overclock(dur)
+	# Pulso visual inmediato sobre las 4 esferas orbitales al reiniciar el 100% de los cooldowns
+	for _s3d in _3d_spheres:
+		if is_instance_valid(_s3d) and _s3d is Node3D:
+			var base_sc: Vector3 = _s3d.get_meta("overclock_base_scale", _s3d.scale)
+			if not _s3d.has_meta("overclock_base_scale"):
+				_s3d.set_meta("overclock_base_scale", base_sc)
+			_s3d.scale = base_sc * 1.48
+			var tw_sp: Tween = _s3d.create_tween()
+			tw_sp.tween_property(_s3d, "scale", base_sc, 0.42).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 func _spawn_heal_pulse_vfx() -> void:
 	if _vfx_heal_pulse_scene == null:
@@ -6142,6 +6245,10 @@ static func _get_wreckage_bar_mat() -> StandardMaterial3D:
 func _exit_tree():
 	ult_heal_buff_timer = 0.0
 	_ult_heal_buff_particles = null
+	ult_phantom_timer = 0.0
+	_ult_phantom_vfx = null
+	ult_overclock_timer = 0.0
+	_ult_overclock_vfx = null
 	_safe_free_world_root_3d()
 
 func deactivate_for_pooling():
@@ -6170,6 +6277,10 @@ func deactivate_for_pooling():
 	vulnerability_mult = 1.0
 	ult_heal_buff_timer = 0.0
 	_ult_heal_buff_particles = null
+	ult_phantom_timer = 0.0
+	_ult_phantom_vfx = null
+	ult_overclock_timer = 0.0
+	_ult_overclock_vfx = null
 	_safe_free_world_root_3d()
 	_3d_model = null
 	accessory_pivot_3d = null

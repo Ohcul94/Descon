@@ -2816,11 +2816,28 @@ func _on_ultimate_triggered(data):
 func _on_ultimate_cd_refund(data):
 	if typeof(data) != TYPE_DICTIONARY:
 		return
-	var pct = clamp(float(data.get("cdResetPct", 75.0)) / 100.0, 0.0, 1.0)
-	for i in range(4):
-		var key = "sphere_" + str(i)
-		if cooldowns.has(key) and float(cooldowns[key]) > 0.0:
-			cooldowns[key] = float(cooldowns[key]) * (1.0 - pct)
+	var pct: float = clampf(float(data.get("cdResetPct", 100.0)) / 100.0, 0.0, 1.0)
+	var is_full: bool = pct >= 0.999
+	var inc_spheres: bool = bool(data.get("includeSpheres", true))
+	var inc_ammo: bool = bool(data.get("includeAmmo", true))
+	var inc_basic: bool = bool(data.get("includeBasic", true))
+
+	if inc_spheres:
+		for i in range(4):
+			var key = "sphere_" + str(i)
+			if cooldowns.has(key) and float(cooldowns[key]) > 0.0:
+				cooldowns[key] = 0.0 if is_full else float(cooldowns[key]) * (1.0 - pct)
+
+	if inc_ammo:
+		for k in cooldowns.keys():
+			var ks := str(k)
+			if ks == "ultimate" or ks.begins_with("sphere_"):
+				continue
+			if float(cooldowns[k]) > 0.0:
+				cooldowns[k] = 0.0 if is_full else float(cooldowns[k]) * (1.0 - pct)
+
+	if inc_basic and basic_attack_cd > 0.0:
+		basic_attack_cd = 0.0 if is_full else basic_attack_cd * (1.0 - pct)
 
 func _validate_ultimate_slot_requirements():
 	if _suppress_sphere_validation or _is_initializing or equipped_ultimate == "":

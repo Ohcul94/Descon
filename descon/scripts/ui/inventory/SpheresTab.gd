@@ -753,7 +753,6 @@ func _render_ultimate_card_compact(row: HBoxContainer, player_node, is_comb: boo
 		ult_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ult_tex.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		ult_tex.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		ult_tex.modulate = ult_color
 		center_box.add_child(ult_tex)
 	elif ult_key != "":
 		var ico = Label.new()
@@ -1449,7 +1448,6 @@ func _create_ultimate_card_compact(u_key: String, cfg: Dictionary, parent, playe
 		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tex_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		tex_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		tex_rect.modulate = branch_color
 		icon_box.add_child(tex_rect)
 	else:
 		var ico = Label.new()

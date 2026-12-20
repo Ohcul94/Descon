@@ -103,8 +103,8 @@ var _skill_icons: Dictionary = {
 	"BALIZA DE CURACIÓN": "res://assets/Skills/Iconos/Cura/Baliza Curativa/Baliza Curativa.png",
 	"AUTO-REPARACION": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
 	"AUTO-REPARACIÓN": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
-	"NANO-REGENERACION": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
-	"NANO-REGENERACIÓN": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
+	"NANO-REGENERACION": "res://assets/Skills/Iconos/Cura/Nano Regeneracion/Nano Regeneracion.png",
+	"NANO-REGENERACIÓN": "res://assets/Skills/Iconos/Cura/Nano Regeneracion/Nano Regeneracion.png",
 	"ESCUDO CELULAR": "res://assets/Skills/Iconos/Defensa/Escudo Celular/Escudo Celular.png",
 	"SMOKE-BOMB": "res://assets/Skills/Iconos/Defensa/Bomba de Humo/Bomba de Humo.png",
 	"BOMBA DE HUMO": "res://assets/Skills/Iconos/Defensa/Bomba de Humo/Bomba de Humo.png",
@@ -112,7 +112,25 @@ var _skill_icons: Dictionary = {
 	"CAMINO DE HIELO": "res://assets/Skills/Iconos/Defensa/Camino de Hielo/Camino de Hielo.png",
 	"BARRERA DE VIENTO": "res://assets/Skills/Iconos/Defensa/Barrera de Viento/Barrera de Viento.png",
 	"DIMENSION EXTRAÑA": "res://assets/Skills/Iconos/Defensa/Bomba de Humo/Bomba de Humo.png",
-	"DIMENSIÓN EXTRAÑA": "res://assets/Skills/Iconos/Defensa/Bomba de Humo/Bomba de Humo.png"
+	"DIMENSIÓN EXTRAÑA": "res://assets/Skills/Iconos/Defensa/Bomba de Humo/Bomba de Humo.png",
+	"ULT_SOBRECARGA": "res://assets/Skills/Iconos/Definitivas/Sobrecarga Omega/Sobrecarga Omega.png",
+	"SOBRECARGA OMEGA": "res://assets/Skills/Iconos/Definitivas/Sobrecarga Omega/Sobrecarga Omega.png",
+	"ULT_EJECUCION": "res://assets/Skills/Iconos/Definitivas/Sentencia de Ejecucion/Sentencia de Ejecucion.png",
+	"SENTENCIA DE EJECUCION": "res://assets/Skills/Iconos/Definitivas/Sentencia de Ejecucion/Sentencia de Ejecucion.png",
+	"SENTENCIA DE EJECUCIÓN": "res://assets/Skills/Iconos/Definitivas/Sentencia de Ejecucion/Sentencia de Ejecucion.png",
+	"ULT_BASTION": "res://assets/Skills/Iconos/Definitivas/Bastion Colosal/Bastion Colosal.png",
+	"BASTION COLOSAL": "res://assets/Skills/Iconos/Definitivas/Bastion Colosal/Bastion Colosal.png",
+	"BASTIÓN COLOSAL": "res://assets/Skills/Iconos/Definitivas/Bastion Colosal/Bastion Colosal.png",
+	"ULT_VORTICE": "res://assets/Skills/Iconos/Definitivas/Pulso Disruptor/Pulso Disruptor.png",
+	"PULSO DISRUPTOR": "res://assets/Skills/Iconos/Definitivas/Pulso Disruptor/Pulso Disruptor.png",
+	"ULT_FLORECER": "res://assets/Skills/Iconos/Definitivas/Florecer Vital/Florecer Vital.png",
+	"FLORECER VITAL": "res://assets/Skills/Iconos/Definitivas/Florecer Vital/Florecer Vital.png",
+	"ULT_SANTUARIO": "res://assets/Skills/Iconos/Definitivas/Santuario Purificador/Santuario Purificador.png",
+	"SANTUARIO PURIFICADOR": "res://assets/Skills/Iconos/Definitivas/Santuario Purificador/Santuario Purificador.png",
+	"ULT_FANTASMA": "res://assets/Skills/Iconos/Definitivas/Paso Fantasma/Paso Fantasma.png",
+	"PASO FANTASMA": "res://assets/Skills/Iconos/Definitivas/Paso Fantasma/Paso Fantasma.png",
+	"ULT_OVERCLOCK": "res://assets/Skills/Iconos/Definitivas/Overclock Temporal/Overclock Temporal.png",
+	"OVERCLOCK TEMPORAL": "res://assets/Skills/Iconos/Definitivas/Overclock Temporal/Overclock Temporal.png"
 }
 
 # Librerías de fallback para mecánicas de enemigos (siempre disponible aunque haya lag de red)

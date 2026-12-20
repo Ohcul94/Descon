@@ -1344,7 +1344,17 @@ const handleUserLogin = async (socket, user, username) => {
     }
 
     setTimeout(() => {
-        socket.emit('currentPlayers', currentPlayersInZone);
+        if (!socket.connected || !players[socket.id]) return;
+        const freshZone = players[socket.id].zone || userZone;
+        const freshPlayersInZone = {};
+        Object.keys(players).forEach(pId => {
+            const p = players[pId];
+            if (p && String(p.zone) === String(freshZone) && pId !== socket.id) {
+                const cleanP = getCleanPlayerData(p, pId);
+                if (cleanP) freshPlayersInZone[pId] = cleanP;
+            }
+        });
+        socket.emit('currentPlayers', freshPlayersInZone);
         socket.emit('currentEnemies', cleanEnemiesInZone);
         
         // Sincronizar botines activos de la zona al loguear

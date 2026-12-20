@@ -484,7 +484,6 @@ func update_ui() -> void:
 			tex_rect.custom_minimum_size = Vector2(46, 46)
 			tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tex_rect.modulate = s_col
 			st_row.add_child(tex_rect)
 		else:
 			var ico := Label.new()

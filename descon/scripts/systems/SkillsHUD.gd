@@ -47,11 +47,19 @@ var _skill_icon_paths: Dictionary = {
 	"REGENERACION ALFA": "res://assets/Skills/Iconos/Cura/Regeneracion Alfa/Regeneracion Alfa.png",
 	"BALIZA DE CURACION": "res://assets/Skills/Iconos/Cura/Baliza Curativa/Baliza Curativa.png",
 	"AUTO-REPARACION": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
-	"NANO-REGENERACION": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
+	"NANO-REGENERACION": "res://assets/Skills/Iconos/Cura/Nano Regeneracion/Nano Regeneracion.png",
 	"ESCUDO CELULAR": "res://assets/Skills/Iconos/Defensa/Escudo Celular/Escudo Celular.png",
 	"SMOKE-BOMB": "res://assets/Skills/Iconos/Defensa/Bomba de Humo/Bomba de Humo.png",
 	"FROST-TRAIL": "res://assets/Skills/Iconos/Defensa/Camino de Hielo/Camino de Hielo.png",
 	"BARRERA DE VIENTO": "res://assets/Skills/Iconos/Defensa/Barrera de Viento/Barrera de Viento.png",
+	"ULT_SOBRECARGA": "res://assets/Skills/Iconos/Definitivas/Sobrecarga Omega/Sobrecarga Omega.png",
+	"ULT_EJECUCION": "res://assets/Skills/Iconos/Definitivas/Sentencia de Ejecucion/Sentencia de Ejecucion.png",
+	"ULT_BASTION": "res://assets/Skills/Iconos/Definitivas/Bastion Colosal/Bastion Colosal.png",
+	"ULT_VORTICE": "res://assets/Skills/Iconos/Definitivas/Pulso Disruptor/Pulso Disruptor.png",
+	"ULT_FLORECER": "res://assets/Skills/Iconos/Definitivas/Florecer Vital/Florecer Vital.png",
+	"ULT_SANTUARIO": "res://assets/Skills/Iconos/Definitivas/Santuario Purificador/Santuario Purificador.png",
+	"ULT_FANTASMA": "res://assets/Skills/Iconos/Definitivas/Paso Fantasma/Paso Fantasma.png",
+	"ULT_OVERCLOCK": "res://assets/Skills/Iconos/Definitivas/Overclock Temporal/Overclock Temporal.png",
 }
 
 var s1 = null
@@ -688,7 +696,11 @@ func _populate_skill_popup(title_str: String, accent_color: Color, cfg: Dictiona
 	if cfg.has("dmgReductionPct") and float(cfg.dmgReductionPct) > 0:
 		add_line.call("🛡️ Reducción Daño: -" + _fmt_num(cfg.dmgReductionPct) + "%", Color(0.45, 0.85, 1.0))
 	if cfg.has("cdResetPct") and float(cfg.cdResetPct) > 0:
-		add_line.call("⚡ Reset CD Esferas: -" + _fmt_num(cfg.cdResetPct) + "%", Color(0.35, 0.95, 1.0))
+		var pct_val := float(cfg.cdResetPct)
+		if pct_val >= 100.0:
+			add_line.call("⏳ Reinicia CD Habilidades: 100% (exc. Definitiva)", Color(0.35, 0.95, 1.0))
+		else:
+			add_line.call("⏳ Reset CD Habilidades: -" + _fmt_num(pct_val) + "%", Color(0.35, 0.95, 1.0))
 	if cfg.has("slow_amount") and float(cfg.slow_amount) > 0:
 		add_line.call("❄️ Ralentización: -" + _fmt_num(float(cfg.slow_amount) * 100.0) + "%", Color(0.55, 0.88, 1.0))
 	if cfg.has("taunt_duration") and float(cfg.taunt_duration) > 0:
@@ -864,20 +876,40 @@ func _update_ultimate_slot_ui(ref, slot):
 	# Icono de la Definitiva si tiene uno configurado
 	var icon_rect = slot.get_node_or_null("AmmoIconRect") as TextureRect
 	var has_icon = false
-	if ult_key != "" and typeof(ult_cfg) == TYPE_DICTIONARY:
-		var icon_path = str(ult_cfg.get("icon", ""))
+	if ult_key != "":
+		var icon_path = str(ult_cfg.get("icon", "")) if typeof(ult_cfg) == TYPE_DICTIONARY else ""
+		if icon_path == "" or not ResourceLoader.exists(icon_path):
+			icon_path = _skill_icon_paths.get(ult_key.to_upper().strip_edges(), "")
 		if icon_path != "" and ResourceLoader.exists(icon_path):
 			if not is_instance_valid(icon_rect):
 				icon_rect = TextureRect.new()
 				icon_rect.name = "AmmoIconRect"
-				icon_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				icon_rect.layout_mode = 1
 				icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 				icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				slot.add_child(icon_rect)
-			icon_rect.texture = load(icon_path)
-			icon_rect.visible = true
-			has_icon = true
+			icon_rect.layout_mode = 1
+			icon_rect.anchor_left = 0.0
+			icon_rect.anchor_top = 0.0
+			icon_rect.anchor_right = 1.0
+			icon_rect.anchor_bottom = 1.0
+			icon_rect.offset_left = 6
+			icon_rect.offset_top = 6
+			icon_rect.offset_right = -6
+			icon_rect.offset_bottom = -6
+			var fill_node_u = slot.get_node_or_null("Fill")
+			var target_u_idx = fill_node_u.get_index() + 1 if is_instance_valid(fill_node_u) else 0
+			if icon_rect.get_index() != target_u_idx:
+				slot.move_child(icon_rect, target_u_idx)
+			var ult_tex: Texture2D = _skill_icon_cache.get(icon_path, null)
+			if ult_tex == null:
+				ult_tex = load(icon_path)
+				if ult_tex:
+					_skill_icon_cache[icon_path] = ult_tex
+			icon_rect.texture = ult_tex
+			icon_rect.visible = (ult_tex != null)
+			has_icon = (ult_tex != null)
 	if not has_icon and is_instance_valid(icon_rect):
 		icon_rect.texture = null
 		icon_rect.visible = false
@@ -1024,8 +1056,8 @@ func _update_basic_attack_ui(ref, slot):
 			icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			icon_rect.anchor_left = 0.0; icon_rect.anchor_top = 0.0
 			icon_rect.anchor_right = 1.0; icon_rect.anchor_bottom = 1.0
-			icon_rect.offset_left = 8; icon_rect.offset_top = 8
-			icon_rect.offset_right = -8; icon_rect.offset_bottom = -12
+			icon_rect.offset_left = 6; icon_rect.offset_top = 6
+			icon_rect.offset_right = -6; icon_rect.offset_bottom = -6
 			slot.add_child(icon_rect)
 			var fill_node_b = slot.get_node_or_null("Fill")
 			if is_instance_valid(fill_node_b):

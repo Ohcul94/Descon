@@ -36,6 +36,8 @@ function registerZoneHandlers(socket, io, state) {
 
         socket.leave(`zone_${oldZone}`);
         socket.join(`zone_${newZone}`);
+        p._lastSentEnemies = {};
+        p._lastSentPlayers = {};
 
         // Update playersByZone index
         if (state.playersByZone[oldZone] && state.playersByZone[oldZone][socket.id]) {
@@ -157,8 +159,16 @@ const warpY = baseY + selectedPos.dy;
         if (purgeCount > 0) Logger.debug('ADMIN-CLEANUP', `Zona ${newZone}: ${purgeCount} residuos purgados.`);
 
         setTimeout(() => {
-            if (socket.connected) {
-                socket.emit('currentPlayers', currentPlayersInZone);
+            if (socket.connected && String(p.zone) === String(newZone)) {
+                const freshPlayersInZone = {};
+                const freshZonePlayersIndex = state.playersByZone[newZone] || {};
+                Object.keys(freshZonePlayersIndex).forEach(pId => {
+                    if (pId !== socket.id) {
+                        const cleanP = getCleanPlayerData(freshZonePlayersIndex[pId], pId);
+                        if (cleanP) freshPlayersInZone[pId] = cleanP;
+                    }
+                });
+                socket.emit('currentPlayers', freshPlayersInZone);
                 socket.emit('currentEnemies', zoneEnemies);
                 
                 // Sincronizar botines activos de la nueva zona
@@ -403,20 +413,20 @@ const warpY = baseY + selectedPos.dy;
             // Gestión de Habitaciones v75.0 (Optimization)
             if (!isSameZone) {
                 socket.leave(`zone_${oldZone}`);
-                socket.join(`zone_${zoneId}`);
 
                 // Update playersByZone index
                 if (state.playersByZone[oldZone] && state.playersByZone[oldZone][socket.id]) {
                     delete state.playersByZone[oldZone][socket.id];
                 }
-                if (!state.playersByZone[zoneId]) {
-                    state.playersByZone[zoneId] = {};
-                }
-                state.playersByZone[zoneId][socket.id] = p;
-            } else {
-                if (!state.playersByZone[zoneId]) state.playersByZone[zoneId] = {};
-                state.playersByZone[zoneId][socket.id] = p;
             }
+            // Garantizar siempre la suscripción a la sala destino (idempotente en Socket.IO)
+            socket.join(`zone_${zoneId}`);
+            if (!state.playersByZone[zoneId]) {
+                state.playersByZone[zoneId] = {};
+            }
+            state.playersByZone[zoneId][socket.id] = p;
+            p._lastSentEnemies = {};
+            p._lastSentPlayers = {};
 
             // v410.6: Limpiar todos los debuffs y estados alterados al saltar de sector tradicional
             clearPlayerStatusEffects(p);
@@ -562,8 +572,16 @@ if (doorCfg && doorCfg.targetX !== undefined && doorCfg.targetY !== undefined) {
             Logger.debug('ZONE-SYNC', `${p.user} en zona ${zoneId}. Enviando ${Object.keys(currentPlayersInZone).length} pilotos y ${Object.keys(zoneEnemies).length} enemigos.`);
             
             setTimeout(() => {
-                if (socket.connected) {
-                    socket.emit('currentPlayers', currentPlayersInZone);
+                if (socket.connected && String(p.zone) === String(zoneId)) {
+                    const freshPlayersInZone = {};
+                    const freshDestIndex = state.playersByZone[zoneId] || {};
+                    Object.keys(freshDestIndex).forEach(pId => {
+                        if (pId !== socket.id) {
+                            const cleanP = getCleanPlayerData(freshDestIndex[pId], pId);
+                            if (cleanP) freshPlayersInZone[pId] = cleanP;
+                        }
+                    });
+                    socket.emit('currentPlayers', freshPlayersInZone);
                     socket.emit('currentEnemies', zoneEnemies);
                     
                     // Sincronizar botines activos de la nueva zona

@@ -1,8 +1,65 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://VFX/scripts/shield_modifier.gd" id="1_gjfa2"]
-[ext_resource type="Material" path="res://VFX/materials/m_yellowshield1.tres" id="2_eshpm"]
-[ext_resource type="Material" path="res://VFX/materials/m_blueWild_distort1.tres" id="3_qrca2"]
+[ext_resource type="Material" path="res://VFX/materials/m_yellowshield1.tres" id="1_eshpm"]
+[ext_resource type="Material" path="res://VFX/materials/m_blueWild_distort1.tres" id="2_qrca2"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="3_flare"]
+
+[sub_resource type="GDScript" id="GDScript_invul_shield"]
+resource_name = "invul_shield_ctrl"
+script/source = "@tool
+extends Node3D
+
+@export var dissapear_line: float = 0.705:
+	set(new_dissapear_line):
+		dissapear_line = new_dissapear_line
+		if is_node_ready():
+			_on_dissapear_line_has_changed()
+
+@export var sphere_size: float = 0.0:
+	set(new_sphere_size):
+		sphere_size = new_sphere_size
+		if is_node_ready():
+			_on_size_has_changed()
+
+var _t: float = 0.0
+var _shield_sphere: MeshInstance3D = null
+var _distort_sphere: MeshInstance3D = null
+
+func _ready() -> void:
+	_shield_sphere = get_node_or_null(\"ShieldSphere_1\") as MeshInstance3D
+	_distort_sphere = get_node_or_null(\"DistortionSphere_1\") as MeshInstance3D
+
+	if not Engine.is_editor_hint():
+		if _shield_sphere and _shield_sphere.material_override:
+			_shield_sphere.material_override = _shield_sphere.material_override.duplicate()
+		if _distort_sphere and _distort_sphere.material_override:
+			_distort_sphere.material_override = _distort_sphere.material_override.duplicate()
+
+func _process(delta: float) -> void:
+	_t += delta
+	var pulse := 1.0 + sin(_t * 3.6) * 0.022
+	if _shield_sphere and _shield_sphere.visible:
+		_shield_sphere.rotation.y += delta * 0.62
+		_shield_sphere.rotation.x = sin(_t * 1.45) * 0.14
+		_shield_sphere.rotation.z = cos(_t * 1.15) * 0.09
+		_shield_sphere.scale = Vector3(pulse, pulse, pulse)
+	if _distort_sphere and _distort_sphere.visible:
+		_distort_sphere.rotation.y -= delta * 0.42
+		_distort_sphere.rotation.x = -sin(_t * 1.2) * 0.10
+		_distort_sphere.scale = Vector3(pulse, pulse, pulse)
+
+func _on_dissapear_line_has_changed() -> void:
+	if _shield_sphere and _shield_sphere.material_override:
+		_shield_sphere.material_override.set(\"shader_parameter/Gradient_Line\", dissapear_line)
+	if _distort_sphere and _distort_sphere.material_override:
+		_distort_sphere.material_override.set(\"shader_parameter/Gradient_Line\", dissapear_line)
+
+func _on_size_has_changed() -> void:
+	if _shield_sphere and _shield_sphere.material_override:
+		_shield_sphere.material_override.set(\"shader_parameter/Size_Sphere\", sphere_size)
+	if _distort_sphere and _distort_sphere.material_override:
+		_distort_sphere.material_override.set(\"shader_parameter/Size_Sphere\", sphere_size)
+"
 
 [sub_resource type="SphereMesh" id="SphereMesh_83ot6"]
 lightmap_size_hint = Vector2i(31, 15)
@@ -21,6 +78,51 @@ radius = 1.0
 height = 2.0
 radial_segments = 32
 rings = 16
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_invul_sparkle"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("3_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_invul_sparkle"]
+offsets = PackedFloat32Array(0, 0.25, 0.72, 1)
+colors = PackedColorArray(1.9, 1.82, 1.25, 0, 1.85, 1.55, 0.52, 0.85, 1.55, 1.08, 0.18, 0.45, 1.2, 0.72, 0.08, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_invul_sparkle"]
+gradient = SubResource("Gradient_invul_sparkle")
+
+[sub_resource type="Curve" id="Curve_invul_sparkle"]
+_data = [Vector2(0, 0.2), 0.0, 3.4, 0, 0, Vector2(0.4, 1.0), 0.0, 0.0, 0, 0, Vector2(1, 0), -2.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_invul_sparkle"]
+curve = SubResource("Curve_invul_sparkle")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_invul_sparkle"]
+emission_shape = 2
+emission_sphere_radius = 1.08
+direction = Vector3(0, 1, 0)
+spread = 180.0
+initial_velocity_min = 0.08
+initial_velocity_max = 0.28
+orbit_velocity_min = 0.18
+orbit_velocity_max = 0.42
+gravity = Vector3(0, 0.12, 0)
+scale_min = 0.28
+scale_max = 0.52
+scale_curve = SubResource("CurveTexture_invul_sparkle")
+color_ramp = SubResource("GradientTexture1D_invul_sparkle")
+
+[sub_resource type="QuadMesh" id="QuadMesh_invul_sparkle"]
+size = Vector2(0.36, 0.36)
 
 [sub_resource type="Animation" id="Animation_3sbw0"]
 length = 0.001
@@ -47,6 +149,18 @@ tracks/1/keys = {
 "transitions": PackedFloat32Array(1),
 "update": 0,
 "values": [0.705]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("InvulSparkles:emitting")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
 }
 
 [sub_resource type="Animation" id="Animation_nl538"]
@@ -96,6 +210,18 @@ tracks/3/interp = 1
 tracks/3/loop_wrap = true
 tracks/3/keys = {
 "times": PackedFloat32Array(0.5),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("InvulSparkles:emitting")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 1,
 "values": [false]
@@ -152,31 +278,55 @@ tracks/3/keys = {
 "update": 1,
 "values": [true]
 }
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("InvulSparkles:emitting")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
 
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_y7sko"]
 _data = {
-"RESET": SubResource("Animation_3sbw0"),
-"end_animation": SubResource("Animation_nl538"),
-"start_animation": SubResource("Animation_1c1js")
+&"RESET": SubResource("Animation_3sbw0"),
+&"end_animation": SubResource("Animation_nl538"),
+&"start_animation": SubResource("Animation_1c1js")
 }
 
 [node name="VFX_Shield_yellow" type="Node3D"]
-script = ExtResource("1_gjfa2")
+script = SubResource("GDScript_invul_shield")
 dissapear_line = 0.705
 
 [node name="ShieldSphere_1" type="MeshInstance3D" parent="."]
-material_override = ExtResource("2_eshpm")
+material_override = ExtResource("1_eshpm")
 cast_shadow = 0
 mesh = SubResource("SphereMesh_83ot6")
 skeleton = NodePath("../..")
 
 [node name="DistortionSphere_1" type="MeshInstance3D" parent="."]
-material_override = ExtResource("3_qrca2")
+material_override = ExtResource("2_qrca2")
 cast_shadow = 0
 mesh = SubResource("SphereMesh_5d8wg")
 skeleton = NodePath("../..")
 
+[node name="InvulSparkles" type="GPUParticles3D" parent="."]
+material_override = SubResource("StandardMaterial3D_invul_sparkle")
+cast_shadow = 0
+amount = 14
+lifetime = 1.15
+preprocess = 0.4
+randomness = 0.5
+local_coords = true
+visibility_aabb = AABB(-2.2, -2.2, -2.2, 4.4, 4.4, 4.4)
+process_material = SubResource("ParticleProcessMaterial_invul_sparkle")
+draw_pass_1 = SubResource("QuadMesh_invul_sparkle")
+
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 libraries = {
-"": SubResource("AnimationLibrary_y7sko")
+&"": SubResource("AnimationLibrary_y7sko")
 }

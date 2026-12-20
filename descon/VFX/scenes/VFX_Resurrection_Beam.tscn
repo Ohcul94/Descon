@@ -1,0 +1,766 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="1_noise"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="2_flare"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Smoke_4_alpha.PNG" id="3_smoke_sheet"]
+
+[sub_resource type="GDScript" id="GDScript_resurrection_beam"]
+resource_name = "resurrection_beam_ctrl"
+script/source = "@tool
+extends Node3D
+
+@export_range(0.0, 1.0, 0.01) var drop_progress: float = 1.0:
+	set(value):
+		drop_progress = clampf(value, 0.0, 1.0)
+		if is_node_ready():
+			_apply_visuals()
+
+@export_range(0.0, 1.0, 0.01) var beam_power: float = 0.95:
+	set(value):
+		beam_power = clampf(value, 0.0, 1.0)
+		if is_node_ready():
+			_apply_visuals()
+
+@export_range(0.0, 1.0, 0.01) var halo_power: float = 0.95:
+	set(value):
+		halo_power = clampf(value, 0.0, 1.0)
+		if is_node_ready():
+			_apply_visuals()
+
+@export_range(0.0, 1.0, 0.01) var shock_progress: float = 0.45:
+	set(value):
+		shock_progress = clampf(value, 0.0, 1.0)
+		if is_node_ready():
+			_apply_visuals()
+
+@export_range(0.0, 1.0, 0.01) var ring1_progress: float = 0.35:
+	set(value):
+		ring1_progress = clampf(value, 0.0, 1.0)
+		if is_node_ready():
+			_apply_visuals()
+
+@export_range(0.0, 1.0, 0.01) var ring2_progress: float = 0.1:
+	set(value):
+		ring2_progress = clampf(value, 0.0, 1.0)
+		if is_node_ready():
+			_apply_visuals()
+
+var _outer_mat: ShaderMaterial = null
+var _core_mat: ShaderMaterial = null
+var _halo_mat: ShaderMaterial = null
+var _ring1_mat: ShaderMaterial = null
+var _ring2_mat: ShaderMaterial = null
+var _beam_group: Node3D = null
+var _halo_mesh: MeshInstance3D = null
+var _ring1: MeshInstance3D = null
+var _ring2: MeshInstance3D = null
+var _motes: GPUParticles3D = null
+var _wisps: GPUParticles3D = null
+var _light: OmniLight3D = null
+var _fade_mult: float = 1.0
+var _fade_tween: Tween = null
+var _initialized: bool = false
+
+func _ready() -> void:
+	_init_nodes()
+	_apply_visuals()
+
+func _init_nodes() -> void:
+	if _initialized:
+		return
+	_beam_group = get_node_or_null(\"BeamGroup\") as Node3D
+	_halo_mesh = get_node_or_null(\"GroundHalo\") as MeshInstance3D
+	_ring1 = get_node_or_null(\"BeamGroup/AscendRing1\") as MeshInstance3D
+	_ring2 = get_node_or_null(\"BeamGroup/AscendRing2\") as MeshInstance3D
+	_motes = get_node_or_null(\"BeamGroup/CelestialMotes\") as GPUParticles3D
+	_wisps = get_node_or_null(\"BeamGroup/LightWisps\") as GPUParticles3D
+	_light = get_node_or_null(\"HeavenLight\") as OmniLight3D
+
+	var outer := get_node_or_null(\"BeamGroup/HeavenBeamOuter\") as MeshInstance3D
+	var core := get_node_or_null(\"BeamGroup/HeavenBeamCore\") as MeshInstance3D
+	if outer == null or _halo_mesh == null:
+		return
+
+	if not Engine.is_editor_hint():
+		if outer.material_override is ShaderMaterial:
+			_outer_mat = (outer.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			outer.material_override = _outer_mat
+		if core and core.material_override is ShaderMaterial:
+			_core_mat = (core.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			core.material_override = _core_mat
+		if _halo_mesh.material_override is ShaderMaterial:
+			_halo_mat = (_halo_mesh.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			_halo_mesh.material_override = _halo_mat
+		if _ring1 and _ring1.material_override is ShaderMaterial:
+			_ring1_mat = (_ring1.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			_ring1.material_override = _ring1_mat
+		if _ring2 and _ring2.material_override is ShaderMaterial:
+			_ring2_mat = (_ring2.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			_ring2.material_override = _ring2_mat
+	else:
+		if outer.material_override is ShaderMaterial:
+			_outer_mat = outer.material_override as ShaderMaterial
+		if core and core.material_override is ShaderMaterial:
+			_core_mat = core.material_override as ShaderMaterial
+		if _halo_mesh.material_override is ShaderMaterial:
+			_halo_mat = _halo_mesh.material_override as ShaderMaterial
+		if _ring1 and _ring1.material_override is ShaderMaterial:
+			_ring1_mat = _ring1.material_override as ShaderMaterial
+		if _ring2 and _ring2.material_override is ShaderMaterial:
+			_ring2_mat = _ring2.material_override as ShaderMaterial
+
+	_initialized = true
+
+func set_radius_px(rad_px: float, scale_factor: float = 0.02, z_corr: float = 1.41421356) -> void:
+	if not _initialized:
+		_init_nodes()
+	var world_rx: float = maxf(rad_px * scale_factor, 1.4)
+	var world_rz: float = world_rx * z_corr
+	if _halo_mesh:
+		_halo_mesh.scale = Vector3(world_rx / 2.6, 1.0, world_rz / 2.6)
+	if _beam_group:
+		var beam_s: float = clampf(world_rx / 2.8, 0.85, 1.85)
+		_beam_group.scale = Vector3(beam_s, 1.0, beam_s)
+
+func play_beam() -> void:
+	if not _initialized:
+		_init_nodes()
+	if _fade_tween and _fade_tween.is_valid():
+		_fade_tween.kill()
+		_fade_tween = null
+	_fade_mult = 1.0
+	if _motes:
+		_motes.restart()
+		_motes.emitting = true
+	if _wisps:
+		_wisps.restart()
+		_wisps.emitting = true
+	var anim := get_node_or_null(\"AnimationPlayer\") as AnimationPlayer
+	if anim and anim.has_animation(\"Init\"):
+		anim.stop()
+		anim.play(\"Init\")
+
+func stop_and_fade(fade_time: float = 0.75) -> void:
+	if not _initialized:
+		_init_nodes()
+	if _fade_tween and _fade_tween.is_valid():
+		_fade_tween.kill()
+	if _motes:
+		_motes.emitting = false
+	if _wisps:
+		_wisps.emitting = false
+	_fade_tween = create_tween()
+	_fade_tween.tween_method(func(v: float):
+		_fade_mult = v
+		_apply_visuals()
+	, _fade_mult, 0.0, maxf(0.15, fade_time)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+
+func _apply_visuals() -> void:
+	if not _initialized:
+		_init_nodes()
+	if not _initialized:
+		return
+	var eff_beam := beam_power * _fade_mult
+	var eff_halo := halo_power * _fade_mult
+
+	if _outer_mat:
+		_outer_mat.set_shader_parameter(\"drop_progress\", drop_progress)
+		_outer_mat.set_shader_parameter(\"power\", eff_beam)
+	if _core_mat:
+		_core_mat.set_shader_parameter(\"drop_progress\", drop_progress)
+		_core_mat.set_shader_parameter(\"power\", eff_beam)
+	if _halo_mat:
+		_halo_mat.set_shader_parameter(\"power\", eff_halo)
+		_halo_mat.set_shader_parameter(\"shock_progress\", shock_progress)
+
+	_update_ascend_ring(_ring1, _ring1_mat, ring1_progress, 1.0, 0.0)
+	_update_ascend_ring(_ring2, _ring2_mat, ring2_progress, 1.18, 1.6)
+
+	if _light:
+		_light.light_energy = maxf(eff_beam, eff_halo) * 1.35
+
+func _update_ascend_ring(ring: MeshInstance3D, mat: ShaderMaterial, prog: float, base_r: float, rot_off: float) -> void:
+	if ring == null:
+		return
+	var a := sin(clampf(prog, 0.0, 1.0) * PI) * _fade_mult
+	var active := prog > 0.005 and prog < 0.995 and a > 0.01
+	ring.visible = active
+	if not active:
+		return
+	var ease_y := 1.0 - pow(1.0 - prog, 1.75)
+	ring.position.y = lerpf(0.18, 5.4, ease_y)
+	var rad := base_r * lerpf(0.75, 1.48, prog)
+	ring.scale = Vector3(rad, lerpf(0.85, 1.35, prog), rad)
+	ring.rotation.y = rot_off + prog * 2.4
+	if mat:
+		mat.set_shader_parameter(\"power\", a)
+"
+
+[sub_resource type="Shader" id="Shader_heaven_beam"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 white_col : source_color = vec4(1.98, 1.92, 1.56, 1.0);
+uniform vec4 gold_col : source_color = vec4(1.72, 1.28, 0.34, 1.0);
+uniform vec4 amber_col : source_color = vec4(1.38, 0.82, 0.14, 1.0);
+uniform float power : hint_range(0.0, 1.0) = 0.95;
+uniform float drop_progress : hint_range(0.0, 1.0) = 1.0;
+uniform float base_radius = 1.24;
+uniform float beam_boost : hint_range(0.4, 2.2) = 0.88;
+uniform float beam_height = 18.0;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_h;
+
+void vertex() {
+	v_h = clamp((VERTEX.y + beam_height * 0.5) / max(beam_height, 0.01), 0.0, 1.0);
+	float radial_r = max(length(VERTEX.xz), 0.0001);
+	vec2 dir_xz = VERTEX.xz / radial_r;
+
+	// Levemente acampanado al tocar el piso y expandido suave hacia el cielo
+	float flare_bottom = pow(1.0 - v_h, 3.2) * 0.42;
+	float flare_top = pow(v_h, 1.8) * 0.34;
+	float breathe = sin(v_h * 8.0 + TIME * 4.5) * 0.025;
+	float r = base_radius * (1.0 + flare_bottom + flare_top + breathe);
+	VERTEX.xz = dir_xz * r;
+}
+
+void fragment() {
+	// Descenso real del haz desde el cielo (v_h = 1.0) hasta el suelo (v_h = 0.0)
+	float front = 1.0 - drop_progress;
+	float drop_mask = smoothstep(front - 0.12, front + 0.06, v_h);
+	float falling = 1.0 - smoothstep(0.94, 1.0, drop_progress);
+	float front_glow = exp(-pow((v_h - front) * 10.0, 2.0)) * falling;
+
+	// Cortinas verticales de luz descendiendo (god rays bien diferenciados, multiplicadores enteros -> sin costura UV)
+	float r1 = texture(noise_tex, vec2(UV.x * 6.0 + TIME * 0.035, v_h * 0.45 + TIME * 0.55)).r;
+	float r2 = texture(noise_tex, vec2(UV.x * 12.0 - TIME * 0.055, v_h * 0.95 + TIME * 0.95)).r;
+	float ray_stripes = pow(0.5 + 0.5 * sin(UV.x * 6.2831853 * 7.0 + TIME * 0.4 + r1 * 1.6), 2.2);
+	float shafts = (0.14 + 0.86 * pow(clamp(r1 * 0.55 + r2 * 0.45, 0.0, 1.0), 1.45)) * (0.45 + 0.75 * ray_stripes);
+
+	// Contorno etéreo suave (Fresnel) para que parezca luz volumétrica y nunca un tubo rígido
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float soft_edge = pow(clamp(ndotv, 0.0, 1.0), 1.85);
+
+	// Suavizado en piso y en lo alto del cielo + brillo cálido de impacto en la base
+	float bottom_soft = smoothstep(0.0, 0.035, v_h);
+	float top_fade = 1.0 - smoothstep(0.65, 1.0, v_h);
+	float base_glow = pow(1.0 - v_h, 3.2) * 0.42 * smoothstep(0.72, 1.0, drop_progress);
+
+	vec3 col = mix(white_col.rgb, gold_col.rgb, smoothstep(0.02, 0.45, v_h));
+	col = mix(col, amber_col.rgb, smoothstep(0.48, 1.0, v_h) * 0.55);
+	col += white_col.rgb * (base_glow * 0.35 + front_glow * 0.55);
+
+	float mask = (shafts + base_glow * 0.45 + front_glow * 0.65) * soft_edge * bottom_soft * top_fade * drop_mask;
+	ALBEDO = col * beam_boost;
+	ALPHA = clamp(mask * power * 0.36, 0.0, 0.46);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_beam_outer"]
+render_priority = 2
+shader = SubResource("Shader_heaven_beam")
+shader_parameter/white_col = Color(1.38, 1.28, 0.88, 1)
+shader_parameter/gold_col = Color(1.28, 0.92, 0.22, 1)
+shader_parameter/amber_col = Color(1.08, 0.62, 0.1, 1)
+shader_parameter/power = 0.95
+shader_parameter/drop_progress = 1.0
+shader_parameter/base_radius = 1.28
+shader_parameter/beam_boost = 0.65
+shader_parameter/beam_height = 18.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_beam_outer"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 18.0
+radial_segments = 28
+rings = 12
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_beam_core"]
+render_priority = 3
+shader = SubResource("Shader_heaven_beam")
+shader_parameter/white_col = Color(1.55, 1.48, 1.15, 1)
+shader_parameter/gold_col = Color(1.42, 1.12, 0.42, 1)
+shader_parameter/amber_col = Color(1.18, 0.78, 0.18, 1)
+shader_parameter/power = 0.95
+shader_parameter/drop_progress = 1.0
+shader_parameter/base_radius = 0.36
+shader_parameter/beam_boost = 0.82
+shader_parameter/beam_height = 18.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_beam_core"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 18.0
+radial_segments = 20
+rings = 10
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="Shader" id="Shader_ground_halo"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 white_col : source_color = vec4(2.1, 2.02, 1.65, 1.0);
+uniform vec4 gold_col : source_color = vec4(1.75, 1.32, 0.34, 1.0);
+uniform vec4 warm_col : source_color = vec4(1.35, 0.82, 0.14, 1.0);
+uniform float power : hint_range(0.0, 1.0) = 0.95;
+uniform float shock_progress : hint_range(0.0, 1.0) = 0.45;
+uniform sampler2D noise_tex : source_color;
+
+void fragment() {
+	vec2 p = (UV - vec2(0.5)) * 2.0;
+	float r = length(p);
+	float ang = atan(p.y, p.x);
+
+	// Resplandor central blanco-dorado suave (sin quemar la nave)
+	float center_glow = exp(-r * r * 5.2);
+
+	// Rayos radiales suaves rotando como un sol celestial
+	float rays = pow(0.5 + 0.5 * sin(ang * 12.0 - TIME * 1.2), 3.0) * smoothstep(0.08, 0.42, r) * (1.0 - smoothstep(0.45, 0.96, r));
+
+	// Anillo sagrado fino y definido que delimita el radio de resurrección
+	float n = texture(noise_tex, vec2(ang / 6.2831853 * 2.0 + TIME * 0.08, r * 1.6 - TIME * 0.25)).r;
+	float outer_ring = exp(-pow((r - 0.88) * 24.0, 2.0)) * (0.72 + 0.48 * n);
+	float inner_ring = exp(-pow((r - 0.52) * 26.0, 2.0)) * (0.48 + 0.52 * sin(ang * 6.0 + TIME * 1.6));
+
+	// Onda expansiva dorada al impactar la columna desde el cielo
+	float s_r = mix(0.06, 0.96, shock_progress);
+	float shock_fade = sin(clamp(shock_progress, 0.0, 1.0) * 3.14159);
+	float shock_ring = exp(-pow((r - s_r) * 22.0, 2.0)) * shock_fade * 0.95;
+
+	float edge_clip = 1.0 - smoothstep(0.93, 1.0, r);
+	float mask = (center_glow * 0.42 + rays * 0.26 + outer_ring * 0.78 + inner_ring * 0.36 + shock_ring) * edge_clip;
+
+	vec3 col = mix(white_col.rgb, gold_col.rgb, smoothstep(0.06, 0.58, r));
+	col = mix(col, warm_col.rgb, smoothstep(0.58, 0.94, r) * 0.45);
+	col += white_col.rgb * (center_glow * 0.22 + shock_ring * 0.35);
+
+	ALBEDO = col;
+	ALPHA = clamp(mask * power * 0.68, 0.0, 0.76);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ground_halo"]
+render_priority = 1
+shader = SubResource("Shader_ground_halo")
+shader_parameter/white_col = Color(1.52, 1.44, 1.08, 1)
+shader_parameter/gold_col = Color(1.38, 1.02, 0.24, 1)
+shader_parameter/warm_col = Color(1.12, 0.66, 0.1, 1)
+shader_parameter/power = 0.95
+shader_parameter/shock_progress = 0.45
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ground_halo"]
+size = Vector2(5.2, 5.2)
+
+[sub_resource type="Shader" id="Shader_ascend_ring"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 white_col : source_color = vec4(2.1, 2.02, 1.62, 1.0);
+uniform vec4 gold_col : source_color = vec4(1.72, 1.28, 0.32, 1.0);
+uniform float power : hint_range(0.0, 1.0) = 0.8;
+uniform sampler2D noise_tex : source_color;
+
+void fragment() {
+	float v_fade = sin(UV.y * 3.14159265);
+	float n = texture(noise_tex, vec2(UV.x * 4.0 + TIME * 0.35, UV.y * 1.2)).r;
+	float sparkle = 0.55 + 0.65 * pow(n, 1.2);
+	float band = pow(v_fade, 1.65) * sparkle;
+	vec3 col = mix(gold_col.rgb, white_col.rgb, pow(v_fade, 2.4));
+	ALBEDO = col;
+	ALPHA = clamp(band * power * 0.78, 0.0, 0.85);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ascend_ring1"]
+render_priority = 3
+shader = SubResource("Shader_ascend_ring")
+shader_parameter/white_col = Color(1.62, 1.54, 1.16, 1)
+shader_parameter/gold_col = Color(1.42, 1.04, 0.24, 1)
+shader_parameter/power = 0.65
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ascend_ring2"]
+render_priority = 3
+shader = SubResource("Shader_ascend_ring")
+shader_parameter/white_col = Color(1.56, 1.48, 1.08, 1)
+shader_parameter/gold_col = Color(1.36, 0.96, 0.2, 1)
+shader_parameter/power = 0.65
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ascend_ring"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 0.26
+radial_segments = 28
+rings = 2
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_celestial_motes"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("2_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_celestial_motes"]
+offsets = PackedFloat32Array(0, 0.2, 0.65, 1)
+colors = PackedColorArray(2.1, 2.04, 1.65, 0, 2.0, 1.76, 0.78, 0.92, 1.68, 1.18, 0.22, 0.55, 1.25, 0.72, 0.08, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_celestial_motes"]
+gradient = SubResource("Gradient_celestial_motes")
+
+[sub_resource type="Curve" id="Curve_motes_scale"]
+_data = [Vector2(0, 0.2), 0.0, 3.8, 0, 0, Vector2(0.32, 1.0), 0.0, 0.0, 0, 0, Vector2(1, 0), -1.8, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_motes_scale"]
+curve = SubResource("Curve_motes_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_celestial_motes"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.6
+emission_ring_radius = 1.45
+emission_ring_inner_radius = 0.1
+direction = Vector3(0, 1, 0)
+spread = 14.0
+initial_velocity_min = 2.6
+initial_velocity_max = 5.4
+orbit_velocity_min = 0.22
+orbit_velocity_max = 0.55
+gravity = Vector3(0, 0.9, 0)
+damping_min = 0.6
+damping_max = 1.4
+scale_min = 0.24
+scale_max = 0.58
+scale_curve = SubResource("CurveTexture_motes_scale")
+color_ramp = SubResource("GradientTexture1D_celestial_motes")
+
+[sub_resource type="QuadMesh" id="QuadMesh_celestial_mote"]
+size = Vector2(0.62, 0.62)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_light_wisps"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_color = Color(1.18, 0.94, 0.36, 0.22)
+albedo_texture = ExtResource("3_smoke_sheet")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 4
+particles_anim_v_frames = 4
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_light_wisps"]
+offsets = PackedFloat32Array(0, 0.25, 0.7, 1)
+colors = PackedColorArray(1.5, 1.42, 1.05, 0, 1.4, 1.18, 0.52, 0.58, 1.15, 0.82, 0.2, 0.28, 0.8, 0.45, 0.06, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_light_wisps"]
+gradient = SubResource("Gradient_light_wisps")
+
+[sub_resource type="Curve" id="Curve_wisps_scale"]
+_data = [Vector2(0, 0.45), 0.0, 2.2, 0, 0, Vector2(0.5, 1.05), 0.0, 0.0, 0, 0, Vector2(1, 0.35), -1.3, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_wisps_scale"]
+curve = SubResource("Curve_wisps_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_light_wisps"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.25
+emission_ring_radius = 1.25
+emission_ring_inner_radius = 0.15
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(0, 1, 0)
+spread = 42.0
+initial_velocity_min = 0.9
+initial_velocity_max = 2.2
+angular_velocity_min = -40.0
+angular_velocity_max = 40.0
+gravity = Vector3(0, 0.5, 0)
+damping_min = 1.2
+damping_max = 2.2
+scale_min = 0.65
+scale_max = 1.25
+scale_curve = SubResource("CurveTexture_wisps_scale")
+color_ramp = SubResource("GradientTexture1D_light_wisps")
+anim_speed_min = 0.8
+anim_speed_max = 1.15
+
+[sub_resource type="QuadMesh" id="QuadMesh_light_wisp"]
+size = Vector2(1.35, 1.35)
+
+[sub_resource type="Animation" id="Animation_res_init"]
+resource_name = "Init"
+length = 2.15
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:drop_progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.26, 2.15),
+"transitions": PackedFloat32Array(0.45, 1, 1),
+"update": 0,
+"values": [0.0, 1.0, 1.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:beam_power")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.22, 1.35, 2.12),
+"transitions": PackedFloat32Array(0.55, 1, 1.6, 1),
+"update": 0,
+"values": [0.22, 1.0, 0.95, 0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".:halo_power")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.18, 0.3, 1.4, 2.12),
+"transitions": PackedFloat32Array(1, 0.5, 1, 1.5, 1),
+"update": 0,
+"values": [0.0, 0.25, 1.0, 0.9, 0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:shock_progress")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.22, 0.98),
+"transitions": PackedFloat32Array(1, 0.45, 1),
+"update": 0,
+"values": [0.0, 0.0, 1.0]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath(".:ring1_progress")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.22, 1.25),
+"transitions": PackedFloat32Array(1, 0.65, 1),
+"update": 0,
+"values": [0.0, 0.0, 1.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath(".:ring2_progress")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.56, 1.65),
+"transitions": PackedFloat32Array(1, 0.65, 1),
+"update": 0,
+"values": [0.0, 0.0, 1.0]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("BeamGroup/CelestialMotes:emitting")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0.18, 1.35),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("BeamGroup/LightWisps:emitting")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0.2, 1.25),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+
+[sub_resource type="Animation" id="Animation_res_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:drop_progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:beam_power")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.95]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".:halo_power")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.95]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:shock_progress")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.45]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath(".:ring1_progress")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.35]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath(".:ring2_progress")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.1]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_resurrection"]
+_data = {
+&"Init": SubResource("Animation_res_init"),
+&"RESET": SubResource("Animation_res_reset")
+}
+
+[node name="VFX_Resurrection_Beam" type="Node3D"]
+script = SubResource("GDScript_resurrection_beam")
+drop_progress = 1.0
+beam_power = 0.95
+halo_power = 0.95
+shock_progress = 0.45
+ring1_progress = 0.35
+ring2_progress = 0.1
+
+[node name="GroundHalo" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 0)
+material_override = SubResource("ShaderMaterial_ground_halo")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_ground_halo")
+
+[node name="BeamGroup" type="Node3D" parent="."]
+
+[node name="HeavenBeamOuter" type="MeshInstance3D" parent="BeamGroup"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, 0)
+material_override = SubResource("ShaderMaterial_beam_outer")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_beam_outer")
+
+[node name="HeavenBeamCore" type="MeshInstance3D" parent="BeamGroup"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, 0)
+material_override = SubResource("ShaderMaterial_beam_core")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_beam_core")
+
+[node name="AscendRing1" type="MeshInstance3D" parent="BeamGroup"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+material_override = SubResource("ShaderMaterial_ascend_ring1")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_ascend_ring")
+
+[node name="AscendRing2" type="MeshInstance3D" parent="BeamGroup"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+material_override = SubResource("ShaderMaterial_ascend_ring2")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_ascend_ring")
+
+[node name="CelestialMotes" type="GPUParticles3D" parent="BeamGroup"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, 0)
+material_override = SubResource("StandardMaterial3D_celestial_motes")
+cast_shadow = 0
+amount = 36
+lifetime = 1.3
+preprocess = 0.25
+randomness = 0.45
+visibility_aabb = AABB(-4, -1, -4, 8, 12, 8)
+process_material = SubResource("ParticleProcessMaterial_celestial_motes")
+draw_pass_1 = SubResource("QuadMesh_celestial_mote")
+
+[node name="LightWisps" type="GPUParticles3D" parent="BeamGroup"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
+material_override = SubResource("StandardMaterial3D_light_wisps")
+cast_shadow = 0
+amount = 16
+lifetime = 1.05
+preprocess = 0.2
+randomness = 0.45
+visibility_aabb = AABB(-4, -1, -4, 8, 7, 8)
+process_material = SubResource("ParticleProcessMaterial_light_wisps")
+draw_pass_1 = SubResource("QuadMesh_light_wisp")
+
+[node name="HeavenLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
+light_color = Color(1, 0.92, 0.65, 1)
+light_energy = 2.4
+omni_range = 8.5
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_resurrection")
+}

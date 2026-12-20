@@ -89,6 +89,15 @@ async function handleEnemyDeath(enemyId, io, state, killerSocketId = null) {
         h_loot = 0; o_loot = 0; e_loot = 0;
     }
 
+    // Limpiar la caché AOI antes de emitir enemyDead para que gameLoop no envíe un aoiEntitiesExited
+    // que compita con enemyDead y omita la explosión/marcador de restos en los clientes.
+    const zonePlayersForDeath = (state.playersByZone && state.playersByZone[enemy.zone]) || state.players || {};
+    Object.values(zonePlayersForDeath).forEach(pl => {
+        if (pl && pl._lastSentEnemies && pl._lastSentEnemies[enemyId]) {
+            delete pl._lastSentEnemies[enemyId];
+        }
+    });
+
     io.to(`zone_${enemy.zone}`).emit('enemyDead', { id: enemyId, killer: killerSocketId });
     if (enemy.colorState) {
         io.to(`zone_${enemy.zone}`).emit('bossColorsEnd', { bossId: enemyId });

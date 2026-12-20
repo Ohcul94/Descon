@@ -169,7 +169,8 @@ async function checkAndProcessDeathDrop(p, io, state) {
                     hp: p.hp,
                     shield: p.shield,
                     maxHp: p.maxHp,
-                    maxShield: p.maxShield
+                    maxShield: p.maxShield,
+                    isDead: !!p.isDead
                 });
             }
 

@@ -111,6 +111,7 @@ function registerMovementHandlers(socket, io, state) {
         clanTag: p.clanTag || "",
         currentShipId: p.currentShipId || 1,
         pvpEnabled: !!p.pvpEnabled,
+        isDead: !!p.isDead,
         status_effects: Object.assign(getStatusEffects(p), p.status_effects || {})
     });
 
@@ -487,6 +488,8 @@ function registerMovementHandlers(socket, io, state) {
 
             socket.leave(`zone_${oldZone}`);
             socket.join(`zone_${targetZone}`);
+            p._lastSentEnemies = {};
+            p._lastSentPlayers = {};
             
             socket.emit('changeZoneDone', { zoneId: targetZone, x: p.x, y: p.y });
             

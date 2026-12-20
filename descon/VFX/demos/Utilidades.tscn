@@ -1,9 +1,11 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://VFX/scenes/shields/VFX_Shield_yellow.tscn" id="1_shield_yellow"]
-[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_sparks112.jpg" id="2_sparks112"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Resurrection_Beam.tscn" id="2_resurrection_beam"]
 [ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Turbo_Impulse.tscn" id="3_turbo_impulse"]
 [ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Hyper_Dash.tscn" id="4_hyper_dash"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Ult_PhantomSurge.tscn" id="5_ult_phantom"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Ult_TemporalOverclock.tscn" id="6_ult_overclock"]
 
 [sub_resource type="GDScript" id="GDScript_workbench"]
 resource_name = "vfx_workbench"
@@ -87,6 +89,9 @@ func play_slot(index: int) -> void:
 func _trigger_node_recursive(node: Node) -> void:
 	if node.has_method(\"play_aura\"):
 		node.play_aura()
+		return
+	if node.has_method(\"play_beam\"):
+		node.play_beam()
 		return
 	if node is AnimationPlayer:
 		var anim_name := _pick_animation(node)
@@ -299,176 +304,6 @@ transparency = 1
 shading_mode = 0
 albedo_color = Color(0.15, 0.65, 0.95, 0.28)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_resurrect"]
-transparency = 1
-blend_mode = 1
-cull_mode = 2
-shading_mode = 0
-vertex_color_use_as_albedo = true
-albedo_texture = ExtResource("2_sparks112")
-billboard_mode = 1
-billboard_keep_scale = true
-
-[sub_resource type="Gradient" id="Gradient_resurrect"]
-offsets = PackedFloat32Array(0, 0.3, 0.6, 1)
-colors = PackedColorArray(0.9, 0.2, 0.9, 1, 0.7, 0.1, 0.9, 0.8, 0.4, 0, 0.7, 0.4, 0.2, 0, 0.3, 0)
-
-[sub_resource type="GradientTexture1D" id="GradientTexture1D_resurrect"]
-gradient = SubResource("Gradient_resurrect")
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_resurrect"]
-direction = Vector3(0, 1, 0)
-spread = 45.0
-initial_velocity_min = 2.0
-initial_velocity_max = 6.0
-gravity = Vector3(0, 3, 0)
-color_ramp = SubResource("GradientTexture1D_resurrect")
-
-[sub_resource type="QuadMesh" id="QuadMesh_resurrect"]
-size = Vector2(0.6, 0.6)
-
-[sub_resource type="TorusMesh" id="TorusMesh_ult_ring"]
-inner_radius = 0.92
-outer_radius = 1.0
-rings = 48
-ring_segments = 12
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ult_phantom"]
-transparency = 1
-blend_mode = 1
-cull_mode = 2
-shading_mode = 0
-albedo_color = Color(0.78, 0.45, 1, 0)
-
-[sub_resource type="Animation" id="Animation_ult_phantom_init"]
-resource_name = "Init"
-length = 0.7
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath("ShockRing:scale")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.5),
-"transitions": PackedFloat32Array(0.45, 1),
-"update": 0,
-"values": [Vector3(0.45, 1, 0.45), Vector3(3.2, 1, 3.2)]
-}
-tracks/1/type = "value"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("ShockRing:material_override:albedo_color")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.1, 0.62),
-"transitions": PackedFloat32Array(1, 1.5, 1),
-"update": 0,
-"values": [Color(0.78, 0.45, 1, 0.95), Color(0.9, 0.6, 1.25, 0.85), Color(0.78, 0.45, 1, 0)]
-}
-
-[sub_resource type="Animation" id="Animation_ult_phantom_reset"]
-length = 0.001
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath("ShockRing:scale")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 0,
-"values": [Vector3(0.45, 1, 0.45)]
-}
-tracks/1/type = "value"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("ShockRing:material_override:albedo_color")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 0,
-"values": [Color(0.78, 0.45, 1, 0)]
-}
-
-[sub_resource type="AnimationLibrary" id="AnimationLibrary_ult_phantom"]
-_data = {
-&"Init": SubResource("Animation_ult_phantom_init"),
-&"RESET": SubResource("Animation_ult_phantom_reset")
-}
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ult_overclock"]
-transparency = 1
-blend_mode = 1
-cull_mode = 2
-shading_mode = 0
-albedo_color = Color(0.2, 0.95, 0.95, 0)
-
-[sub_resource type="Animation" id="Animation_ult_overclock_init"]
-resource_name = "Init"
-length = 0.7
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath("ShockRing:scale")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.5),
-"transitions": PackedFloat32Array(0.45, 1),
-"update": 0,
-"values": [Vector3(0.55, 1, 0.55), Vector3(3.6, 1, 3.6)]
-}
-tracks/1/type = "value"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("ShockRing:material_override:albedo_color")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.1, 0.62),
-"transitions": PackedFloat32Array(1, 1.5, 1),
-"update": 0,
-"values": [Color(0.2, 0.95, 0.95, 0.95), Color(0.35, 1.2, 1.25, 0.85), Color(0.2, 0.95, 0.95, 0)]
-}
-
-[sub_resource type="Animation" id="Animation_ult_overclock_reset"]
-length = 0.001
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath("ShockRing:scale")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 0,
-"values": [Vector3(0.55, 1, 0.55)]
-}
-tracks/1/type = "value"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath("ShockRing:material_override:albedo_color")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 0,
-"values": [Color(0.2, 0.95, 0.95, 0)]
-}
-
-[sub_resource type="AnimationLibrary" id="AnimationLibrary_ult_overclock"]
-_data = {
-&"Init": SubResource("Animation_ult_overclock_init"),
-&"RESET": SubResource("Animation_ult_overclock_reset")
-}
-
 [node name="Utilidades" type="Node3D"]
 script = SubResource("GDScript_workbench")
 selected_slot_index = -1
@@ -538,7 +373,7 @@ mesh = SubResource("SphereMesh_dummy_ship")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
 billboard = 1
 text = "3. INVULNERABILIDAD
-(Actual: VFX_Shield_yellow)"
+(Escudo Dorado Vivo)"
 font_size = 42
 
 [node name="VFX_Shield_yellow" parent="VFX_Slots/03_Invulnerabilidad" instance=ExtResource("1_shield_yellow")]
@@ -657,19 +492,11 @@ mesh = SubResource("SphereMesh_dummy_ship")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
 billboard = 1
 text = "6. RESURRECCIÓN
-(Actual: Chispas Violetas)"
+(Pilar de Luz Celestial)"
 font_size = 42
 
-[node name="ResurrectParticles" type="GPUParticles3D" parent="VFX_Slots/06_Resurreccion"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.1, 0)
-material_override = SubResource("StandardMaterial3D_resurrect")
-cast_shadow = 0
-amount = 40
-lifetime = 0.8
-explosiveness = 0.5
-preprocess = 0.4
-process_material = SubResource("ParticleProcessMaterial_resurrect")
-draw_pass_1 = SubResource("QuadMesh_resurrect")
+[node name="VFX_Resurrection_Beam" parent="VFX_Slots/06_Resurreccion" instance=ExtResource("2_resurrection_beam")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.16, 0)
 
 [node name="07_Ult_PasoFantasma" type="Node3D" parent="VFX_Slots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 1.2, 0)
@@ -679,22 +506,13 @@ material_override = SubResource("StandardMaterial3D_dummy_ship")
 mesh = SubResource("SphereMesh_dummy_ship")
 
 [node name="Label3D" type="Label3D" parent="VFX_Slots/07_Ult_PasoFantasma"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
 billboard = 1
 text = "7. ULT PASO FANTASMA
-(Actual: Aro Violeta)"
+(Ruptura + Estela Espectral)"
 font_size = 42
 
-[node name="ShockRing" type="MeshInstance3D" parent="VFX_Slots/07_Ult_PasoFantasma"]
-transform = Transform3D(0.45, 0, 0, 0, 1, 0, 0, 0, 0.45, 0, -0.5, 0)
-material_override = SubResource("StandardMaterial3D_ult_phantom")
-cast_shadow = 0
-mesh = SubResource("TorusMesh_ult_ring")
-
-[node name="AnimationPlayer" type="AnimationPlayer" parent="VFX_Slots/07_Ult_PasoFantasma"]
-libraries = {
-&"": SubResource("AnimationLibrary_ult_phantom")
-}
+[node name="VFX_Ult_PhantomSurge" parent="VFX_Slots/07_Ult_PasoFantasma" instance=ExtResource("5_ult_phantom")]
 
 [node name="08_Ult_OverclockTemporal" type="Node3D" parent="VFX_Slots"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 1.2, 0)
@@ -704,22 +522,13 @@ material_override = SubResource("StandardMaterial3D_dummy_ship")
 mesh = SubResource("SphereMesh_dummy_ship")
 
 [node name="Label3D" type="Label3D" parent="VFX_Slots/08_Ult_OverclockTemporal"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, 0)
 billboard = 1
 text = "8. ULT OVERCLOCK TEMPORAL
-(Actual: Aro Cian)"
+(Reloj de Arena 3D + Reset CD)"
 font_size = 42
 
-[node name="ShockRing" type="MeshInstance3D" parent="VFX_Slots/08_Ult_OverclockTemporal"]
-transform = Transform3D(0.55, 0, 0, 0, 1, 0, 0, 0, 0.55, 0, -0.5, 0)
-material_override = SubResource("StandardMaterial3D_ult_overclock")
-cast_shadow = 0
-mesh = SubResource("TorusMesh_ult_ring")
-
-[node name="AnimationPlayer" type="AnimationPlayer" parent="VFX_Slots/08_Ult_OverclockTemporal"]
-libraries = {
-&"": SubResource("AnimationLibrary_ult_overclock")
-}
+[node name="VFX_Ult_TemporalOverclock" parent="VFX_Slots/08_Ult_OverclockTemporal" instance=ExtResource("6_ult_overclock")]
 
 [node name="HUD" type="CanvasLayer" parent="."]
 

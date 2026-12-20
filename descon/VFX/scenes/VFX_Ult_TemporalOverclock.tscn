@@ -1,0 +1,972 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="1_noise"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="2_flare"]
+
+[sub_resource type="GDScript" id="GDScript_ult_overclock"]
+resource_name = "ult_overclock_ctrl"
+script/source = "@tool
+extends Node3D
+
+@export_range(0.0, 1.2, 0.01) var burst_progress: float = 0.45:
+	set(value):
+		burst_progress = clampf(value, 0.0, 1.2)
+		if is_node_ready():
+			_apply_visuals()
+
+@export_range(0.0, 1.4, 0.01) var burst_intensity: float = 0.95:
+	set(value):
+		burst_intensity = clampf(value, 0.0, 1.4)
+		if is_node_ready():
+			_apply_visuals()
+
+@export_range(0.0, 1.0, 0.01) var hg_alpha: float = 1.0:
+	set(value):
+		hg_alpha = clampf(value, 0.0, 1.0)
+		if is_node_ready():
+			_apply_visuals()
+
+@export_range(0.1, 1.4, 0.01) var hg_scale: float = 1.0:
+	set(value):
+		hg_scale = clampf(value, 0.1, 1.4)
+		if is_node_ready():
+			_apply_visuals()
+
+@export_range(0.0, 180.0, 0.5) var flip_deg: float = 0.0:
+	set(value):
+		flip_deg = value
+		if is_node_ready():
+			_apply_visuals()
+
+@export_range(0.0, 1.0, 0.01) var sand_flow: float = 0.45:
+	set(value):
+		sand_flow = clampf(value, 0.0, 1.0)
+		if is_node_ready():
+			_apply_visuals()
+
+@export_range(0.0, 1.0, 0.01) var stream_power: float = 0.85:
+	set(value):
+		stream_power = clampf(value, 0.0, 1.0)
+		if is_node_ready():
+			_apply_visuals()
+
+@export_range(0.0, 0.8, 0.01) var hg_lift: float = 0.0:
+	set(value):
+		hg_lift = value
+		if is_node_ready():
+			_apply_visuals()
+
+var _aura_pivot: Node3D = null
+var _wall_up: MeshInstance3D = null
+var _wall_dn: MeshInstance3D = null
+var _hg_root: Node3D = null
+var _hg_spin: Node3D = null
+var _hg_flip: Node3D = null
+var _sand_stream: MeshInstance3D = null
+var _sand_parts: GPUParticles3D = null
+var _sparks: GPUParticles3D = null
+var _light: OmniLight3D = null
+
+var _wall_up_mat: ShaderMaterial = null
+var _wall_dn_mat: ShaderMaterial = null
+var _frame_mat: ShaderMaterial = null
+var _rim_mat: ShaderMaterial = null
+var _glass_mat: ShaderMaterial = null
+var _sand_top_mat: ShaderMaterial = null
+var _sand_bot_mat: ShaderMaterial = null
+var _stream_mat: ShaderMaterial = null
+
+var _z_corr: float = 1.0
+var _t: float = 0.0
+var _fade_tween: Tween = null
+var _initialized: bool = false
+
+func _ready() -> void:
+	_init_nodes()
+	_apply_visuals()
+
+func _init_nodes() -> void:
+	if _initialized:
+		return
+	_aura_pivot = get_node_or_null(\"AuraPivot\") as Node3D
+	_wall_up = get_node_or_null(\"AuraPivot/ChronoWallUp\") as MeshInstance3D
+	_wall_dn = get_node_or_null(\"AuraPivot/ChronoWallDown\") as MeshInstance3D
+	_hg_root = get_node_or_null(\"HourglassRoot\") as Node3D
+	_hg_spin = get_node_or_null(\"HourglassRoot/HourglassSpin\") as Node3D
+	_hg_flip = get_node_or_null(\"HourglassRoot/HourglassSpin/HourglassFlip\") as Node3D
+	_sand_stream = get_node_or_null(\"HourglassRoot/HourglassSpin/SandStream\") as MeshInstance3D
+	_sand_parts = get_node_or_null(\"HourglassRoot/SandParticles\") as GPUParticles3D
+	_sparks = get_node_or_null(\"ChronoSparks\") as GPUParticles3D
+	_light = get_node_or_null(\"ChronoLight\") as OmniLight3D
+
+	var cap_top := get_node_or_null(\"HourglassRoot/HourglassSpin/HourglassFlip/CapTop\") as MeshInstance3D
+	var cap_bot := get_node_or_null(\"HourglassRoot/HourglassSpin/HourglassFlip/CapBottom\") as MeshInstance3D
+	var p1 := get_node_or_null(\"HourglassRoot/HourglassSpin/HourglassFlip/Pillar1\") as MeshInstance3D
+	var p2 := get_node_or_null(\"HourglassRoot/HourglassSpin/HourglassFlip/Pillar2\") as MeshInstance3D
+	var p3 := get_node_or_null(\"HourglassRoot/HourglassSpin/HourglassFlip/Pillar3\") as MeshInstance3D
+	var rim_top := get_node_or_null(\"HourglassRoot/HourglassSpin/HourglassFlip/RimTop\") as MeshInstance3D
+	var rim_bot := get_node_or_null(\"HourglassRoot/HourglassSpin/HourglassFlip/RimBottom\") as MeshInstance3D
+	var waist := get_node_or_null(\"HourglassRoot/HourglassSpin/HourglassFlip/WaistRing\") as MeshInstance3D
+	var glass_top := get_node_or_null(\"HourglassRoot/HourglassSpin/HourglassFlip/GlassTop\") as MeshInstance3D
+	var glass_bot := get_node_or_null(\"HourglassRoot/HourglassSpin/HourglassFlip/GlassBottom\") as MeshInstance3D
+	var sand_top := get_node_or_null(\"HourglassRoot/HourglassSpin/HourglassFlip/SandTop\") as MeshInstance3D
+	var sand_bot := get_node_or_null(\"HourglassRoot/HourglassSpin/HourglassFlip/SandBottom\") as MeshInstance3D
+
+	if _wall_up == null or _hg_root == null or cap_top == null:
+		return
+
+	if not Engine.is_editor_hint():
+		if _wall_up.material_override is ShaderMaterial:
+			_wall_up_mat = (_wall_up.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			_wall_up.material_override = _wall_up_mat
+		if _wall_dn and _wall_dn.material_override is ShaderMaterial:
+			_wall_dn_mat = (_wall_dn.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			_wall_dn.material_override = _wall_dn_mat
+		if cap_top.material_override is ShaderMaterial:
+			_frame_mat = (cap_top.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			for m in [cap_top, cap_bot, p1, p2, p3]:
+				if m: m.material_override = _frame_mat
+		if rim_top and rim_top.material_override is ShaderMaterial:
+			_rim_mat = (rim_top.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			for m in [rim_top, rim_bot, waist]:
+				if m: m.material_override = _rim_mat
+		if glass_top and glass_top.material_override is ShaderMaterial:
+			_glass_mat = (glass_top.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			for m in [glass_top, glass_bot]:
+				if m: m.material_override = _glass_mat
+		if sand_top and sand_top.material_override is ShaderMaterial:
+			_sand_top_mat = (sand_top.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			sand_top.material_override = _sand_top_mat
+		if sand_bot and sand_bot.material_override is ShaderMaterial:
+			_sand_bot_mat = (sand_bot.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			sand_bot.material_override = _sand_bot_mat
+		if _sand_stream and _sand_stream.material_override is ShaderMaterial:
+			_stream_mat = (_sand_stream.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			_sand_stream.material_override = _stream_mat
+	else:
+		_wall_up_mat = _wall_up.material_override as ShaderMaterial
+		_wall_dn_mat = _wall_dn.material_override as ShaderMaterial if _wall_dn else null
+		_frame_mat = cap_top.material_override as ShaderMaterial
+		_rim_mat = rim_top.material_override as ShaderMaterial if rim_top else null
+		_glass_mat = glass_top.material_override as ShaderMaterial if glass_top else null
+		_sand_top_mat = sand_top.material_override as ShaderMaterial if sand_top else null
+		_sand_bot_mat = sand_bot.material_override as ShaderMaterial if sand_bot else null
+		_stream_mat = _sand_stream.material_override as ShaderMaterial if _sand_stream else null
+	_initialized = true
+
+func _process(delta: float) -> void:
+	_t += delta
+	if _hg_spin and _hg_root and _hg_root.visible:
+		_hg_spin.rotation.y += delta * 2.15
+		_hg_root.position.y = 2.05 + hg_lift + sin(_t * 3.6) * 0.06
+
+func set_z_correction(p_z_corr: float) -> void:
+	_z_corr = maxf(0.5, p_z_corr)
+	if is_node_ready():
+		_apply_visuals()
+
+func play_aura() -> void:
+	start_overclock(2.25)
+
+func start_overclock(_duration_sec: float = 2.25) -> void:
+	if not _initialized:
+		_init_nodes()
+	if _fade_tween and _fade_tween.is_valid():
+		_fade_tween.kill()
+		_fade_tween = null
+	if _sparks:
+		_sparks.restart()
+		_sparks.emitting = true
+	if _sand_parts:
+		_sand_parts.restart()
+		_sand_parts.emitting = true
+	var anim := get_node_or_null(\"AnimationPlayer\") as AnimationPlayer
+	if anim and anim.has_animation(\"Init\"):
+		anim.stop()
+		anim.play(\"Init\")
+
+func stop_and_fade(fade_time: float = 0.25) -> void:
+	if not _initialized:
+		_init_nodes()
+	if _fade_tween and _fade_tween.is_valid():
+		_fade_tween.kill()
+	if _sparks:
+		_sparks.emitting = false
+	if _sand_parts:
+		_sand_parts.emitting = false
+	var anim := get_node_or_null(\"AnimationPlayer\") as AnimationPlayer
+	if anim and anim.is_playing():
+		anim.stop()
+	var start_a := hg_alpha
+	var start_b := burst_intensity
+	_fade_tween = create_tween()
+	_fade_tween.tween_method(func(v: float):
+		hg_alpha = start_a * v
+		burst_intensity = start_b * v
+		stream_power = 0.0
+	, 1.0, 0.0, maxf(0.1, fade_time)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+
+func _apply_visuals() -> void:
+	if not _initialized:
+		_init_nodes()
+	if not _initialized:
+		return
+
+	var b_vis := burst_intensity > 0.015
+	var wall_r := lerpf(0.52, 2.95, clampf(burst_progress, 0.0, 1.0))
+	if _wall_up:
+		_wall_up.visible = b_vis
+		_wall_up.scale = Vector3(wall_r, 1.0, wall_r * _z_corr)
+		if _wall_up_mat:
+			_wall_up_mat.set_shader_parameter(\"wall_alpha\", burst_intensity)
+	if _wall_dn:
+		_wall_dn.visible = b_vis
+		_wall_dn.scale = Vector3(wall_r, -1.0, wall_r * _z_corr)
+		if _wall_dn_mat:
+			_wall_dn_mat.set_shader_parameter(\"wall_alpha\", burst_intensity * 0.85)
+
+	var hg_vis := hg_alpha > 0.015
+	if _hg_root:
+		_hg_root.visible = hg_vis
+		_hg_root.scale = Vector3(hg_scale, hg_scale, hg_scale)
+		_hg_root.position.y = 2.05 + hg_lift + sin(_t * 3.6) * 0.06
+	if _hg_flip:
+		_hg_flip.rotation_degrees = Vector3(12.0, 0.0, flip_deg)
+
+	if _frame_mat:
+		_frame_mat.set_shader_parameter(\"alpha_mult\", hg_alpha)
+	if _rim_mat:
+		_rim_mat.set_shader_parameter(\"alpha_mult\", hg_alpha)
+	if _glass_mat:
+		_glass_mat.set_shader_parameter(\"alpha_mult\", hg_alpha)
+
+	# Al darse vuelta 180 grados, el bulbo que estaba abajo pasa arriba y se vacia mientras el otro se llena
+	if _sand_top_mat:
+		_sand_top_mat.set_shader_parameter(\"fill_level\", clampf(0.15 + sand_flow * 0.80, 0.05, 0.95))
+		_sand_top_mat.set_shader_parameter(\"alpha_mult\", hg_alpha)
+	if _sand_bot_mat:
+		_sand_bot_mat.set_shader_parameter(\"fill_level\", clampf(0.92 - sand_flow * 0.72, 0.10, 0.95))
+		_sand_bot_mat.set_shader_parameter(\"alpha_mult\", hg_alpha)
+
+	if _sand_stream:
+		var st_a := stream_power * hg_alpha
+		_sand_stream.visible = st_a > 0.02
+		if _stream_mat:
+			_stream_mat.set_shader_parameter(\"power\", st_a)
+
+	if _light:
+		_light.light_energy = burst_intensity * 1.15 + hg_alpha * 0.75
+"
+
+[sub_resource type="Shader" id="Shader_chrono_wall"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 cyan_col : source_color = vec4(0.14, 1.35, 1.58, 1.0);
+uniform vec4 ice_col : source_color = vec4(1.32, 1.68, 1.78, 1.0);
+uniform float wall_alpha : hint_range(0.0, 1.4) = 0.95;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_h;
+
+void vertex() {
+	v_h = clamp((VERTEX.y + 0.95) / 1.9, 0.0, 1.0);
+}
+
+void fragment() {
+	// Columnas digitales de flujo temporal (multiplicadores enteros en UV.x -> 0 costura UV)
+	float n1 = texture(noise_tex, vec2(UV.x * 6.0, v_h * 1.6 - TIME * 2.8)).r;
+	float bars = pow(0.5 + 0.5 * sin(UV.x * 6.2831853 * 12.0 + TIME * 3.5), 4.0);
+	float scan = 0.55 + 0.45 * sin(v_h * 28.0 - TIME * 18.0);
+
+	float top_fade = 1.0 - smoothstep(0.18, 0.92, v_h);
+	float bottom_fade = smoothstep(0.0, 0.08, v_h);
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float rim = mix(0.32, 1.24, pow(1.0 - clamp(ndotv, 0.0, 1.0), 1.0));
+	float base_ring = exp(-v_h * 5.8) * 0.9;
+
+	float mask = ((bars * 0.85 + n1 * 0.55) * scan + base_ring) * top_fade * bottom_fade * rim;
+	vec3 col = mix(cyan_col.rgb, ice_col.rgb, clamp(bars * 0.75 + base_ring * 0.6, 0.0, 1.0));
+	ALBEDO = col;
+	ALPHA = clamp(mask * wall_alpha * 0.54, 0.0, 0.74);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_chrono_wall_up"]
+render_priority = 2
+shader = SubResource("Shader_chrono_wall")
+shader_parameter/cyan_col = Color(0.14, 1.35, 1.58, 1)
+shader_parameter/ice_col = Color(1.32, 1.68, 1.78, 1)
+shader_parameter/wall_alpha = 0.95
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_chrono_wall_dn"]
+render_priority = 2
+shader = SubResource("Shader_chrono_wall")
+shader_parameter/cyan_col = Color(0.1, 1.2, 1.48, 1)
+shader_parameter/ice_col = Color(1.18, 1.55, 1.68, 1)
+shader_parameter/wall_alpha = 0.82
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_chrono_wall"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 1.9
+radial_segments = 28
+rings = 6
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="Shader" id="Shader_hg_frame"]
+code = "shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, unshaded;
+
+uniform vec4 body_col : source_color = vec4(0.14, 0.62, 0.92, 1.0);
+uniform vec4 rim_col : source_color = vec4(0.85, 1.65, 1.85, 1.0);
+uniform float alpha_mult : hint_range(0.0, 1.0) = 1.0;
+
+void fragment() {
+	float ndotv = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
+	float fresnel = pow(1.0 - ndotv, 1.6);
+	float sheen = 0.78 + 0.22 * sin(TIME * 4.5 + UV.y * 8.0);
+	vec3 col = mix(body_col.rgb, rim_col.rgb, clamp(fresnel * 1.15, 0.0, 1.0)) * sheen;
+	ALBEDO = col;
+	ALPHA = clamp(alpha_mult * 0.88, 0.0, 0.92);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hg_frame"]
+render_priority = 3
+shader = SubResource("Shader_hg_frame")
+shader_parameter/body_col = Color(0.14, 0.62, 0.92, 1)
+shader_parameter/rim_col = Color(0.85, 1.65, 1.85, 1)
+shader_parameter/alpha_mult = 1.0
+
+[sub_resource type="Shader" id="Shader_hg_rim"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 cyan_col : source_color = vec4(0.25, 1.48, 1.72, 1.0);
+uniform vec4 ice_col : source_color = vec4(1.45, 1.82, 1.92, 1.0);
+uniform float alpha_mult : hint_range(0.0, 1.0) = 1.0;
+
+void fragment() {
+	float sweep = pow(0.5 + 0.5 * sin(UV.x * 6.2831853 * 2.0 - TIME * 4.5), 4.0);
+	vec3 col = mix(cyan_col.rgb, ice_col.rgb, clamp(sweep * 0.85, 0.0, 1.0));
+	ALBEDO = col;
+	ALPHA = clamp((0.58 + sweep * 0.42) * alpha_mult, 0.0, 0.92);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hg_rim"]
+render_priority = 4
+shader = SubResource("Shader_hg_rim")
+shader_parameter/cyan_col = Color(0.25, 1.48, 1.72, 1)
+shader_parameter/ice_col = Color(1.45, 1.82, 1.92, 1)
+shader_parameter/alpha_mult = 1.0
+
+[sub_resource type="Shader" id="Shader_hg_glass"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 glass_col : source_color = vec4(0.18, 1.18, 1.48, 1.0);
+uniform vec4 edge_col : source_color = vec4(1.25, 1.72, 1.88, 1.0);
+uniform float alpha_mult : hint_range(0.0, 1.0) = 1.0;
+
+void fragment() {
+	float ndotv = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
+	float fresnel = pow(1.0 - ndotv, 1.85);
+	float spec = pow(0.5 + 0.5 * sin(UV.x * 6.2831853 * 2.0 + UV.y * 4.0 - TIME * 2.0), 8.0) * 0.25;
+	vec3 col = mix(glass_col.rgb, edge_col.rgb, fresnel);
+	float a = (0.10 + fresnel * 0.72 + spec) * alpha_mult;
+	ALBEDO = col;
+	ALPHA = clamp(a * 0.78, 0.0, 0.78);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hg_glass"]
+render_priority = 4
+shader = SubResource("Shader_hg_glass")
+shader_parameter/glass_col = Color(0.18, 1.18, 1.48, 1)
+shader_parameter/edge_col = Color(1.25, 1.72, 1.88, 1)
+shader_parameter/alpha_mult = 1.0
+
+[sub_resource type="Shader" id="Shader_hg_sand"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 sand_core : source_color = vec4(1.38, 1.78, 1.88, 1.0);
+uniform vec4 sand_cyan : source_color = vec4(0.22, 1.38, 1.62, 1.0);
+uniform float fill_level : hint_range(0.0, 1.0) = 0.7;
+uniform float invert_fill = 0.0;
+uniform float alpha_mult : hint_range(0.0, 1.0) = 1.0;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_y;
+
+void vertex() {
+	v_y = clamp((VERTEX.y + 0.27) / 0.54, 0.0, 1.0);
+}
+
+void fragment() {
+	float h = mix(v_y, 1.0 - v_y, invert_fill);
+	float cut = 1.0 - smoothstep(fill_level - 0.08, fill_level + 0.04, h);
+	float grain = texture(noise_tex, vec2(UV.x * 4.0 + TIME * 0.2, v_y * 3.0 + TIME * 1.6)).r;
+	float sparkle = 0.65 + 0.55 * pow(grain, 1.3);
+	vec3 col = mix(sand_cyan.rgb, sand_core.rgb, clamp(sparkle * 0.7, 0.0, 1.0));
+	ALBEDO = col;
+	ALPHA = clamp(cut * sparkle * alpha_mult * 0.72, 0.0, 0.84);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sand_top"]
+render_priority = 3
+shader = SubResource("Shader_hg_sand")
+shader_parameter/sand_core = Color(1.38, 1.78, 1.88, 1)
+shader_parameter/sand_cyan = Color(0.22, 1.38, 1.62, 1)
+shader_parameter/fill_level = 0.55
+shader_parameter/invert_fill = 0.0
+shader_parameter/alpha_mult = 1.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sand_bot"]
+render_priority = 3
+shader = SubResource("Shader_hg_sand")
+shader_parameter/sand_core = Color(1.42, 1.82, 1.92, 1)
+shader_parameter/sand_cyan = Color(0.22, 1.42, 1.68, 1)
+shader_parameter/fill_level = 0.65
+shader_parameter/invert_fill = 0.0
+shader_parameter/alpha_mult = 1.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="Shader" id="Shader_sand_stream"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 stream_col : source_color = vec4(1.48, 1.88, 1.98, 1.0);
+uniform float power : hint_range(0.0, 1.0) = 0.85;
+uniform sampler2D noise_tex : source_color;
+
+void fragment() {
+	float n = texture(noise_tex, vec2(UV.x * 2.0, UV.y * 3.0 + TIME * 5.8)).r;
+	float ends = smoothstep(0.0, 0.12, UV.y) * (1.0 - smoothstep(0.88, 1.0, UV.y));
+	ALBEDO = stream_col.rgb;
+	ALPHA = clamp((0.55 + n * 0.65) * ends * power * 0.9, 0.0, 0.95);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sand_stream"]
+render_priority = 4
+shader = SubResource("Shader_sand_stream")
+shader_parameter/stream_col = Color(1.48, 1.88, 1.98, 1)
+shader_parameter/power = 0.85
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_cap"]
+top_radius = 0.56
+bottom_radius = 0.52
+height = 0.11
+radial_segments = 8
+rings = 1
+
+[sub_resource type="TorusMesh" id="TorusMesh_rim"]
+inner_radius = 0.5
+outer_radius = 0.58
+rings = 24
+ring_segments = 8
+
+[sub_resource type="TorusMesh" id="TorusMesh_waist"]
+inner_radius = 0.06
+outer_radius = 0.115
+rings = 20
+ring_segments = 8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pillar"]
+top_radius = 0.036
+bottom_radius = 0.036
+height = 1.44
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_glass_top"]
+top_radius = 0.44
+bottom_radius = 0.055
+height = 0.66
+radial_segments = 24
+rings = 4
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_glass_bot"]
+top_radius = 0.055
+bottom_radius = 0.44
+height = 0.66
+radial_segments = 24
+rings = 4
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_sand_top"]
+top_radius = 0.36
+bottom_radius = 0.03
+height = 0.54
+radial_segments = 18
+rings = 2
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_sand_bot"]
+top_radius = 0.03
+bottom_radius = 0.36
+height = 0.54
+radial_segments = 18
+rings = 2
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_sand_stream"]
+top_radius = 0.025
+bottom_radius = 0.025
+height = 0.64
+radial_segments = 8
+rings = 2
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_chrono_sparks"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("2_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_chrono_sparks"]
+offsets = PackedFloat32Array(0, 0.22, 0.68, 1)
+colors = PackedColorArray(1.55, 1.92, 2.0, 0, 0.35, 1.62, 1.88, 0.92, 0.12, 0.98, 1.62, 0.5, 0.04, 0.35, 0.95, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_chrono_sparks"]
+gradient = SubResource("Gradient_chrono_sparks")
+
+[sub_resource type="Curve" id="Curve_spark_scale"]
+_data = [Vector2(0, 0.2), 0.0, 3.8, 0, 0, Vector2(0.32, 1.0), 0.0, 0.0, 0, 0, Vector2(1, 0), -1.8, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_spark_scale"]
+curve = SubResource("Curve_spark_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_sand_parts"]
+emission_shape = 1
+emission_sphere_radius = 0.42
+direction = Vector3(0, -1, 0)
+spread = 45.0
+initial_velocity_min = 0.25
+initial_velocity_max = 0.75
+orbit_velocity_min = 0.4
+orbit_velocity_max = 0.85
+gravity = Vector3(0, -0.45, 0)
+scale_min = 0.18
+scale_max = 0.38
+scale_curve = SubResource("CurveTexture_spark_scale")
+color_ramp = SubResource("GradientTexture1D_chrono_sparks")
+
+[sub_resource type="QuadMesh" id="QuadMesh_sand_part"]
+size = Vector2(0.32, 0.32)
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_chrono_sparks"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.35
+emission_ring_radius = 1.45
+emission_ring_inner_radius = 0.55
+direction = Vector3(0, 1, 0)
+spread = 18.0
+initial_velocity_min = 1.6
+initial_velocity_max = 3.2
+orbit_velocity_min = 0.55
+orbit_velocity_max = 1.05
+gravity = Vector3(0, 0.4, 0)
+damping_min = 0.8
+damping_max = 1.6
+scale_min = 0.24
+scale_max = 0.52
+scale_curve = SubResource("CurveTexture_spark_scale")
+color_ramp = SubResource("GradientTexture1D_chrono_sparks")
+
+[sub_resource type="QuadMesh" id="QuadMesh_chrono_spark"]
+size = Vector2(0.42, 0.42)
+
+[sub_resource type="Animation" id="Animation_overclock_init"]
+resource_name = "Init"
+length = 2.25
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:burst_progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.85),
+"transitions": PackedFloat32Array(0.42, 1),
+"update": 0,
+"values": [0.05, 1.1]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:burst_intensity")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.14, 0.62, 1.02),
+"transitions": PackedFloat32Array(0.5, 1, 1.5, 1),
+"update": 0,
+"values": [0.3, 1.25, 0.88, 0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".:hg_alpha")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.22, 1.75, 2.22),
+"transitions": PackedFloat32Array(0.5, 1, 1.5, 1),
+"update": 0,
+"values": [0.0, 1.0, 1.0, 0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:hg_scale")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.26, 0.36, 1.75, 2.22),
+"transitions": PackedFloat32Array(0.45, 1.2, 1, 1.4, 1),
+"update": 0,
+"values": [0.2, 1.08, 1.0, 1.0, 0.78]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath(".:flip_deg")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.26, 0.92, 2.22),
+"transitions": PackedFloat32Array(1, -2.0, 1, 1),
+"update": 0,
+"values": [0.0, 0.0, 180.0, 180.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath(".:sand_flow")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.86, 1.95),
+"transitions": PackedFloat32Array(1, 0.8, 1),
+"update": 0,
+"values": [0.0, 0.0, 0.92]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath(".:stream_power")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.8, 0.96, 1.75, 2.05),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.0, 0.0, 1.0, 0.9, 0.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath(".:hg_lift")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.28, 1.75, 2.22),
+"transitions": PackedFloat32Array(0.5, 1, 1.5, 1),
+"update": 0,
+"values": [-0.35, 0.0, 0.0, 0.42]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("ChronoSparks:emitting")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 1.55),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("HourglassRoot/SandParticles:emitting")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0.15, 1.65),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+
+[sub_resource type="Animation" id="Animation_overclock_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:burst_progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.45]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:burst_intensity")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.95]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".:hg_alpha")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:hg_scale")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath(".:flip_deg")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath(".:sand_flow")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.45]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath(".:stream_power")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.85]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath(".:hg_lift")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_overclock"]
+_data = {
+&"Init": SubResource("Animation_overclock_init"),
+&"RESET": SubResource("Animation_overclock_reset")
+}
+
+[node name="VFX_Ult_TemporalOverclock" type="Node3D"]
+script = SubResource("GDScript_ult_overclock")
+burst_progress = 0.45
+burst_intensity = 0.95
+hg_alpha = 1.0
+hg_scale = 1.0
+flip_deg = 0.0
+sand_flow = 0.45
+stream_power = 0.85
+hg_lift = 0.0
+
+[node name="AuraPivot" type="Node3D" parent="."]
+
+[node name="ChronoWallUp" type="MeshInstance3D" parent="AuraPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+material_override = SubResource("ShaderMaterial_chrono_wall_up")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_chrono_wall")
+
+[node name="ChronoWallDown" type="MeshInstance3D" parent="AuraPivot"]
+transform = Transform3D(1, 0, 0, 0, -1, 0, 0, 0, 1, 0, -0.95, 0)
+material_override = SubResource("ShaderMaterial_chrono_wall_dn")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_chrono_wall")
+
+[node name="HourglassRoot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, 0)
+
+[node name="HourglassSpin" type="Node3D" parent="HourglassRoot"]
+
+[node name="HourglassFlip" type="Node3D" parent="HourglassRoot/HourglassSpin"]
+transform = Transform3D(1, 0, 0, 0, 0.978148, -0.207912, 0, 0.207912, 0.978148, 0, 0, 0)
+
+[node name="CapTop" type="MeshInstance3D" parent="HourglassRoot/HourglassSpin/HourglassFlip"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.74, 0)
+material_override = SubResource("ShaderMaterial_hg_frame")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_cap")
+
+[node name="CapBottom" type="MeshInstance3D" parent="HourglassRoot/HourglassSpin/HourglassFlip"]
+transform = Transform3D(1, 0, 0, 0, -1, 0, 0, 0, 1, 0, -0.74, 0)
+material_override = SubResource("ShaderMaterial_hg_frame")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_cap")
+
+[node name="RimTop" type="MeshInstance3D" parent="HourglassRoot/HourglassSpin/HourglassFlip"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.74, 0)
+material_override = SubResource("ShaderMaterial_hg_rim")
+cast_shadow = 0
+mesh = SubResource("TorusMesh_rim")
+
+[node name="RimBottom" type="MeshInstance3D" parent="HourglassRoot/HourglassSpin/HourglassFlip"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.74, 0)
+material_override = SubResource("ShaderMaterial_hg_rim")
+cast_shadow = 0
+mesh = SubResource("TorusMesh_rim")
+
+[node name="WaistRing" type="MeshInstance3D" parent="HourglassRoot/HourglassSpin/HourglassFlip"]
+material_override = SubResource("ShaderMaterial_hg_rim")
+cast_shadow = 0
+mesh = SubResource("TorusMesh_waist")
+
+[node name="Pillar1" type="MeshInstance3D" parent="HourglassRoot/HourglassSpin/HourglassFlip"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.48, 0, 0)
+material_override = SubResource("ShaderMaterial_hg_frame")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_pillar")
+
+[node name="Pillar2" type="MeshInstance3D" parent="HourglassRoot/HourglassSpin/HourglassFlip"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.24, 0, 0.4157)
+material_override = SubResource("ShaderMaterial_hg_frame")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_pillar")
+
+[node name="Pillar3" type="MeshInstance3D" parent="HourglassRoot/HourglassSpin/HourglassFlip"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.24, 0, -0.4157)
+material_override = SubResource("ShaderMaterial_hg_frame")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_pillar")
+
+[node name="GlassTop" type="MeshInstance3D" parent="HourglassRoot/HourglassSpin/HourglassFlip"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, 0)
+material_override = SubResource("ShaderMaterial_hg_glass")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_glass_top")
+
+[node name="GlassBottom" type="MeshInstance3D" parent="HourglassRoot/HourglassSpin/HourglassFlip"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35, 0)
+material_override = SubResource("ShaderMaterial_hg_glass")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_glass_bot")
+
+[node name="SandTop" type="MeshInstance3D" parent="HourglassRoot/HourglassSpin/HourglassFlip"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.32, 0)
+material_override = SubResource("ShaderMaterial_sand_top")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_sand_top")
+
+[node name="SandBottom" type="MeshInstance3D" parent="HourglassRoot/HourglassSpin/HourglassFlip"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.32, 0)
+material_override = SubResource("ShaderMaterial_sand_bot")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_sand_bot")
+
+[node name="SandStream" type="MeshInstance3D" parent="HourglassRoot/HourglassSpin"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3, 0)
+material_override = SubResource("ShaderMaterial_sand_stream")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_sand_stream")
+
+[node name="SandParticles" type="GPUParticles3D" parent="HourglassRoot"]
+material_override = SubResource("StandardMaterial3D_chrono_sparks")
+cast_shadow = 0
+amount = 20
+lifetime = 0.72
+preprocess = 0.2
+randomness = 0.5
+local_coords = true
+visibility_aabb = AABB(-2, -2, -2, 4, 4, 4)
+process_material = SubResource("ParticleProcessMaterial_sand_parts")
+draw_pass_1 = SubResource("QuadMesh_sand_part")
+
+[node name="ChronoSparks" type="GPUParticles3D" parent="."]
+material_override = SubResource("StandardMaterial3D_chrono_sparks")
+cast_shadow = 0
+amount = 24
+lifetime = 0.82
+preprocess = 0.2
+randomness = 0.45
+local_coords = true
+visibility_aabb = AABB(-3, -2, -3, 6, 6, 6)
+process_material = SubResource("ParticleProcessMaterial_chrono_sparks")
+draw_pass_1 = SubResource("QuadMesh_chrono_spark")
+
+[node name="ChronoLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+light_color = Color(0.22, 0.96, 1, 1)
+light_energy = 1.3
+omni_range = 6.5
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_overclock")
+}

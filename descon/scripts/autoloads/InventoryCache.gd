@@ -83,11 +83,13 @@ static var EQUIPMENT_ICON_PATHS = [
 	"res://assets/Municiones/Siphon/Siphon1/Siphon1.png",
 
 	# Íconos de Habilidades
+	"res://assets/Skills/Iconos/Ataque/Hookshot/Hookshot.png",
 	"res://assets/Skills/Iconos/Ataque/Reflect/Reflect.png",
 	"res://assets/Skills/Iconos/Ataque/Miedo/Miedo.png",
 	"res://assets/Skills/Iconos/Ataque/Provocacion/Provocacion.png",
 	"res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
 	"res://assets/Skills/Iconos/Cura/Baliza Curativa/Baliza Curativa.png",
+	"res://assets/Skills/Iconos/Cura/Nano Regeneracion/Nano Regeneracion.png",
 	"res://assets/Skills/Iconos/Cura/Regeneracion Alfa/Regeneracion Alfa.png",
 	"res://assets/Skills/Iconos/Cura/Vinculo Vital/Vinculo Vital.png",
 	"res://assets/Skills/Iconos/Defensa/Barrera de Viento/Barrera de Viento.png",
@@ -100,6 +102,14 @@ static var EQUIPMENT_ICON_PATHS = [
 	"res://assets/Skills/Iconos/Utilidad/Resurrecion/Resurrecion.png",
 	"res://assets/Skills/Iconos/Utilidad/HyperDash/HyperDash.png",
 	"res://assets/Skills/Iconos/Utilidad/Turbo Impulso/Turbo Impulso.png",
+	"res://assets/Skills/Iconos/Definitivas/Sobrecarga Omega/Sobrecarga Omega.png",
+	"res://assets/Skills/Iconos/Definitivas/Sentencia de Ejecucion/Sentencia de Ejecucion.png",
+	"res://assets/Skills/Iconos/Definitivas/Bastion Colosal/Bastion Colosal.png",
+	"res://assets/Skills/Iconos/Definitivas/Pulso Disruptor/Pulso Disruptor.png",
+	"res://assets/Skills/Iconos/Definitivas/Florecer Vital/Florecer Vital.png",
+	"res://assets/Skills/Iconos/Definitivas/Santuario Purificador/Santuario Purificador.png",
+	"res://assets/Skills/Iconos/Definitivas/Paso Fantasma/Paso Fantasma.png",
+	"res://assets/Skills/Iconos/Definitivas/Overclock Temporal/Overclock Temporal.png",
 
 	# Texturas de Efectos Visuales de Skills
 	"res://VFX/textures/skills/Reflect (Rojo)/Reflect Aura (Transp).png",
@@ -111,7 +121,8 @@ static var EQUIPMENT_ICON_PATHS = [
 	"res://VFX/textures/skills/Escudo.png",
 	"res://VFX/textures/skills/Velocidad(Transp).png",
 	"res://VFX/textures/skills/Velocidad.png",
-	"res://assets/Skills/Marco Contenedor.png"
+	"res://assets/Skills/Marco Contenedor.png",
+	"res://assets/Skills/Marco Contenedor Dorado.png"
 ]
 
 # Scripts de esferas y habilidades precargadas

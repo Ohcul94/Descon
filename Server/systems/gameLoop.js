@@ -409,27 +409,60 @@ function startGameLoop(io, state, aiManager) {
                             }
                         }
 
-                        // 2. Filtrado de Jugadores Remotos por Histeresis
+                        // 2. Filtrado de Jugadores Remotos por Histeresis (incluye caídos para mostrar restos y permitir RESURRECCIÓN)
                         if (cell.players && cell.players.length > 0) {
                             for (let i = 0; i < cell.players.length; i++) {
                                 const other = cell.players[i];
-                                if (other.socketId && other.socketId !== p.socketId && String(other.zone) === pZoneStr && !other.isDead) {
+                                if (other.socketId && other.socketId !== p.socketId && String(other.zone) === pZoneStr) {
                                     const pdx = p.x - other.x;
                                     const pdy = p.y - other.y;
                                     const pdistSq = pdx * pdx + pdy * pdy;
-                                    const wasInAoi = !!p._lastSentPlayers[other.socketId];
+                                    const prevSnap = p._lastSentPlayers[other.socketId];
+                                    const wasInAoi = !!prevSnap;
                                     const inRange = wasInAoi ? (pdistSq <= LEAVE_RADIUS_SQ) : (pdistSq <= ENTER_RADIUS_SQ);
 
                                     if (inRange) {
                                         currentAoiPlayerIds.add(other.socketId);
+                                        const otherDead = !!other.isDead || (Number(other.hp) || 0) <= 0;
+                                        const otherHp = Math.ceil(Math.max(0, Number(other.hp) || 0));
+                                        const otherShield = Math.ceil(Math.max(0, Number(other.shield) || 0));
+
                                         if (!wasInAoi) {
                                             // v450.1: Enviar presentación completa del jugador que acaba de entrar en rango visual
                                             const cleanOther = getCleanPlayerData(other, other.socketId);
                                             if (cleanOther) {
                                                 io.to(p.socketId).emit('newPlayer', cleanOther);
                                             }
+                                        } else if (
+                                            typeof prevSnap === 'object' &&
+                                            (prevSnap.isDead !== otherDead || prevSnap.hp !== otherHp || prevSnap.shield !== otherShield)
+                                        ) {
+                                            // Sync autoritativo por AOI: garantiza que muerte, resurrección y cambios de HP/Escudo
+                                            // siempre lleguen al cliente remoto aunque falle o se desfase un broadcast de sala.
+                                            const syncPayload = {
+                                                id: other.socketId,
+                                                hp: otherHp,
+                                                shield: otherShield,
+                                                maxHp: other.maxHp,
+                                                maxShield: other.maxShield,
+                                                isDead: otherDead,
+                                                isInvisible: !!other.isInvisible,
+                                                isInvulnerable: !!other.isInvulnerable,
+                                                suppressDamagePopup: true,
+                                                suppressHealPopup: true,
+                                                suppressShieldPopup: true
+                                            };
+                                            if (prevSnap.isDead && !otherDead) {
+                                                syncPayload.x = Math.round(other.x);
+                                                syncPayload.y = Math.round(other.y);
+                                            }
+                                            io.to(p.socketId).emit('playerStatSync', syncPayload);
                                         }
-                                        p._lastSentPlayers[other.socketId] = true;
+                                        p._lastSentPlayers[other.socketId] = {
+                                            isDead: otherDead,
+                                            hp: otherHp,
+                                            shield: otherShield
+                                        };
                                     }
                                 }
                             }
@@ -441,8 +474,12 @@ function startGameLoop(io, state, aiManager) {
                 const exitedEnemyIds = [];
                 for (const cachedId in p._lastSentEnemies) {
                     if (!currentAoiEnemyIds.has(Number(cachedId)) && !currentAoiEnemyIds.has(cachedId)) {
-                        exitedEnemyIds.push(cachedId);
-                        delete p._lastSentEnemies[cachedId];
+                        const enemyRef = enemies[cachedId];
+                        // Si el enemigo está muriendo (hp <= 0 o isDeadProcessed), su limpieza y restos los maneja enemyDead
+                        if (!enemyRef || (enemyRef.hp > 0 && !enemyRef.isDeadProcessed)) {
+                            exitedEnemyIds.push(cachedId);
+                            delete p._lastSentEnemies[cachedId];
+                        }
                     }
                 }
 
@@ -1014,6 +1051,7 @@ function startGameLoop(io, state, aiManager) {
                     maxHp: p.maxHp, 
                     maxShield: p.maxShield,
                     speed: effectiveSpd,
+                    isDead: !!p.isDead,
                     isInvisible: p.isInvisible,
                     isSlowed: !!p.isSlowed,
                     isStunned: !!p.isStunned,

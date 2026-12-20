@@ -1,0 +1,599 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="1_noise"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="2_flare"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Smoke_4_alpha.PNG" id="3_smoke_sheet"]
+
+[sub_resource type="GDScript" id="GDScript_ult_phantom"]
+resource_name = "ult_phantom_ctrl"
+script/source = "@tool
+extends Node3D
+
+@export_range(0.0, 1.25, 0.01) var burst_progress: float = 0.45:
+	set(value):
+		burst_progress = clampf(value, 0.0, 1.25)
+		if is_node_ready():
+			_apply_visuals()
+
+@export_range(0.0, 1.5, 0.01) var burst_intensity: float = 0.9:
+	set(value):
+		burst_intensity = clampf(value, 0.0, 1.5)
+		if is_node_ready():
+			_apply_visuals()
+
+@export_range(0.0, 1.0, 0.01) var active_power: float = 1.0:
+	set(value):
+		active_power = clampf(value, 0.0, 1.0)
+		if is_node_ready():
+			_apply_visuals()
+
+var _disc: MeshInstance3D = null
+var _wall_up: MeshInstance3D = null
+var _wall_dn: MeshInstance3D = null
+var _veil: MeshInstance3D = null
+var _burst_wisps: GPUParticles3D = null
+var _mist_trail: GPUParticles3D = null
+var _sparks: GPUParticles3D = null
+var _light: OmniLight3D = null
+
+var _disc_mat: ShaderMaterial = null
+var _wall_up_mat: ShaderMaterial = null
+var _wall_dn_mat: ShaderMaterial = null
+var _veil_mat: ShaderMaterial = null
+
+var _active_tween: Tween = null
+var _initialized: bool = false
+
+func _ready() -> void:
+	_init_nodes()
+	_apply_visuals()
+
+func _init_nodes() -> void:
+	if _initialized:
+		return
+	_disc = get_node_or_null(\"PhaseDisc\") as MeshInstance3D
+	_wall_up = get_node_or_null(\"BreakWallUp\") as MeshInstance3D
+	_wall_dn = get_node_or_null(\"BreakWallDown\") as MeshInstance3D
+	_veil = get_node_or_null(\"PhaseVeil\") as MeshInstance3D
+	_burst_wisps = get_node_or_null(\"BurstWisps\") as GPUParticles3D
+	_mist_trail = get_node_or_null(\"PhantomMistTrail\") as GPUParticles3D
+	_sparks = get_node_or_null(\"PhantomSparks\") as GPUParticles3D
+	_light = get_node_or_null(\"PhantomLight\") as OmniLight3D
+	if _disc == null or _veil == null:
+		return
+
+	if not Engine.is_editor_hint():
+		if _disc.material_override is ShaderMaterial:
+			_disc_mat = (_disc.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			_disc.material_override = _disc_mat
+		if _wall_up and _wall_up.material_override is ShaderMaterial:
+			_wall_up_mat = (_wall_up.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			_wall_up.material_override = _wall_up_mat
+		if _wall_dn and _wall_dn.material_override is ShaderMaterial:
+			_wall_dn_mat = (_wall_dn.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			_wall_dn.material_override = _wall_dn_mat
+		if _veil.material_override is ShaderMaterial:
+			_veil_mat = (_veil.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			_veil.material_override = _veil_mat
+	else:
+		if _disc.material_override is ShaderMaterial:
+			_disc_mat = _disc.material_override as ShaderMaterial
+		if _wall_up and _wall_up.material_override is ShaderMaterial:
+			_wall_up_mat = _wall_up.material_override as ShaderMaterial
+		if _wall_dn and _wall_dn.material_override is ShaderMaterial:
+			_wall_dn_mat = _wall_dn.material_override as ShaderMaterial
+		if _veil.material_override is ShaderMaterial:
+			_veil_mat = _veil.material_override as ShaderMaterial
+	_initialized = true
+
+func play_aura() -> void:
+	start_phantom(2.1)
+
+func start_phantom(duration_sec: float = 5.0) -> void:
+	if not _initialized:
+		_init_nodes()
+	if _active_tween and _active_tween.is_valid():
+		_active_tween.kill()
+		_active_tween = null
+
+	active_power = 1.0
+	if _burst_wisps:
+		_burst_wisps.restart()
+		_burst_wisps.emitting = true
+	if _mist_trail:
+		_mist_trail.emitting = true
+	if _sparks:
+		_sparks.emitting = true
+
+	var anim := get_node_or_null(\"AnimationPlayer\") as AnimationPlayer
+	if anim and anim.has_animation(\"Init\"):
+		anim.stop()
+		anim.play(\"Init\")
+
+	if duration_sec > 0.0 and not Engine.is_editor_hint():
+		var hold := maxf(0.25, duration_sec - 0.35)
+		_active_tween = create_tween()
+		_active_tween.tween_interval(hold)
+		_active_tween.tween_callback(func():
+			stop_and_fade(0.35)
+		)
+
+func stop_and_fade(fade_time: float = 0.35) -> void:
+	if not _initialized:
+		_init_nodes()
+	if _active_tween and _active_tween.is_valid():
+		_active_tween.kill()
+	if _mist_trail:
+		_mist_trail.emitting = false
+	if _sparks:
+		_sparks.emitting = false
+	_active_tween = create_tween()
+	_active_tween.tween_method(func(v: float):
+		active_power = v
+	, active_power, 0.0, maxf(0.12, fade_time)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+
+func _apply_visuals() -> void:
+	if not _initialized:
+		_init_nodes()
+	if not _initialized:
+		return
+
+	var b_vis := burst_intensity > 0.015
+	if _disc:
+		_disc.visible = b_vis
+		if _disc_mat:
+			_disc_mat.set_shader_parameter(\"progress\", burst_progress)
+			_disc_mat.set_shader_parameter(\"intensity\", burst_intensity)
+
+	var wall_r := lerpf(0.45, 2.75, clampf(burst_progress, 0.0, 1.0))
+	if _wall_up:
+		_wall_up.visible = b_vis
+		_wall_up.scale = Vector3(wall_r, 1.0, wall_r)
+		if _wall_up_mat:
+			_wall_up_mat.set_shader_parameter(\"wall_alpha\", burst_intensity)
+	if _wall_dn:
+		_wall_dn.visible = b_vis
+		_wall_dn.scale = Vector3(wall_r, -1.0, wall_r)
+		if _wall_dn_mat:
+			_wall_dn_mat.set_shader_parameter(\"wall_alpha\", burst_intensity * 0.85)
+
+	if _veil:
+		_veil.visible = active_power > 0.015
+		if _veil_mat:
+			_veil_mat.set_shader_parameter(\"power\", active_power)
+
+	if _light:
+		_light.light_energy = burst_intensity * 1.15 + active_power * 0.55
+"
+
+[sub_resource type="Shader" id="Shader_phase_disc"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 violet_deep : source_color = vec4(0.58, 0.18, 1.45, 1.0);
+uniform vec4 lavender_hot : source_color = vec4(1.38, 1.05, 1.85, 1.0);
+uniform float progress : hint_range(0.0, 1.25) = 0.45;
+uniform float intensity : hint_range(0.0, 1.5) = 0.9;
+uniform sampler2D noise_tex : source_color;
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float ang = atan(p.y, p.x);
+	float inside = 1.0 - smoothstep(0.92, 1.0, r);
+
+	// Distorsion espectral irregular (sensacion de romper ataduras / slow)
+	float n = texture(noise_tex, vec2(ang / 6.2831853 * 3.0 + TIME * 0.45, r * 2.4 - TIME * 1.4)).r;
+	float rr = r + (n - 0.5) * 0.085;
+
+	float w1 = exp(-pow((rr - progress) * 14.0, 2.0)) * 1.15;
+	float p2 = max(0.0, progress - 0.18);
+	float w2 = exp(-pow((rr - p2) * 16.0, 2.0)) * 0.72 * step(0.02, p2);
+	float shards = pow(0.5 + 0.5 * sin(ang * 8.0 - TIME * 4.5 + n * 3.0), 3.0) * w1 * 0.65;
+	float mist = (1.0 - smoothstep(progress - 0.05, progress + 0.03, r)) * smoothstep(max(0.0, progress - 0.45), progress, r) * (0.2 + 0.35 * n);
+
+	vec3 col = mix(violet_deep.rgb, lavender_hot.rgb, clamp(w1 * 0.65 + shards, 0.0, 1.0));
+	float alpha = (w1 + w2 * 0.8 + shards + mist) * inside * intensity * 0.72;
+	ALBEDO = col;
+	ALPHA = clamp(alpha, 0.0, 0.85);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_phase_disc"]
+render_priority = 2
+shader = SubResource("Shader_phase_disc")
+shader_parameter/violet_deep = Color(0.58, 0.18, 1.45, 1)
+shader_parameter/lavender_hot = Color(1.38, 1.05, 1.85, 1)
+shader_parameter/progress = 0.45
+shader_parameter/intensity = 0.9
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_phase_disc"]
+size = Vector2(5.6, 5.6)
+
+[sub_resource type="Shader" id="Shader_phase_wall"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 violet_col : source_color = vec4(0.62, 0.22, 1.48, 1.0);
+uniform vec4 lilac_col : source_color = vec4(1.32, 0.95, 1.82, 1.0);
+uniform float wall_alpha : hint_range(0.0, 1.5) = 0.9;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_h;
+
+void vertex() {
+	v_h = clamp((VERTEX.y + 0.95) / 1.9, 0.0, 1.0);
+}
+
+void fragment() {
+	// Niebla espectral en espiral (multiplicadores enteros en UV.x -> sin costura)
+	float n1 = texture(noise_tex, vec2(UV.x * 4.0 + v_h * 0.65 - TIME * 0.85, v_h * 1.4 - TIME * 1.8)).r;
+	float n2 = texture(noise_tex, vec2(UV.x * 8.0 - v_h * 0.45 + TIME * 0.55, v_h * 2.4 - TIME * 2.6)).r;
+	float turb = clamp(n1 * 0.58 + n2 * 0.42, 0.0, 1.0);
+
+	float wave_top = 0.62 + 0.22 * turb + 0.12 * sin(UV.x * 6.2831853 * 4.0 + TIME * 5.0);
+	float top_fade = 1.0 - smoothstep(0.15, clamp(wave_top, 0.3, 1.0), v_h);
+	float bottom_fade = smoothstep(0.0, 0.1, v_h);
+
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float rim = mix(0.35, 1.25, pow(1.0 - clamp(ndotv, 0.0, 1.0), 1.0));
+	float base_ring = exp(-v_h * 5.5) * 0.72;
+
+	float mask = (pow(turb, 1.15) * 1.05 + base_ring) * top_fade * bottom_fade * rim;
+	vec3 col = mix(violet_col.rgb, lilac_col.rgb, clamp(pow(turb, 1.8) + base_ring * 0.6, 0.0, 1.0));
+	ALBEDO = col;
+	ALPHA = clamp(mask * wall_alpha * 0.52, 0.0, 0.72);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_wall_up"]
+render_priority = 2
+shader = SubResource("Shader_phase_wall")
+shader_parameter/violet_col = Color(0.62, 0.22, 1.48, 1)
+shader_parameter/lilac_col = Color(1.32, 0.95, 1.82, 1)
+shader_parameter/wall_alpha = 0.9
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_wall_dn"]
+render_priority = 2
+shader = SubResource("Shader_phase_wall")
+shader_parameter/violet_col = Color(0.56, 0.18, 1.38, 1)
+shader_parameter/lilac_col = Color(1.22, 0.88, 1.72, 1)
+shader_parameter/wall_alpha = 0.78
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_phase_wall"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 1.9
+radial_segments = 28
+rings = 6
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="Shader" id="Shader_phase_veil"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 violet_edge : source_color = vec4(0.68, 0.24, 1.55, 1.0);
+uniform vec4 lilac_streak : source_color = vec4(1.48, 1.18, 1.98, 1.0);
+uniform float power : hint_range(0.0, 1.0) = 1.0;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_t;
+
+void vertex() {
+	// Cilindro rotado hacia -X: v_t = 0 en proa, v_t = 1 en la cola fantasmal
+	v_t = clamp((VERTEX.y + 1.45) / 2.9, 0.0, 1.0);
+	float ang = atan(VERTEX.z, VERTEX.x);
+	float radial_r = max(length(VERTEX.xz), 0.0001);
+	vec2 dir_xz = VERTEX.xz / radial_r;
+
+	// Silueta aerodinamica rasgada (envuelve los costados de la nave y se estira hacia atras como estela)
+	float profile = sin(min(v_t * 2.2, 1.5708)) * (1.0 - pow(v_t, 1.6) * 0.45);
+	float wave = (sin(v_t * 10.0 - TIME * 18.0 + ang * 2.0) * 0.14 + cos(v_t * 16.0 - TIME * 24.0 - ang * 3.0) * 0.09) * smoothstep(0.15, 0.7, v_t);
+	float r = max(0.22, 1.12 * (profile + wave));
+	VERTEX.xz = dir_xz * r;
+}
+
+void fragment() {
+	// Cintas espectrales de alta velocidad corriendo hacia atras (multiplicadores enteros -> 0 costura UV)
+	float n1 = texture(noise_tex, vec2(UV.x * 4.0 + sin(v_t * 4.0 - TIME * 3.0) * 0.08, v_t * 1.4 - TIME * 5.2)).r;
+	float n2 = texture(noise_tex, vec2(UV.x * 8.0 - TIME * 0.35, v_t * 2.6 - TIME * 8.4)).r;
+	float ribbons = pow(clamp(n1 * 0.55 + n2 * 0.45, 0.0, 1.0), 1.55);
+	float thin_lines = pow(0.5 + 0.5 * sin(UV.x * 6.2831853 * 6.0 + n1 * 2.4), 5.0) * 0.85;
+
+	float nose_fade = smoothstep(0.04, 0.28, v_t);
+	float tail_dissolve = smoothstep(v_t * 0.78, v_t * 0.78 + 0.38, n1 * 0.65 + n2 * 0.35 + (1.0 - v_t) * 0.48);
+	float tail_fade = (1.0 - smoothstep(0.55, 1.0, v_t)) * tail_dissolve;
+
+	// Fresnel lateral para no tapar el centro de la nave
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float rim = pow(1.0 - clamp(ndotv, 0.0, 1.0), 1.35) * 0.95 + 0.18;
+
+	vec3 col = mix(violet_edge.rgb, lilac_streak.rgb, clamp(thin_lines * 0.8 + ribbons * 0.6, 0.0, 1.0));
+	float mask = (ribbons * 0.95 + thin_lines * 0.75) * nose_fade * tail_fade * rim;
+	ALBEDO = col;
+	ALPHA = clamp(mask * power * 0.82, 0.0, 0.84);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_phase_veil"]
+render_priority = 3
+shader = SubResource("Shader_phase_veil")
+shader_parameter/violet_edge = Color(0.68, 0.24, 1.55, 1)
+shader_parameter/lilac_streak = Color(1.48, 1.18, 1.98, 1)
+shader_parameter/power = 1.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_phase_veil"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 2.9
+radial_segments = 24
+rings = 12
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_phantom_mist"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.85, 0.48, 1.55, 0.55)
+albedo_texture = ExtResource("3_smoke_sheet")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 4
+particles_anim_v_frames = 4
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_phantom_mist"]
+offsets = PackedFloat32Array(0, 0.2, 0.65, 1)
+colors = PackedColorArray(1.35, 0.95, 1.85, 0, 0.95, 0.45, 1.65, 0.68, 0.52, 0.14, 1.15, 0.35, 0.22, 0.04, 0.62, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_phantom_mist"]
+gradient = SubResource("Gradient_phantom_mist")
+
+[sub_resource type="Curve" id="Curve_mist_scale"]
+_data = [Vector2(0, 0.42), 0.0, 2.2, 0, 0, Vector2(0.45, 1.05), 0.0, 0.0, 0, 0, Vector2(1, 0.28), -1.3, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_mist_scale"]
+curve = SubResource("Curve_mist_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_burst_wisps"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.25
+emission_ring_radius = 0.85
+emission_ring_inner_radius = 0.4
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(0, 0.2, 0)
+spread = 180.0
+flatness = 0.72
+initial_velocity_min = 3.2
+initial_velocity_max = 6.0
+angular_velocity_min = -90.0
+angular_velocity_max = 90.0
+gravity = Vector3(0, 0.3, 0)
+damping_min = 3.5
+damping_max = 5.5
+scale_min = 0.55
+scale_max = 1.05
+scale_curve = SubResource("CurveTexture_mist_scale")
+color_ramp = SubResource("GradientTexture1D_phantom_mist")
+anim_speed_min = 1.0
+anim_speed_max = 1.35
+
+[sub_resource type="QuadMesh" id="QuadMesh_burst_wisp"]
+size = Vector2(1.15, 1.15)
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_mist_trail"]
+emission_shape = 1
+emission_sphere_radius = 0.45
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(-1, 0, 0)
+spread = 22.0
+initial_velocity_min = 2.2
+initial_velocity_max = 3.8
+angular_velocity_min = -70.0
+angular_velocity_max = 70.0
+gravity = Vector3(0, 0.15, 0)
+damping_min = 1.8
+damping_max = 3.0
+scale_min = 0.48
+scale_max = 0.92
+scale_curve = SubResource("CurveTexture_mist_scale")
+color_ramp = SubResource("GradientTexture1D_phantom_mist")
+anim_speed_min = 1.0
+anim_speed_max = 1.35
+
+[sub_resource type="QuadMesh" id="QuadMesh_mist_trail"]
+size = Vector2(1.32, 1.05)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_phantom_sparks"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("2_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_phantom_sparks"]
+offsets = PackedFloat32Array(0, 0.2, 0.65, 1)
+colors = PackedColorArray(1.65, 1.35, 2.0, 0, 1.45, 0.85, 2.0, 0.9, 0.85, 0.32, 1.65, 0.5, 0.42, 0.12, 0.95, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_phantom_sparks"]
+gradient = SubResource("Gradient_phantom_sparks")
+
+[sub_resource type="Curve" id="Curve_sparks_scale"]
+_data = [Vector2(0, 0.2), 0.0, 3.8, 0, 0, Vector2(0.3, 1.0), 0.0, 0.0, 0, 0, Vector2(1, 0), -1.8, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_sparks_scale"]
+curve = SubResource("Curve_sparks_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_phantom_sparks"]
+emission_shape = 1
+emission_sphere_radius = 0.72
+direction = Vector3(-1, 0.1, 0)
+spread = 28.0
+initial_velocity_min = 2.6
+initial_velocity_max = 5.2
+gravity = Vector3(0, 0.25, 0)
+damping_min = 1.6
+damping_max = 2.8
+scale_min = 0.22
+scale_max = 0.48
+scale_curve = SubResource("CurveTexture_sparks_scale")
+color_ramp = SubResource("GradientTexture1D_phantom_sparks")
+
+[sub_resource type="QuadMesh" id="QuadMesh_phantom_spark"]
+size = Vector2(0.58, 0.34)
+
+[sub_resource type="Animation" id="Animation_phantom_init"]
+resource_name = "Init"
+length = 0.95
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:burst_progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.72),
+"transitions": PackedFloat32Array(0.42, 1),
+"update": 0,
+"values": [0.05, 1.15]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:burst_intensity")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.14, 0.52, 0.9),
+"transitions": PackedFloat32Array(0.5, 1, 1.6, 1),
+"update": 0,
+"values": [0.25, 1.2, 0.85, 0.0]
+}
+
+[sub_resource type="Animation" id="Animation_phantom_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:burst_progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.45]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:burst_intensity")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.9]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_phantom"]
+_data = {
+&"Init": SubResource("Animation_phantom_init"),
+&"RESET": SubResource("Animation_phantom_reset")
+}
+
+[node name="VFX_Ult_PhantomSurge" type="Node3D"]
+script = SubResource("GDScript_ult_phantom")
+burst_progress = 0.45
+burst_intensity = 0.9
+active_power = 1.0
+
+[node name="PhaseDisc" type="MeshInstance3D" parent="."]
+material_override = SubResource("ShaderMaterial_phase_disc")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_phase_disc")
+
+[node name="BreakWallUp" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+material_override = SubResource("ShaderMaterial_wall_up")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_phase_wall")
+
+[node name="BreakWallDown" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -1, 0, 0, 0, 1, 0, -0.95, 0)
+material_override = SubResource("ShaderMaterial_wall_dn")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_phase_wall")
+
+[node name="PhaseVeil" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, -0.58, 0, 0)
+material_override = SubResource("ShaderMaterial_phase_veil")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_phase_veil")
+
+[node name="BurstWisps" type="GPUParticles3D" parent="."]
+material_override = SubResource("StandardMaterial3D_phantom_mist")
+cast_shadow = 0
+emitting = false
+amount = 20
+lifetime = 0.65
+one_shot = true
+explosiveness = 0.88
+randomness = 0.4
+visibility_aabb = AABB(-4, -2, -4, 8, 4, 8)
+process_material = SubResource("ParticleProcessMaterial_burst_wisps")
+draw_pass_1 = SubResource("QuadMesh_burst_wisp")
+
+[node name="PhantomMistTrail" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, 0, 0)
+material_override = SubResource("StandardMaterial3D_phantom_mist")
+cast_shadow = 0
+amount = 22
+lifetime = 0.52
+preprocess = 0.2
+randomness = 0.45
+visibility_aabb = AABB(-6, -3, -6, 12, 6, 12)
+process_material = SubResource("ParticleProcessMaterial_mist_trail")
+draw_pass_1 = SubResource("QuadMesh_mist_trail")
+
+[node name="PhantomSparks" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.25, 0, 0)
+material_override = SubResource("StandardMaterial3D_phantom_sparks")
+cast_shadow = 0
+amount = 18
+lifetime = 0.5
+preprocess = 0.2
+randomness = 0.45
+visibility_aabb = AABB(-6, -3, -6, 12, 6, 12)
+process_material = SubResource("ParticleProcessMaterial_phantom_sparks")
+draw_pass_1 = SubResource("QuadMesh_phantom_spark")
+
+[node name="PhantomLight" type="OmniLight3D" parent="."]
+light_color = Color(0.75, 0.42, 1, 1)
+light_energy = 1.2
+omni_range = 5.5
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_phantom")
+}

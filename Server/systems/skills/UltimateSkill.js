@@ -316,23 +316,66 @@ class UltimateSkill extends BaseSkill {
             this._syncPlayer(p, io, { speed: p.speed });
             socket.emit('statusEffectsSync', { ult_speed: duration, slow: 0 });
         } else if (ultEffect === 'temporal_overclock') {
-            const resetPct = Math.max(10, Math.min(100, Number(cfg.cdResetPct !== undefined ? cfg.cdResetPct : 75)));
+            const resetPct = Math.max(10, Math.min(100, Number(cfg.cdResetPct !== undefined ? cfg.cdResetPct : 100)));
+            const isFullReset = resetPct >= 100;
+
+            // 1. Resetear cooldowns de las 4 Esferas (sin tocar la Definitiva)
             if (Array.isArray(p.sphereCooldowns)) {
                 for (let i = 0; i < p.sphereCooldowns.length; i++) {
                     if (p.sphereCooldowns[i] > 0) {
-                        const sName = (p.spheres && p.spheres[i] && p.spheres[i].equipped) ? (p.spheres[i].equipped.skill_name || '') : '';
-                        const skillCfg = state.SERVER_CONFIG?.skillsData?.[sName];
-                        const fullCd = Number(skillCfg?.cd || 8000);
-                        const elapsed = now - p.sphereCooldowns[i];
-                        const remaining = Math.max(0, fullCd - elapsed);
-                        const reducedRem = remaining * (1 - resetPct / 100);
-                        p.sphereCooldowns[i] = now - (fullCd - reducedRem);
+                        if (isFullReset) {
+                            p.sphereCooldowns[i] = 0;
+                        } else {
+                            const sName = (p.spheres && p.spheres[i] && p.spheres[i].equipped) ? (p.spheres[i].equipped.skill_name || '') : '';
+                            const skillCfg = state.SERVER_CONFIG?.skillsData?.[sName];
+                            const fullCd = Number(skillCfg?.cd || 8000);
+                            const elapsed = now - p.sphereCooldowns[i];
+                            const remaining = Math.max(0, fullCd - elapsed);
+                            const reducedRem = remaining * (1 - resetPct / 100);
+                            p.sphereCooldowns[i] = now - (fullCd - reducedRem);
+                        }
                     }
                 }
             }
-            p.ultCastSpeedBuffUntil = now + duration;
-            socket.emit('statusEffectsSync', { ult_cast: duration });
-            socket.emit('ultimateCdRefund', { cdResetPct: resetPct, durationMs: duration });
+
+            // 2. Resetear cooldowns de habilidades de munición / disparo (sin tocar la Definitiva)
+            if (p.lastFireTimes && typeof p.lastFireTimes === 'object') {
+                for (const k of Object.keys(p.lastFireTimes)) {
+                    const lastFire = Number(p.lastFireTimes[k]) || 0;
+                    if (lastFire > 0) {
+                        if (isFullReset) {
+                            p.lastFireTimes[k] = 0;
+                        } else {
+                            const ammoCfg = state.SERVER_CONFIG?.ammoTypes?.[k];
+                            const fullCd = Number(ammoCfg?.cooldown || 2000);
+                            const elapsed = now - lastFire;
+                            const remaining = Math.max(0, fullCd - elapsed);
+                            const reducedRem = remaining * (1 - resetPct / 100);
+                            p.lastFireTimes[k] = now - (fullCd - reducedRem);
+                        }
+                    }
+                }
+            }
+
+            // 3. Resetear cooldown del ataque básico si estaba en recarga
+            if (p._basicAttackNextAt && p._basicAttackNextAt > now) {
+                if (isFullReset) {
+                    p._basicAttackNextAt = 0;
+                } else {
+                    const remBasic = p._basicAttackNextAt - now;
+                    p._basicAttackNextAt = now + Math.round(remBasic * (1 - resetPct / 100));
+                }
+            }
+
+            // Limpiar cualquier buff viejo de ultCastSpeedBuffUntil (esta definitiva ahora es solo reset 100% CD)
+            p.ultCastSpeedBuffUntil = 0;
+            socket.emit('ultimateCdRefund', {
+                cdResetPct: resetPct,
+                includeSpheres: true,
+                includeAmmo: true,
+                includeBasic: true,
+                includeUltimate: false
+            });
         } else if (ultEffect === 'vital_bloom') {
             const healBase = applyHealTalentBonus(p, amount);
             Object.values(state.players || {}).forEach(ally => {

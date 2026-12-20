@@ -32,6 +32,7 @@ var _vfx_ult_disruptor_scene: PackedScene = null
 var _vfx_ult_fortress_scene: PackedScene = null
 var _vfx_smoke_storm_scene: PackedScene = null
 var _vfx_wind_barrier_scene: PackedScene = null
+var _vfx_resurrection_beam_scene: PackedScene = null
 var zone_cleanup_timer = 0.0
 const ZONE_CLEANUP_INTERVAL = 1.0
 var is_in_strange_dimension: bool = false
@@ -1423,6 +1424,9 @@ func _on_player_updated(data):
 
 	var is_new = false
 	if not remote_players.has(id):
+		# Evitar instanciar naves fantasma por paquetes parciales sin coordenadas (ej. cambio de clanTag fuera de AOI)
+		if not data.has("x") or not data.has("y"):
+			return
 		var rp = SHIP_SCENE.instantiate()
 		rp.entity_id = id
 		rp.set_meta("socket_id", id) # Guardar ID de socket de red real para comercio
@@ -3462,20 +3466,24 @@ func _on_enemy_dead(data: Dictionary):
 	_clear_all_enemy_cast_visuals_for(id)
 	var enemy = enemies.get(id)
 	if is_instance_valid(enemy):
-		_recently_dead_enemy_pos[id] = {
-			"pos": _get_entity_visual_position(enemy),
-			"at": Time.get_ticks_msec()
-		}
-		if _recently_dead_enemy_pos.size() > 60:
-			var now_d: int = Time.get_ticks_msec()
-			for dk in _recently_dead_enemy_pos.keys():
-				if (now_d - int(_recently_dead_enemy_pos[dk].get("at", 0))) > 2500:
-					_recently_dead_enemy_pos.erase(dk)
+		var already_pooled: bool = enemy.get_meta("is_pooled", false)
+		if not already_pooled:
+			_recently_dead_enemy_pos[id] = {
+				"pos": _get_entity_visual_position(enemy),
+				"at": Time.get_ticks_msec()
+			}
+			if _recently_dead_enemy_pos.size() > 60:
+				var now_d: int = Time.get_ticks_msec()
+				for dk in _recently_dead_enemy_pos.keys():
+					if (now_d - int(_recently_dead_enemy_pos[dk].get("at", 0))) > 2500:
+						_recently_dead_enemy_pos.erase(dk)
 		var indicator = enemy.get_node_or_null("ConeIndicator_" + id)
 		if is_instance_valid(indicator):
 			indicator.queue_free()
-		enemy.die()
-		enemy.deactivate_for_pooling()
+		if not already_pooled and not enemy.is_dead:
+			enemy.die()
+		if not enemy.get_meta("is_pooled", false):
+			enemy.deactivate_for_pooling()
 	if enemies.has(id): enemies.erase(id)
 
 func _spawn_dead_enemy_damage_popup(world_pos: Vector2, data: Dictionary):
@@ -3884,7 +3892,7 @@ func _spawn_heal_zone_vfx(id, pos, radius, data = {}):
 		var tw_rot = container.create_tween().set_loops()
 		tw_rot.tween_property(item_sprite, "rotation_degrees", 360.0, 4.0)
 
-func _spawn_resurreccion_vfx(id, pos, _radius, _data):
+func _spawn_resurreccion_vfx(id, pos, radius, data = {}):
 	if active_areas.has(id): return
 	var current_map = get_tree().get_first_node_in_group("map")
 	if not is_instance_valid(current_map) or not current_map.get("sub_viewport"):
@@ -3892,47 +3900,42 @@ func _spawn_resurreccion_vfx(id, pos, _radius, _data):
 	var sub_vp = current_map.sub_viewport
 	var s_factor = current_map.scale_factor if "scale_factor" in current_map else 0.02
 	var correction_z = current_map.correction_z if "correction_z" in current_map else 1.41421356
-	var spark_mat = StandardMaterial3D.new()
-	spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	spark_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	spark_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	spark_mat.albedo_texture = load("res://VFX/textures/T_VFX_sparks112.jpg")
-	var mesh = QuadMesh.new()
-	mesh.size = Vector2(0.6, 0.6)
-	mesh.material = spark_mat
-	var proc_mat = ParticleProcessMaterial.new()
-	proc_mat.gravity = Vector3(0, 3.0, 0)
-	proc_mat.direction = Vector3.UP
-	proc_mat.spread = 45.0
-	proc_mat.initial_velocity_min = 2.0
-	proc_mat.initial_velocity_max = 6.0
-	var grad = Gradient.new()
-	grad.set_color(0, Color(0.9, 0.2, 0.9, 1.0))
-	grad.add_point(0.3, Color(0.7, 0.1, 0.9, 0.8))
-	grad.add_point(0.6, Color(0.4, 0.0, 0.7, 0.4))
-	grad.set_color(1, Color(0.2, 0.0, 0.3, 0.0))
-	proc_mat.color_ramp = GradientTexture1D.new()
-	proc_mat.color_ramp.gradient = grad
-	var parts = GPUParticles3D.new()
-	parts.name = id
-	parts.amount = 40
-	parts.lifetime = 0.8
-	parts.one_shot = false
-	parts.explosiveness = 0.5
-	parts.position = Vector3(pos.x * s_factor, 0.0, pos.y * s_factor * correction_z)
-	parts.process_material = proc_mat
-	parts.draw_pass_1 = mesh
-	sub_vp.add_child(parts)
-	parts.emitting = true
-	var tw = create_tween()
-	tw.tween_interval(1.5)
+
+	if _vfx_resurrection_beam_scene == null:
+		_vfx_resurrection_beam_scene = load("res://VFX/scenes/VFX_Resurrection_Beam.tscn") as PackedScene
+	var beam = VFXSystem.get_vfx_from_pool(_vfx_resurrection_beam_scene)
+	if not is_instance_valid(beam):
+		return
+
+	var h_g: float = 0.0
+	if is_instance_valid(current_map.get("terrain_node")):
+		h_g = _sample_terrain_height(pos, current_map)
+
+	beam.name = id
+	beam.visible = true
+	beam.scale = Vector3.ONE
+	beam.position = Vector3(pos.x * s_factor, h_g + 0.05, pos.y * s_factor * correction_z)
+	sub_vp.add_child(beam)
+	active_areas[id] = beam
+
+	var rad_px: float = maxf(float(data.get("radius", radius)), 60.0)
+	if beam.has_method("set_radius_px"):
+		beam.set_radius_px(rad_px, s_factor, correction_z)
+	if beam.has_method("play_beam"):
+		beam.play_beam()
+
+	# Respaldo de limpieza automática por si no llegase removeArea del servidor
+	var tw: Tween = beam.create_tween()
+	tw.tween_interval(3.2)
 	tw.tween_callback(func():
-		if is_instance_valid(parts):
-			parts.emitting = false
-			parts.queue_free()
+		if active_areas.has(id) and active_areas[id] == beam:
+			active_areas.erase(id)
+			if is_instance_valid(beam):
+				if beam.has_meta("pool_scene_path"):
+					VFXSystem.recycle_vfx_to_pool(beam)
+				else:
+					beam.queue_free()
 	)
-	active_areas[id] = parts
 
 func _spawn_vortex_vfx(id, pos, radius, data):
 	if active_areas.has(id): return
@@ -4763,6 +4766,9 @@ func _spawn_ultimate_shockwave_3d(emisor_node, range_px: float, ult_effect: Stri
 	var target_r3d: float = maxf(range_px, 140.0) * s_factor
 	var base_y: float = _attack_vfx_base_y() + 0.05
 	var emisor_2d: Vector2 = emisor_node.global_position
+
+	if ult_effect == "phantom_surge" or ult_effect == "temporal_overclock":
+		return
 
 	if ult_effect == "vital_bloom" or ult_effect == "purify_sanctuary" or ult_effect == "disruptor_pulse" or ult_effect == "fortress_pulse":
 		var aura_scene: PackedScene = null
