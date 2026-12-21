@@ -1,5 +1,5 @@
 const BaseSkill = require('./BaseSkill');
-const { handleEnemyDeath } = require('../enemyLogic');
+const { handleEnemyDeath, wakeEnemy } = require('../enemyLogic');
 const { applyHealTalentBonus, calculateFinalStats } = require('../statCalculator');
 const { areInSamePartyBySocket, isFriendlyFireEnabled, recordPlayerCombat } = require('../../utils/partyUtils');
 const { applyDebuff } = require('../../utils/debuffUtils');
@@ -123,11 +123,17 @@ class UltimateSkill extends BaseSkill {
                         enemy.slowMultiplier = Math.min(enemy.slowMultiplier || 1.0, Math.max(0.1, 1 - (Math.min(90, enemy.slowAmount) / 100)));
                         enemy.lastSlowTime = now;
                         slowedEnemyIds.push(String(enemy.id));
+                        if (damage <= 0) {
+                            wakeEnemy(enemy, p.socketId, p, state, now, { addPullThreat: true, preserveHitterIfInCombat: true });
+                        }
                     }
                     if (silenceMs > 0) {
                         enemy.isSilenced = true;
                         enemy.silencedUntil = Math.max(enemy.silencedUntil || 0, now + silenceMs);
                         enemy.lastSilenceTime = now;
+                        if (damage <= 0) {
+                            wakeEnemy(enemy, p.socketId, p, state, now, { addPullThreat: true, preserveHitterIfInCombat: true });
+                        }
                     }
                     if (damage > 0) {
                         this._damageEnemy(p, enemy, damage, io, state);

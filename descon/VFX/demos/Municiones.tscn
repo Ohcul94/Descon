@@ -1,0 +1,898 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://VFX/scenes/projectiles/VFX_Laser_projectile.tscn" id="1_laser_proj"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/hits/VFX_Laser_Hit.tscn" id="2_laser_hit"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/projectiles/VFX_Fire_strike.tscn" id="3_missile_proj"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/hits/VFX_Hit_fire_1.tscn" id="4_missile_hit"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/anticipation/VFX_Anticipation_hadouken.tscn" id="5_emp_antic"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/projectiles/VFX_Hadouken.tscn" id="6_emp_proj"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/hits/VFX_Hit_hadouken.tscn" id="7_emp_hit"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/anticipation/VFX_Anticipation_wave_digital.tscn" id="8_heal_antic"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/projectiles/VFX_Cube_projectile.tscn" id="9_heal_proj"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/hits/VFX_Hit_cyber.tscn" id="10_heal_hit"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/projectiles/VFX_Darkness_projectile.tscn" id="11_siphon_proj"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/hits/VFX_Hit_dark.tscn" id="12_siphon_hit"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/projectiles/VFX_Fire_ball_type_B.tscn" id="13_melee_proj"]
+
+[sub_resource type="GDScript" id="GDScript_workbench"]
+resource_name = "vfx_workbench"
+script/source = "@tool
+extends Node3D
+
+@export_group(\"Preview Controls\")
+@export var trigger_all: bool = false:
+	set(value):
+		if value:
+			play_all()
+		trigger_all = false
+
+@export var selected_slot_index: int = -1
+@export var trigger_selected: bool = false:
+	set(value):
+		if value:
+			play_slot(selected_slot_index)
+		trigger_selected = false
+
+@export var loop_preview: bool = true
+@export_range(0.3, 10.0, 0.1) var loop_interval: float = 2.0
+
+var _loop_timer: float = 0.0
+
+func _ready() -> void:
+	if Engine.is_editor_hint():
+		return
+	_update_hud()
+	play_all()
+
+func _process(delta: float) -> void:
+	# Girar en vivo los dobles anillos orbitales de Maestría (también en editor)
+	var mst_root := get_node_or_null(\"Mastery_Slots\")
+	if mst_root:
+		for slot in mst_root.get_children():
+			var ra := slot.get_node_or_null(\"MasteryAura/RingA\") as Node3D
+			var rb := slot.get_node_or_null(\"MasteryAura/RingB\") as Node3D
+			if ra:
+				ra.rotation.y += delta * 5.2
+				ra.rotation.z += delta * 2.1
+			if rb:
+				rb.rotation.y -= delta * 6.4
+				rb.rotation.x += delta * 2.8
+	# Girar las 4 cuchillas/bolas de fuego de Melee (como en Projectile.gd)
+	var melee_n := get_node_or_null(\"VFX_Slots/06_Melee/Proyectil\") as Node3D
+	if melee_n:
+		melee_n.rotation.y += delta * 3.8
+	var melee_m := get_node_or_null(\"Mastery_Slots/06_Melee_Mastery/Proyectil\") as Node3D
+	if melee_m:
+		melee_m.rotation.y += delta * 4.5
+
+	if Engine.is_editor_hint():
+		return
+	if not loop_preview:
+		_loop_timer = 0.0
+		return
+	_loop_timer += delta
+	if _loop_timer >= loop_interval:
+		_loop_timer = 0.0
+		if selected_slot_index < 0:
+			play_all()
+		else:
+			play_slot(selected_slot_index)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if Engine.is_editor_hint():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_SPACE or event.keycode == KEY_ENTER:
+			if selected_slot_index < 0:
+				play_all()
+			else:
+				play_slot(selected_slot_index)
+		elif event.keycode == KEY_L:
+			loop_preview = not loop_preview
+			_update_hud()
+		elif event.keycode == KEY_0:
+			selected_slot_index = -1
+			play_all()
+			_update_hud()
+		elif event.keycode >= KEY_1 and event.keycode <= KEY_8:
+			selected_slot_index = event.keycode - KEY_1
+			play_slot(selected_slot_index)
+			_update_hud()
+
+func play_all() -> void:
+	var container := get_node_or_null(\"VFX_Slots\")
+	if container:
+		for child in container.get_children():
+			_trigger_node_recursive(child)
+	var mst := get_node_or_null(\"Mastery_Slots\")
+	if mst:
+		for child in mst.get_children():
+			_trigger_node_recursive(child)
+
+func play_slot(index: int) -> void:
+	var container := get_node_or_null(\"VFX_Slots\")
+	if container:
+		var children := container.get_children()
+		if index >= 0 and index < children.size():
+			_trigger_node_recursive(children[index])
+	var mst := get_node_or_null(\"Mastery_Slots\")
+	if mst:
+		var m_children := mst.get_children()
+		if index >= 0 and index < m_children.size():
+			_trigger_node_recursive(m_children[index])
+
+func _trigger_node_recursive(node: Node) -> void:
+	if node is AnimationPlayer:
+		var anim_name := _pick_animation(node)
+		if anim_name != \"\":
+			node.stop()
+			node.play(anim_name)
+	elif node is GPUParticles3D or node is CPUParticles3D:
+		if node.one_shot:
+			node.restart()
+			node.emitting = true
+		elif not node.emitting:
+			node.emitting = true
+
+	for child in node.get_children():
+		_trigger_node_recursive(child)
+
+func _pick_animation(anim_player: AnimationPlayer) -> String:
+	if anim_player.has_animation(\"Init\"):
+		return \"Init\"
+	if anim_player.has_animation(\"start_animation\"):
+		return \"start_animation\"
+	for anim_name in anim_player.get_animation_list():
+		if anim_name != \"RESET\":
+			return anim_name
+	return \"\"
+
+func _update_hud() -> void:
+	var label := get_node_or_null(\"HUD/InfoLabel\") as Label
+	if not label:
+		return
+	var slot_txt := \"Todos\" if selected_slot_index < 0 else \"Slot %d\" % (selected_slot_index + 1)
+	var loop_txt := \"ON\" if loop_preview else \"OFF\"
+	label.text = \"MUNICIONES (Arriba: Normal | Abajo: Maestría 10/10)  |  [Espacio] Disparar (%s)  |  [0] Todos  |  [1-8] Columna  |  [L] Loop: %s\" % [slot_txt, loop_txt]
+"
+
+[sub_resource type="Environment" id="Environment_workbench"]
+background_mode = 1
+background_color = Color(0.07, 0.075, 0.095, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.22, 0.22, 0.25, 1)
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.85
+glow_bloom = 0.2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.16, 0.165, 0.19, 1)
+roughness = 0.9
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+size = Vector2(120, 120)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dummy_ship"]
+albedo_color = Color(0.16, 0.18, 0.22, 1)
+metallic = 0.65
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dummy_target"]
+albedo_color = Color(0.28, 0.14, 0.14, 1)
+metallic = 0.55
+roughness = 0.4
+
+[sub_resource type="SphereMesh" id="SphereMesh_dummy_ship"]
+radius = 0.68
+height = 1.36
+radial_segments = 24
+rings = 14
+
+[sub_resource type="SphereMesh" id="SphereMesh_mine_core"]
+radius = 0.35
+height = 0.7
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mine_core"]
+albedo_color = Color(1, 0.15, 0.05, 1)
+emission_enabled = true
+emission = Color(1, 0.15, 0.05, 1)
+emission_energy_multiplier = 5.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mine_core_mst"]
+albedo_color = Color(1.0, 0.2, 0.85, 1)
+emission_enabled = true
+emission = Color(1.0, 0.2, 0.85, 1)
+emission_energy_multiplier = 8.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_mine_ring"]
+top_radius = 0.65
+bottom_radius = 0.65
+height = 0.06
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mine_ring"]
+albedo_color = Color(0.25, 0.25, 0.3, 1)
+metallic = 0.8
+roughness = 0.3
+
+[sub_resource type="SphereMesh" id="SphereMesh_electron_core"]
+radius = 0.38
+height = 0.76
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_electron_core"]
+albedo_color = Color(0.2, 0.65, 1.0, 1)
+emission_enabled = true
+emission = Color(0.2, 0.65, 1.0, 1)
+emission_energy_multiplier = 6.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_electron_core_mst"]
+albedo_color = Color(0.55, 1.0, 1.0, 1)
+emission_enabled = true
+emission = Color(0.55, 0.9, 1.0, 1)
+emission_energy_multiplier = 8.5
+
+[sub_resource type="SphereMesh" id="SphereMesh_electron_glow"]
+radius = 0.62
+height = 1.24
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_electron_glow"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(0.2, 0.7, 1.0, 0.28)
+
+[sub_resource type="TorusMesh" id="TorusMesh_mst_ring"]
+inner_radius = 0.50
+outer_radius = 0.62
+rings = 20
+ring_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mst_laser_a"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(2.2, 1.55, 0.2, 0.95)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mst_laser_b"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(2.5, 2.25, 0.95, 1.0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mst_missile_a"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(2.1, 0.45, 2.4, 0.95)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mst_missile_b"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(2.4, 1.55, 0.35, 1.0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mst_emp_a"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(0.25, 2.1, 2.6, 0.95)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mst_emp_b"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(2.1, 2.5, 2.8, 1.0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mst_heal_a"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(0.35, 2.4, 1.05, 0.95)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mst_heal_b"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(2.4, 2.15, 0.65, 1.0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mst_siphon_a"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(1.45, 0.35, 2.5, 0.95)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mst_siphon_b"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(0.35, 2.35, 1.35, 1.0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mst_melee_a"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(2.4, 0.35, 0.55, 0.95)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mst_melee_b"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(2.5, 1.95, 0.45, 1.0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mst_mine_a"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(2.3, 0.28, 1.7, 0.95)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mst_mine_b"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(2.4, 1.85, 0.35, 1.0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mst_electron_a"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(0.55, 1.2, 2.6, 0.95)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mst_electron_b"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(2.2, 2.4, 2.8, 1.0)
+
+[node name="Municiones" type="Node3D"]
+script = SubResource("GDScript_workbench")
+selected_slot_index = -1
+loop_preview = true
+loop_interval = 2.0
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_workbench")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, 0.75, -0.433013, 0, 10, 0)
+light_energy = 0.45
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.819152, 0.573576, 0, -0.573576, 0.819152, 0, 24, 34)
+current = true
+fov = 54.0
+
+[node name="RowHeader_Normal" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, -7.5)
+billboard = 1
+text = "═══ MUNICIONES NORMALES ═══"
+font_size = 64
+
+[node name="RowHeader_Mastery" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 7.5)
+billboard = 1
+modulate = Color(1, 0.85, 0.3, 1)
+text = "═══ MEJORADAS (MAESTRÍA 10/10) ═══"
+font_size = 64
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+material_override = SubResource("StandardMaterial3D_floor")
+mesh = SubResource("PlaneMesh_floor")
+metadata/_edit_lock_ = true
+
+[node name="VFX_Slots" type="Node3D" parent="."]
+
+[node name="01_Laser" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 1.2, -7.5)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/01_Laser"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+text = "1. LÁSER
+(Normal)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/01_Laser"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Proyectil" parent="VFX_Slots/01_Laser" instance=ExtResource("1_laser_proj")]
+transform = Transform3D(0.425, 0, 0, 0, 0.425, 0, 0, 0, 0.425, 0, 0, 0)
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/01_Laser"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Hit" parent="VFX_Slots/01_Laser" instance=ExtResource("2_laser_hit")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 0, 0, 2.6)
+
+[node name="02_Misil" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 1.2, -7.5)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/02_Misil"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+text = "2. MISIL
+(Normal)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/02_Misil"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Proyectil" parent="VFX_Slots/02_Misil" instance=ExtResource("3_missile_proj")]
+transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, 0, 0, 0)
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/02_Misil"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Hit" parent="VFX_Slots/02_Misil" instance=ExtResource("4_missile_hit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+
+[node name="03_EMP" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 1.2, -7.5)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/03_EMP"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+text = "3. EMP
+(Normal — 0.85x)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/03_EMP"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Anticipacion" parent="VFX_Slots/03_EMP" instance=ExtResource("5_emp_antic")]
+transform = Transform3D(0.85, 0, 0, 0, 0.85, 0, 0, 0, 0.85, 0, 0, -2.2)
+
+[node name="Proyectil" parent="VFX_Slots/03_EMP" instance=ExtResource("6_emp_proj")]
+transform = Transform3D(0.85, 0, 0, 0, 0.85, 0, 0, 0, 0.85, 0, 0, 0)
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/03_EMP"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Hit" parent="VFX_Slots/03_EMP" instance=ExtResource("7_emp_hit")]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, 0, 0, 2.6)
+
+[node name="04_Heal" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 1.2, -7.5)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/04_Heal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+text = "4. CURACIÓN
+(Normal)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/04_Heal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Anticipacion" parent="VFX_Slots/04_Heal" instance=ExtResource("8_heal_antic")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.2)
+
+[node name="Proyectil" parent="VFX_Slots/04_Heal" instance=ExtResource("9_heal_proj")]
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/04_Heal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Hit" parent="VFX_Slots/04_Heal" instance=ExtResource("10_heal_hit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+
+[node name="05_Siphon" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 1.2, -7.5)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/05_Siphon"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+text = "5. SIPHON
+(Normal)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/05_Siphon"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Proyectil" parent="VFX_Slots/05_Siphon" instance=ExtResource("11_siphon_proj")]
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/05_Siphon"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Hit" parent="VFX_Slots/05_Siphon" instance=ExtResource("12_siphon_hit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+
+[node name="06_Melee" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 1.2, -7.5)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/06_Melee"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+text = "6. MELEE (4 FireBalls)
+(Normal)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/06_Melee"]
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Proyectil" type="Node3D" parent="VFX_Slots/06_Melee"]
+
+[node name="FB1" parent="VFX_Slots/06_Melee/Proyectil" instance=ExtResource("13_melee_proj")]
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 1.8, 0, 0)
+
+[node name="FB2" parent="VFX_Slots/06_Melee/Proyectil" instance=ExtResource("13_melee_proj")]
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, -1.8, 0, 0)
+
+[node name="FB3" parent="VFX_Slots/06_Melee/Proyectil" instance=ExtResource("13_melee_proj")]
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, 0, 1.8)
+
+[node name="FB4" parent="VFX_Slots/06_Melee/Proyectil" instance=ExtResource("13_melee_proj")]
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, 0, -1.8)
+
+[node name="07_Mina" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 1.2, -7.5)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/07_Mina"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+text = "7. MINA
+(Normal)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/07_Mina"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Proyectil" type="Node3D" parent="VFX_Slots/07_Mina"]
+
+[node name="Core" type="MeshInstance3D" parent="VFX_Slots/07_Mina/Proyectil"]
+material_override = SubResource("StandardMaterial3D_mine_core")
+mesh = SubResource("SphereMesh_mine_core")
+
+[node name="Ring" type="MeshInstance3D" parent="VFX_Slots/07_Mina/Proyectil"]
+material_override = SubResource("StandardMaterial3D_mine_ring")
+mesh = SubResource("CylinderMesh_mine_ring")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="VFX_Slots/07_Mina/Proyectil"]
+light_color = Color(1, 0.15, 0.05, 1)
+light_energy = 3.0
+omni_range = 6.0
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/07_Mina"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Hit" parent="VFX_Slots/07_Mina" instance=ExtResource("4_missile_hit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+
+[node name="08_Electron" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 1.2, -7.5)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/08_Electron"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+text = "8. ELECTRÓN
+(Normal)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/08_Electron"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Proyectil" type="Node3D" parent="VFX_Slots/08_Electron"]
+
+[node name="Core" type="MeshInstance3D" parent="VFX_Slots/08_Electron/Proyectil"]
+material_override = SubResource("StandardMaterial3D_electron_core")
+mesh = SubResource("SphereMesh_electron_core")
+
+[node name="Glow" type="MeshInstance3D" parent="VFX_Slots/08_Electron/Proyectil"]
+material_override = SubResource("StandardMaterial3D_electron_glow")
+mesh = SubResource("SphereMesh_electron_glow")
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/08_Electron"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Hit" parent="VFX_Slots/08_Electron" instance=ExtResource("10_heal_hit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+
+[node name="Mastery_Slots" type="Node3D" parent="."]
+
+[node name="01_Laser_Mastery" type="Node3D" parent="Mastery_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 1.2, 7.5)
+
+[node name="Label3D" type="Label3D" parent="Mastery_Slots/01_Laser_Mastery"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+modulate = Color(1, 0.85, 0.3, 1)
+text = "1. LÁSER
+★ MAESTRÍA 10/10"
+font_size = 42
+
+[node name="Proyectil" parent="Mastery_Slots/01_Laser_Mastery" instance=ExtResource("1_laser_proj")]
+transform = Transform3D(0.425, 0, 0, 0, 0.425, 0, 0, 0, 0.425, 0, 0, 0)
+
+[node name="MasteryAura" type="Node3D" parent="Mastery_Slots/01_Laser_Mastery"]
+
+[node name="RingA" type="MeshInstance3D" parent="Mastery_Slots/01_Laser_Mastery/MasteryAura"]
+transform = Transform3D(1, 0, 0, 0, 0.900447, -0.434966, 0, 0.434966, 0.900447, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_mst_laser_a")
+mesh = SubResource("TorusMesh_mst_ring")
+
+[node name="RingB" type="MeshInstance3D" parent="Mastery_Slots/01_Laser_Mastery/MasteryAura"]
+transform = Transform3D(0.733177, 0.449438, 0, -0.449438, 0.733177, 0, 0, 0, 0.86, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_mst_laser_b")
+mesh = SubResource("TorusMesh_mst_ring")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="Mastery_Slots/01_Laser_Mastery/MasteryAura"]
+light_color = Color(1, 0.75, 0.2, 1)
+light_energy = 5.5
+omni_range = 7.5
+
+[node name="02_Misil_Mastery" type="Node3D" parent="Mastery_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 1.2, 7.5)
+
+[node name="Label3D" type="Label3D" parent="Mastery_Slots/02_Misil_Mastery"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+modulate = Color(0.95, 0.55, 1, 1)
+text = "2. MISIL
+★ MAESTRÍA 10/10"
+font_size = 42
+
+[node name="Proyectil" parent="Mastery_Slots/02_Misil_Mastery" instance=ExtResource("3_missile_proj")]
+transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, 0, 0, 0)
+
+[node name="MasteryAura" type="Node3D" parent="Mastery_Slots/02_Misil_Mastery"]
+
+[node name="RingA" type="MeshInstance3D" parent="Mastery_Slots/02_Misil_Mastery/MasteryAura"]
+transform = Transform3D(1, 0, 0, 0, 0.900447, -0.434966, 0, 0.434966, 0.900447, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_mst_missile_a")
+mesh = SubResource("TorusMesh_mst_ring")
+
+[node name="RingB" type="MeshInstance3D" parent="Mastery_Slots/02_Misil_Mastery/MasteryAura"]
+transform = Transform3D(0.733177, 0.449438, 0, -0.449438, 0.733177, 0, 0, 0, 0.86, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_mst_missile_b")
+mesh = SubResource("TorusMesh_mst_ring")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="Mastery_Slots/02_Misil_Mastery/MasteryAura"]
+light_color = Color(0.9, 0.35, 1, 1)
+light_energy = 5.5
+omni_range = 7.5
+
+[node name="03_EMP_Mastery" type="Node3D" parent="Mastery_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 1.2, 7.5)
+
+[node name="Label3D" type="Label3D" parent="Mastery_Slots/03_EMP_Mastery"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+modulate = Color(0.35, 0.95, 1, 1)
+text = "3. EMP (0.85x)
+★ MAESTRÍA 10/10"
+font_size = 42
+
+[node name="Proyectil" parent="Mastery_Slots/03_EMP_Mastery" instance=ExtResource("6_emp_proj")]
+transform = Transform3D(0.85, 0, 0, 0, 0.85, 0, 0, 0, 0.85, 0, 0, 0)
+
+[node name="MasteryAura" type="Node3D" parent="Mastery_Slots/03_EMP_Mastery"]
+
+[node name="RingA" type="MeshInstance3D" parent="Mastery_Slots/03_EMP_Mastery/MasteryAura"]
+transform = Transform3D(1, 0, 0, 0, 0.900447, -0.434966, 0, 0.434966, 0.900447, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_mst_emp_a")
+mesh = SubResource("TorusMesh_mst_ring")
+
+[node name="RingB" type="MeshInstance3D" parent="Mastery_Slots/03_EMP_Mastery/MasteryAura"]
+transform = Transform3D(0.733177, 0.449438, 0, -0.449438, 0.733177, 0, 0, 0, 0.86, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_mst_emp_b")
+mesh = SubResource("TorusMesh_mst_ring")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="Mastery_Slots/03_EMP_Mastery/MasteryAura"]
+light_color = Color(0.25, 0.92, 1, 1)
+light_energy = 5.5
+omni_range = 7.5
+
+[node name="04_Heal_Mastery" type="Node3D" parent="Mastery_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 1.2, 7.5)
+
+[node name="Label3D" type="Label3D" parent="Mastery_Slots/04_Heal_Mastery"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+modulate = Color(0.4, 1, 0.65, 1)
+text = "4. CURACIÓN
+★ MAESTRÍA 10/10"
+font_size = 42
+
+[node name="Proyectil" parent="Mastery_Slots/04_Heal_Mastery" instance=ExtResource("9_heal_proj")]
+
+[node name="MasteryAura" type="Node3D" parent="Mastery_Slots/04_Heal_Mastery"]
+
+[node name="RingA" type="MeshInstance3D" parent="Mastery_Slots/04_Heal_Mastery/MasteryAura"]
+transform = Transform3D(1, 0, 0, 0, 0.900447, -0.434966, 0, 0.434966, 0.900447, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_mst_heal_a")
+mesh = SubResource("TorusMesh_mst_ring")
+
+[node name="RingB" type="MeshInstance3D" parent="Mastery_Slots/04_Heal_Mastery/MasteryAura"]
+transform = Transform3D(0.733177, 0.449438, 0, -0.449438, 0.733177, 0, 0, 0, 0.86, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_mst_heal_b")
+mesh = SubResource("TorusMesh_mst_ring")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="Mastery_Slots/04_Heal_Mastery/MasteryAura"]
+light_color = Color(0.35, 1, 0.6, 1)
+light_energy = 5.5
+omni_range = 7.5
+
+[node name="05_Siphon_Mastery" type="Node3D" parent="Mastery_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 1.2, 7.5)
+
+[node name="Label3D" type="Label3D" parent="Mastery_Slots/05_Siphon_Mastery"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+modulate = Color(0.8, 0.55, 1, 1)
+text = "5. SIPHON
+★ MAESTRÍA 10/10"
+font_size = 42
+
+[node name="Proyectil" parent="Mastery_Slots/05_Siphon_Mastery" instance=ExtResource("11_siphon_proj")]
+
+[node name="MasteryAura" type="Node3D" parent="Mastery_Slots/05_Siphon_Mastery"]
+
+[node name="RingA" type="MeshInstance3D" parent="Mastery_Slots/05_Siphon_Mastery/MasteryAura"]
+transform = Transform3D(1, 0, 0, 0, 0.900447, -0.434966, 0, 0.434966, 0.900447, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_mst_siphon_a")
+mesh = SubResource("TorusMesh_mst_ring")
+
+[node name="RingB" type="MeshInstance3D" parent="Mastery_Slots/05_Siphon_Mastery/MasteryAura"]
+transform = Transform3D(0.733177, 0.449438, 0, -0.449438, 0.733177, 0, 0, 0, 0.86, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_mst_siphon_b")
+mesh = SubResource("TorusMesh_mst_ring")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="Mastery_Slots/05_Siphon_Mastery/MasteryAura"]
+light_color = Color(0.75, 0.3, 1, 1)
+light_energy = 5.5
+omni_range = 7.5
+
+[node name="06_Melee_Mastery" type="Node3D" parent="Mastery_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 1.2, 7.5)
+
+[node name="Label3D" type="Label3D" parent="Mastery_Slots/06_Melee_Mastery"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+modulate = Color(1, 0.45, 0.55, 1)
+text = "6. MELEE (4 FireBalls)
+★ MAESTRÍA 10/10"
+font_size = 42
+
+[node name="Proyectil" type="Node3D" parent="Mastery_Slots/06_Melee_Mastery"]
+
+[node name="FB1" parent="Mastery_Slots/06_Melee_Mastery/Proyectil" instance=ExtResource("13_melee_proj")]
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 1.8, 0, 0)
+
+[node name="FB2" parent="Mastery_Slots/06_Melee_Mastery/Proyectil" instance=ExtResource("13_melee_proj")]
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, -1.8, 0, 0)
+
+[node name="FB3" parent="Mastery_Slots/06_Melee_Mastery/Proyectil" instance=ExtResource("13_melee_proj")]
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, 0, 1.8)
+
+[node name="FB4" parent="Mastery_Slots/06_Melee_Mastery/Proyectil" instance=ExtResource("13_melee_proj")]
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 0, 0, -1.8)
+
+[node name="MasteryAura" type="Node3D" parent="Mastery_Slots/06_Melee_Mastery"]
+
+[node name="RingA" type="MeshInstance3D" parent="Mastery_Slots/06_Melee_Mastery/MasteryAura"]
+transform = Transform3D(1, 0, 0, 0, 0.900447, -0.434966, 0, 0.434966, 0.900447, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_mst_melee_a")
+mesh = SubResource("TorusMesh_mst_ring")
+
+[node name="RingB" type="MeshInstance3D" parent="Mastery_Slots/06_Melee_Mastery/MasteryAura"]
+transform = Transform3D(0.733177, 0.449438, 0, -0.449438, 0.733177, 0, 0, 0, 0.86, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_mst_melee_b")
+mesh = SubResource("TorusMesh_mst_ring")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="Mastery_Slots/06_Melee_Mastery/MasteryAura"]
+light_color = Color(1, 0.3, 0.45, 1)
+light_energy = 5.5
+omni_range = 7.5
+
+[node name="07_Mina_Mastery" type="Node3D" parent="Mastery_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 1.2, 7.5)
+
+[node name="Label3D" type="Label3D" parent="Mastery_Slots/07_Mina_Mastery"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+modulate = Color(1, 0.4, 0.85, 1)
+text = "7. MINA
+★ MAESTRÍA 10/10"
+font_size = 42
+
+[node name="Proyectil" type="Node3D" parent="Mastery_Slots/07_Mina_Mastery"]
+
+[node name="Core" type="MeshInstance3D" parent="Mastery_Slots/07_Mina_Mastery/Proyectil"]
+material_override = SubResource("StandardMaterial3D_mine_core_mst")
+mesh = SubResource("SphereMesh_mine_core")
+
+[node name="Ring" type="MeshInstance3D" parent="Mastery_Slots/07_Mina_Mastery/Proyectil"]
+material_override = SubResource("StandardMaterial3D_mine_ring")
+mesh = SubResource("CylinderMesh_mine_ring")
+
+[node name="MasteryAura" type="Node3D" parent="Mastery_Slots/07_Mina_Mastery"]
+
+[node name="RingA" type="MeshInstance3D" parent="Mastery_Slots/07_Mina_Mastery/MasteryAura"]
+transform = Transform3D(1, 0, 0, 0, 0.900447, -0.434966, 0, 0.434966, 0.900447, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_mst_mine_a")
+mesh = SubResource("TorusMesh_mst_ring")
+
+[node name="RingB" type="MeshInstance3D" parent="Mastery_Slots/07_Mina_Mastery/MasteryAura"]
+transform = Transform3D(0.733177, 0.449438, 0, -0.449438, 0.733177, 0, 0, 0, 0.86, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_mst_mine_b")
+mesh = SubResource("TorusMesh_mst_ring")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="Mastery_Slots/07_Mina_Mastery/MasteryAura"]
+light_color = Color(1, 0.25, 0.8, 1)
+light_energy = 5.5
+omni_range = 7.5
+
+[node name="08_Electron_Mastery" type="Node3D" parent="Mastery_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 1.2, 7.5)
+
+[node name="Label3D" type="Label3D" parent="Mastery_Slots/08_Electron_Mastery"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+modulate = Color(0.55, 0.85, 1, 1)
+text = "8. ELECTRÓN
+★ MAESTRÍA 10/10"
+font_size = 42
+
+[node name="Proyectil" type="Node3D" parent="Mastery_Slots/08_Electron_Mastery"]
+
+[node name="Core" type="MeshInstance3D" parent="Mastery_Slots/08_Electron_Mastery/Proyectil"]
+material_override = SubResource("StandardMaterial3D_electron_core_mst")
+mesh = SubResource("SphereMesh_electron_core")
+
+[node name="Glow" type="MeshInstance3D" parent="Mastery_Slots/08_Electron_Mastery/Proyectil"]
+material_override = SubResource("StandardMaterial3D_electron_glow")
+mesh = SubResource("SphereMesh_electron_glow")
+
+[node name="MasteryAura" type="Node3D" parent="Mastery_Slots/08_Electron_Mastery"]
+
+[node name="RingA" type="MeshInstance3D" parent="Mastery_Slots/08_Electron_Mastery/MasteryAura"]
+transform = Transform3D(1, 0, 0, 0, 0.900447, -0.434966, 0, 0.434966, 0.900447, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_mst_electron_a")
+mesh = SubResource("TorusMesh_mst_ring")
+
+[node name="RingB" type="MeshInstance3D" parent="Mastery_Slots/08_Electron_Mastery/MasteryAura"]
+transform = Transform3D(0.733177, 0.449438, 0, -0.449438, 0.733177, 0, 0, 0, 0.86, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_mst_electron_b")
+mesh = SubResource("TorusMesh_mst_ring")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="Mastery_Slots/08_Electron_Mastery/MasteryAura"]
+light_color = Color(0.55, 0.85, 1, 1)
+light_energy = 5.5
+omni_range = 7.5
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="InfoLabel" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 1120.0
+offset_bottom = 42.0
+text = "MUNICIONES (Arriba: Normal | Abajo: Maestría 10/10)  |  [Espacio] Disparar (Todos)  |  [0] Todos  |  [1-8] Columna  |  [L] Loop: ON"

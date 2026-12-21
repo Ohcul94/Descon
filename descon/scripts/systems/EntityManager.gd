@@ -6051,6 +6051,32 @@ func _on_taunt_event(data: Dictionary):
 			affected_nodes.append(en)
 	
 	var proj_pos = _get_projected_position(epicenter)
+
+	# VFX 3D de atracción de agro en el SubViewport con el radio real del servidor
+	var map_node = get_tree().get_first_node_in_group("map")
+	var sub_vp = map_node.sub_viewport if is_instance_valid(map_node) and map_node.get("sub_viewport") != null else null
+	var prov_scene = load("res://VFX/scenes/VFX_Provocacion.tscn") as PackedScene
+	if is_instance_valid(sub_vp) and prov_scene:
+		var pvfx = VFXSystem.get_vfx_from_pool(prov_scene) if VFXSystem else prov_scene.instantiate()
+		if is_instance_valid(pvfx):
+			var sf = float(map_node.scale_factor) if "scale_factor" in map_node else 0.02
+			var cz = float(map_node.correction_z) if "correction_z" in map_node else 1.41421356
+			var ty = float(map_node.call("get_terrain_height_at_pos", epicenter)) + 0.15 if map_node.has_method("get_terrain_height_at_pos") else 0.15
+			pvfx.position = Vector3(epicenter.x * sf, ty, epicenter.y * sf * cz)
+			sub_vp.add_child(pvfx)
+			if pvfx.has_method("set_range_px"):
+				pvfx.set_range_px(radius, sf, cz)
+			if pvfx.has_method("play_aura"):
+				pvfx.play_aura()
+			var tw_p = pvfx.create_tween()
+			tw_p.tween_interval(1.35)
+			tw_p.tween_callback(func():
+				if is_instance_valid(pvfx):
+					if VFXSystem:
+						VFXSystem.recycle_vfx_to_pool(pvfx)
+					else:
+						pvfx.queue_free()
+			)
 	
 	var taunt_vfx = TauntVFX.new()
 	if is_instance_valid(world) and is_instance_valid(world.entities_node):

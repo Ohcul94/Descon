@@ -438,7 +438,7 @@ func _attach_finisher_vfx_scene(parent: Node3D, scene_path: String, uniform_scal
 	return inst
 
 func _spawn_melee_slash(ctx: Dictionary, origin2d: Vector2, origin_y: float, angle: float, step: int, is_finisher: bool, col: Color, data: Dictionary) -> void:
-	var sub_vp: SubViewport = ctx["sub_vp"]
+	var sub_vp: Node = ctx["sub_vp"]
 	var range_px: float = float(data.get("range", 220.0))
 	var arc_deg: float = float(data.get("arcDeg", 120.0))
 
@@ -508,7 +508,7 @@ func _spawn_melee_slash(ctx: Dictionary, origin2d: Vector2, origin_y: float, ang
 	})
 
 func _spawn_ranged_proj(ctx: Dictionary, origin2d: Vector2, origin_y: float, angle: float, is_finisher: bool, col: Color, data: Dictionary) -> void:
-	var sub_vp: SubViewport = ctx["sub_vp"]
+	var sub_vp: Node = ctx["sub_vp"]
 	var range_px: float = maxf(120.0, float(data.get("range", 640.0)))
 	var speed_px: float = maxf(300.0, float(data.get("bulletSpeed", 1400.0)))
 	var launch2d: Vector2 = origin2d + Vector2(cos(angle), sin(angle)) * 22.0
@@ -564,7 +564,7 @@ func _spawn_ranged_proj(ctx: Dictionary, origin2d: Vector2, origin_y: float, ang
 	})
 
 func _spawn_boomerang_proj(ctx: Dictionary, sender_id: String, origin2d: Vector2, origin_y: float, angle: float, is_finisher: bool, col: Color, data: Dictionary) -> void:
-	var sub_vp: SubViewport = ctx["sub_vp"]
+	var sub_vp: Node = ctx["sub_vp"]
 	var range_px: float = maxf(120.0, float(data.get("range", 540.0)))
 	var out_speed: float = maxf(200.0, float(data.get("bulletSpeed", 980.0)))
 	var ret_speed: float = maxf(250.0, float(data.get("returnSpeed", 1180.0)))
@@ -590,43 +590,63 @@ func _spawn_boomerang_proj(ctx: Dictionary, sender_id: String, origin2d: Vector2
 	inner_ring.scale = Vector3(1.0, 0.45, 1.0)
 	disc_pivot.add_child(inner_ring)
 
-	# 3 Hojas curvas de chakram (en Remate pasa a 6 hojas dobles contrarrotantes + escena VFX 3D)
-	var blade_count: int = 6 if is_finisher else 3
-	var blade_col: Color = col.lerp(Color.WHITE, 0.45 if is_finisher else 0.35)
-	var blade_mat: StandardMaterial3D = _make_add_mat(blade_col, 8.2 if is_finisher else 5.8, 0.95, _tex_glow)
-	for b_idx in range(blade_count):
+	# 3 Hojas curvas de chakram principales
+	var blade_col: Color = col.lerp(Color.WHITE, 0.48 if is_finisher else 0.35)
+	var blade_mat: StandardMaterial3D = _make_add_mat(blade_col, 8.6 if is_finisher else 5.8, 0.95, _tex_glow)
+	for b_idx in range(3):
 		var b_pivot := Node3D.new()
-		b_pivot.rotation.y = (TAU / float(blade_count)) * float(b_idx)
-		if is_finisher and b_idx % 2 == 1:
-			b_pivot.position.y = 0.08
-			b_pivot.scale = Vector3(1.18, 1.0, 1.18)
+		b_pivot.rotation.y = (TAU / 3.0) * float(b_idx)
 		var blade_mi: MeshInstance3D = _make_mesh_inst(_glaive_blade_mesh, blade_mat)
 		b_pivot.add_child(blade_mi)
 		disc_pivot.add_child(b_pivot)
 
-	var attached_b_vfx: Node3D = null
+	# En Remate (Finisher): evolución visual propia del Chakram (sin escena de misil):
+	# - Corona superior contrarrotante con 3 hojas solares más largas y afiladas
+	# - Halo exterior de corte energético + doble turbina incandescente
+	var counter_pivot: Node3D = null
 	if is_finisher:
-		var fin_scene_b: String = str(data.get("finisherVfxScene", ""))
-		attached_b_vfx = _attach_finisher_vfx_scene(root, fin_scene_b, 0.65, angle, ctx)
-		_spawn_shock_ring(ctx, launch2d, origin_y, 85.0, col, 0.20)
+		counter_pivot = Node3D.new()
+		counter_pivot.rotation.x = 0.16
+		counter_pivot.position.y = 0.09
+		counter_pivot.scale = Vector3(sc * 1.12, sc, sc * 1.12)
+		root.add_child(counter_pivot)
+
+		var crown_ring: MeshInstance3D = _make_mesh_inst(_ring_mesh, _make_add_mat(Color(1.0, 0.92, 0.55), 9.5, 0.92))
+		crown_ring.scale = Vector3(1.18, 0.22, 1.18)
+		counter_pivot.add_child(crown_ring)
+
+		var cut_halo: MeshInstance3D = _make_mesh_inst(_ring_mesh, _make_add_mat(col, 6.8, 0.72))
+		cut_halo.scale = Vector3(1.42, 0.18, 1.42)
+		disc_pivot.add_child(cut_halo)
+
+		var fin_blade_mat: StandardMaterial3D = _make_add_mat(Color(1.0, 0.96, 0.78), 10.5, 0.98, _tex_glow)
+		for f_idx in range(3):
+			var fb_pivot := Node3D.new()
+			fb_pivot.rotation.y = (TAU / 3.0) * float(f_idx) + (PI / 3.0)
+			fb_pivot.scale = Vector3(1.16, 1.0, 1.16)
+			var fb_mi: MeshInstance3D = _make_mesh_inst(_glaive_blade_mesh, fin_blade_mat)
+			fb_pivot.add_child(fb_mi)
+			counter_pivot.add_child(fb_pivot)
+
+		_spawn_shock_ring(ctx, launch2d, origin_y, 92.0, col, 0.22)
 
 	# Núcleo brillante + Flare billboard
-	var hub: MeshInstance3D = _make_mesh_inst(_sphere_mesh, _make_add_mat(Color.WHITE, 9.5, 0.96))
-	hub.scale = Vector3(0.45, 0.25, 0.45)
+	var hub: MeshInstance3D = _make_mesh_inst(_sphere_mesh, _make_add_mat(Color.WHITE, 11.5 if is_finisher else 9.5, 0.98))
+	hub.scale = Vector3(0.54, 0.28, 0.54) if is_finisher else Vector3(0.45, 0.25, 0.45)
 	disc_pivot.add_child(hub)
 
-	var flare_mi: MeshInstance3D = _make_mesh_inst(_quad_mesh, _make_add_mat(col, 6.0, 0.85, _tex_flare, true))
-	flare_mi.scale = Vector3(2.2 * sc, 2.2 * sc, 2.2 * sc)
+	var flare_mi: MeshInstance3D = _make_mesh_inst(_quad_mesh, _make_add_mat(col, 7.5 if is_finisher else 6.0, 0.88, _tex_flare, true))
+	flare_mi.scale = Vector3(2.45 * sc, 2.45 * sc, 2.45 * sc) if is_finisher else Vector3(2.2 * sc, 2.2 * sc, 2.2 * sc)
 	root.add_child(flare_mi)
 
-	_spawn_spark_burst(ctx, launch2d, origin_y, col, 0.85)
+	_spawn_spark_burst(ctx, launch2d, origin_y, col, 1.15 if is_finisher else 0.85)
 
 	_active_projectiles.append({
 		"kind": "boomerang",
 		"proj_id": str(data.get("projId", "")),
 		"node": root,
 		"spin_node": disc_pivot,
-		"fin_vfx": attached_b_vfx,
+		"counter_node": counter_pivot,
 		"sender_id": sender_id,
 		"origin2d": origin2d,
 		"pos2d": launch2d,
@@ -639,13 +659,14 @@ func _spawn_boomerang_proj(ctx: Dictionary, sender_id: String, origin2d: Vector2
 		"phase": "out",
 		"life": 0.0,
 		"trail_cd": 0.0,
+		"spark_cd": 0.0,
 		"col": col,
 		"is_finisher": is_finisher,
 		"ctx": ctx
 	})
 
 func _spawn_trail_slice(ctx: Dictionary, pos2d: Vector2, y_3d: float, dir_ang: float, col: Color, length_3d: float, width_3d: float, dur: float) -> void:
-	var sub_vp: SubViewport = ctx["sub_vp"]
+	var sub_vp: Node = ctx["sub_vp"]
 	var root := Node3D.new()
 	root.position = _to_3d_y(pos2d, ctx, y_3d)
 	sub_vp.add_child(root)
@@ -667,7 +688,7 @@ func _spawn_trail_slice(ctx: Dictionary, pos2d: Vector2, y_3d: float, dir_ang: f
 	})
 
 func _spawn_tesla_chain(ctx: Dictionary, origin2d: Vector2, origin_y: float, angle: float, is_finisher: bool, col: Color, data: Dictionary) -> void:
-	var sub_vp: SubViewport = ctx["sub_vp"]
+	var sub_vp: Node = ctx["sub_vp"]
 	var chain: Variant = data.get("chainTargets", [])
 	var points2d: Array[Vector2] = [origin2d]
 	var points_y: Array[float] = [origin_y]
@@ -819,7 +840,7 @@ func _build_jagged_bolt_segment(parent: Node3D, p_from: Vector3, p_to: Vector3, 
 		prev = pt
 
 func _spawn_electric_burst_3d(ctx: Dictionary, pos2d: Vector2, y_3d: float, col: Color, size_mult: float) -> void:
-	var sub_vp: SubViewport = ctx["sub_vp"]
+	var sub_vp: Node = ctx["sub_vp"]
 	var root := Node3D.new()
 	root.position = _to_3d_y(pos2d, ctx, y_3d)
 	sub_vp.add_child(root)
@@ -858,7 +879,7 @@ func _spawn_electric_burst_3d(ctx: Dictionary, pos2d: Vector2, y_3d: float, col:
 	})
 
 func _spawn_spark_burst(ctx: Dictionary, pos2d: Vector2, y_3d: float, col: Color, size_mult: float) -> void:
-	var sub_vp: SubViewport = ctx["sub_vp"]
+	var sub_vp: Node = ctx["sub_vp"]
 	var root := Node3D.new()
 	root.position = _to_3d_y(pos2d, ctx, y_3d)
 	sub_vp.add_child(root)
@@ -886,7 +907,7 @@ func _spawn_spark_burst(ctx: Dictionary, pos2d: Vector2, y_3d: float, col: Color
 	})
 
 func _spawn_shock_ring(ctx: Dictionary, pos2d: Vector2, y_3d: float, radius_px: float, col: Color, dur: float) -> void:
-	var sub_vp: SubViewport = ctx["sub_vp"]
+	var sub_vp: Node = ctx["sub_vp"]
 	var sf: float = float(ctx.get("sf", 0.02))
 	var cz: float = float(ctx.get("cz", 1.41421356))
 	var target_r: float = maxf(0.9, radius_px * sf)
@@ -946,13 +967,26 @@ func _process(delta: float) -> void:
 		elif kind == "boomerang":
 			p["life"] = float(p.get("life", 0.0)) + delta
 			var spin_node: Node3D = p.get("spin_node") as Node3D
+			var counter_node: Node3D = p.get("counter_node") as Node3D
 			var phase: String = str(p.get("phase", "out"))
 			if is_instance_valid(spin_node):
 				spin_node.rotate_y(delta * (24.0 if phase == "out" else -30.0))
+			if is_instance_valid(counter_node):
+				counter_node.rotate_y(delta * (-34.0 if phase == "out" else 40.0))
 
 			var b_pos: Vector2 = p.get("pos2d", Vector2.ZERO) as Vector2
 			var b_y: float = float(p.get("y3d", 1.0))
 			var b_col: Color = p.get("col", Color("#ffd166")) as Color
+			var is_fin_b: bool = bool(p.get("is_finisher", false))
+
+			if is_fin_b:
+				var scd: float = float(p.get("spark_cd", 0.0)) - delta
+				if scd <= 0.0:
+					p["spark_cd"] = 0.075
+					var off := Vector2(randf_range(-24.0, 24.0), randf_range(-24.0, 24.0))
+					_spawn_spark_burst(ctx, b_pos + off, b_y, b_col.lerp(Color.WHITE, 0.3), 0.55)
+				else:
+					p["spark_cd"] = scd
 
 			if phase == "out":
 				var step_out: float = float(p.get("out_speed", 980.0)) * delta
@@ -994,10 +1028,6 @@ func _process(delta: float) -> void:
 				b_pos += move_dir * step_ret
 				p["pos2d"] = b_pos
 				p_node.position = _to_3d_y(b_pos, ctx, b_y)
-
-				var fin_vfx_n: Node3D = p.get("fin_vfx") as Node3D
-				if is_instance_valid(fin_vfx_n):
-					fin_vfx_n.rotation.y = _vfx_forward_yaw(ret_ang, ctx)
 
 				var tcd_ret: float = float(p.get("trail_cd", 0.0)) - delta
 				if tcd_ret <= 0.0:

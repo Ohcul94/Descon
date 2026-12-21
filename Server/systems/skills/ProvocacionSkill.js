@@ -1,5 +1,6 @@
 // Server/systems/skills/ProvocacionSkill.js
 const BaseSkill = require('./BaseSkill');
+const { wakeEnemy } = require('../enemyLogic');
 
 class ProvocacionSkill extends BaseSkill {
     /**
@@ -59,9 +60,11 @@ class ProvocacionSkill extends BaseSkill {
                 if (e.zone === p.zone && e.hp > 0) {
                     const d = Math.hypot(e.x - targetX, e.y - targetY);
                     if (d <= radius) {
+                        const now = Date.now();
                         // Aplicación del estado de provocación autoritativo
                         e.forcedTarget = socket.id;
-                        e.tauntEndTime = Date.now() + tauntDuration;
+                        e.tauntEndTime = now + tauntDuration;
+                        wakeEnemy(e, socket.id, p, state, now, { addPullThreat: true });
                         if (e.threatTable) {
                             e.threatTable.applyTaunt(socket.id, tauntDuration);
                         }

@@ -301,12 +301,13 @@ func _set_faded(node: Node3D, faded: bool) -> void:
 	var target_a: float = effective_fade_alpha if faded else 1.0
 	var target_dither: float = effective_dither if faded else 1.0
 	
-	# Si pasa a estado desvanecido, activar transparencia con depth prepass para evitar artefactos internos
+	# Si pasa a estado desvanecido, usar transparencia alfa sin escribir en el depth buffer
+	# para no ocultar materiales transparentes detrás del oclusor (esferas/escudos/VFX/partículas).
 	if faded:
 		for m in mats:
 			if is_instance_valid(m) and m is BaseMaterial3D:
-				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
-				m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 
 	var tw := create_tween()
 	tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)

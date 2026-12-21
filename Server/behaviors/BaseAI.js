@@ -576,8 +576,15 @@ module.exports = class BaseAI {
                 this.enemy.returningToSpawn = true;
                 this._interruptActiveMechanics(now, io);
                 this.enemy.lastHitter = null; // Olvidar agresor para forzar retorno
+                this.enemy.lastHit = 0;
+                this.enemy.lastSuccessHit = 0;
+                this.enemy.chaseStartTime = 0;
+                this.enemy.currentTarget = null;
+                this._inCombat = false;
+                this._inPlayerCombat = false;
                 if (this.threatTable) this.threatTable.reset();
                 activeTarget = null;
+                this.activeTarget = null;
             }
         }
 
@@ -635,8 +642,15 @@ module.exports = class BaseAI {
                 this.enemy.returningToSpawn = true;
                 this._interruptActiveMechanics(now, io);
                 this.enemy.lastHitter = null;
+                this.enemy.lastHit = 0;
+                this.enemy.lastSuccessHit = 0;
+                this.enemy.chaseStartTime = 0;
+                this.enemy.currentTarget = null;
+                this._inCombat = false;
+                this._inPlayerCombat = false;
                 if (this.threatTable) this.threatTable.reset();
                 activeTarget = null;
+                this.activeTarget = null;
             }
         }
 
@@ -873,6 +887,15 @@ module.exports = class BaseAI {
             if (distToSpawn < 50) {
                 this.enemy.returningToSpawn = false;
                 this.enemy.isMoving = false;
+                if (!this.enemy.lastHitter && !activeTarget) {
+                    this.enemy.lastHit = 0;
+                    this.enemy.lastSuccessHit = 0;
+                    this.enemy.chaseStartTime = 0;
+                    this.enemy.currentTarget = null;
+                    this.activeTarget = null;
+                    this._inCombat = false;
+                    this._inPlayerCombat = false;
+                }
             } else {
                 this.enemy.isMoving = true;
                 const angleToSpawn = Math.atan2(this.enemy.startY - this.enemy.y, this.enemy.startX - this.enemy.x);

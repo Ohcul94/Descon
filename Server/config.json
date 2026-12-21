@@ -665,7 +665,7 @@
         "finisherCooldownMs": 1100,
         "finisherDamagePct": 115,
         "finisherIconPath": "",
-        "finisherVfxScene": "res://VFX/scenes/projectiles/VFX_Fire_strike.tscn",
+        "finisherVfxScene": "",
         "hitRadius": 56,
         "icon": "🪃",
         "iconPath": "res://assets/Municiones/Iconos/basicos/Disco Bumeran/Disco Bumeran.png",
@@ -24477,168 +24477,428 @@
     ],
     "connections": [
       {
-        "from": "atk_am_electron",
-        "to": "atk_am_electron_cd"
-      },
-      {
-        "from": "atk_am_electron_cd",
-        "to": "atk_am_electron_cast"
-      },
-      {
-        "from": "atk_am_electron",
-        "to": "atk_am_electron_dmg"
-      },
-      {
-        "from": "atk_am_electron_dmg",
-        "to": "atk_am_electron_rng"
-      },
-      {
-        "from": "atk_am_electron_rng",
-        "to": "atk_am_electron_spd"
-      },
-      {
-        "from": "atk_am_emp",
-        "to": "atk_am_emp_cd"
-      },
-      {
-        "from": "atk_am_emp_cd",
-        "to": "atk_am_emp_cast"
-      },
-      {
-        "from": "atk_am_emp",
-        "to": "atk_am_emp_dmg"
-      },
-      {
-        "from": "atk_am_emp_dmg",
-        "to": "atk_am_emp_rng"
-      },
-      {
-        "from": "atk_am_emp_rng",
-        "to": "atk_am_emp_spd"
-      },
-      {
-        "from": "atk_am_heal",
-        "to": "atk_am_heal_cd"
-      },
-      {
-        "from": "atk_am_heal_cd",
-        "to": "atk_am_heal_cast"
-      },
-      {
-        "from": "atk_am_heal",
-        "to": "atk_am_heal_dmg"
-      },
-      {
-        "from": "atk_am_heal_dmg",
-        "to": "atk_am_heal_rng"
-      },
-      {
-        "from": "atk_am_heal_rng",
-        "to": "atk_am_heal_spd"
-      },
-      {
-        "from": "atk_am_laser",
-        "to": "atk_am_laser_cd"
-      },
-      {
-        "from": "atk_am_laser_cd",
-        "to": "atk_am_laser_cast"
-      },
-      {
-        "from": "atk_am_laser",
-        "to": "atk_am_laser_dmg"
-      },
-      {
-        "from": "atk_am_laser_dmg",
-        "to": "atk_am_laser_rng"
-      },
-      {
-        "from": "atk_am_laser_rng",
-        "to": "atk_am_laser_spd"
-      },
-      {
-        "from": "atk_am_melee",
-        "to": "atk_am_melee_cd"
-      },
-      {
-        "from": "atk_am_melee_cd",
-        "to": "atk_am_melee_cast"
-      },
-      {
-        "from": "atk_am_melee",
-        "to": "atk_am_melee_dmg"
-      },
-      {
-        "from": "atk_am_melee_dmg",
-        "to": "atk_am_melee_rng"
-      },
-      {
-        "from": "atk_am_melee_rng",
-        "to": "atk_am_melee_spd"
-      },
-      {
-        "from": "atk_am_mine",
-        "to": "atk_am_mine_cd"
-      },
-      {
-        "from": "atk_am_mine_cd",
-        "to": "atk_am_mine_cast"
-      },
-      {
-        "from": "atk_am_mine",
-        "to": "atk_am_mine_dmg"
-      },
-      {
-        "from": "atk_am_mine_dmg",
-        "to": "atk_am_mine_rng"
-      },
-      {
-        "from": "atk_am_mine_rng",
-        "to": "atk_am_mine_spd"
-      },
-      {
-        "from": "atk_am_missile",
-        "to": "atk_am_missile_cd"
-      },
-      {
-        "from": "atk_am_missile_cd",
-        "to": "atk_am_missile_cast"
-      },
-      {
-        "from": "atk_am_missile",
-        "to": "atk_am_missile_dmg"
-      },
-      {
-        "from": "atk_am_missile_dmg",
-        "to": "atk_am_missile_rng"
-      },
-      {
-        "from": "atk_am_missile_rng",
-        "to": "atk_am_missile_spd"
-      },
-      {
-        "from": "atk_am_siphon",
-        "to": "atk_am_siphon_cd"
-      },
-      {
-        "from": "atk_am_siphon_cd",
-        "to": "atk_am_siphon_cast"
-      },
-      {
-        "from": "atk_am_siphon",
-        "to": "atk_am_siphon_dmg"
-      },
-      {
-        "from": "atk_am_siphon_dmg",
-        "to": "atk_am_siphon_rng"
-      },
-      {
-        "from": "atk_am_siphon_rng",
-        "to": "atk_am_siphon_spd"
+        "from": "uti_root",
+        "to": "bridge_atk_uti_2"
       },
       {
         "from": "atk_root",
+        "to": "bridge_atk_uti_1"
+      },
+      {
+        "from": "bridge_atk_uti_2",
+        "to": "bridge_atk_uti_1"
+      },
+      {
+        "from": "bridge_atk_uti_2",
+        "to": "ks_glass_cannon"
+      },
+      {
+        "from": "bridge_atk_uti_1",
+        "to": "ks_glass_cannon"
+      },
+      {
+        "from": "ks_glass_cannon",
+        "to": "ks_glass_cannon_ref"
+      },
+      {
+        "from": "atk_root",
+        "to": "bridge_atk_def_1"
+      },
+      {
+        "from": "def_root",
+        "to": "bridge_atk_def_2"
+      },
+      {
+        "from": "bridge_atk_def_1",
+        "to": "bridge_atk_def_2"
+      },
+      {
+        "from": "bridge_atk_def_1",
+        "to": "ks_basic_frenzy"
+      },
+      {
+        "from": "bridge_atk_def_2",
+        "to": "ks_basic_frenzy"
+      },
+      {
+        "from": "ks_basic_frenzy",
+        "to": "ks_basic_frenzy_ref"
+      },
+      {
+        "from": "def_root",
+        "to": "bridge_def_heal_1"
+      },
+      {
+        "from": "heal_root",
+        "to": "bridge_def_heal_2"
+      },
+      {
+        "from": "bridge_def_heal_1",
+        "to": "bridge_def_heal_2"
+      },
+      {
+        "from": "bridge_def_heal_1",
+        "to": "ks_living_battery"
+      },
+      {
+        "from": "bridge_def_heal_2",
+        "to": "ks_living_battery"
+      },
+      {
+        "from": "ks_living_battery",
+        "to": "ks_living_battery_ref"
+      },
+      {
+        "from": "heal_root",
+        "to": "bridge_uti_heal_2"
+      },
+      {
+        "from": "uti_root",
+        "to": "bridge_uti_heal_1"
+      },
+      {
+        "from": "bridge_uti_heal_2",
+        "to": "bridge_uti_heal_1"
+      },
+      {
+        "from": "bridge_uti_heal_2",
+        "to": "ks_arcane_architect"
+      },
+      {
+        "from": "bridge_uti_heal_1",
+        "to": "ks_arcane_architect"
+      },
+      {
+        "from": "ks_arcane_architect",
+        "to": "ks_arcane_architect_ref"
+      },
+      {
+        "from": "def_root",
+        "to": "def_stats"
+      },
+      {
+        "from": "def_stats",
+        "to": "def_stats_s1"
+      },
+      {
+        "from": "def_stats",
+        "to": "def_stats_s2"
+      },
+      {
+        "from": "def_stats_s1",
+        "to": "fender_skills"
+      },
+      {
+        "from": "def_stats_s2",
+        "to": "fender_skills"
+      },
+      {
+        "from": "fender_skills",
+        "to": "ult_key_bastion"
+      },
+      {
+        "from": "fender_skills",
+        "to": "ult_key_vortice"
+      },
+      {
+        "from": "ult_key_bastion",
+        "to": "fender_sk1"
+      },
+      {
+        "from": "fender_sk1",
+        "to": "fender_sk1_s1"
+      },
+      {
+        "from": "fender_sk1",
+        "to": "fender_sk1_s2"
+      },
+      {
+        "from": "ult_key_bastion",
+        "to": "fender_sk2"
+      },
+      {
+        "from": "fender_sk2",
+        "to": "fender_sk2_s1"
+      },
+      {
+        "from": "fender_sk2",
+        "to": "fender_sk2_s2"
+      },
+      {
+        "from": "ult_key_vortice",
+        "to": "fender_sk3"
+      },
+      {
+        "from": "fender_sk3",
+        "to": "fender_sk3_s1"
+      },
+      {
+        "from": "fender_sk3",
+        "to": "fender_sk3_s2"
+      },
+      {
+        "from": "ult_key_vortice",
+        "to": "fender_sk4"
+      },
+      {
+        "from": "fender_sk4",
+        "to": "fender_sk4_s1"
+      },
+      {
+        "from": "fender_sk4",
+        "to": "fender_sk4_s2"
+      },
+      {
+        "from": "ult_key_bastion",
+        "to": "def_shield_mastery"
+      },
+      {
+        "from": "ult_key_vortice",
+        "to": "def_shield_mastery"
+      },
+      {
+        "from": "def_shield_mastery",
+        "to": "ks_fortress_slot"
+      },
+      {
+        "from": "ks_fortress_slot",
+        "to": "apex_fender_immortal"
+      },
+      {
+        "from": "heal_root",
+        "to": "heal_stats"
+      },
+      {
+        "from": "heal_stats",
+        "to": "heal_stats_s1"
+      },
+      {
+        "from": "heal_stats",
+        "to": "heal_stats_s2"
+      },
+      {
+        "from": "heal_stats_s1",
+        "to": "healing_skills"
+      },
+      {
+        "from": "heal_stats_s2",
+        "to": "healing_skills"
+      },
+      {
+        "from": "healing_skills",
+        "to": "ult_key_florecer"
+      },
+      {
+        "from": "healing_skills",
+        "to": "ult_key_santuario"
+      },
+      {
+        "from": "ult_key_florecer",
+        "to": "healing_sk1"
+      },
+      {
+        "from": "healing_sk1",
+        "to": "healing_sk1_s1"
+      },
+      {
+        "from": "healing_sk1",
+        "to": "healing_sk1_s2"
+      },
+      {
+        "from": "ult_key_florecer",
+        "to": "healing_sk2"
+      },
+      {
+        "from": "healing_sk2",
+        "to": "healing_sk2_s1"
+      },
+      {
+        "from": "healing_sk2",
+        "to": "healing_sk2_s2"
+      },
+      {
+        "from": "ult_key_santuario",
+        "to": "healing_sk3"
+      },
+      {
+        "from": "healing_sk3",
+        "to": "healing_sk3_s1"
+      },
+      {
+        "from": "healing_sk3",
+        "to": "healing_sk3_s2"
+      },
+      {
+        "from": "ult_key_santuario",
+        "to": "healing_sk4"
+      },
+      {
+        "from": "healing_sk4",
+        "to": "healing_sk4_s1"
+      },
+      {
+        "from": "healing_sk4",
+        "to": "healing_sk4_s2"
+      },
+      {
+        "from": "ult_key_santuario",
+        "to": "healing_sk5"
+      },
+      {
+        "from": "healing_sk5",
+        "to": "healing_sk5_s1"
+      },
+      {
+        "from": "healing_sk5",
+        "to": "healing_sk5_s2"
+      },
+      {
+        "from": "ult_key_florecer",
+        "to": "heal_ult_synergy"
+      },
+      {
+        "from": "ult_key_santuario",
+        "to": "heal_ult_synergy"
+      },
+      {
+        "from": "heal_ult_synergy",
+        "to": "apex_healing_avatar"
+      },
+      {
+        "from": "uti_root",
+        "to": "uti_stats"
+      },
+      {
+        "from": "uti_stats",
+        "to": "uti_stats_s1"
+      },
+      {
+        "from": "uti_stats",
+        "to": "uti_stats_s2"
+      },
+      {
+        "from": "uti_stats_s1",
+        "to": "utility_skills"
+      },
+      {
+        "from": "uti_stats_s2",
+        "to": "utility_skills"
+      },
+      {
+        "from": "utility_skills",
+        "to": "ult_key_fantasma"
+      },
+      {
+        "from": "utility_skills",
+        "to": "ult_key_overclock"
+      },
+      {
+        "from": "ult_key_fantasma",
+        "to": "utility_sk1"
+      },
+      {
+        "from": "utility_sk1",
+        "to": "utility_sk1_s1"
+      },
+      {
+        "from": "utility_sk1",
+        "to": "utility_sk1_s2"
+      },
+      {
+        "from": "ult_key_fantasma",
+        "to": "utility_sk2"
+      },
+      {
+        "from": "utility_sk2",
+        "to": "utility_sk2_s1"
+      },
+      {
+        "from": "utility_sk2",
+        "to": "utility_sk2_s2"
+      },
+      {
+        "from": "ult_key_fantasma",
+        "to": "utility_sk3"
+      },
+      {
+        "from": "utility_sk3",
+        "to": "utility_sk3_s1"
+      },
+      {
+        "from": "utility_sk3",
+        "to": "utility_sk3_s2"
+      },
+      {
+        "from": "ult_key_overclock",
+        "to": "utility_sk4"
+      },
+      {
+        "from": "utility_sk4",
+        "to": "utility_sk4_s1"
+      },
+      {
+        "from": "utility_sk4",
+        "to": "utility_sk4_s2"
+      },
+      {
+        "from": "ult_key_overclock",
+        "to": "utility_sk5"
+      },
+      {
+        "from": "utility_sk5",
+        "to": "utility_sk5_s1"
+      },
+      {
+        "from": "utility_sk5",
+        "to": "utility_sk5_s2"
+      },
+      {
+        "from": "ult_key_overclock",
+        "to": "utility_sk6"
+      },
+      {
+        "from": "utility_sk6",
+        "to": "utility_sk6_s1"
+      },
+      {
+        "from": "utility_sk6",
+        "to": "utility_sk6_s2"
+      },
+      {
+        "from": "ult_key_fantasma",
+        "to": "uti_sphere_resonance"
+      },
+      {
+        "from": "ult_key_overclock",
+        "to": "uti_engine_mastery"
+      },
+      {
+        "from": "uti_sphere_resonance",
+        "to": "ks_hyperdrive_slot"
+      },
+      {
+        "from": "uti_engine_mastery",
+        "to": "ks_hyperdrive_slot"
+      },
+      {
+        "from": "ks_hyperdrive_slot",
+        "to": "apex_utility_chronos"
+      },
+      {
+        "from": "atk_root",
+        "to": "atk_stats"
+      },
+      {
+        "from": "atk_stats",
         "to": "attack_skills"
+      },
+      {
+        "from": "atk_stats",
+        "to": "atk_weapons"
+      },
+      {
+        "from": "atk_stats",
+        "to": "atk_basic_hub"
       },
       {
         "from": "attack_skills",
@@ -24677,316 +24937,20 @@
         "to": "attack_sk3_s2"
       },
       {
-        "from": "def_root",
-        "to": "def_stats"
-      },
-      {
-        "from": "def_stats",
-        "to": "def_stats_s1"
-      },
-      {
-        "from": "def_stats",
-        "to": "def_stats_s2"
-      },
-      {
-        "from": "def_root",
-        "to": "fender_skills"
-      },
-      {
-        "from": "fender_skills",
-        "to": "fender_sk1"
-      },
-      {
-        "from": "fender_sk1",
-        "to": "fender_sk1_s1"
-      },
-      {
-        "from": "fender_sk1",
-        "to": "fender_sk1_s2"
-      },
-      {
-        "from": "fender_skills",
-        "to": "fender_sk2"
-      },
-      {
-        "from": "fender_sk2",
-        "to": "fender_sk2_s1"
-      },
-      {
-        "from": "fender_sk2",
-        "to": "fender_sk2_s2"
-      },
-      {
-        "from": "fender_skills",
-        "to": "fender_sk3"
-      },
-      {
-        "from": "fender_sk3",
-        "to": "fender_sk3_s1"
-      },
-      {
-        "from": "fender_sk3",
-        "to": "fender_sk3_s2"
-      },
-      {
-        "from": "fender_skills",
-        "to": "fender_sk4"
-      },
-      {
-        "from": "fender_sk4",
-        "to": "fender_sk4_s1"
-      },
-      {
-        "from": "fender_sk4",
-        "to": "fender_sk4_s2"
-      },
-      {
-        "from": "heal_root",
-        "to": "heal_stats"
-      },
-      {
-        "from": "heal_stats",
-        "to": "heal_stats_s1"
-      },
-      {
-        "from": "heal_stats",
-        "to": "heal_stats_s2"
-      },
-      {
-        "from": "heal_root",
-        "to": "healing_skills"
-      },
-      {
-        "from": "healing_skills",
-        "to": "healing_sk1"
-      },
-      {
-        "from": "healing_sk1",
-        "to": "healing_sk1_s1"
-      },
-      {
-        "from": "healing_sk1",
-        "to": "healing_sk1_s2"
-      },
-      {
-        "from": "healing_skills",
-        "to": "healing_sk2"
-      },
-      {
-        "from": "healing_sk2",
-        "to": "healing_sk2_s1"
-      },
-      {
-        "from": "healing_sk2",
-        "to": "healing_sk2_s2"
-      },
-      {
-        "from": "healing_skills",
-        "to": "healing_sk3"
-      },
-      {
-        "from": "healing_sk3",
-        "to": "healing_sk3_s1"
-      },
-      {
-        "from": "healing_sk3",
-        "to": "healing_sk3_s2"
-      },
-      {
-        "from": "healing_skills",
-        "to": "healing_sk4"
-      },
-      {
-        "from": "healing_sk4",
-        "to": "healing_sk4_s1"
-      },
-      {
-        "from": "healing_sk4",
-        "to": "healing_sk4_s2"
-      },
-      {
-        "from": "healing_skills",
-        "to": "healing_sk5"
-      },
-      {
-        "from": "healing_sk5",
-        "to": "healing_sk5_s1"
-      },
-      {
-        "from": "healing_sk5",
-        "to": "healing_sk5_s2"
-      },
-      {
-        "from": "uti_root",
-        "to": "uti_stats"
-      },
-      {
-        "from": "uti_stats",
-        "to": "uti_stats_s1"
-      },
-      {
-        "from": "uti_stats",
-        "to": "uti_stats_s2"
-      },
-      {
-        "from": "uti_root",
-        "to": "utility_skills"
-      },
-      {
-        "from": "utility_skills",
-        "to": "utility_sk1"
-      },
-      {
-        "from": "utility_sk1",
-        "to": "utility_sk1_s1"
-      },
-      {
-        "from": "utility_sk1",
-        "to": "utility_sk1_s2"
-      },
-      {
-        "from": "utility_skills",
-        "to": "utility_sk2"
-      },
-      {
-        "from": "utility_sk2",
-        "to": "utility_sk2_s1"
-      },
-      {
-        "from": "utility_sk2",
-        "to": "utility_sk2_s2"
-      },
-      {
-        "from": "utility_skills",
-        "to": "utility_sk3"
-      },
-      {
-        "from": "utility_sk3",
-        "to": "utility_sk3_s1"
-      },
-      {
-        "from": "utility_sk3",
-        "to": "utility_sk3_s2"
-      },
-      {
-        "from": "utility_skills",
-        "to": "utility_sk4"
-      },
-      {
-        "from": "utility_sk4",
-        "to": "utility_sk4_s1"
-      },
-      {
-        "from": "utility_sk4",
-        "to": "utility_sk4_s2"
-      },
-      {
-        "from": "utility_skills",
-        "to": "utility_sk5"
-      },
-      {
-        "from": "utility_sk5",
-        "to": "utility_sk5_s1"
-      },
-      {
-        "from": "utility_sk5",
-        "to": "utility_sk5_s2"
-      },
-      {
-        "from": "utility_skills",
-        "to": "utility_sk6"
-      },
-      {
-        "from": "utility_sk6",
-        "to": "utility_sk6_s1"
-      },
-      {
-        "from": "utility_sk6",
-        "to": "utility_sk6_s2"
-      },
-      {
-        "from": "atk_root",
-        "to": "atk_stats"
-      },
-      {
-        "from": "atk_stats",
-        "to": "atk_weapons"
-      },
-      {
-        "from": "atk_stats",
-        "to": "atk_am_electron"
-      },
-      {
-        "from": "atk_stats",
-        "to": "atk_am_emp"
-      },
-      {
-        "from": "atk_stats",
-        "to": "atk_am_heal"
-      },
-      {
-        "from": "atk_stats",
-        "to": "atk_am_laser"
-      },
-      {
-        "from": "atk_stats",
-        "to": "atk_am_melee"
-      },
-      {
-        "from": "atk_stats",
-        "to": "atk_am_mine"
-      },
-      {
-        "from": "atk_stats",
-        "to": "atk_am_missile"
-      },
-      {
-        "from": "atk_stats",
-        "to": "atk_am_siphon"
-      },
-      {
         "from": "attack_skills",
         "to": "ult_key_sobrecarga"
       },
       {
-        "from": "attack_skills",
-        "to": "ult_key_ejecucion"
-      },
-      {
-        "from": "fender_skills",
-        "to": "ult_key_bastion"
-      },
-      {
-        "from": "fender_skills",
-        "to": "ult_key_vortice"
-      },
-      {
-        "from": "healing_skills",
-        "to": "ult_key_florecer"
-      },
-      {
-        "from": "healing_skills",
-        "to": "ult_key_santuario"
-      },
-      {
-        "from": "utility_skills",
-        "to": "ult_key_fantasma"
-      },
-      {
-        "from": "utility_skills",
-        "to": "ult_key_overclock"
-      },
-      {
-        "from": "atk_root",
-        "to": "atk_basic_hub"
-      },
-      {
-        "from": "atk_basic_hub",
-        "to": "atk_basic_passive_amp"
+        "from": "atk_weapons",
+        "to": "ult_key_sobrecarga"
       },
       {
         "from": "atk_basic_hub",
         "to": "atk_basic_finisher_crit"
+      },
+      {
+        "from": "atk_basic_hub",
+        "to": "atk_basic_passive_amp"
       },
       {
         "from": "atk_basic_hub",
@@ -25005,7 +24969,211 @@
         "to": "atk_basic_tesla_chain"
       },
       {
-        "from": "atk_stats",
+        "from": "atk_basic_hub",
+        "to": "ult_key_ejecucion"
+      },
+      {
+        "from": "atk_weapons",
+        "to": "ult_key_ejecucion"
+      },
+      {
+        "from": "ult_key_sobrecarga",
+        "to": "atk_am_laser"
+      },
+      {
+        "from": "atk_am_laser",
+        "to": "atk_am_laser_cd"
+      },
+      {
+        "from": "atk_am_laser_cd",
+        "to": "atk_am_laser_cast"
+      },
+      {
+        "from": "atk_am_laser",
+        "to": "atk_am_laser_dmg"
+      },
+      {
+        "from": "atk_am_laser_dmg",
+        "to": "atk_am_laser_rng"
+      },
+      {
+        "from": "atk_am_laser_rng",
+        "to": "atk_am_laser_spd"
+      },
+      {
+        "from": "ult_key_sobrecarga",
+        "to": "atk_am_missile"
+      },
+      {
+        "from": "atk_am_missile",
+        "to": "atk_am_missile_cd"
+      },
+      {
+        "from": "atk_am_missile_cd",
+        "to": "atk_am_missile_cast"
+      },
+      {
+        "from": "atk_am_missile",
+        "to": "atk_am_missile_dmg"
+      },
+      {
+        "from": "atk_am_missile_dmg",
+        "to": "atk_am_missile_rng"
+      },
+      {
+        "from": "atk_am_missile_rng",
+        "to": "atk_am_missile_spd"
+      },
+      {
+        "from": "ult_key_sobrecarga",
+        "to": "atk_am_emp"
+      },
+      {
+        "from": "atk_am_emp",
+        "to": "atk_am_emp_cd"
+      },
+      {
+        "from": "atk_am_emp_cd",
+        "to": "atk_am_emp_cast"
+      },
+      {
+        "from": "atk_am_emp",
+        "to": "atk_am_emp_dmg"
+      },
+      {
+        "from": "atk_am_emp_dmg",
+        "to": "atk_am_emp_rng"
+      },
+      {
+        "from": "atk_am_emp_rng",
+        "to": "atk_am_emp_spd"
+      },
+      {
+        "from": "ult_key_sobrecarga",
+        "to": "atk_am_electron"
+      },
+      {
+        "from": "atk_am_electron",
+        "to": "atk_am_electron_cd"
+      },
+      {
+        "from": "atk_am_electron_cd",
+        "to": "atk_am_electron_cast"
+      },
+      {
+        "from": "atk_am_electron",
+        "to": "atk_am_electron_dmg"
+      },
+      {
+        "from": "atk_am_electron_dmg",
+        "to": "atk_am_electron_rng"
+      },
+      {
+        "from": "atk_am_electron_rng",
+        "to": "atk_am_electron_spd"
+      },
+      {
+        "from": "ult_key_ejecucion",
+        "to": "atk_am_melee"
+      },
+      {
+        "from": "atk_am_melee",
+        "to": "atk_am_melee_cd"
+      },
+      {
+        "from": "atk_am_melee_cd",
+        "to": "atk_am_melee_cast"
+      },
+      {
+        "from": "atk_am_melee",
+        "to": "atk_am_melee_dmg"
+      },
+      {
+        "from": "atk_am_melee_dmg",
+        "to": "atk_am_melee_rng"
+      },
+      {
+        "from": "atk_am_melee_rng",
+        "to": "atk_am_melee_spd"
+      },
+      {
+        "from": "ult_key_ejecucion",
+        "to": "atk_am_mine"
+      },
+      {
+        "from": "atk_am_mine",
+        "to": "atk_am_mine_cd"
+      },
+      {
+        "from": "atk_am_mine_cd",
+        "to": "atk_am_mine_cast"
+      },
+      {
+        "from": "atk_am_mine",
+        "to": "atk_am_mine_dmg"
+      },
+      {
+        "from": "atk_am_mine_dmg",
+        "to": "atk_am_mine_rng"
+      },
+      {
+        "from": "atk_am_mine_rng",
+        "to": "atk_am_mine_spd"
+      },
+      {
+        "from": "ult_key_ejecucion",
+        "to": "atk_am_siphon"
+      },
+      {
+        "from": "atk_am_siphon",
+        "to": "atk_am_siphon_cd"
+      },
+      {
+        "from": "atk_am_siphon_cd",
+        "to": "atk_am_siphon_cast"
+      },
+      {
+        "from": "atk_am_siphon",
+        "to": "atk_am_siphon_dmg"
+      },
+      {
+        "from": "atk_am_siphon_dmg",
+        "to": "atk_am_siphon_rng"
+      },
+      {
+        "from": "atk_am_siphon_rng",
+        "to": "atk_am_siphon_spd"
+      },
+      {
+        "from": "ult_key_ejecucion",
+        "to": "atk_am_heal"
+      },
+      {
+        "from": "atk_am_heal",
+        "to": "atk_am_heal_cd"
+      },
+      {
+        "from": "atk_am_heal_cd",
+        "to": "atk_am_heal_cast"
+      },
+      {
+        "from": "atk_am_heal",
+        "to": "atk_am_heal_dmg"
+      },
+      {
+        "from": "atk_am_heal_dmg",
+        "to": "atk_am_heal_rng"
+      },
+      {
+        "from": "atk_am_heal_rng",
+        "to": "atk_am_heal_spd"
+      },
+      {
+        "from": "ult_key_sobrecarga",
+        "to": "atk_weapon_mastery"
+      },
+      {
+        "from": "ult_key_ejecucion",
         "to": "atk_weapon_mastery"
       },
       {
@@ -25013,961 +25181,829 @@
         "to": "ks_arsenal_master"
       },
       {
-        "from": "def_stats",
-        "to": "def_shield_mastery"
-      },
-      {
-        "from": "def_shield_mastery",
-        "to": "ks_fortress_slot"
-      },
-      {
-        "from": "uti_stats",
-        "to": "uti_engine_mastery"
-      },
-      {
-        "from": "uti_engine_mastery",
-        "to": "ks_hyperdrive_slot"
-      },
-      {
-        "from": "uti_root",
-        "to": "uti_sphere_resonance"
-      },
-      {
-        "from": "heal_stats",
-        "to": "heal_ult_synergy"
-      },
-      {
-        "from": "atk_root",
-        "to": "bridge_atk_uti_1"
-      },
-      {
-        "from": "uti_root",
-        "to": "bridge_atk_uti_2"
-      },
-      {
-        "from": "bridge_atk_uti_1",
-        "to": "bridge_atk_uti_2"
-      },
-      {
-        "from": "bridge_atk_uti_1",
-        "to": "ks_glass_cannon"
-      },
-      {
-        "from": "bridge_atk_uti_2",
-        "to": "ks_glass_cannon"
-      },
-      {
-        "from": "atk_root",
-        "to": "bridge_atk_def_1"
-      },
-      {
-        "from": "def_root",
-        "to": "bridge_atk_def_2"
-      },
-      {
-        "from": "bridge_atk_def_1",
-        "to": "bridge_atk_def_2"
-      },
-      {
-        "from": "bridge_atk_def_1",
-        "to": "ks_basic_frenzy"
-      },
-      {
-        "from": "bridge_atk_def_2",
-        "to": "ks_basic_frenzy"
-      },
-      {
-        "from": "def_root",
-        "to": "bridge_def_heal_1"
-      },
-      {
-        "from": "heal_root",
-        "to": "bridge_def_heal_2"
-      },
-      {
-        "from": "bridge_def_heal_1",
-        "to": "bridge_def_heal_2"
-      },
-      {
-        "from": "bridge_def_heal_1",
-        "to": "ks_living_battery"
-      },
-      {
-        "from": "bridge_def_heal_2",
-        "to": "ks_living_battery"
-      },
-      {
-        "from": "uti_root",
-        "to": "bridge_uti_heal_1"
-      },
-      {
-        "from": "heal_root",
-        "to": "bridge_uti_heal_2"
-      },
-      {
-        "from": "bridge_uti_heal_1",
-        "to": "bridge_uti_heal_2"
-      },
-      {
-        "from": "bridge_uti_heal_1",
-        "to": "ks_arcane_architect"
-      },
-      {
-        "from": "bridge_uti_heal_2",
-        "to": "ks_arcane_architect"
-      },
-      {
-        "from": "ks_glass_cannon",
-        "to": "ks_glass_cannon_ref"
-      },
-      {
-        "from": "ks_basic_frenzy",
-        "to": "ks_basic_frenzy_ref"
-      },
-      {
-        "from": "ks_living_battery",
-        "to": "ks_living_battery_ref"
-      },
-      {
-        "from": "ks_arcane_architect",
-        "to": "ks_arcane_architect_ref"
-      },
-      {
         "from": "ks_arsenal_master",
         "to": "apex_attack_overlord"
-      },
-      {
-        "from": "ks_fortress_slot",
-        "to": "apex_fender_immortal"
-      },
-      {
-        "from": "ks_hyperdrive_slot",
-        "to": "apex_utility_chronos"
-      },
-      {
-        "from": "heal_ult_synergy",
-        "to": "apex_healing_avatar"
       }
     ],
     "nodes": {
       "atk_am_electron": {
         "nodeType": "notable",
-        "x": 1014,
-        "y": 828
+        "x": 1242,
+        "y": 955
       },
       "atk_am_electron_cast": {
         "nodeType": "small",
-        "x": 1240,
-        "y": 921
+        "x": 1515,
+        "y": 1100
       },
       "atk_am_electron_cd": {
         "nodeType": "small",
-        "x": 1141,
-        "y": 854
+        "x": 1386,
+        "y": 995
       },
       "atk_am_electron_dmg": {
         "nodeType": "small",
-        "x": 1086,
-        "y": 936
+        "x": 1333,
+        "y": 1079
       },
       "atk_am_electron_rng": {
         "nodeType": "small",
-        "x": 1185,
-        "y": 1003
+        "x": 1435,
+        "y": 1161
       },
       "atk_am_electron_spd": {
         "nodeType": "small",
-        "x": 1308,
-        "y": 1027
+        "x": 1590,
+        "y": 1179
       },
       "atk_am_emp": {
         "nodeType": "notable",
-        "x": 1156,
-        "y": 702
+        "x": 1342,
+        "y": 896
       },
       "atk_am_emp_cast": {
         "nodeType": "small",
-        "x": 1398,
-        "y": 738
+        "x": 1648,
+        "y": 987
       },
       "atk_am_emp_cd": {
         "nodeType": "small",
-        "x": 1285,
-        "y": 697
+        "x": 1489,
+        "y": 905
       },
       "atk_am_emp_dmg": {
         "nodeType": "small",
-        "x": 1252,
-        "y": 789
+        "x": 1486,
+        "y": 1005
       },
       "atk_am_emp_rng": {
         "nodeType": "small",
-        "x": 1364,
-        "y": 830
+        "x": 1613,
+        "y": 1081
       },
       "atk_am_emp_spd": {
         "nodeType": "small",
-        "x": 1490,
-        "y": 823
+        "x": 1714,
+        "y": 1085
       },
       "atk_am_heal": {
         "nodeType": "notable",
-        "x": 299,
-        "y": 1117
+        "x": 662,
+        "y": 1314
       },
       "atk_am_heal_cast": {
         "nodeType": "small",
-        "x": 297,
-        "y": 1362
+        "x": 766,
+        "y": 1613
       },
       "atk_am_heal_cd": {
         "nodeType": "small",
-        "x": 322,
-        "y": 1244
+        "x": 726,
+        "y": 1449
       },
       "atk_am_heal_dmg": {
         "nodeType": "small",
-        "x": 226,
-        "y": 1224
+        "x": 626,
+        "y": 1457
       },
       "atk_am_heal_rng": {
         "nodeType": "small",
-        "x": 202,
-        "y": 1341
+        "x": 670,
+        "y": 1585
       },
       "atk_am_heal_spd": {
         "nodeType": "small",
-        "x": 225,
-        "y": 1464
+        "x": 760,
+        "y": 1713
       },
       "atk_am_laser": {
         "nodeType": "notable",
-        "x": 1117,
-        "y": 299
+        "x": 1312,
+        "y": 661
       },
       "atk_am_laser_cast": {
         "nodeType": "small",
-        "x": 1341,
-        "y": 202
+        "x": 1584,
+        "y": 667
       },
       "atk_am_laser_cd": {
         "nodeType": "small",
-        "x": 1224,
-        "y": 226
+        "x": 1458,
+        "y": 631
       },
       "atk_am_laser_dmg": {
         "nodeType": "small",
-        "x": 1244,
-        "y": 322
+        "x": 1444,
+        "y": 730
       },
       "atk_am_laser_rng": {
         "nodeType": "small",
-        "x": 1362,
-        "y": 297
+        "x": 1612,
+        "y": 763
       },
       "atk_am_laser_spd": {
         "nodeType": "small",
-        "x": 1464,
-        "y": 225
+        "x": 1712,
+        "y": 756
       },
       "atk_am_melee": {
         "nodeType": "notable",
-        "x": 828,
-        "y": 1014
+        "x": 952,
+        "y": 1244
       },
       "atk_am_melee_cast": {
         "nodeType": "small",
-        "x": 1003,
-        "y": 1185
+        "x": 1162,
+        "y": 1434
       },
       "atk_am_melee_cd": {
         "nodeType": "small",
-        "x": 936,
-        "y": 1086
+        "x": 1078,
+        "y": 1332
       },
       "atk_am_melee_dmg": {
         "nodeType": "small",
-        "x": 854,
-        "y": 1141
+        "x": 998,
+        "y": 1392
       },
       "atk_am_melee_rng": {
         "nodeType": "small",
-        "x": 921,
-        "y": 1240
+        "x": 1100,
+        "y": 1512
       },
       "atk_am_melee_spd": {
         "nodeType": "small",
-        "x": 1027,
-        "y": 1308
+        "x": 1180,
+        "y": 1590
       },
       "atk_am_mine": {
         "nodeType": "notable",
-        "x": 702,
-        "y": 1156
+        "x": 899,
+        "y": 1348
       },
       "atk_am_mine_cast": {
         "nodeType": "small",
-        "x": 830,
-        "y": 1364
+        "x": 1082,
+        "y": 1610
       },
       "atk_am_mine_cd": {
         "nodeType": "small",
-        "x": 789,
-        "y": 1252
+        "x": 1001,
+        "y": 1492
       },
       "atk_am_mine_dmg": {
         "nodeType": "small",
-        "x": 697,
-        "y": 1285
+        "x": 902,
+        "y": 1486
       },
       "atk_am_mine_rng": {
         "nodeType": "small",
-        "x": 738,
-        "y": 1398
+        "x": 988,
+        "y": 1643
       },
       "atk_am_mine_spd": {
         "nodeType": "small",
-        "x": 823,
-        "y": 1490
+        "x": 1085,
+        "y": 1714
       },
       "atk_am_missile": {
         "nodeType": "notable",
-        "x": 1230,
-        "y": 497
+        "x": 1331,
+        "y": 776
       },
       "atk_am_missile_cast": {
         "nodeType": "small",
-        "x": 1472,
-        "y": 465
+        "x": 1669,
+        "y": 846
       },
       "atk_am_missile_cd": {
         "nodeType": "small",
-        "x": 1352,
-        "y": 457
+        "x": 1524,
+        "y": 810
       },
       "atk_am_missile_dmg": {
         "nodeType": "small",
-        "x": 1347,
-        "y": 554
+        "x": 1425,
+        "y": 828
       },
       "atk_am_missile_rng": {
         "nodeType": "small",
-        "x": 1466,
-        "y": 562
+        "x": 1589,
+        "y": 906
       },
       "atk_am_missile_spd": {
         "nodeType": "small",
-        "x": 1584,
-        "y": 522
+        "x": 1734,
+        "y": 930
       },
       "atk_am_siphon": {
         "nodeType": "notable",
-        "x": 497,
-        "y": 1230
+        "x": 777,
+        "y": 1326
       },
       "atk_am_siphon_cast": {
         "nodeType": "small",
-        "x": 562,
-        "y": 1466
+        "x": 906,
+        "y": 1585
       },
       "atk_am_siphon_cd": {
         "nodeType": "small",
-        "x": 554,
-        "y": 1347
+        "x": 823,
+        "y": 1424
       },
       "atk_am_siphon_dmg": {
         "nodeType": "small",
-        "x": 457,
-        "y": 1352
+        "x": 809,
+        "y": 1523
       },
       "atk_am_siphon_rng": {
         "nodeType": "small",
-        "x": 465,
-        "y": 1472
+        "x": 850,
+        "y": 1668
       },
       "atk_am_siphon_spd": {
         "nodeType": "small",
-        "x": 522,
-        "y": 1584
+        "x": 930,
+        "y": 1734
       },
       "atk_root": {
         "nodeType": "keystone",
-        "x": 177,
-        "y": 177
+        "x": 187,
+        "y": 187
       },
       "atk_stats": {
         "nodeType": "notable",
-        "x": 442,
-        "y": 442
+        "x": 339,
+        "y": 339
       },
       "atk_weapons": {
         "nodeType": "notable",
-        "x": 638,
-        "y": 488
+        "x": 491,
+        "y": 491
       },
       "attack_sk1": {
         "nodeType": "notable",
-        "x": 752,
-        "y": 148
+        "x": 881,
+        "y": 272
       },
       "attack_sk1_s1": {
         "nodeType": "small",
-        "x": 918,
-        "y": 74
+        "x": 1048,
+        "y": 247
       },
       "attack_sk1_s2": {
         "nodeType": "small",
-        "x": 866,
-        "y": 157
+        "x": 1076,
+        "y": 343
       },
       "attack_sk2": {
         "nodeType": "notable",
-        "x": 786,
-        "y": 257
+        "x": 957,
+        "y": 359
       },
       "attack_sk2_s1": {
         "nodeType": "small",
-        "x": 911,
-        "y": 244
+        "x": 1173,
+        "y": 369
       },
       "attack_sk2_s2": {
         "nodeType": "small",
-        "x": 882,
-        "y": 337
+        "x": 1131,
+        "y": 460
       },
       "attack_sk3": {
         "nodeType": "notable",
-        "x": 696,
-        "y": 342
+        "x": 857,
+        "y": 418
       },
       "attack_sk3_s1": {
         "nodeType": "small",
-        "x": 800,
-        "y": 391
+        "x": 1034,
+        "y": 435
       },
       "attack_sk3_s2": {
         "nodeType": "small",
-        "x": 742,
-        "y": 471
+        "x": 991,
+        "y": 525
       },
       "attack_skills": {
         "nodeType": "notable",
-        "x": 533,
-        "y": 173
+        "x": 630,
+        "y": 294
       },
       "def_root": {
         "nodeType": "keystone",
-        "x": -177,
-        "y": 177
+        "x": -187,
+        "y": 187
       },
       "def_stats": {
         "nodeType": "notable",
-        "x": -417,
-        "y": 417
+        "x": -329,
+        "y": 329
       },
       "def_stats_s1": {
         "nodeType": "small",
-        "x": -443,
-        "y": 580
+        "x": -350,
+        "y": 500
       },
       "def_stats_s2": {
         "nodeType": "small",
-        "x": -570,
-        "y": 452
+        "x": -500,
+        "y": 350
       },
       "fender_sk1": {
         "nodeType": "notable",
-        "x": -650,
-        "y": 381
+        "x": -523,
+        "y": 1061
       },
       "fender_sk1_s1": {
         "nodeType": "small",
-        "x": -647,
-        "y": 522
+        "x": -499,
+        "y": 1214
       },
       "fender_sk1_s2": {
         "nodeType": "small",
-        "x": -725,
-        "y": 462
+        "x": -593,
+        "y": 1180
       },
       "fender_sk2": {
         "nodeType": "notable",
-        "x": -750,
-        "y": 327
+        "x": -640,
+        "y": 1072
       },
       "fender_sk2_s1": {
         "nodeType": "small",
-        "x": -814,
-        "y": 422
+        "x": -666,
+        "y": 1249
       },
       "fender_sk2_s2": {
         "nodeType": "small",
-        "x": -894,
-        "y": 365
+        "x": -724,
+        "y": 1164
       },
       "fender_sk3": {
         "nodeType": "notable",
-        "x": -790,
-        "y": 220
+        "x": -1072,
+        "y": 640
       },
       "fender_sk3_s1": {
         "nodeType": "small",
-        "x": -923,
-        "y": 271
+        "x": -1176,
+        "y": 732
       },
       "fender_sk3_s2": {
         "nodeType": "small",
-        "x": -901,
-        "y": 176
+        "x": -1241,
+        "y": 656
       },
       "fender_sk4": {
         "nodeType": "notable",
-        "x": -738,
-        "y": 119
+        "x": -1061,
+        "y": 523
       },
       "fender_sk4_s1": {
         "nodeType": "small",
-        "x": -841,
-        "y": 98
+        "x": -1167,
+        "y": 589
       },
       "fender_sk4_s2": {
         "nodeType": "small",
-        "x": -803,
-        "y": 8
+        "x": -1224,
+        "y": 506
       },
       "fender_skills": {
         "nodeType": "notable",
-        "x": -531,
-        "y": 193
+        "x": -537,
+        "y": 537
       },
       "heal_root": {
         "nodeType": "keystone",
-        "x": -177,
-        "y": -177
+        "x": -187,
+        "y": -187
       },
       "heal_stats": {
         "nodeType": "notable",
-        "x": -417,
-        "y": -417
+        "x": -329,
+        "y": -329
       },
       "heal_stats_s1": {
         "nodeType": "small",
-        "x": -563,
-        "y": -457
+        "x": -350,
+        "y": -500
       },
       "heal_stats_s2": {
         "nodeType": "small",
-        "x": -443,
-        "y": -580
+        "x": -500,
+        "y": -350
       },
       "healing_sk1": {
         "nodeType": "notable",
-        "x": -745,
-        "y": -81
+        "x": -531,
+        "y": -1064
       },
       "healing_sk1_s1": {
         "nodeType": "small",
-        "x": -902,
-        "y": 21
+        "x": -603,
+        "y": -1180
       },
       "healing_sk1_s2": {
         "nodeType": "small",
-        "x": -863,
-        "y": -69
+        "x": -511,
+        "y": -1221
       },
       "healing_sk2": {
         "nodeType": "notable",
-        "x": -807,
-        "y": -177
+        "x": -648,
+        "y": -1074
       },
       "healing_sk2_s1": {
         "nodeType": "small",
-        "x": -962,
-        "y": -88
+        "x": -740,
+        "y": -1169
       },
       "healing_sk2_s2": {
         "nodeType": "small",
-        "x": -913,
-        "y": -172
+        "x": -676,
+        "y": -1248
       },
       "healing_sk3": {
         "nodeType": "notable",
-        "x": -844,
-        "y": -285
+        "x": -1037,
+        "y": -670
       },
       "healing_sk3_s1": {
         "nodeType": "small",
-        "x": -954,
-        "y": -261
+        "x": -1201,
+        "y": -684
       },
       "healing_sk3_s2": {
         "nodeType": "small",
-        "x": -930,
-        "y": -356
+        "x": -1164,
+        "y": -777
       },
       "healing_sk4": {
         "nodeType": "notable",
-        "x": -745,
-        "y": -341
+        "x": -1131,
+        "y": -602
       },
       "healing_sk4_s1": {
         "nodeType": "small",
-        "x": -839,
-        "y": -391
+        "x": -1322,
+        "y": -595
       },
       "healing_sk4_s2": {
         "nodeType": "small",
-        "x": -829,
-        "y": -488
+        "x": -1300,
+        "y": -693
       },
       "healing_sk5": {
         "nodeType": "notable",
-        "x": -639,
-        "y": -384
+        "x": -1063,
+        "y": -508
       },
       "healing_sk5_s1": {
         "nodeType": "small",
-        "x": -736,
-        "y": -457
+        "x": -1217,
+        "y": -458
       },
       "healing_sk5_s2": {
         "nodeType": "small",
-        "x": -662,
-        "y": -521
+        "x": -1229,
+        "y": -557
       },
       "healing_skills": {
         "nodeType": "notable",
-        "x": -547,
-        "y": -178
+        "x": -537,
+        "y": -537
       },
       "ult_key_bastion": {
         "nodeType": "keystone",
-        "x": -844,
-        "y": 534
+        "x": -506,
+        "y": 810
       },
       "ult_key_ejecucion": {
         "nodeType": "keystone",
-        "x": 913,
-        "y": 449
+        "x": 542,
+        "y": 774
       },
       "ult_key_fantasma": {
         "nodeType": "keystone",
-        "x": 975,
-        "y": -494
+        "x": 506,
+        "y": -810
       },
       "ult_key_florecer": {
         "nodeType": "keystone",
-        "x": -1061,
-        "y": -217
+        "x": -506,
+        "y": -810
       },
       "ult_key_overclock": {
         "nodeType": "keystone",
-        "x": 1055,
-        "y": -153
+        "x": 810,
+        "y": -506
       },
       "ult_key_santuario": {
         "nodeType": "keystone",
-        "x": -966,
-        "y": -467
+        "x": -810,
+        "y": -506
       },
       "ult_key_sobrecarga": {
         "nodeType": "keystone",
-        "x": 1007,
-        "y": 178
+        "x": 774,
+        "y": 542
       },
       "ult_key_vortice": {
         "nodeType": "keystone",
-        "x": -988,
-        "y": 99
+        "x": -810,
+        "y": 506
       },
       "uti_root": {
         "nodeType": "keystone",
-        "x": 177,
-        "y": -177
+        "x": 187,
+        "y": -187
       },
       "uti_stats": {
         "nodeType": "notable",
-        "x": 417,
-        "y": -417
+        "x": 329,
+        "y": -329
       },
       "uti_stats_s1": {
         "nodeType": "small",
-        "x": 441,
-        "y": -580
+        "x": 350,
+        "y": -500
       },
       "uti_stats_s2": {
         "nodeType": "small",
-        "x": 547,
-        "y": -469
+        "x": 500,
+        "y": -350
       },
       "utility_sk1": {
         "nodeType": "notable",
-        "x": 609,
-        "y": -383
+        "x": 512,
+        "y": -1054
       },
       "utility_sk1_s1": {
         "nodeType": "small",
-        "x": 631,
-        "y": -537
+        "x": 487,
+        "y": -1221
       },
       "utility_sk1_s2": {
         "nodeType": "small",
-        "x": 719,
-        "y": -493
+        "x": 585,
+        "y": -1238
       },
       "utility_sk2": {
         "nodeType": "notable",
-        "x": 723,
-        "y": -387
+        "x": 599,
+        "y": -1130
       },
       "utility_sk2_s1": {
         "nodeType": "small",
-        "x": 801,
-        "y": -551
+        "x": 622,
+        "y": -1331
       },
       "utility_sk2_s2": {
         "nodeType": "small",
-        "x": 808,
-        "y": -454
+        "x": 714,
+        "y": -1291
       },
       "utility_sk3": {
         "nodeType": "notable",
-        "x": 823,
-        "y": -333
+        "x": 664,
+        "y": -1033
       },
       "utility_sk3_s1": {
         "nodeType": "small",
-        "x": 896,
-        "y": -410
+        "x": 685,
+        "y": -1195
       },
       "utility_sk3_s2": {
         "nodeType": "small",
-        "x": 988,
-        "y": -374
+        "x": 785,
+        "y": -1183
       },
       "utility_sk4": {
         "nodeType": "notable",
-        "x": 837,
-        "y": -219
+        "x": 1031,
+        "y": -667
       },
       "utility_sk4_s1": {
         "nodeType": "small",
-        "x": 999,
-        "y": -277
+        "x": 1165,
+        "y": -772
       },
       "utility_sk4_s2": {
         "nodeType": "small",
-        "x": 941,
-        "y": -198
+        "x": 1213,
+        "y": -685
       },
       "utility_sk5": {
         "nodeType": "notable",
-        "x": 823,
-        "y": -106
+        "x": 1133,
+        "y": -612
       },
       "utility_sk5_s1": {
         "nodeType": "small",
-        "x": 936,
-        "y": -100
+        "x": 1313,
+        "y": -724
       },
       "utility_sk5_s2": {
         "nodeType": "small",
-        "x": 973,
-        "y": -9
+        "x": 1319,
+        "y": -624
       },
       "utility_sk6": {
         "nodeType": "notable",
-        "x": 713,
-        "y": -76
+        "x": 1061,
+        "y": -521
       },
       "utility_sk6_s1": {
         "nodeType": "small",
-        "x": 875,
-        "y": -14
+        "x": 1234,
+        "y": -572
       },
       "utility_sk6_s2": {
         "nodeType": "small",
-        "x": 817,
-        "y": 65
+        "x": 1208,
+        "y": -476
       },
       "utility_skills": {
         "nodeType": "notable",
-        "x": 547,
-        "y": -178
+        "x": 537,
+        "y": -537
       },
       "atk_basic_hub": {
-        "x": 183,
-        "y": 503,
+        "x": 294,
+        "y": 630,
         "nodeType": "notable"
       },
       "atk_basic_passive_amp": {
-        "x": 246,
-        "y": 677,
+        "x": 367,
+        "y": 890,
         "nodeType": "notable"
       },
       "atk_basic_finisher_crit": {
-        "x": 306,
-        "y": 580,
+        "x": 388,
+        "y": 778,
         "nodeType": "small"
       },
       "atk_basic_sable_dmg": {
-        "x": 138,
-        "y": 641,
+        "x": 293,
+        "y": 811,
         "nodeType": "small"
       },
       "atk_basic_kinetic_spd": {
-        "x": 82,
-        "y": 734,
+        "x": 280,
+        "y": 963,
         "nodeType": "small"
       },
       "atk_basic_boomerang_rng": {
-        "x": 333,
-        "y": 774,
+        "x": 437,
+        "y": 982,
         "nodeType": "small"
       },
       "atk_basic_tesla_chain": {
-        "x": 241,
-        "y": 807,
+        "x": 351,
+        "y": 1034,
         "nodeType": "small"
       },
       "atk_weapon_mastery": {
-        "x": 608,
-        "y": 608,
+        "x": 870,
+        "y": 870,
         "nodeType": "notable"
       },
       "ks_arsenal_master": {
-        "x": 753,
-        "y": 753,
+        "x": 1036,
+        "y": 1036,
         "nodeType": "keystone"
       },
       "def_shield_mastery": {
-        "x": -562,
-        "y": 586,
+        "x": -817,
+        "y": 817,
         "nodeType": "notable"
       },
       "ks_fortress_slot": {
-        "x": -711,
-        "y": 711,
+        "x": -958,
+        "y": 958,
         "nodeType": "keystone"
       },
       "uti_engine_mastery": {
-        "x": 545,
-        "y": -599,
+        "x": 890,
+        "y": -721,
         "nodeType": "notable"
       },
       "ks_hyperdrive_slot": {
-        "x": 711,
-        "y": -711,
+        "x": 951,
+        "y": -951,
         "nodeType": "keystone"
       },
       "uti_sphere_resonance": {
-        "x": 195,
-        "y": -482,
+        "x": 721,
+        "y": -890,
         "nodeType": "notable"
       },
       "heal_ult_synergy": {
-        "x": -573,
-        "y": -578,
+        "x": -838,
+        "y": -838,
         "nodeType": "notable"
       },
       "bridge_atk_uti_1": {
-        "x": 403,
-        "y": -100,
+        "x": 438,
+        "y": 77,
         "nodeType": "small"
       },
       "bridge_atk_uti_2": {
-        "x": 403,
-        "y": 100,
+        "x": 438,
+        "y": -77,
         "nodeType": "small"
       },
       "ks_glass_cannon": {
-        "x": 585,
+        "x": 645,
         "y": 0,
         "nodeType": "keystone"
       },
       "bridge_atk_def_1": {
-        "x": 100,
-        "y": 403,
+        "x": 77,
+        "y": 438,
         "nodeType": "small"
       },
       "bridge_atk_def_2": {
-        "x": -100,
-        "y": 403,
+        "x": -77,
+        "y": 438,
         "nodeType": "small"
       },
       "ks_basic_frenzy": {
         "x": 0,
-        "y": 585,
+        "y": 645,
         "nodeType": "keystone"
       },
       "bridge_def_heal_1": {
-        "x": -403,
-        "y": 100,
+        "x": -438,
+        "y": 77,
         "nodeType": "small"
       },
       "bridge_def_heal_2": {
-        "x": -403,
-        "y": -100,
+        "x": -438,
+        "y": -77,
         "nodeType": "small"
       },
       "ks_living_battery": {
-        "x": -565,
-        "y": -2,
+        "x": -645,
+        "y": 0,
         "nodeType": "keystone"
       },
       "bridge_uti_heal_1": {
-        "x": -100,
-        "y": -403,
+        "x": 77,
+        "y": -438,
         "nodeType": "small"
       },
       "bridge_uti_heal_2": {
-        "x": 100,
-        "y": -403,
+        "x": -77,
+        "y": -438,
         "nodeType": "small"
       },
       "ks_arcane_architect": {
         "x": 0,
-        "y": -585,
+        "y": -645,
         "nodeType": "keystone"
       },
       "ks_glass_cannon_ref": {
-        "x": 714,
-        "y": 38,
+        "x": 835,
+        "y": 0,
         "nodeType": "notable"
       },
       "ks_basic_frenzy_ref": {
-        "x": -23,
-        "y": 748,
+        "x": 0,
+        "y": 835,
         "nodeType": "notable"
       },
       "ks_living_battery_ref": {
-        "x": -687,
-        "y": 17,
+        "x": -835,
+        "y": 0,
         "nodeType": "notable"
       },
       "ks_arcane_architect_ref": {
         "x": 0,
-        "y": -745,
+        "y": -835,
         "nodeType": "notable"
       },
       "apex_attack_overlord": {
-        "x": 909,
-        "y": 909,
+        "x": 1213,
+        "y": 1213,
         "nodeType": "keystone"
       },
       "apex_fender_immortal": {
-        "x": -845,
-        "y": 845,
+        "x": -1114,
+        "y": 1114,
         "nodeType": "keystone"
       },
       "apex_utility_chronos": {
-        "x": 845,
-        "y": -845,
+        "x": 1107,
+        "y": -1107,
         "nodeType": "keystone"
       },
       "apex_healing_avatar": {
-        "x": -728,
-        "y": -728,
+        "x": -1018,
+        "y": -1018,
         "nodeType": "keystone"
       }
     },
@@ -27807,57 +27843,60 @@
         "id": "apex_attack_overlord",
         "category": "attack",
         "name": "APEX: SUPREMACÍA BÉLICA",
-        "desc": "[Cúspide de Ataque] +18% Daño Total, +15% Daño Crítico, +8% Prob. Crítica y +12% Daño Básico.",
+        "desc": "[Cúspide de Ataque] +22% Daño Total, +20% Daño Crítico, +10% Prob. Crítica, +15% Daño Básico y +25% Potencia de Pasiva de Definitiva.",
         "icon": "👑",
         "maxLevel": 1,
         "effects": {
-          "dmg_pct": 0.18,
-          "crit_dmg": 0.15,
-          "crit_chance": 0.08,
-          "basic_dmg_pct": 0.12
+          "dmg_pct": 0.22,
+          "crit_dmg": 0.2,
+          "crit_chance": 0.1,
+          "basic_dmg_pct": 0.15,
+          "ult_passive_pct": 0.25
         }
       },
       {
         "id": "apex_fender_immortal",
         "category": "fender",
         "name": "APEX: COLOSO INMORTAL",
-        "desc": "[Cúspide de Defensa] +20% Vida Máxima, +20% Escudo Máximo, +12% Armadura y +15% Regen de Vida y Escudo.",
+        "desc": "[Cúspide de Defensa] +25% Vida Máxima, +25% Escudo Máximo, +15% Armadura, +18% Regen Vida/Escudo y +25% Potencia de Pasiva de Definitiva.",
         "icon": "🛡️",
         "maxLevel": 1,
         "effects": {
-          "hp_pct": 0.2,
-          "sh_pct": 0.2,
-          "armor_pct": 0.12,
-          "hp_regen": 0.15,
-          "shield_regen": 0.15
+          "hp_pct": 0.25,
+          "sh_pct": 0.25,
+          "armor_pct": 0.15,
+          "hp_regen": 0.18,
+          "shield_regen": 0.18,
+          "ult_passive_pct": 0.25
         }
       },
       {
         "id": "apex_utility_chronos",
         "category": "utility",
         "name": "APEX: SEÑOR DEL TIEMPO",
-        "desc": "[Cúspide de Utilidad] +15% Reducción de Cooldown, +15% Reducción de Casteo, +15% Velocidad y +20% Stats de Esferas.",
+        "desc": "[Cúspide de Utilidad] +18% Reducción CD, +18% Reducción Casteo, +18% Velocidad, +22% Stats de Esferas y +25% Potencia de Pasiva de Definitiva.",
         "icon": "⌛",
         "maxLevel": 1,
         "effects": {
-          "cooldown_reduction": 0.15,
-          "cast_time_reduction": 0.15,
-          "speed_pct": 0.15,
-          "sphere_stats_pct": 0.2
+          "cooldown_reduction": 0.18,
+          "cast_time_reduction": 0.18,
+          "speed_pct": 0.18,
+          "sphere_stats_pct": 0.22,
+          "ult_passive_pct": 0.25
         }
       },
       {
         "id": "apex_healing_avatar",
         "category": "healing",
         "name": "APEX: AVATAR VITAL",
-        "desc": "[Cúspide de Curación] +25% Curación, +25% Pasiva de Definitiva, +20% Pasiva Única y +15% Escudo Máximo.",
+        "desc": "[Cúspide de Curación] +30% Curación, +20% Escudo Máximo, +20% Pasiva Única y +35% Potencia de Pasiva de Definitiva.",
         "icon": "🌟",
         "maxLevel": 1,
         "effects": {
-          "heal_pct": 0.25,
-          "ult_passive_pct": 0.25,
+          "heal_pct": 0.3,
+          "sh_pct": 0.2,
           "basic_passive_power_pct": 0.2,
-          "sh_pct": 0.15
+          "ult_passive_pct": 0.35
         }
       }
     ],

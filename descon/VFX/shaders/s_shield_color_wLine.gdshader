@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx, unshaded, shadows_disabled, fog_disabled;
 
 uniform float Size_Sphere = 0;
-uniform float Gradient_Line : hint_range(0, 0.83999997377396) = 0;
+uniform float Gradient_Line : hint_range(0.0, 1.2) = 0.0;
 uniform float Line_Baias = 0.01999999955297;
 uniform float SmoothStep : hint_range(0, 1) = 0.80000001192093;
 uniform vec2 Disolver_Scale = vec2(1.000000, 1.000000);

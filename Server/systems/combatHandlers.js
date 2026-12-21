@@ -1,6 +1,6 @@
 const User = require('../models/User');
 const Logger = require('../utils/logger');
-const { handleEnemyDeath } = require('./enemyLogic');
+const { handleEnemyDeath, isEnemyInCombat, wakeEnemy } = require('./enemyLogic');
 const { calculateFinalStats, applyHealTalentBonus } = require('./statCalculator');
 const { resolveShipModel } = require('../utils/shipUtils');
 const { isSafeZone } = require('../utils/zoneUtils');
@@ -1125,9 +1125,18 @@ socket.on('playerFire', (fireData) => {
         actualDmg = Math.ceil(oldHp - target.hp);
 
         // 2. Aplicar Fear (Miedo)
+        const now = Date.now();
         const durationMs = Number(data.duration) || 3000;
         target.isFeared = true;
-        target.fearEndTime = Date.now() + durationMs;
+        target.fearEndTime = now + durationMs;
+
+        // Si el objetivo es un enemigo o boss, despertarlo y ponerlo en combate aunque el skill no haga daño
+        if (!target.socketId) {
+            wakeEnemy(target, socket.id, p, state, now, { addPullThreat: true });
+            if (damage > 0 && target.threatTable) {
+                target.threatTable.addDamageThreat(socket.id, damage, p);
+            }
+        }
 
         if (target.socketId) {
             io.to(target.socketId).emit('stunState', { active: true, duration: durationMs, isFear: true });
@@ -1407,9 +1416,7 @@ socket.on('playerFire', (fireData) => {
         }
 
         if (finalDamage <= 0) {
-            enemy.lastHit = Date.now();
-            enemy.lastHitter = socket.id;
-            recordPlayerCombat(p, state);
+            wakeEnemy(enemy, socket.id, p, state, Date.now(), { addPullThreat: true });
             socket.emit('enemyDamaged', { id: enemyId, hp: Math.max(0, enemy.hp), shield: enemy.shield, bulletId, damage: 0 });
             return;
         }
@@ -1533,6 +1540,58 @@ socket.on('playerFire', (fireData) => {
         if (enemy.hp <= 0 && !enemy.isDeadProcessed) {
             handleEnemyDeath(enemyId, io, state, socket.id);
         }
+    });
+
+    // IMPACTO DE MUNICIÓN DE ENEMIGO/BOSS SOBRE OTRO ENEMIGO FUERA DE COMBATE
+    // Autoridad del servidor: si el enemigo ya está en combate, se ignora (la bala lo atraviesa).
+    socket.on('enemyWakeByEnemy', (data) => {
+        const p = state.players[socket.id];
+        if (!p || p.isDead || !state.SERVER_CONFIG) return;
+        if (isSafeZone(p.zone, state.SERVER_CONFIG)) return;
+
+        const enemyId = data && data.enemyId ? String(data.enemyId) : '';
+        const attackerId = data && data.attackerId ? String(data.attackerId) : '';
+        if (!enemyId || !attackerId || enemyId === attackerId) return;
+
+        const enemy = state.enemies[enemyId];
+        if (!enemy || enemy.hp <= 0 || enemy.isDeadProcessed) return;
+        if (String(enemy.zone) !== String(p.zone)) return;
+
+        // Si el enemigo ya está en combate, no hacer nada (la munición debe atravesarlo)
+        if (isEnemyInCombat(enemy)) return;
+
+        const now = Date.now();
+        if (enemy._lastWakeByEnemy && (now - enemy._lastWakeByEnemy) < 250) return;
+
+        const attacker = state.enemies[attackerId];
+        if (!attacker || attacker.hp <= 0 || String(attacker.zone) !== String(enemy.zone)) return;
+
+        const isValidTargetPlayer = (cand) => (
+            cand &&
+            cand.socketId &&
+            !cand.isDead &&
+            !cand.isInvisible &&
+            !cand.inStrangeDimension &&
+            String(cand.zone) === String(enemy.zone)
+        );
+
+        let targetPlayer = null;
+        if (attacker.currentTarget && isValidTargetPlayer(attacker.currentTarget)) {
+            targetPlayer = attacker.currentTarget;
+        } else if (attacker.ai && attacker.ai.activeTarget && isValidTargetPlayer(attacker.ai.activeTarget)) {
+            targetPlayer = attacker.ai.activeTarget;
+        } else if (attacker.lastHitter && isValidTargetPlayer(state.players[attacker.lastHitter])) {
+            targetPlayer = state.players[attacker.lastHitter];
+        } else if (attacker.threatTable && typeof attacker.threatTable.getTopThreatTarget === 'function') {
+            const topThreat = attacker.threatTable.getTopThreatTarget(state.players);
+            if (isValidTargetPlayer(topThreat)) targetPlayer = topThreat;
+        } else if (isValidTargetPlayer(p)) {
+            targetPlayer = p;
+        }
+
+        if (!targetPlayer) return;
+        enemy._lastWakeByEnemy = now;
+        wakeEnemy(enemy, targetPlayer.socketId, targetPlayer, state, now, { addPullThreat: true, recordPlayer: true });
     });
 
     // DAÑO POR ENEMIGO

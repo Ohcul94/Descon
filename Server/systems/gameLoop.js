@@ -2,7 +2,7 @@
  * GameLoop
  * El corazón del servidor. Maneja los intervalos de tiempo para IA, regeneración y limpieza.
  */
-const { handleEnemyDeath } = require('./enemyLogic');
+const { handleEnemyDeath, isEnemyInCombat, wakeEnemy } = require('./enemyLogic');
 const Logger = require('../utils/logger');
 const extractionManager = require('./extractionManager');
 const { checkAndProcessDeathDrop } = require('./deathDropHelper');
@@ -207,8 +207,9 @@ function startGameLoop(io, state, aiManager) {
             
             // v266.999: Detección de Agresividad Extrema para Bypass de LOD (Usando Set optimizado O(1))
             const isExtreme = extremeZones.has(String(e.zone));
+            const isEngaged = !!(e.lastHitter || e.currentTarget || (e.ai && (e.ai._inCombat || e.ai._inPlayerCombat)));
 
-            if (isNearPlayer || hasActiveMech || isExtreme || isProwler || isAltarRush || (now % 1000 < 33)) {
+            if (isNearPlayer || hasActiveMech || isExtreme || isProwler || isAltarRush || isEngaged || (now % 1000 < 33)) {
                 if (e.ai) e.ai.update(grid, players, now, io);
             }
 
@@ -313,6 +314,7 @@ function startGameLoop(io, state, aiManager) {
                                     const isInvisible = !!e.isInvisible;
                                     const isCamouflaged = !!e.isCamouflaged;
                                     const isBurrowed = !!e.isBurrowed;
+                                    const inCombat = isEnemyInCombat(e);
                                     const currentSpeed = getEnemyRealSpeedPxPerSec(e, now);
                                     const status_effects = getStatusEffects(e);
                                     const slowEndSnap = Number(e.slowEndTime || 0);
@@ -349,6 +351,7 @@ function startGameLoop(io, state, aiManager) {
                                                              last.isInvisible !== isInvisible ||
                                                              last.isCamouflaged !== isCamouflaged ||
                                                              last.isBurrowed !== isBurrowed ||
+                                                             last.inCombat !== inCombat ||
                                                              seChanged;
 
                                         if (posChanged || rotChanged || stateChanged) {
@@ -372,6 +375,7 @@ function startGameLoop(io, state, aiManager) {
                                             isInvisible: isInvisible,
                                             isCamouflaged: isCamouflaged,
                                             isBurrowed: isBurrowed,
+                                            inCombat: inCombat,
                                             status_effects: Object.assign({}, e.status_effects || {}, status_effects),
                                             statusTimers: getStatusTimers(e, now)
                                         };
@@ -399,6 +403,7 @@ function startGameLoop(io, state, aiManager) {
                                             isInvisible: isInvisible,
                                             isCamouflaged: isCamouflaged,
                                             isBurrowed: isBurrowed,
+                                            inCombat: inCombat,
                                             slowEndTime: slowEndSnap,
                                             silencedUntil: silenceEndSnap,
                                             status_effects: Object.assign({}, status_effects)
@@ -1913,6 +1918,9 @@ function startGameLoop(io, state, aiManager) {
                         if (area.type === 'SMOKE') {
                             e.isSilenced = true;
                             e.lastSilenceTime = now;
+                            if (area.ownerId && players[area.ownerId] && String(players[area.ownerId].zone) === String(e.zone)) {
+                                wakeEnemy(e, area.ownerId, players[area.ownerId], state, now, { addPullThreat: true, preserveHitterIfInCombat: true });
+                            }
                         } else if (area.type === 'ICE') {
                             const iceFiltersE = area.targetFilters || { enemies: true, bosses: true };
                             const isBossIce = !!e.isBoss || e.type === 4 || e.type === 10 || e.type === 11 || (typeof e.type === 'number' && e.type >= 100);
@@ -1921,6 +1929,9 @@ function startGameLoop(io, state, aiManager) {
                                 e.isSlowed = true;
                                 e.lastSlowTime = now;
                                 e.slowMultiplier = area.slowAmount || 0.5;
+                                if (area.ownerId && players[area.ownerId] && String(players[area.ownerId].zone) === String(e.zone)) {
+                                    wakeEnemy(e, area.ownerId, players[area.ownerId], state, now, { addPullThreat: true, preserveHitterIfInCombat: true });
+                                }
                             }
                         } else if (area.type === 'WIND_BARRIER') {
                             const filters = area.targetFilters || { allies: false, enemies: true, bosses: false, players: false };
@@ -1969,6 +1980,9 @@ function startGameLoop(io, state, aiManager) {
                                     const pushSpeed = 30; // 300px/s para impedir que lo cruce
                                     e.x += nx * pushSpeed;
                                     e.y += ny * pushSpeed;
+                                    if (area.ownerId && players[area.ownerId] && String(players[area.ownerId].zone) === String(e.zone)) {
+                                        wakeEnemy(e, area.ownerId, players[area.ownerId], state, now, { addPullThreat: true, preserveHitterIfInCombat: true });
+                                    }
                                 }
                             }
                         }

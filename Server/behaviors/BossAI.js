@@ -48,6 +48,15 @@ module.exports = class BossAI extends BaseAI {
                     // 2. Reset AI State (Volver a Phase 1)
                     this.isRage = false;
                     this.enemy.isRage = false;
+                    this.enemy.lastHit = 0;
+                    this.enemy.lastSuccessHit = 0;
+                    this.enemy.chaseStartTime = 0;
+                    this.enemy.lastHitter = null;
+                    this.enemy.currentTarget = null;
+                    this.enemy.returningToSpawn = false;
+                    this.activeTarget = null;
+                    this._inCombat = false;
+                    this._inPlayerCombat = false;
                     this.combatStartTime = 0;
                     this.currentPhase = 1;
                     this.isRamming = false;

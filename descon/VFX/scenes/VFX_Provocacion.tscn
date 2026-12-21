@@ -1,0 +1,430 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="1_noise"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="2_flare"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Glo31.png" id="3_glo"]
+
+[sub_resource type="GDScript" id="GDScript_provocacion"]
+resource_name = "vfx_provocacion_ctrl"
+script/source = "@tool
+extends Node3D
+
+@export_range(100.0, 900.0, 10.0) var range_px: float = 220.0:
+	set(value):
+		range_px = value
+		_apply_range()
+
+@export var map_scale_factor: float = 0.02:
+	set(value):
+		map_scale_factor = value
+		_apply_range()
+
+@export var z_correction: float = 1.0:
+	set(value):
+		z_correction = value
+		_apply_range()
+
+@export var pull_progress: float = 0.55:
+	set(value):
+		pull_progress = value
+		_apply_pull()
+
+var _editor_timer: float = 0.0
+
+func _ready() -> void:
+	_apply_range()
+	_apply_pull()
+	if Engine.is_editor_hint() and get_parent() == null:
+		play_aura()
+
+func _process(delta: float) -> void:
+	var chev_root := get_node_or_null(\"AgroChevrons\") as Node3D
+	if chev_root:
+		chev_root.rotation.y += delta * 1.4
+
+	if not Engine.is_editor_hint():
+		return
+	if get_parent() and get_parent().get_parent() and get_parent().get_parent().name == \"VFX_Slots\":
+		return
+	_editor_timer += delta
+	if _editor_timer >= 2.0:
+		_editor_timer = 0.0
+		play_aura()
+
+func set_range_px(p_range_px: float, p_scale_factor: float = 0.02, p_z_correction: float = 1.0) -> void:
+	range_px = p_range_px
+	map_scale_factor = p_scale_factor
+	z_correction = p_z_correction
+	_apply_range()
+	_apply_pull()
+
+func play_aura() -> void:
+	pull_progress = 1.0
+	var anim := get_node_or_null(\"AnimationPlayer\") as AnimationPlayer
+	if anim and anim.has_animation(\"Init\"):
+		anim.stop()
+		anim.play(\"Init\")
+	for child in get_children():
+		if child is GPUParticles3D:
+			child.restart()
+			child.emitting = true
+
+func _apply_pull() -> void:
+	var radius_3d: float = maxf(range_px, 120.0) * map_scale_factor
+	var cur_r: float = maxf(0.45, radius_3d * pull_progress)
+	var chev_root := get_node_or_null(\"AgroChevrons\") as Node3D
+	if chev_root:
+		chev_root.scale = Vector3(1.0, 1.0, z_correction)
+		var dirs := [
+			Vector3(0, 0, -1),
+			Vector3(0, 0, 1),
+			Vector3(1, 0, 0),
+			Vector3(-1, 0, 0)
+		]
+		var names := [\"Chevron_N\", \"Chevron_S\", \"Chevron_E\", \"Chevron_W\"]
+		for i in range(4):
+			var c := chev_root.get_node_or_null(names[i]) as Node3D
+			if c:
+				c.position = dirs[i] * cur_r
+	var pull_ring := get_node_or_null(\"PullRing\") as Node3D
+	if pull_ring:
+		pull_ring.scale = Vector3(cur_r, 1.0, cur_r * z_correction)
+
+func _apply_range() -> void:
+	var radius_3d: float = maxf(range_px, 120.0) * map_scale_factor
+	var disc := get_node_or_null(\"AgroDisc\") as Node3D
+	if disc:
+		disc.scale = Vector3(radius_3d, 1.0, radius_3d * z_correction)
+	var outer_ring := get_node_or_null(\"OuterRing\") as Node3D
+	if outer_ring:
+		outer_ring.scale = Vector3(radius_3d, 1.0, radius_3d * z_correction)
+	var sparks := get_node_or_null(\"AgroPullSparks\") as GPUParticles3D
+	if sparks:
+		sparks.scale = Vector3(1.0, 1.0, z_correction)
+		if sparks.process_material is ParticleProcessMaterial:
+			var ppm := sparks.process_material as ParticleProcessMaterial
+			ppm.emission_ring_radius = radius_3d
+			ppm.emission_ring_inner_radius = radius_3d * 0.78
+			var pull_spd := radius_3d / 0.55
+			ppm.radial_velocity_min = -pull_spd * 1.15
+			ppm.radial_velocity_max = -pull_spd * 0.85
+"
+
+[sub_resource type="Shader" id="Shader_agro_disc"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded, shadows_disabled, fog_disabled;
+
+uniform vec4 color_main : source_color = vec4(1.0, 0.14, 0.08, 1.0);
+uniform vec4 color_hot : source_color = vec4(1.0, 0.65, 0.18, 1.0);
+uniform sampler2D noise_tex : source_color;
+uniform float fade_alpha : hint_range(0.0, 1.0) = 0.85;
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	if (r > 1.0) discard;
+
+	float ang = atan(p.y, p.x);
+	float n = texture(noise_tex, vec2(ang / 6.28318 + 0.5, r * 1.8 + TIME * 1.6)).r;
+
+	// Ondas concéntricas que VIAJAN HACIA ADENTRO (efecto de atracción de agro)
+	float inward_waves = pow(0.5 + 0.5 * sin(r * 24.0 + TIME * 13.0), 3.0);
+	float outer_rim = smoothstep(0.84, 0.96, r) * smoothstep(1.0, 0.96, r);
+	float inner_core = smoothstep(0.32, 0.04, r) * 0.65;
+
+	// 4 líneas de mira radiales que convergen hacia el tanque
+	float spokes = pow(abs(cos(ang * 2.0)), 18.0) * smoothstep(0.15, 0.95, r) * 0.55;
+
+	float mask = (inward_waves * 0.45 * (0.5 + n * 0.7) + outer_rim * 1.2 + inner_core + spokes) * smoothstep(1.0, 0.88, r);
+	vec3 col = mix(color_main.rgb, color_hot.rgb, clamp(outer_rim + inner_core + spokes * 0.8, 0.0, 1.0));
+	ALBEDO = col * 2.4;
+	ALPHA = clamp(mask * fade_alpha, 0.0, 1.0);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_agro_disc"]
+render_priority = 1
+shader = SubResource("Shader_agro_disc")
+shader_parameter/color_main = Color(1, 0.14, 0.08, 1)
+shader_parameter/color_hot = Color(1, 0.68, 0.18, 1)
+shader_parameter/noise_tex = ExtResource("1_noise")
+shader_parameter/fade_alpha = 0.85
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_agro_disc"]
+size = Vector2(2, 2)
+
+[sub_resource type="TorusMesh" id="TorusMesh_ring"]
+inner_radius = 0.94
+outer_radius = 1.02
+rings = 36
+ring_segments = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_outer_ring"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+cull_mode = 2
+albedo_color = Color(1.8, 0.2, 0.1, 0.78)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pull_ring"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+cull_mode = 2
+albedo_color = Color(2.4, 1.1, 0.25, 0.95)
+
+[sub_resource type="PrismMesh" id="PrismMesh_chevron"]
+size = Vector3(0.55, 0.82, 0.16)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_chevron"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+cull_mode = 2
+albedo_color = Color(2.4, 0.55, 0.15, 0.96)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_spark"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("2_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+
+[sub_resource type="Gradient" id="Gradient_pull_sparks"]
+offsets = PackedFloat32Array(0, 0.35, 0.8, 1)
+colors = PackedColorArray(1, 0.15, 0.08, 0, 2.2, 0.45, 0.12, 1, 2.5, 1.5, 0.35, 1, 1, 0.8, 0.2, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_pull_sparks"]
+gradient = SubResource("Gradient_pull_sparks")
+use_hdr = true
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_pull_sparks"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.35
+emission_ring_radius = 4.4
+emission_ring_inner_radius = 3.5
+direction = Vector3(0, 1, 0)
+spread = 10.0
+initial_velocity_min = 0.0
+initial_velocity_max = 0.2
+radial_velocity_min = -9.0
+radial_velocity_max = -6.5
+gravity = Vector3(0, 0, 0)
+scale_min = 0.35
+scale_max = 0.85
+color_ramp = SubResource("GradientTexture1D_pull_sparks")
+
+[sub_resource type="QuadMesh" id="QuadMesh_spark"]
+material = SubResource("StandardMaterial3D_spark")
+size = Vector2(0.55, 0.55)
+
+[sub_resource type="QuadMesh" id="QuadMesh_center_flare"]
+size = Vector2(2.4, 2.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_center_flare"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(2.2, 0.5, 0.15, 0.75)
+albedo_texture = ExtResource("3_glo")
+billboard_mode = 1
+
+[sub_resource type="Animation" id="Animation_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:pull_progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.55]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AgroDisc:material_override:shader_parameter/fade_alpha")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.85]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("CenterFlare:scale")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(1, 1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_init"]
+resource_name = "Init"
+length = 1.2
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:pull_progress")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.15, 0.65, 1.15),
+"transitions": PackedFloat32Array(1, 0.5, 2.0, 1),
+"update": 0,
+"values": [1.05, 1.0, 0.22, 0.18]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AgroDisc:material_override:shader_parameter/fade_alpha")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.12, 0.85, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.0, 0.92, 0.72, 0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("CenterFlare:scale")
+tracks/2/interp = 2
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.55, 0.72, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector3(0.4, 0.4, 0.4), Vector3(0.8, 0.8, 0.8), Vector3(1.65, 1.65, 1.65), Vector3(0.1, 0.1, 0.1)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("OuterRing:visible")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 1.15),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("PullRing:visible")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 1.05),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("AgroChevrons:visible")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 1.05),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_prov"]
+_data = {
+"Init": SubResource("Animation_init"),
+"RESET": SubResource("Animation_reset")
+}
+
+[node name="VFX_Provocacion" type="Node3D"]
+script = SubResource("GDScript_provocacion")
+
+[node name="AgroDisc" type="MeshInstance3D" parent="."]
+transform = Transform3D(4.4, 0, 0, 0, 1, 0, 0, 0, 4.4, 0, 0.04, 0)
+material_override = SubResource("ShaderMaterial_agro_disc")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_agro_disc")
+
+[node name="OuterRing" type="MeshInstance3D" parent="."]
+transform = Transform3D(4.4, 0, 0, 0, 1, 0, 0, 0, 4.4, 0, 0.12, 0)
+material_override = SubResource("StandardMaterial3D_outer_ring")
+cast_shadow = 0
+mesh = SubResource("TorusMesh_ring")
+
+[node name="PullRing" type="MeshInstance3D" parent="."]
+transform = Transform3D(2.42, 0, 0, 0, 1, 0, 0, 0, 2.42, 0, 0.25, 0)
+material_override = SubResource("StandardMaterial3D_pull_ring")
+cast_shadow = 0
+mesh = SubResource("TorusMesh_ring")
+
+[node name="AgroChevrons" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, 0)
+
+[node name="Chevron_N" type="MeshInstance3D" parent="AgroChevrons"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, -2.42)
+material_override = SubResource("StandardMaterial3D_chevron")
+cast_shadow = 0
+mesh = SubResource("PrismMesh_chevron")
+
+[node name="Chevron_S" type="MeshInstance3D" parent="AgroChevrons"]
+transform = Transform3D(-1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 2.42)
+material_override = SubResource("StandardMaterial3D_chevron")
+cast_shadow = 0
+mesh = SubResource("PrismMesh_chevron")
+
+[node name="Chevron_E" type="MeshInstance3D" parent="AgroChevrons"]
+transform = Transform3D(0, 1, 0, 0, 0, -1, -1, 0, 0, 2.42, 0, 0)
+material_override = SubResource("StandardMaterial3D_chevron")
+cast_shadow = 0
+mesh = SubResource("PrismMesh_chevron")
+
+[node name="Chevron_W" type="MeshInstance3D" parent="AgroChevrons"]
+transform = Transform3D(0, -1, 0, 0, 0, 1, 1, 0, 0, -2.42, 0, 0)
+material_override = SubResource("StandardMaterial3D_chevron")
+cast_shadow = 0
+mesh = SubResource("PrismMesh_chevron")
+
+[node name="AgroPullSparks" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+cast_shadow = 0
+amount = 36
+lifetime = 0.65
+one_shot = true
+explosiveness = 0.35
+local_coords = true
+process_material = SubResource("ParticleProcessMaterial_pull_sparks")
+draw_pass_1 = SubResource("QuadMesh_spark")
+
+[node name="CenterFlare" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+material_override = SubResource("StandardMaterial3D_center_flare")
+cast_shadow = 0
+mesh = SubResource("QuadMesh_center_flare")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
+light_color = Color(1, 0.25, 0.1, 1)
+light_energy = 5.0
+omni_range = 8.0
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_prov")
+}

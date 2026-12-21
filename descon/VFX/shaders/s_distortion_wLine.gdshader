@@ -14,7 +14,9 @@ uniform vec2 Disolver_Scale = vec2(1.0, 1.0);
 uniform sampler2D Disolver_Noise_Line : source_color, filter_linear, repeat_enable;
 uniform float Line_Distortion_Divider = 5.0;
 uniform sampler2D Gradient_Disappear : source_color, filter_linear, repeat_disable;
-uniform float Gradient_Line : hint_range(0.0, 1.0) = 0.0;
+uniform float Gradient_Line : hint_range(0.0, 1.2) = 0.0;
+uniform vec3 Tint_Color : source_color = vec3(1.0, 1.0, 1.0);
+uniform float Opacity : hint_range(0.0, 1.0) = 0.45;
 
 void vertex() {
 	vec3 n_out2p0 = VERTEX;
@@ -62,8 +64,8 @@ void fragment() {
 	// --- Efecto Fresnel para el borde luminoso (reemplaza refracción de pantalla) ---
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
 
-	// Color de distorsión: brillante semi-transparente basado en ruido y fresnel
+	// Color de distorsión: tintable para evitar efecto de cápsula blanca
 	float distort_intensity = clamp(n_out21p2 * 1.5 + fresnel * 0.8, 0.0, 1.0);
-	ALBEDO = vec3(distort_intensity);
-	ALPHA = distort_intensity * n_out57p0 * 0.45;
+	ALBEDO = Tint_Color * distort_intensity;
+	ALPHA = distort_intensity * n_out57p0 * Opacity;
 }

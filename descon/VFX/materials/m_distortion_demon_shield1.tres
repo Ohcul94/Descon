@@ -1,6 +1,8 @@
 [gd_resource type="ShaderMaterial" format=3 uid="uid://boqec3hg44bu6"]
 
 [ext_resource type="Shader" uid="uid://n4wstxcw4lfb" path="res://VFX/shaders/s_distortion_wLine.gdshader" id="1_0rp70"]
+[ext_resource type="Texture2D" uid="uid://cy4drjqm8nr5u" path="res://VFX/textures/T_Spiral_31a.jpg" id="2_spiral"]
+[ext_resource type="Texture2D" uid="uid://b4ufumre40lad" path="res://VFX/textures/T_normal21_s.bmp" id="3_norm"]
 
 [sub_resource type="Gradient" id="Gradient_0mvlw"]
 
@@ -14,8 +16,12 @@ shader = ExtResource("1_0rp70")
 shader_parameter/Size_Sphere = 0.0
 shader_parameter/details_scale = Vector2(3, 1)
 shader_parameter/details_velocity = Vector2(0.1, 1)
+shader_parameter/Normal_Distortion_Texture = ExtResource("3_norm")
 shader_parameter/RefStrenght = 0.02
 shader_parameter/Disolver_Scale = Vector2(4, 3)
+shader_parameter/Disolver_Noise_Line = ExtResource("2_spiral")
 shader_parameter/Line_Distortion_Divider = 3.0
 shader_parameter/Gradient_Disappear = SubResource("GradientTexture2D_7r3cn")
-shader_parameter/Gradient_Line = 0.84
+shader_parameter/Gradient_Line = 1.05
+shader_parameter/Tint_Color = Color(1, 0.14, 0.06, 1)
+shader_parameter/Opacity = 0.16

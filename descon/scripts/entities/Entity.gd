@@ -524,6 +524,7 @@ var _poly_authoritative: bool = false
 var _vfx_container_2d: Node2D = null
 var _is_currently_invisible: bool = false
 var is_burrowed: bool = false
+var server_in_combat: bool = false
 var _burrow_y_offset: float = 0.0
 var _burrow_emerging: bool = false
 var _burrow_diving: bool = false
@@ -1961,6 +1962,9 @@ func update_stats(data):
 		if buried != is_burrowed:
 			is_burrowed = buried
 			_update_burrow_visuals(buried)
+
+	if data.has("inCombat"):
+		server_in_combat = bool(data.get("inCombat", false))
 
 	if not is_local:
 		if current_shield > max_shield: max_shield = current_shield
@@ -4064,34 +4068,33 @@ func play_skill_vfx(skill_name: String, amount: float = 0.0, skill_params: Dicti
 
 		
 		"TAUNT_ACTIVATE":
-			if is_instance_valid(_3d_model):
-				_ensure_entity_vfx_static_cache()
-				var parts = CPUParticles3D.new()
-				parts.amount = 24
-				parts.lifetime = 1.2
-				parts.one_shot = false
-				parts.explosiveness = 0.2
-				parts.mesh = _taunt_mesh
-
-				# Configurar comportamiento de la física de la partícula en CPU
-				parts.direction = Vector3.UP
-				parts.spread = 180.0
-				parts.gravity = Vector3.ZERO
-				parts.initial_velocity_min = 0.5
-				parts.initial_velocity_max = 2.0
-				parts.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-				parts.emission_sphere_radius = 2.0
-				
-				# Escala dinámica (se encogen al desvanecerse)
-				parts.scale_amount_min = 0.6
-				parts.scale_amount_max = 1.6
-				parts.color_ramp = _taunt_grad
-
-				_3d_model.add_child(parts)
-				parts.emitting = true
-				var tw = create_tween()
-				tw.tween_interval(3.0)
-				tw.tween_callback(parts.queue_free)
+			var _now_taunt := Time.get_ticks_msec() / 1000.0
+			if _now_taunt - float(get_meta("taunt_vfx_last", -10.0)) > 0.5:
+				set_meta("taunt_vfx_last", _now_taunt)
+				var map_node = get_tree().get_first_node_in_group("map")
+				var sub_vp = map_node.sub_viewport if is_instance_valid(map_node) and map_node.get("sub_viewport") != null else null
+				var prov_scene = load("res://VFX/scenes/VFX_Provocacion.tscn") as PackedScene
+				if is_instance_valid(sub_vp) and prov_scene:
+					var pvfx = VFXSystem.get_vfx_from_pool(prov_scene) if VFXSystem else prov_scene.instantiate()
+					if is_instance_valid(pvfx):
+						var sf = float(map_node.scale_factor) if "scale_factor" in map_node else 0.02
+						var cz = float(map_node.correction_z) if "correction_z" in map_node else 1.41421356
+						var base_y = world_root_3d.position.y if is_instance_valid(world_root_3d) else 0.2
+						pvfx.position = Vector3(global_position.x * sf, maxf(0.05, base_y - 0.6), global_position.y * sf * cz)
+						sub_vp.add_child(pvfx)
+						if pvfx.has_method("set_range_px"):
+							pvfx.set_range_px(220.0, sf, cz)
+						if pvfx.has_method("play_aura"):
+							pvfx.play_aura()
+						var tw_p = pvfx.create_tween()
+						tw_p.tween_interval(1.35)
+						tw_p.tween_callback(func():
+							if is_instance_valid(pvfx):
+								if VFXSystem:
+									VFXSystem.recycle_vfx_to_pool(pvfx)
+								else:
+									pvfx.queue_free()
+						)
 				
 		"FROST-TRAIL", "FROST_ACTIVATE":
 			var _now_frost := Time.get_ticks_msec() / 1000.0

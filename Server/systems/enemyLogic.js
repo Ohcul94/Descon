@@ -226,7 +226,67 @@ async function handleEnemyDeath(enemyId, io, state, killerSocketId = null) {
     if (enemy.type === 4) state.lastTitanDeath = Date.now();
 }
 
+function isEnemyInCombat(enemy) {
+    if (!enemy || enemy.hp <= 0 || enemy.isDeadProcessed || enemy.returningToSpawn) return false;
+    if (!enemy.ai || (!enemy.ai._inCombat && !enemy.ai._inPlayerCombat)) return false;
+    const now = Date.now();
+    const hasTarget = !!(enemy.currentTarget || enemy.ai.activeTarget || enemy.lastHitter);
+    const hasTaunt = !!(enemy.forcedTarget && enemy.tauntEndTime && now < enemy.tauntEndTime);
+    const hasThreat = !!(enemy.threatTable && enemy.threatTable.entries && enemy.threatTable.entries.size > 0);
+    return hasTarget || hasTaunt || hasThreat;
+}
+
+function wakeEnemy(enemy, attackerSocketId, attackerPlayer, state, now = Date.now(), options = {}) {
+    if (!enemy || enemy.hp <= 0 || enemy.isDeadProcessed) return false;
+    if (!attackerSocketId) return false;
+
+    const p = attackerPlayer || (state && state.players ? state.players[attackerSocketId] : null);
+    if (p && p.isDead) return false;
+
+    const wasInCombat = isEnemyInCombat(enemy);
+    const shouldUpdateHitter = !options.preserveHitterIfInCombat || !wasInCombat || !enemy.lastHitter;
+
+    enemy.lastHit = now;
+    if (shouldUpdateHitter) {
+        enemy.lastHitter = attackerSocketId;
+        if (p) {
+            enemy.currentTarget = p;
+        }
+    }
+    enemy.chaseStartTime = now;
+    enemy.returningToSpawn = false;
+
+    if (enemy.isAsleep) {
+        enemy.isAsleep = false;
+        enemy.sleepEndTime = 0;
+        enemy.sleepDmgPerSecond = 0;
+    }
+
+    if (enemy.ai) {
+        enemy.ai._inCombat = true;
+        enemy.ai._inPlayerCombat = true;
+        if (shouldUpdateHitter && p) {
+            enemy.ai.activeTarget = p;
+        }
+        if ('noAggroStartTime' in enemy.ai) {
+            enemy.ai.noAggroStartTime = 0;
+        }
+    }
+
+    if (enemy.threatTable && options.addPullThreat !== false) {
+        enemy.threatTable.addPullThreat(attackerSocketId, p);
+    }
+
+    if (p && options.recordPlayer !== false) {
+        recordPlayerCombat(p, state, now);
+    }
+
+    return true;
+}
+
 module.exports = {
     executeEnemyExplosion,
-    handleEnemyDeath
+    handleEnemyDeath,
+    isEnemyInCombat,
+    wakeEnemy
 };

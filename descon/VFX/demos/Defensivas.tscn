@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://VFX/scenes/VFX_UltAura_FortressPulse.tscn" id="7_ult_fortress"]
 [ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Shield_Burst.tscn" id="8_shield_burst"]
 [ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Shield_Cellular.tscn" id="9_shield_cellular"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Provocacion.tscn" id="10_provocacion"]
 
 [sub_resource type="GDScript" id="GDScript_workbench"]
 resource_name = "vfx_workbench"
@@ -123,7 +124,7 @@ func _update_hud() -> void:
 		return
 	var slot_txt := \"Todos\" if selected_slot_index < 0 else \"Slot %d\" % (selected_slot_index + 1)
 	var loop_txt := \"ON\" if loop_preview else \"OFF\"
-	label.text = \"[Espacio] Disparar (%s)  |  [0] Todos  |  [1-6] Slot individual  |  [L] Loop: %s\" % [slot_txt, loop_txt]
+	label.text = \"[Espacio] Disparar (%s)  |  [0] Todos  |  [1-7] Slot individual  |  [L] Loop: %s\" % [slot_txt, loop_txt]
 "
 
 [sub_resource type="Environment" id="Environment_workbench"]
@@ -351,6 +352,25 @@ font_size = 42
 
 [node name="VFX_UltAura_DisruptorPulse" parent="VFX_Slots/06_Ult_PulsoDisruptor" instance=ExtResource("6_ult_disruptor")]
 
+[node name="07_Provocacion" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 0.05, 0)
+
+[node name="DummyShip" type="MeshInstance3D" parent="VFX_Slots/07_Provocacion"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/07_Provocacion"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, 0)
+billboard = 1
+modulate = Color(1, 0.45, 0.2, 1)
+text = "7. PROVOCACIÓN
+(Atracción de Agro 3D)"
+font_size = 42
+
+[node name="VFX_Provocacion" parent="VFX_Slots/07_Provocacion" instance=ExtResource("10_provocacion")]
+range_px = 220.0
+
 [node name="HUD" type="CanvasLayer" parent="."]
 
 [node name="InfoLabel" type="Label" parent="HUD"]
@@ -358,4 +378,4 @@ offset_left = 16.0
 offset_top = 12.0
 offset_right = 760.0
 offset_bottom = 42.0
-text = "[Espacio] Disparar (Todos)  |  [0] Todos  |  [1-6] Slot individual  |  [L] Loop: ON"
+text = "[Espacio] Disparar (Todos)  |  [0] Todos  |  [1-7] Slot individual  |  [L] Loop: ON"

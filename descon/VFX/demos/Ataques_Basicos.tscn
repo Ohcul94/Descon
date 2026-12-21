@@ -1,0 +1,808 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://VFX/scenes/hits/VFX_Hit_blue_wild.tscn" id="1_sable_fin"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/projectiles/VFX_Hadouken.tscn" id="2_kinetic_fin"]
+[ext_resource type="Script" path="res://VFX/scripts/visuals/BasicAttackVFX.gd" id="3_ba_vfx"]
+
+[sub_resource type="GDScript" id="GDScript_workbench"]
+resource_name = "ataques_basicos_workbench"
+script/source = "@tool
+extends Node3D
+
+@export_group(\"Preview Controls\")
+@export var trigger_all: bool = false:
+	set(value):
+		if value:
+			play_all()
+		trigger_all = false
+
+@export var selected_slot_index: int = -1
+@export var trigger_selected: bool = false:
+	set(value):
+		if value:
+			play_slot(selected_slot_index)
+		trigger_selected = false
+
+@export var loop_preview: bool = true
+@export_range(0.5, 10.0, 0.1) var loop_interval: float = 1.9
+
+var _loop_timer: float = 0.0
+var _step_counter: int = 1
+var _ba_vfx: Node = null
+
+func _ready() -> void:
+	_build_editor_previews()
+	if Engine.is_editor_hint():
+		return
+	# En Play ocultamos los previews estáticos del editor para que se vean limpios los VFX animados reales
+	_set_editor_previews_visible(false)
+	_ba_vfx = get_node_or_null(\"BasicAttackVFX_Runner\")
+	if _ba_vfx:
+		_ba_vfx.set_process(true)
+	_update_hud()
+	play_all()
+
+func _set_editor_previews_visible(v: bool) -> void:
+	for root_name in [\"VFX_Slots\", \"Finisher_Slots\"]:
+		var grp := get_node_or_null(root_name)
+		if not grp:
+			continue
+		for slot in grp.get_children():
+			var pm := slot.get_node_or_null(\"EditorPreview\") as Node3D
+			if pm:
+				pm.visible = v
+
+func _build_editor_previews() -> void:
+	# 1) Sable Orbital: arcos de medialuna reales (120° Normal, 200° doble en Finisher)
+	_populate_sable_preview(\"VFX_Slots/01_Sable_Orbital/EditorPreview\", 2.6, 120.0, Color(\"#ff4d6d\"), false)
+	_populate_sable_preview(\"Finisher_Slots/01_Sable_Finisher/EditorPreview\", 3.0, 200.0, Color(\"#ffd166\"), true)
+
+	# 3) Disco Bumerán: Chakram real con 3 hojas (Normal) vs 6 hojas en 2 pisos contrarrotantes + corona solar (Finisher)
+	_populate_boomerang_preview(\"VFX_Slots/03_Disco_Bumeran/EditorPreview\", Color(\"#ffd166\"), false)
+	_populate_boomerang_preview(\"Finisher_Slots/03_Disco_Finisher/EditorPreview\", Color(\"#ff9f1c\"), true)
+
+	# 4) Arco Voltaico (Tesla): Rayo 3D quebrado en zigzag con ramificaciones entre Caster -> Target -> Target2
+	_populate_tesla_preview(\"VFX_Slots/04_Arco_Voltaico\", Color(\"#a855f7\"), false)
+	_populate_tesla_preview(\"Finisher_Slots/04_Arco_Finisher\", Color(\"#38bdf8\"), true)
+
+func _make_unshaded_add_mat(col: Color, energy: float = 5.5, alpha: float = 0.94) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.albedo_color = Color(col.r, col.g, col.b, alpha)
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = energy
+	return mat
+
+func _clear_children(n: Node) -> void:
+	for c in n.get_children():
+		c.queue_free()
+
+func _make_arc_mesh(r_outer: float, arc_deg: float, inner_ratio: float) -> ArrayMesh:
+	var r_inner := r_outer * inner_ratio
+	var half_rad := deg_to_rad(arc_deg) * 0.5
+	var segs := 28
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(segs):
+		var t0 := float(i) / float(segs)
+		var t1 := float(i + 1) / float(segs)
+		var a0 := lerpf(-half_rad, half_rad, t0)
+		var a1 := lerpf(-half_rad, half_rad, t1)
+		var ri0 := lerpf(r_outer * 0.94, r_inner, sin(t0 * PI))
+		var ri1 := lerpf(r_outer * 0.94, r_inner, sin(t1 * PI))
+		var o0 := Vector3(cos(a0) * r_outer, 0.0, sin(a0) * r_outer)
+		var o1 := Vector3(cos(a1) * r_outer, 0.0, sin(a1) * r_outer)
+		var i0 := Vector3(cos(a0) * ri0, 0.0, sin(a0) * ri0)
+		var i1 := Vector3(cos(a1) * ri1, 0.0, sin(a1) * ri1)
+		st.set_normal(Vector3.UP); st.add_vertex(i0)
+		st.set_normal(Vector3.UP); st.add_vertex(o0)
+		st.set_normal(Vector3.UP); st.add_vertex(o1)
+		st.set_normal(Vector3.UP); st.add_vertex(i0)
+		st.set_normal(Vector3.UP); st.add_vertex(o1)
+		st.set_normal(Vector3.UP); st.add_vertex(i1)
+	return st.commit()
+
+func _make_glaive_blade_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 8
+	for i in range(segs):
+		var t0 := float(i) / float(segs)
+		var t1 := float(i + 1) / float(segs)
+		var a0 := lerpf(-0.18, 0.92, t0)
+		var a1 := lerpf(-0.18, 0.92, t1)
+		var r_in0 := lerpf(0.55, 1.08, t0)
+		var r_in1 := lerpf(0.55, 1.08, t1)
+		var w0 := sin(clampf(t0, 0.0, 1.0) * PI * 0.85) * 0.32 + 0.04 * (1.0 - t0)
+		var w1 := sin(clampf(t1, 0.0, 1.0) * PI * 0.85) * 0.32 + 0.04 * (1.0 - t1)
+		var i0 := Vector3(cos(a0) * r_in0, 0.0, sin(a0) * r_in0)
+		var i1 := Vector3(cos(a1) * r_in1, 0.0, sin(a1) * r_in1)
+		var o0 := Vector3(cos(a0) * (r_in0 + w0), 0.03, sin(a0) * (r_in0 + w0))
+		var o1 := Vector3(cos(a1) * (r_in1 + w1), 0.03, sin(a1) * (r_in1 + w1))
+		st.set_normal(Vector3.UP); st.add_vertex(i0)
+		st.set_normal(Vector3.UP); st.add_vertex(o0)
+		st.set_normal(Vector3.UP); st.add_vertex(o1)
+		st.set_normal(Vector3.UP); st.add_vertex(i0)
+		st.set_normal(Vector3.UP); st.add_vertex(o1)
+		st.set_normal(Vector3.UP); st.add_vertex(i1)
+	return st.commit()
+
+func _populate_sable_preview(path: String, radius: float, arc_deg: float, col: Color, is_fin: bool) -> void:
+	var root := get_node_or_null(path) as Node3D
+	if not root:
+		return
+	_clear_children(root)
+	var m_out := MeshInstance3D.new()
+	m_out.mesh = _make_arc_mesh(radius, arc_deg, 0.36)
+	m_out.material_override = _make_unshaded_add_mat(col, 6.2 if is_fin else 4.5, 0.92)
+	m_out.rotation.y = -PI * 0.5
+	m_out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(m_out)
+
+	var m_core := MeshInstance3D.new()
+	m_core.mesh = _make_arc_mesh(radius * 0.98, arc_deg * 0.9, 0.80)
+	m_core.material_override = _make_unshaded_add_mat(Color.WHITE, 9.0, 0.95)
+	m_core.rotation.y = -PI * 0.5
+	m_core.position.y = 0.04
+	m_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(m_core)
+
+	if is_fin:
+		var m_fin := MeshInstance3D.new()
+		m_fin.mesh = _make_arc_mesh(radius * 1.10, arc_deg * 1.08, 0.50)
+		m_fin.material_override = _make_unshaded_add_mat(col, 7.8, 0.88)
+		m_fin.rotation = Vector3(-0.14, -PI * 0.5, 0.0)
+		m_fin.position.y = 0.08
+		m_fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(m_fin)
+
+func _populate_boomerang_preview(path: String, col: Color, is_fin: bool) -> void:
+	var root := get_node_or_null(path) as Node3D
+	if not root:
+		return
+	_clear_children(root)
+
+	var torus_out := TorusMesh.new()
+	torus_out.inner_radius = 0.48; torus_out.outer_radius = 0.72
+	var torus_in := TorusMesh.new()
+	torus_in.inner_radius = 0.20; torus_in.outer_radius = 0.34
+	var ring_cut := TorusMesh.new()
+	ring_cut.inner_radius = 0.84; ring_cut.outer_radius = 1.0
+	var hub_sphere := SphereMesh.new()
+	hub_sphere.radius = 0.34; hub_sphere.height = 0.68
+	var blade_mesh := _make_glaive_blade_mesh()
+
+	var sc := 1.38 if is_fin else 1.12
+	var disc := Node3D.new()
+	disc.name = \"DiscSpin\"
+	disc.rotation.x = 0.16
+	disc.scale = Vector3(sc, sc, sc)
+	root.add_child(disc)
+
+	var m_out := MeshInstance3D.new()
+	m_out.mesh = torus_out
+	m_out.material_override = _make_unshaded_add_mat(col, 6.5, 0.92)
+	m_out.scale = Vector3(1.0, 0.32, 1.0)
+	m_out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	disc.add_child(m_out)
+
+	var m_in := MeshInstance3D.new()
+	m_in.mesh = torus_in
+	m_in.material_override = _make_unshaded_add_mat(Color(1.0, 0.95, 0.72), 8.5, 0.95)
+	m_in.scale = Vector3(1.0, 0.45, 1.0)
+	m_in.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	disc.add_child(m_in)
+
+	var b_mat := _make_unshaded_add_mat(col.lerp(Color.WHITE, 0.42), 8.2 if is_fin else 5.8, 0.95)
+	for i in range(3):
+		var bp := Node3D.new()
+		bp.rotation.y = (TAU / 3.0) * float(i)
+		var bm := MeshInstance3D.new()
+		bm.mesh = blade_mesh
+		bm.material_override = b_mat
+		bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bp.add_child(bm)
+		disc.add_child(bp)
+
+	var hub := MeshInstance3D.new()
+	hub.mesh = hub_sphere
+	hub.material_override = _make_unshaded_add_mat(Color.WHITE, 11.0 if is_fin else 9.5, 0.98)
+	hub.scale = Vector3(0.54, 0.28, 0.54) if is_fin else Vector3(0.45, 0.25, 0.45)
+	hub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	disc.add_child(hub)
+
+	if is_fin:
+		var halo := MeshInstance3D.new()
+		halo.mesh = ring_cut
+		halo.material_override = _make_unshaded_add_mat(col, 6.8, 0.72)
+		halo.scale = Vector3(1.42, 0.18, 1.42)
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		disc.add_child(halo)
+
+		var counter := Node3D.new()
+		counter.name = \"CounterSpin\"
+		counter.rotation.x = 0.16
+		counter.position.y = 0.09
+		counter.scale = Vector3(sc * 1.12, sc, sc * 1.12)
+		root.add_child(counter)
+
+		var crown := MeshInstance3D.new()
+		crown.mesh = ring_cut
+		crown.material_override = _make_unshaded_add_mat(Color(1.0, 0.92, 0.55), 9.5, 0.92)
+		crown.scale = Vector3(1.18, 0.22, 1.18)
+		crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		counter.add_child(crown)
+
+		var fin_bmat := _make_unshaded_add_mat(Color(1.0, 0.96, 0.78), 10.5, 0.98)
+		for i in range(3):
+			var fp := Node3D.new()
+			fp.rotation.y = (TAU / 3.0) * float(i) + (PI / 3.0)
+			fp.scale = Vector3(1.16, 1.0, 1.16)
+			var fm := MeshInstance3D.new()
+			fm.mesh = blade_mesh
+			fm.material_override = fin_bmat
+			fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			fp.add_child(fm)
+			counter.add_child(fp)
+
+func _populate_tesla_preview(slot_path: String, col: Color, is_fin: bool) -> void:
+	var slot := get_node_or_null(slot_path) as Node3D
+	if not slot:
+		return
+	var root := slot.get_node_or_null(\"EditorPreview\") as Node3D
+	if not root:
+		return
+	_clear_children(root)
+
+	var p0 := Vector3(0.0, 0.0, -2.8)
+	var p1 := Vector3(-0.6, 0.0, 1.4)
+	var p2 := Vector3(1.6, 0.0, 3.2)
+	var mat_outer := _make_unshaded_add_mat(col, 8.6 if is_fin else 6.4, 0.96)
+	var mat_core := _make_unshaded_add_mat(Color.WHITE, 12.0, 0.98)
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+
+	_add_preview_bolt(root, p0, p1, box, mat_outer, mat_core, is_fin, 11)
+	_add_preview_bolt(root, p1, p2, box, mat_outer, mat_core, is_fin, 23)
+	if is_fin:
+		_add_preview_bolt(root, p0, p1, box, mat_outer, null, true, 37)
+		_add_preview_bolt(root, p1, p2, box, mat_outer, null, true, 53)
+
+	# Pequeños bursts radiales en los 2 blancos (como _spawn_electric_burst_3d)
+	var sph := SphereMesh.new()
+	sph.radius = 0.22 if is_fin else 0.16
+	sph.height = sph.radius * 2.0
+	for pt in [p0, p1, p2]:
+		var b := MeshInstance3D.new()
+		b.mesh = sph
+		b.material_override = mat_core
+		b.position = pt
+		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(b)
+
+func _add_preview_bolt(parent: Node3D, a: Vector3, b: Vector3, box: BoxMesh, mat: StandardMaterial3D, core_mat: StandardMaterial3D, is_fin: bool, seed_val: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var diff := b - a
+	var total := diff.length()
+	if total < 0.05:
+		return
+	var fwd := diff / total
+	var side := fwd.cross(Vector3.UP).normalized()
+	var segs := 14
+	var amp := clampf(total * 0.17, 0.35, 0.95) * (1.2 if is_fin else 0.95)
+	var prev := a
+	for i in range(1, segs + 1):
+		var t := float(i) / float(segs)
+		var pt := a.lerp(b, t)
+		if i < segs:
+			var env := sin(t * PI)
+			pt += side * rng.randf_range(-amp, amp) * env + Vector3(0, rng.randf_range(-0.18, 0.18) * env, 0)
+		var thick := (0.20 if is_fin else 0.14) if core_mat != null else 0.11
+		_add_bolt_bar(parent, prev, pt, box, mat, thick)
+		if core_mat != null:
+			_add_bolt_bar(parent, prev, pt, box, core_mat, thick * 0.42)
+		if core_mat != null and (i == 4 or i == 9 or (is_fin and i == 6)):
+			var sgn := -1.0 if i % 2 == 0 else 1.0
+			var mid := pt + side * sgn * 0.48 + fwd * 0.32
+			var tip := mid + side * sgn * 0.42 + fwd * 0.28
+			_add_bolt_bar(parent, pt, mid, box, mat, thick * 0.55)
+			_add_bolt_bar(parent, mid, tip, box, mat, thick * 0.32)
+		prev = pt
+
+func _add_bolt_bar(parent: Node3D, p_a: Vector3, p_b: Vector3, box: BoxMesh, mat: StandardMaterial3D, thick: float) -> void:
+	var v := p_b - p_a
+	var d := v.length()
+	if d < 0.01:
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = box
+	mi.material_override = mat
+	mi.position = (p_a + p_b) * 0.5
+	var dir := v / d
+	var up_v := Vector3.FORWARD if absf(dir.dot(Vector3.UP)) > 0.98 else Vector3.UP
+	mi.transform.basis = Basis.looking_at(dir, up_v)
+	mi.scale = Vector3(thick, thick, d * 1.12)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+func _process(delta: float) -> void:
+	# Girar en vivo los Chakram en el editor
+	var dn := get_node_or_null(\"VFX_Slots/03_Disco_Bumeran/EditorPreview/DiscSpin\") as Node3D
+	if dn:
+		dn.rotate_y(delta * 6.5)
+	var df := get_node_or_null(\"Finisher_Slots/03_Disco_Finisher/EditorPreview/DiscSpin\") as Node3D
+	if df:
+		df.rotate_y(delta * 8.0)
+	var cf := get_node_or_null(\"Finisher_Slots/03_Disco_Finisher/EditorPreview/CounterSpin\") as Node3D
+	if cf:
+		cf.rotate_y(-delta * 11.0)
+
+	if Engine.is_editor_hint():
+		return
+	if not loop_preview:
+		_loop_timer = 0.0
+		return
+	_loop_timer += delta
+	if _loop_timer >= loop_interval:
+		_loop_timer = 0.0
+		if selected_slot_index < 0:
+			play_all()
+		else:
+			play_slot(selected_slot_index)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if Engine.is_editor_hint():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_SPACE or event.keycode == KEY_ENTER:
+			if selected_slot_index < 0:
+				play_all()
+			else:
+				play_slot(selected_slot_index)
+		elif event.keycode == KEY_L:
+			loop_preview = not loop_preview
+			_update_hud()
+		elif event.keycode == KEY_0:
+			selected_slot_index = -1
+			play_all()
+			_update_hud()
+		elif event.keycode >= KEY_1 and event.keycode <= KEY_4:
+			selected_slot_index = event.keycode - KEY_1
+			play_slot(selected_slot_index)
+			_update_hud()
+
+func play_all() -> void:
+	for i in range(4):
+		play_slot(i)
+	_step_counter += 1
+
+func play_slot(index: int) -> void:
+	var norm_container := get_node_or_null(\"VFX_Slots\")
+	if norm_container:
+		var children := norm_container.get_children()
+		if index >= 0 and index < children.size():
+			var slot := children[index] as Node3D
+			_trigger_node_recursive(slot)
+			if not Engine.is_editor_hint():
+				_fire_real_basic_attack(index, slot, false)
+
+	var fin_container := get_node_or_null(\"Finisher_Slots\")
+	if fin_container:
+		var fchildren := fin_container.get_children()
+		if index >= 0 and index < fchildren.size():
+			var fslot := fchildren[index] as Node3D
+			_trigger_node_recursive(fslot)
+			if not Engine.is_editor_hint():
+				_fire_real_basic_attack(index, fslot, true)
+
+func _fire_real_basic_attack(index: int, slot: Node3D, is_fin: bool) -> void:
+	if not is_instance_valid(_ba_vfx):
+		return
+	_ba_vfx._ensure_assets()
+	var ctx := {
+		\"map\": self,
+		\"sub_vp\": self,
+		\"sf\": 0.02,
+		\"cz\": 1.0
+	}
+	var caster := slot.get_node_or_null(\"DummyCaster\") as Node3D
+	var target := slot.get_node_or_null(\"DummyTarget\") as Node3D
+	var origin3d: Vector3 = caster.global_position if caster else slot.global_position
+	var target3d: Vector3 = target.global_position if target else (slot.global_position + Vector3(0, 0, 5.0))
+	var origin2d := Vector2(origin3d.x / 0.02, origin3d.z / 0.02)
+	var target2d := Vector2(target3d.x / 0.02, target3d.z / 0.02)
+	var ang: float = (target2d - origin2d).angle()
+	var y_3d: float = origin3d.y
+
+	match index:
+		0:
+			var col := Color(\"#ffd166\") if is_fin else Color(\"#ff4d6d\")
+			_ba_vfx._spawn_melee_slash(ctx, origin2d, y_3d, ang, _step_counter, is_fin, col, {
+				\"range\": 220.0,
+				\"arcDeg\": 200.0 if is_fin else 120.0,
+				\"finisherVfxScene\": \"res://VFX/scenes/hits/VFX_Hit_blue_wild.tscn\",
+				\"hitTargets\": [{\"x\": target2d.x, \"y\": target2d.y}]
+			})
+		1:
+			var col := Color(\"#ffd166\") if is_fin else Color(\"#00e5ff\")
+			_ba_vfx._spawn_ranged_proj(ctx, origin2d, y_3d, ang, is_fin, col, {
+				\"range\": origin2d.distance_to(target2d),
+				\"bulletSpeed\": 1100.0,
+				\"finisherVfxScene\": \"res://VFX/scenes/projectiles/VFX_Hadouken.tscn\"
+			})
+			get_tree().create_timer(0.24).timeout.connect(func():
+				if is_instance_valid(_ba_vfx):
+					_ba_vfx._spawn_spark_burst(ctx, target2d, y_3d, col, 1.45 if is_fin else 1.0)
+			)
+		2:
+			var col := Color(\"#ff9f1c\") if is_fin else Color(\"#ffd166\")
+			_ba_vfx._spawn_boomerang_proj(ctx, \"\", origin2d, y_3d, ang, is_fin, col, {
+				\"range\": origin2d.distance_to(target2d),
+				\"bulletSpeed\": 720.0,
+				\"returnSpeed\": 880.0
+			})
+			get_tree().create_timer(0.36).timeout.connect(func():
+				if is_instance_valid(_ba_vfx):
+					_ba_vfx._spawn_spark_burst(ctx, target2d, y_3d, col, 1.35 if is_fin else 1.0)
+					_ba_vfx._spawn_shock_ring(ctx, target2d, y_3d, 75.0, col, 0.22)
+			)
+		3:
+			var col := Color(\"#38bdf8\") if is_fin else Color(\"#a855f7\")
+			var target2 := slot.get_node_or_null(\"DummyTarget2\") as Node3D
+			var hops: Array = [{\"x\": target2d.x, \"y\": target2d.y}]
+			if target2:
+				var t2_3d := target2.global_position
+				hops.append({\"x\": t2_3d.x / 0.02, \"y\": t2_3d.z / 0.02})
+			_ba_vfx._spawn_tesla_chain(ctx, origin2d, y_3d, ang, is_fin, col, {
+				\"range\": 460.0,
+				\"chainTargets\": hops
+			})
+
+func _trigger_node_recursive(node: Node) -> void:
+	if node is AnimationPlayer:
+		var anim_name := _pick_animation(node)
+		if anim_name != \"\":
+			node.stop()
+			node.play(anim_name)
+	elif node is GPUParticles3D or node is CPUParticles3D:
+		if node.one_shot:
+			node.restart()
+			node.emitting = true
+		elif not node.emitting:
+			node.emitting = true
+
+	for child in node.get_children():
+		_trigger_node_recursive(child)
+
+func _pick_animation(anim_player: AnimationPlayer) -> String:
+	if anim_player.has_animation(\"Init\"):
+		return \"Init\"
+	if anim_player.has_animation(\"start_animation\"):
+		return \"start_animation\"
+	for anim_name in anim_player.get_animation_list():
+		if anim_name != \"RESET\":
+			return anim_name
+	return \"\"
+
+func _update_hud() -> void:
+	var label := get_node_or_null(\"HUD/InfoLabel\") as Label
+	if not label:
+		return
+	var slot_txt := \"Todos\" if selected_slot_index < 0 else \"Slot %d\" % (selected_slot_index + 1)
+	var loop_txt := \"ON\" if loop_preview else \"OFF\"
+	label.text = \"ATAQUES BÁSICOS (Arriba: Normal | Abajo: Finisher / Mejorado)  |  [Espacio] Disparar (%s)  |  [0] Todos  |  [1-4] Columna  |  [L] Loop: %s\" % [slot_txt, loop_txt]
+"
+
+[sub_resource type="Environment" id="Environment_workbench"]
+background_mode = 1
+background_color = Color(0.07, 0.075, 0.095, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.22, 0.22, 0.25, 1)
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.85
+glow_bloom = 0.2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.16, 0.165, 0.19, 1)
+roughness = 0.9
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+size = Vector2(120, 120)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dummy_ship"]
+albedo_color = Color(0.16, 0.18, 0.22, 1)
+metallic = 0.65
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dummy_target"]
+albedo_color = Color(0.28, 0.14, 0.14, 1)
+metallic = 0.55
+roughness = 0.4
+
+[sub_resource type="SphereMesh" id="SphereMesh_dummy_ship"]
+radius = 0.68
+height = 1.36
+radial_segments = 24
+rings = 14
+
+[sub_resource type="BoxMesh" id="BoxMesh_kinetic"]
+size = Vector3(0.22, 0.16, 1.45)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kinetic_norm"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(0.0, 0.9, 1.0, 0.95)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kinetic_fin"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(1.8, 1.4, 0.35, 0.98)
+
+[node name="Ataques_Basicos" type="Node3D"]
+script = SubResource("GDScript_workbench")
+selected_slot_index = -1
+loop_preview = true
+loop_interval = 1.9
+
+[node name="BasicAttackVFX_Runner" type="Node" parent="."]
+script = ExtResource("3_ba_vfx")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_workbench")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, 0.75, -0.433013, 0, 10, 0)
+light_energy = 0.45
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.819152, 0.573576, 0, -0.573576, 0.819152, 0, 22, 32)
+current = true
+fov = 54.0
+
+[node name="RowHeader_Normal" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, -7.5)
+billboard = 1
+text = "═══ ATAQUES BÁSICOS NORMALES ═══"
+font_size = 64
+
+[node name="RowHeader_Finisher" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, 7.5)
+billboard = 1
+modulate = Color(1, 0.85, 0.35, 1)
+text = "═══ GOLPE MEJORADO (FINISHER) ═══"
+font_size = 64
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+material_override = SubResource("StandardMaterial3D_floor")
+mesh = SubResource("PlaneMesh_floor")
+metadata/_edit_lock_ = true
+
+[node name="VFX_Slots" type="Node3D" parent="."]
+
+[node name="01_Sable_Orbital" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 1.2, -7.5)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/01_Sable_Orbital"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 1
+text = "1. SABLE ORBITAL
+(Normal — Arco 120°)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/01_Sable_Orbital"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.4)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="EditorPreview" type="Node3D" parent="VFX_Slots/01_Sable_Orbital"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.4)
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/01_Sable_Orbital"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="02_Canon_Cinetico" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.2, -7.5)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/02_Canon_Cinetico"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 1
+text = "2. CAÑÓN CINÉTICO
+(Normal)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/02_Canon_Cinetico"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.8)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="EditorPreview" type="Node3D" parent="VFX_Slots/02_Canon_Cinetico"]
+
+[node name="Bolt" type="MeshInstance3D" parent="VFX_Slots/02_Canon_Cinetico/EditorPreview"]
+material_override = SubResource("StandardMaterial3D_kinetic_norm")
+mesh = SubResource("BoxMesh_kinetic")
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/02_Canon_Cinetico"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.8)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="03_Disco_Bumeran" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.2, -7.5)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/03_Disco_Bumeran"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 1
+text = "3. DISCO BUMERÁN
+(Normal — 3 Hojas)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/03_Disco_Bumeran"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.8)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="EditorPreview" type="Node3D" parent="VFX_Slots/03_Disco_Bumeran"]
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/03_Disco_Bumeran"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.8)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="04_Arco_Voltaico" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.2, -7.5)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/04_Arco_Voltaico"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 1
+text = "4. ARCO VOLTAICO
+(Normal — Rayo Tesla)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/04_Arco_Voltaico"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.8)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="EditorPreview" type="Node3D" parent="VFX_Slots/04_Arco_Voltaico"]
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/04_Arco_Voltaico"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0, 1.4)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="DummyTarget2" type="MeshInstance3D" parent="VFX_Slots/04_Arco_Voltaico"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 0, 3.2)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Finisher_Slots" type="Node3D" parent="."]
+
+[node name="01_Sable_Finisher" type="Node3D" parent="Finisher_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 1.2, 7.5)
+
+[node name="Label3D" type="Label3D" parent="Finisher_Slots/01_Sable_Finisher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 1
+modulate = Color(1, 0.85, 0.35, 1)
+text = "1. SABLE ORBITAL
+★ FINISHER (Doble Arco 200°)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="Finisher_Slots/01_Sable_Finisher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.4)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="EditorPreview" type="Node3D" parent="Finisher_Slots/01_Sable_Finisher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.4)
+
+[node name="DummyTarget" type="MeshInstance3D" parent="Finisher_Slots/01_Sable_Finisher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Finisher_Hit_Ref" parent="Finisher_Slots/01_Sable_Finisher" instance=ExtResource("1_sable_fin")]
+transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 0, 0, 1.6)
+
+[node name="02_Canon_Finisher" type="Node3D" parent="Finisher_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.2, 7.5)
+
+[node name="Label3D" type="Label3D" parent="Finisher_Slots/02_Canon_Finisher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 1
+modulate = Color(1, 0.85, 0.35, 1)
+text = "2. CAÑÓN CINÉTICO
+★ FINISHER (Hadouken)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="Finisher_Slots/02_Canon_Finisher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.8)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="EditorPreview" type="Node3D" parent="Finisher_Slots/02_Canon_Finisher"]
+
+[node name="Bolt" type="MeshInstance3D" parent="Finisher_Slots/02_Canon_Finisher/EditorPreview"]
+transform = Transform3D(1.3, 0, 0, 0, 1.2, 0, 0, 0, 1.3, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_kinetic_fin")
+mesh = SubResource("BoxMesh_kinetic")
+
+[node name="Finisher_Proj_Ref" parent="Finisher_Slots/02_Canon_Finisher" instance=ExtResource("2_kinetic_fin")]
+transform = Transform3D(0.85, 0, 0, 0, 0.85, 0, 0, 0, 0.85, 0, 0, 0)
+
+[node name="DummyTarget" type="MeshInstance3D" parent="Finisher_Slots/02_Canon_Finisher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.8)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="03_Disco_Finisher" type="Node3D" parent="Finisher_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.2, 7.5)
+
+[node name="Label3D" type="Label3D" parent="Finisher_Slots/03_Disco_Finisher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 1
+modulate = Color(1, 0.72, 0.25, 1)
+text = "3. DISCO BUMERÁN
+★ FINISHER (6 Hojas Contrarrotantes)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="Finisher_Slots/03_Disco_Finisher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.8)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="EditorPreview" type="Node3D" parent="Finisher_Slots/03_Disco_Finisher"]
+
+[node name="DummyTarget" type="MeshInstance3D" parent="Finisher_Slots/03_Disco_Finisher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.8)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="04_Arco_Finisher" type="Node3D" parent="Finisher_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.2, 7.5)
+
+[node name="Label3D" type="Label3D" parent="Finisher_Slots/04_Arco_Finisher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 1
+modulate = Color(0.35, 0.85, 1, 1)
+text = "4. ARCO VOLTAICO
+★ FINISHER (Doble Rayo + Ramas)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="Finisher_Slots/04_Arco_Finisher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.8)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="EditorPreview" type="Node3D" parent="Finisher_Slots/04_Arco_Finisher"]
+
+[node name="DummyTarget" type="MeshInstance3D" parent="Finisher_Slots/04_Arco_Finisher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0, 1.4)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="DummyTarget2" type="MeshInstance3D" parent="Finisher_Slots/04_Arco_Finisher"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 0, 3.2)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="InfoLabel" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 1160.0
+offset_bottom = 42.0
+text = "ATAQUES BÁSICOS (Arriba: Normal | Abajo: Finisher / Mejorado)  |  [Espacio] Disparar (Todos)  |  [0] Todos  |  [1-4] Columna  |  [L] Loop: ON"

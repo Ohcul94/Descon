@@ -78,11 +78,16 @@ static var _cached_hook_orb_mat: StandardMaterial3D = null
 static var _cached_hook_chain_mesh: CylinderMesh = null
 static var _cached_hook_chain_mat: StandardMaterial3D = null
 
-# Miedo / Esfera de terror
+# Miedo / Esfera de terror (Calavera Espectral)
 static var _cached_fear_core_mesh: SphereMesh = null
 static var _cached_fear_core_mat: StandardMaterial3D = null
 static var _cached_fear_glow_mesh: SphereMesh = null
 static var _cached_fear_glow_mat: StandardMaterial3D = null
+static var _cached_fear_jaw_mesh: BoxMesh = null
+static var _cached_fear_eye_mesh: SphereMesh = null
+static var _cached_fear_eye_mat: StandardMaterial3D = null
+static var _cached_fear_tooth_mesh: BoxMesh = null
+static var _cached_fear_tooth_mat: StandardMaterial3D = null
 
 # Electrón / Bomba
 static var _cached_electron_body_mesh: SphereMesh = null
@@ -292,26 +297,50 @@ static func _ensure_projectile_static_cache() -> void:
 	_cached_hook_chain_mat.emission_energy_multiplier = 2.0
 	_cached_hook_chain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
-	# Fear / Esfera de Terror
+	# Fear / Esfera de Terror (Calavera Espectral Oscura + Aura Púrpura)
 	_cached_fear_core_mesh = SphereMesh.new()
-	_cached_fear_core_mesh.radius = 0.35
-	_cached_fear_core_mesh.height = 0.7
+	_cached_fear_core_mesh.radius = 0.34
+	_cached_fear_core_mesh.height = 0.68
 
 	_cached_fear_core_mat = StandardMaterial3D.new()
-	_cached_fear_core_mat.albedo_color = Color(0.12, 0.0, 0.18)
-	_cached_fear_core_mat.metallic = 0.8
-	_cached_fear_core_mat.roughness = 0.2
+	_cached_fear_core_mat.albedo_color = Color(0.14, 0.02, 0.22)
+	_cached_fear_core_mat.metallic = 0.75
+	_cached_fear_core_mat.roughness = 0.25
+	_cached_fear_core_mat.emission_enabled = true
+	_cached_fear_core_mat.emission = Color(0.35, 0.04, 0.55)
+	_cached_fear_core_mat.emission_energy_multiplier = 0.9
 
 	_cached_fear_glow_mesh = SphereMesh.new()
-	_cached_fear_glow_mesh.radius = 0.45
-	_cached_fear_glow_mesh.height = 0.9
+	_cached_fear_glow_mesh.radius = 0.50
+	_cached_fear_glow_mesh.height = 1.0
 
 	_cached_fear_glow_mat = StandardMaterial3D.new()
-	_cached_fear_glow_mat.albedo_color = Color(0.8, 0.1, 0.9, 0.35)
+	_cached_fear_glow_mat.albedo_color = Color(0.8, 0.1, 0.95, 0.32)
 	_cached_fear_glow_mat.emission_enabled = true
-	_cached_fear_glow_mat.emission = Color(0.8, 0.1, 0.9)
-	_cached_fear_glow_mat.emission_energy_multiplier = 3.0
+	_cached_fear_glow_mat.emission = Color(0.8, 0.1, 0.95)
+	_cached_fear_glow_mat.emission_energy_multiplier = 3.2
 	_cached_fear_glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	_cached_fear_jaw_mesh = BoxMesh.new()
+	_cached_fear_jaw_mesh.size = Vector3(0.32, 0.22, 0.30)
+
+	_cached_fear_eye_mesh = SphereMesh.new()
+	_cached_fear_eye_mesh.radius = 0.085
+	_cached_fear_eye_mesh.height = 0.14
+
+	_cached_fear_eye_mat = StandardMaterial3D.new()
+	_cached_fear_eye_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_cached_fear_eye_mat.albedo_color = Color(2.4, 0.45, 2.8, 1.0)
+	_cached_fear_eye_mat.emission_enabled = true
+	_cached_fear_eye_mat.emission = Color(1.0, 0.22, 1.0)
+	_cached_fear_eye_mat.emission_energy_multiplier = 8.0
+
+	_cached_fear_tooth_mesh = BoxMesh.new()
+	_cached_fear_tooth_mesh.size = Vector3(0.055, 0.11, 0.06)
+
+	_cached_fear_tooth_mat = StandardMaterial3D.new()
+	_cached_fear_tooth_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_cached_fear_tooth_mat.albedo_color = Color(1.6, 0.35, 2.0, 1.0)
 
 	# Electrón / Bomba
 	_cached_electron_body_mesh = SphereMesh.new()
@@ -944,8 +973,8 @@ func _setup_visual_sprite():
 					_disable_shadows_recursive(world_root_3d)
 					target_vp.add_child(world_root_3d)
 					
-					# Escala 3D óptima
-					world_root_3d.scale = Vector3(1.5, 1.5, 1.5)
+					# Escala 3D óptima (reducida para mejor proporción)
+					world_root_3d.scale = Vector3(0.85, 0.85, 0.85)
 					
 					tree_exiting.connect(_safe_free_world_root_3d)
 					
@@ -1192,7 +1221,7 @@ func _setup_visual_sprite():
 			sprite = null
 			return
 
-	# v325.2: Efecto 3D de proyectil de Miedo (Esfera de Terror)
+	# v325.2 / v535: Efecto 3D de proyectil de Miedo (Calavera Espectral dentro de Esfera de Terror)
 	if type == "fear":
 		var map_node = get_tree().get_first_node_in_group("map")
 		if is_instance_valid(map_node) and map_node.get("sub_viewport") != null:
@@ -1202,11 +1231,46 @@ func _setup_visual_sprite():
 			world_root_3d.name = "FearProj3D_" + str(get_instance_id())
 			target_vp.add_child(world_root_3d)
 
-			# Esfera interna oscura
+			# Cráneo oscuro metálico (levemente achatado en pómulos)
 			var core = MeshInstance3D.new()
 			core.mesh = _cached_fear_core_mesh
 			core.material_override = _cached_fear_core_mat
+			core.position = Vector3(0.0, 0.08, 0.0)
+			core.scale = Vector3(1.0, 1.04, 1.08)
 			world_root_3d.add_child(core)
+
+			# Mandíbula espectral inferior
+			var jaw = MeshInstance3D.new()
+			jaw.mesh = _cached_fear_jaw_mesh
+			jaw.material_override = _cached_fear_core_mat
+			jaw.position = Vector3(0.0, -0.22, -0.05)
+			world_root_3d.add_child(jaw)
+
+			# Ojos rasgados brillantes fucsia-púrpura (mirando hacia el frente -Z)
+			for side in [-1, 1]:
+				var eye = MeshInstance3D.new()
+				eye.mesh = _cached_fear_eye_mesh
+				eye.material_override = _cached_fear_eye_mat
+				eye.position = Vector3(0.13 * side, 0.08, -0.29)
+				eye.scale = Vector3(1.15, 0.72, 0.7)
+				eye.rotation.z = -0.25 * side
+				world_root_3d.add_child(eye)
+
+			# Fosa nasal brillante sutil
+			var nose = MeshInstance3D.new()
+			nose.mesh = _cached_fear_tooth_mesh
+			nose.material_override = _cached_fear_tooth_mat
+			nose.position = Vector3(0.0, -0.04, -0.32)
+			nose.scale = Vector3(0.75, 0.85, 0.7)
+			world_root_3d.add_child(nose)
+
+			# 3 dientes espectrales brillantes en la mandíbula
+			for t_idx in [-1, 0, 1]:
+				var tooth = MeshInstance3D.new()
+				tooth.mesh = _cached_fear_tooth_mesh
+				tooth.material_override = _cached_fear_tooth_mat
+				tooth.position = Vector3(0.095 * t_idx, -0.22, -0.21)
+				world_root_3d.add_child(tooth)
 
 			# Esfera de brillo púrpura mágica externa
 			var glow = MeshInstance3D.new()
@@ -1216,9 +1280,9 @@ func _setup_visual_sprite():
 
 			# Luz omni de ambiente púrpura
 			var light = OmniLight3D.new()
-			light.light_color = Color(0.8, 0.1, 0.9)
-			light.light_energy = 3.5
-			light.omni_range = 5.0
+			light.light_color = Color(0.85, 0.12, 0.95)
+			light.light_energy = 4.0
+			light.omni_range = 5.5
 			world_root_3d.add_child(light)
 
 			tree_exiting.connect(_safe_free_world_root_3d)
@@ -2119,6 +2183,19 @@ func _on_body_entered(body):
 		
 		if body_eid == owner_id: return
 		var is_enemy_on_enemy = (owner_type == "enemy" and body.is_in_group("enemies"))
+		if is_enemy_on_enemy:
+			# Si el enemigo/boss ya está en combate, las municiones de otros enemigos lo atraviesan
+			if bool(body.get("server_in_combat")):
+				return
+			# Si NO está en combate, impacta sin daño y avisa al servidor autoritativo para despertarlo
+			_has_hit = true
+			if NetworkManager:
+				NetworkManager.send_event("enemyWakeByEnemy", {
+					"enemyId": body.entity_id,
+					"attackerId": owner_id
+				})
+			_explode()
+			return
 		
 		var is_pvp_target = body.is_in_group("remote_players") or body.is_in_group("player")
 		
@@ -2675,7 +2752,7 @@ func _explode():
 				hit_node.position.x = global_position.x * s_factor
 				hit_node.position.z = global_position.y * s_factor * correction_z
 				hit_node.position.y = _aim_height()
-				hit_node.scale = Vector3(1.5, 1.5, 1.5)
+				hit_node.scale = Vector3(0.95, 0.95, 0.95)
 				
 				# Auto-liberar al terminar la animación
 				var anim = hit_node.get_node_or_null("AnimationPlayer")

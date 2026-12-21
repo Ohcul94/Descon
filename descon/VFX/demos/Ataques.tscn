@@ -1,0 +1,674 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://VFX/scenes/shields/VFX_Shield_demon.tscn" id="1_shield_demon"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/hits/VFX_Hit_sphere_demon.tscn" id="2_hit_demon"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/hits/VFX_Laser_Hit.tscn" id="3_laser_hit"]
+
+[sub_resource type="GDScript" id="GDScript_workbench"]
+resource_name = "ataques_workbench"
+script/source = "@tool
+extends Node3D
+
+@export_group(\"Preview Controls\")
+@export var trigger_all: bool = false:
+	set(value):
+		if value:
+			play_all()
+		trigger_all = false
+
+@export var selected_slot_index: int = -1
+@export var trigger_selected: bool = false:
+	set(value):
+		if value:
+			play_slot(selected_slot_index)
+		trigger_selected = false
+
+@export var loop_preview: bool = true
+@export_range(0.3, 10.0, 0.1) var loop_interval: float = 2.0
+
+var _loop_timer: float = 0.0
+var _pulse_t: float = 0.0
+
+func _ready() -> void:
+	if Engine.is_editor_hint():
+		return
+	_update_hud()
+	play_all()
+
+func _process(delta: float) -> void:
+	_pulse_t += delta
+	# Pulso suave de la Esfera de Terror y vibración del Mega Láser (también en editor)
+	var fear_glow := get_node_or_null(\"VFX_Slots/02_EsferaDeTerror/FearProj3D/Glow\") as Node3D
+	if fear_glow:
+		var fs := 1.0 + sin(_pulse_t * 5.0) * 0.08
+		fear_glow.scale = Vector3(fs, fs, fs)
+
+	var ml_beam := get_node_or_null(\"VFX_Slots/04_Ult_SobrecargaOmega/MegaLaser/Beam\") as Node3D
+	var ml_core := get_node_or_null(\"VFX_Slots/04_Ult_SobrecargaOmega/MegaLaser/Core\") as Node3D
+	if ml_beam:
+		var sp := 1.0 + sin(_pulse_t * 38.0) * 0.12
+		ml_beam.scale = Vector3(sp, 1.0, sp)
+	if ml_core:
+		var sc := 1.0 + cos(_pulse_t * 55.0) * 0.16
+		ml_core.scale = Vector3(sc, 1.0, sc)
+
+	var skull := get_node_or_null(\"VFX_Slots/05_Ult_SentenciaEjecucion/ExecutionSkull3D\") as Node3D
+	if skull:
+		skull.position.y = sin(_pulse_t * 3.5) * 0.15
+
+	if Engine.is_editor_hint():
+		return
+	if not loop_preview:
+		_loop_timer = 0.0
+		return
+	_loop_timer += delta
+	if _loop_timer >= loop_interval:
+		_loop_timer = 0.0
+		if selected_slot_index < 0:
+			play_all()
+		else:
+			play_slot(selected_slot_index)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if Engine.is_editor_hint():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_SPACE or event.keycode == KEY_ENTER:
+			if selected_slot_index < 0:
+				play_all()
+			else:
+				play_slot(selected_slot_index)
+		elif event.keycode == KEY_L:
+			loop_preview = not loop_preview
+			_update_hud()
+		elif event.keycode == KEY_0:
+			selected_slot_index = -1
+			play_all()
+			_update_hud()
+		elif event.keycode >= KEY_1 and event.keycode <= KEY_5:
+			selected_slot_index = event.keycode - KEY_1
+			play_slot(selected_slot_index)
+			_update_hud()
+
+func play_all() -> void:
+	var container := get_node_or_null(\"VFX_Slots\")
+	if not container:
+		return
+	var children := container.get_children()
+	for i in range(children.size()):
+		play_slot(i)
+
+func play_slot(index: int) -> void:
+	var container := get_node_or_null(\"VFX_Slots\")
+	if not container:
+		return
+	var children := container.get_children()
+	if index < 0 or index >= children.size():
+		return
+	var slot := children[index] as Node3D
+	_trigger_node_recursive(slot)
+	if not Engine.is_editor_hint():
+		if index == 3:
+			_trigger_ult_shockwave(slot, Color(1.0, 0.35, 0.15))
+		elif index == 4:
+			_trigger_ult_shockwave(slot, Color(1.0, 0.12, 0.25))
+
+func _trigger_ult_shockwave(slot: Node3D, col: Color) -> void:
+	var ring := slot.get_node_or_null(\"UltShockwaveRing\") as MeshInstance3D
+	if not ring:
+		return
+	var mat := ring.material_override as StandardMaterial3D
+	ring.scale = Vector3(0.25, 1.0, 0.25)
+	if mat:
+		mat.albedo_color = Color(col.r, col.g, col.b, 0.92)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(ring, \"scale\", Vector3(3.2, 1.0, 3.2), 0.52).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if mat:
+		tw.tween_property(mat, \"albedo_color:a\", 0.0, 0.60)
+
+func _trigger_node_recursive(node: Node) -> void:
+	if node.has_method(\"play_aura\"):
+		node.play_aura()
+		return
+	if node is AnimationPlayer:
+		var anim_name := _pick_animation(node)
+		if anim_name != \"\":
+			node.stop()
+			node.play(anim_name)
+	elif node is GPUParticles3D or node is CPUParticles3D:
+		if node.one_shot:
+			node.restart()
+			node.emitting = true
+		elif not node.emitting:
+			node.emitting = true
+
+	for child in node.get_children():
+		_trigger_node_recursive(child)
+
+func _pick_animation(anim_player: AnimationPlayer) -> String:
+	if anim_player.has_animation(\"Init\"):
+		return \"Init\"
+	if anim_player.has_animation(\"start_animation\"):
+		return \"start_animation\"
+	for anim_name in anim_player.get_animation_list():
+		if anim_name != \"RESET\":
+			return anim_name
+	return \"\"
+
+func _update_hud() -> void:
+	var label := get_node_or_null(\"HUD/InfoLabel\") as Label
+	if not label:
+		return
+	var slot_txt := \"Todos\" if selected_slot_index < 0 else \"Slot %d\" % (selected_slot_index + 1)
+	var loop_txt := \"ON\" if loop_preview else \"OFF\"
+	label.text = \"ATAQUES  |  [Espacio] Disparar (%s)  |  [0] Todos  |  [1-5] Skill individual  |  [L] Loop: %s\" % [slot_txt, loop_txt]
+"
+
+[sub_resource type="Environment" id="Environment_workbench"]
+background_mode = 1
+background_color = Color(0.08, 0.085, 0.1, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.22, 0.22, 0.25, 1)
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.85
+glow_bloom = 0.2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.18, 0.18, 0.2, 1)
+roughness = 0.9
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+size = Vector2(120, 120)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dummy_ship"]
+albedo_color = Color(0.16, 0.18, 0.22, 1)
+metallic = 0.65
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dummy_target"]
+albedo_color = Color(0.28, 0.14, 0.14, 1)
+metallic = 0.55
+roughness = 0.4
+
+[sub_resource type="SphereMesh" id="SphereMesh_dummy_ship"]
+radius = 0.72
+height = 1.44
+radial_segments = 28
+rings = 16
+
+[sub_resource type="SphereMesh" id="SphereMesh_fear_core"]
+radius = 0.34
+height = 0.68
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fear_core"]
+albedo_color = Color(0.14, 0.02, 0.22, 1)
+metallic = 0.75
+roughness = 0.25
+emission_enabled = true
+emission = Color(0.35, 0.04, 0.55, 1)
+emission_energy_multiplier = 0.9
+
+[sub_resource type="SphereMesh" id="SphereMesh_fear_glow"]
+radius = 0.5
+height = 1.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fear_glow"]
+transparency = 1
+albedo_color = Color(0.8, 0.1, 0.95, 0.32)
+emission_enabled = true
+emission = Color(0.8, 0.1, 0.95, 1)
+emission_energy_multiplier = 3.2
+
+[sub_resource type="BoxMesh" id="BoxMesh_fear_jaw"]
+size = Vector3(0.32, 0.22, 0.3)
+
+[sub_resource type="SphereMesh" id="SphereMesh_fear_eye"]
+radius = 0.085
+height = 0.14
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fear_eye"]
+shading_mode = 0
+albedo_color = Color(2.4, 0.45, 2.8, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_fear_tooth"]
+size = Vector3(0.055, 0.11, 0.06)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fear_tooth"]
+shading_mode = 0
+albedo_color = Color(1.6, 0.35, 2.0, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hook_shaft"]
+top_radius = 0.05
+bottom_radius = 0.05
+height = 1.4
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hook_shaft"]
+albedo_color = Color(0, 0.7, 0.7, 1)
+metallic = 0.9
+roughness = 0.15
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hook_tip"]
+top_radius = 0.0
+bottom_radius = 0.09
+height = 0.35
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hook_tip"]
+albedo_color = Color(0, 0.9, 0.9, 1)
+emission_enabled = true
+emission = Color(0, 0.9, 0.9, 1)
+emission_energy_multiplier = 3.5
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hook_ring"]
+top_radius = 0.12
+bottom_radius = 0.05
+height = 0.05
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hook_ring"]
+albedo_color = Color(0, 0.65, 0.65, 1)
+metallic = 1.0
+roughness = 0.1
+
+[sub_resource type="SphereMesh" id="SphereMesh_hook_orb"]
+radius = 0.11
+height = 0.22
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hook_orb"]
+albedo_color = Color(0.2, 1, 1, 1)
+emission_enabled = true
+emission = Color(0.2, 1, 1, 1)
+emission_energy_multiplier = 6.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hook_chain"]
+top_radius = 0.025
+bottom_radius = 0.025
+height = 3.6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hook_chain"]
+transparency = 1
+albedo_color = Color(0, 0.9, 0.9, 0.55)
+emission_enabled = true
+emission = Color(0, 0.9, 0.9, 1)
+emission_energy_multiplier = 2.5
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ml_glow"]
+top_radius = 0.42
+bottom_radius = 0.42
+height = 5.4
+radial_segments = 16
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ml_glow"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(1, 0.35, 0.08, 0.35)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ml_beam"]
+top_radius = 0.24
+bottom_radius = 0.24
+height = 5.4
+radial_segments = 16
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ml_beam"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(1.8, 0.55, 0.12, 0.85)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ml_core"]
+top_radius = 0.11
+bottom_radius = 0.11
+height = 5.4
+radial_segments = 16
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ml_core"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(2.4, 2.2, 1.6, 1.0)
+
+[sub_resource type="TorusMesh" id="TorusMesh_ult_wave"]
+inner_radius = 0.88
+outer_radius = 1.02
+rings = 32
+ring_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ult_sobrecarga"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+cull_mode = 2
+albedo_color = Color(1, 0.35, 0.15, 0.85)
+emission_enabled = true
+emission = Color(1, 0.35, 0.15, 1)
+emission_energy_multiplier = 4.5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ult_ejecucion"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+cull_mode = 2
+albedo_color = Color(1, 0.12, 0.25, 0.88)
+emission_enabled = true
+emission = Color(1, 0.12, 0.25, 1)
+emission_energy_multiplier = 5.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_exec_cranium"]
+radius = 0.36
+height = 0.72
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_exec_bone"]
+albedo_color = Color(0.95, 0.92, 0.85, 1)
+emission_enabled = true
+emission = Color(0.75, 0.15, 0.35, 1)
+emission_energy_multiplier = 1.6
+
+[sub_resource type="SphereMesh" id="SphereMesh_exec_eye"]
+radius = 0.08
+height = 0.16
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_exec_eye"]
+albedo_color = Color(0.05, 0.0, 0.05, 1)
+emission_enabled = true
+emission = Color(1, 0.1, 0.25, 1)
+emission_energy_multiplier = 3.5
+
+[sub_resource type="BoxMesh" id="BoxMesh_exec_jaw"]
+size = Vector3(0.32, 0.22, 0.28)
+
+[node name="Ataques" type="Node3D"]
+script = SubResource("GDScript_workbench")
+selected_slot_index = -1
+loop_preview = true
+loop_interval = 2.0
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_workbench")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, 0.75, -0.433013, 0, 8, 0)
+light_energy = 0.45
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.819152, 0.573576, 0, -0.573576, 0.819152, 0, 15, 22)
+current = true
+fov = 50.0
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+material_override = SubResource("StandardMaterial3D_floor")
+mesh = SubResource("PlaneMesh_floor")
+metadata/_edit_lock_ = true
+
+[node name="VFX_Slots" type="Node3D" parent="."]
+
+[node name="01_ReflejoOmega" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 1.2, 0)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/01_ReflejoOmega"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 1
+text = "1. REFLEJO OMEGA
+(Escudo Demon + Hit)"
+font_size = 42
+
+[node name="DummyShip" type="MeshInstance3D" parent="VFX_Slots/01_ReflejoOmega"]
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="VFX_Shield_demon" parent="VFX_Slots/01_ReflejoOmega" instance=ExtResource("1_shield_demon")]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 0, 0, 0)
+
+[node name="VFX_Hit_sphere_demon" parent="VFX_Slots/01_ReflejoOmega" instance=ExtResource("2_hit_demon")]
+transform = Transform3D(0.85, 0, 0, 0, 0.85, 0, 0, 0, 0.85, 0, 0, 1.1)
+
+[node name="02_EsferaDeTerror" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 1.2, 0)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/02_EsferaDeTerror"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 1
+text = "2. ESFERA DE TERROR
+(Calavera Espectral 3D)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/02_EsferaDeTerror"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="FearProj3D" type="Node3D" parent="VFX_Slots/02_EsferaDeTerror"]
+transform = Transform3D(1.3, 0, 0, 0, 1.3, 0, 0, 0, 1.3, 0, 0, 0)
+
+[node name="Core" type="MeshInstance3D" parent="VFX_Slots/02_EsferaDeTerror/FearProj3D"]
+transform = Transform3D(1, 0, 0, 0, 1.04, 0, 0, 0, 1.08, 0, 0.08, 0)
+material_override = SubResource("StandardMaterial3D_fear_core")
+mesh = SubResource("SphereMesh_fear_core")
+
+[node name="Jaw" type="MeshInstance3D" parent="VFX_Slots/02_EsferaDeTerror/FearProj3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.22, 0.05)
+material_override = SubResource("StandardMaterial3D_fear_core")
+mesh = SubResource("BoxMesh_fear_jaw")
+
+[node name="EyeL" type="MeshInstance3D" parent="VFX_Slots/02_EsferaDeTerror/FearProj3D"]
+transform = Transform3D(1.114, -0.178, 0, 0.285, 0.697, 0, 0, 0, 0.7, -0.13, 0.08, 0.29)
+material_override = SubResource("StandardMaterial3D_fear_eye")
+mesh = SubResource("SphereMesh_fear_eye")
+
+[node name="EyeR" type="MeshInstance3D" parent="VFX_Slots/02_EsferaDeTerror/FearProj3D"]
+transform = Transform3D(1.114, 0.178, 0, -0.285, 0.697, 0, 0, 0, 0.7, 0.13, 0.08, 0.29)
+material_override = SubResource("StandardMaterial3D_fear_eye")
+mesh = SubResource("SphereMesh_fear_eye")
+
+[node name="Nose" type="MeshInstance3D" parent="VFX_Slots/02_EsferaDeTerror/FearProj3D"]
+transform = Transform3D(0.75, 0, 0, 0, 0.85, 0, 0, 0, 0.7, 0, -0.04, 0.32)
+material_override = SubResource("StandardMaterial3D_fear_tooth")
+mesh = SubResource("BoxMesh_fear_tooth")
+
+[node name="ToothL" type="MeshInstance3D" parent="VFX_Slots/02_EsferaDeTerror/FearProj3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.095, -0.22, 0.21)
+material_override = SubResource("StandardMaterial3D_fear_tooth")
+mesh = SubResource("BoxMesh_fear_tooth")
+
+[node name="ToothC" type="MeshInstance3D" parent="VFX_Slots/02_EsferaDeTerror/FearProj3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.22, 0.21)
+material_override = SubResource("StandardMaterial3D_fear_tooth")
+mesh = SubResource("BoxMesh_fear_tooth")
+
+[node name="ToothR" type="MeshInstance3D" parent="VFX_Slots/02_EsferaDeTerror/FearProj3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.095, -0.22, 0.21)
+material_override = SubResource("StandardMaterial3D_fear_tooth")
+mesh = SubResource("BoxMesh_fear_tooth")
+
+[node name="Glow" type="MeshInstance3D" parent="VFX_Slots/02_EsferaDeTerror/FearProj3D"]
+material_override = SubResource("StandardMaterial3D_fear_glow")
+mesh = SubResource("SphereMesh_fear_glow")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="VFX_Slots/02_EsferaDeTerror/FearProj3D"]
+light_color = Color(0.85, 0.12, 0.95, 1)
+light_energy = 4.2
+omni_range = 6.0
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/02_EsferaDeTerror"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="03_GanchoAbisal" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/03_GanchoAbisal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 1
+text = "3. GANCHO ABISAL
+(Arpón 3D + Cadena)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/03_GanchoAbisal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Chain" type="MeshInstance3D" parent="VFX_Slots/03_GanchoAbisal"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, -0.8)
+material_override = SubResource("StandardMaterial3D_hook_chain")
+mesh = SubResource("CylinderMesh_hook_chain")
+
+[node name="Hook3D" type="Node3D" parent="VFX_Slots/03_GanchoAbisal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.0)
+
+[node name="Shaft" type="MeshInstance3D" parent="VFX_Slots/03_GanchoAbisal/Hook3D"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.35)
+material_override = SubResource("StandardMaterial3D_hook_shaft")
+mesh = SubResource("CylinderMesh_hook_shaft")
+
+[node name="Tip" type="MeshInstance3D" parent="VFX_Slots/03_GanchoAbisal/Hook3D"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 1.15)
+material_override = SubResource("StandardMaterial3D_hook_tip")
+mesh = SubResource("CylinderMesh_hook_tip")
+
+[node name="Ring1" type="MeshInstance3D" parent="VFX_Slots/03_GanchoAbisal/Hook3D"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.15)
+material_override = SubResource("StandardMaterial3D_hook_ring")
+mesh = SubResource("CylinderMesh_hook_ring")
+
+[node name="Ring2" type="MeshInstance3D" parent="VFX_Slots/03_GanchoAbisal/Hook3D"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.45)
+material_override = SubResource("StandardMaterial3D_hook_ring")
+mesh = SubResource("CylinderMesh_hook_ring")
+
+[node name="Ring3" type="MeshInstance3D" parent="VFX_Slots/03_GanchoAbisal/Hook3D"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.75)
+material_override = SubResource("StandardMaterial3D_hook_ring")
+mesh = SubResource("CylinderMesh_hook_ring")
+
+[node name="Orb" type="MeshInstance3D" parent="VFX_Slots/03_GanchoAbisal/Hook3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.35)
+material_override = SubResource("StandardMaterial3D_hook_orb")
+mesh = SubResource("SphereMesh_hook_orb")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="VFX_Slots/03_GanchoAbisal/Hook3D"]
+light_color = Color(0, 0.85, 1, 1)
+light_energy = 4.5
+omni_range = 4.5
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/03_GanchoAbisal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="04_Ult_SobrecargaOmega" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 1.2, 0)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/04_Ult_SobrecargaOmega"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 1
+modulate = Color(1, 0.65, 0.3, 1)
+text = "4. ULT SOBRECARGA OMEGA
+(Onda + Mega Láser + Hit)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/04_Ult_SobrecargaOmega"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.7)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="UltShockwaveRing" type="MeshInstance3D" parent="VFX_Slots/04_Ult_SobrecargaOmega"]
+transform = Transform3D(1.5, 0, 0, 0, 1, 0, 0, 0, 1.5, 0, -0.3, -2.7)
+material_override = SubResource("StandardMaterial3D_ult_sobrecarga")
+mesh = SubResource("TorusMesh_ult_wave")
+
+[node name="MegaLaser" type="Node3D" parent="VFX_Slots/04_Ult_SobrecargaOmega"]
+
+[node name="Glow" type="MeshInstance3D" parent="VFX_Slots/04_Ult_SobrecargaOmega/MegaLaser"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_ml_glow")
+mesh = SubResource("CylinderMesh_ml_glow")
+
+[node name="Beam" type="MeshInstance3D" parent="VFX_Slots/04_Ult_SobrecargaOmega/MegaLaser"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_ml_beam")
+mesh = SubResource("CylinderMesh_ml_beam")
+
+[node name="Core" type="MeshInstance3D" parent="VFX_Slots/04_Ult_SobrecargaOmega/MegaLaser"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_ml_core")
+mesh = SubResource("CylinderMesh_ml_core")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="VFX_Slots/04_Ult_SobrecargaOmega/MegaLaser"]
+light_color = Color(1, 0.35, 0.08, 1)
+light_energy = 5.5
+omni_range = 6.0
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/04_Ult_SobrecargaOmega"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.7)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="VFX_Laser_Hit" parent="VFX_Slots/04_Ult_SobrecargaOmega" instance=ExtResource("3_laser_hit")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 0, 0, 2.7)
+
+[node name="05_Ult_SentenciaEjecucion" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 1.2, 0)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/05_Ult_SentenciaEjecucion"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+billboard = 1
+modulate = Color(1, 0.3, 0.4, 1)
+text = "5. ULT SENTENCIA DE EJECUCIÓN
+(Onda + Calavera 3D)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/05_Ult_SentenciaEjecucion"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="UltShockwaveRing" type="MeshInstance3D" parent="VFX_Slots/05_Ult_SentenciaEjecucion"]
+transform = Transform3D(1.5, 0, 0, 0, 1, 0, 0, 0, 1.5, 0, -0.3, -2.6)
+material_override = SubResource("StandardMaterial3D_ult_ejecucion")
+mesh = SubResource("TorusMesh_ult_wave")
+
+[node name="ExecutionSkull3D" type="Node3D" parent="VFX_Slots/05_Ult_SentenciaEjecucion"]
+transform = Transform3D(1.25, 0, 0, 0, 1.25, 0, 0, 0, 1.25, 0, 0, 0)
+
+[node name="Cranium" type="MeshInstance3D" parent="VFX_Slots/05_Ult_SentenciaEjecucion/ExecutionSkull3D"]
+material_override = SubResource("StandardMaterial3D_exec_bone")
+mesh = SubResource("SphereMesh_exec_cranium")
+
+[node name="EyeL" type="MeshInstance3D" parent="VFX_Slots/05_Ult_SentenciaEjecucion/ExecutionSkull3D/Cranium"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.14, 0.04, 0.28)
+material_override = SubResource("StandardMaterial3D_exec_eye")
+mesh = SubResource("SphereMesh_exec_eye")
+
+[node name="EyeR" type="MeshInstance3D" parent="VFX_Slots/05_Ult_SentenciaEjecucion/ExecutionSkull3D/Cranium"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.14, 0.04, 0.28)
+material_override = SubResource("StandardMaterial3D_exec_eye")
+mesh = SubResource("SphereMesh_exec_eye")
+
+[node name="Jaw" type="MeshInstance3D" parent="VFX_Slots/05_Ult_SentenciaEjecucion/ExecutionSkull3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3, 0.04)
+material_override = SubResource("StandardMaterial3D_exec_bone")
+mesh = SubResource("BoxMesh_exec_jaw")
+
+[node name="OmniLight3D" type="OmniLight3D" parent="VFX_Slots/05_Ult_SentenciaEjecucion/ExecutionSkull3D"]
+light_color = Color(1, 0.12, 0.25, 1)
+light_energy = 4.5
+omni_range = 5.5
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/05_Ult_SentenciaEjecucion"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="InfoLabel" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 900.0
+offset_bottom = 42.0
+text = "ATAQUES  |  [Espacio] Disparar (Todos)  |  [0] Todos  |  [1-5] Skill individual  |  [L] Loop: ON"
