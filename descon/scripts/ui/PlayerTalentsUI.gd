@@ -34,6 +34,14 @@ func _ready():
 
 	_build_ui_structure()
 	_connect_signals()
+	var vp = get_viewport()
+	if vp and not vp.size_changed.is_connected(_on_viewport_size_changed):
+		vp.size_changed.connect(_on_viewport_size_changed)
+
+
+func _on_viewport_size_changed():
+	if is_open and is_instance_valid(window_panel):
+		_reposition_window()
 
 
 func _connect_signals():
@@ -78,10 +86,9 @@ func _build_ui_structure():
 	blocker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(blocker)
 
-	# Ventana flotante principal
+	# Ventana flotante principal (adaptable al 85% de la pantalla)
 	window_panel = PanelContainer.new()
 	window_panel.name = "TalentsWindow"
-	window_panel.custom_minimum_size = Vector2(880, 600)
 	window_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 
 	window_panel.gui_input.connect(func(ev):
@@ -103,10 +110,10 @@ func _build_ui_structure():
 	_reposition_window()
 
 	var margin = MarginContainer.new()
-	margin.add_theme_constant_override("margin_top", 10)
-	margin.add_theme_constant_override("margin_bottom", 12)
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
+	margin.add_theme_constant_override("margin_left", 10)
+	margin.add_theme_constant_override("margin_right", 10)
 	window_panel.add_child(margin)
 
 	var main_vbox = VBoxContainer.new()
@@ -416,13 +423,17 @@ func _deferred_initial_refresh():
 
 
 func _reposition_window():
+	if not is_instance_valid(window_panel):
+		return
 	var vp_size = get_viewport_rect().size
-	var target_w = min(880.0, vp_size.x * 0.95)
-	var target_h = min(600.0, vp_size.y * 0.92)
+	if vp_size.x <= 0 or vp_size.y <= 0:
+		return
+	var target_w = max(320.0, vp_size.x * 0.85)
+	var target_h = max(240.0, vp_size.y * 0.85)
 	window_panel.custom_minimum_size = Vector2(target_w, target_h)
 	window_panel.size = Vector2(target_w, target_h)
-	var pos_x = max(10.0, (vp_size.x - target_w) / 2.0)
-	var pos_y = max(10.0, (vp_size.y - target_h) / 2.0)
+	var pos_x = (vp_size.x - target_w) * 0.5
+	var pos_y = (vp_size.y - target_h) * 0.5
 	window_panel.position = Vector2(pos_x, pos_y)
 
 

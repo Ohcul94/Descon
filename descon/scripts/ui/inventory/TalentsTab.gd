@@ -26,14 +26,43 @@ var pending_points: Dictionary = {}
 var total_pending_cost: int = 0
 
 # Canvas state
-var zoom_level: float = 1.0
+var zoom_level: float = 0.85
+var _target_zoom: float = 0.85
+var _zoom_anchor_screen: Vector2 = Vector2.ZERO
+var _is_smooth_zooming: bool = false
 var pan_offset: Vector2 = Vector2.ZERO
+var _pan_velocity: Vector2 = Vector2.ZERO
 var is_panning: bool = false
 var pan_start: Vector2 = Vector2.ZERO
 var _press_node_id: String = ""
 var _drag_moved: bool = false
 var _camera_ready: bool = false
 var hovered_node_id: String = ""
+
+# Soporte táctil / Android (multi-touch pinch-to-zoom + drag)
+var _active_touches: Dictionary = {} # finger_index -> local Vector2
+var _touch_primary_idx: int = -1
+var _touch_press_pos: Vector2 = Vector2.ZERO
+var _touch_drag_moved: bool = false
+var _touch_press_node_id: String = ""
+var _pinch_active: bool = false
+var _pinch_prev_dist: float = 0.0
+var _pinch_prev_center: Vector2 = Vector2.ZERO
+var _last_drag_msec: int = 0
+var _last_drag_delta: Vector2 = Vector2.ZERO
+
+# Cachés O(1) para rendimiento fluido (60+ FPS en PC y Android)
+var _talent_by_id: Dictionary = {}
+var _cat_idx_by_id: Dictionary = {}
+var _locked_ids: Dictionary = {}
+var _incoming_by_id: Dictionary = {}
+var _node_pos_world: Dictionary = {}
+var _conn_curves: Array = []
+var _bounds_cached: Rect2 = Rect2(Vector2(-200, -200), Vector2(400, 400))
+var _cat_nebulas: Array = [] # { "center": Vector2, "radius": float, "color": Color }
+var _unit_hex_pts: PackedVector2Array = PackedVector2Array()
+var _unit_oct_pts: PackedVector2Array = PackedVector2Array()
+var _unit_diamond_pts: PackedVector2Array = PackedVector2Array()
 
 # UI references
 var tree_canvas: Control
@@ -69,8 +98,57 @@ var node_types: Dictionary = {
 func setup(p_inv_main):
 	inv_main = p_inv_main
 	mouse_filter = Control.MOUSE_FILTER_PASS
-	# set_script() en runtime puede no habilitar _input solo; forzarlo
+	_init_unit_shapes()
+	# set_script() en runtime puede no habilitar _input/_process solo; forzarlo
 	set_process_input(true)
+	set_process(true)
+
+func _init_unit_shapes():
+	_unit_hex_pts.clear()
+	for i in range(6):
+		var a = PI / 3.0 * i - PI / 6.0
+		_unit_hex_pts.append(Vector2(cos(a), sin(a)))
+	_unit_oct_pts.clear()
+	for i in range(8):
+		var ao = PI / 4.0 * i - PI / 8.0
+		var ai = ao + PI / 8.0
+		_unit_oct_pts.append(Vector2(cos(ao), sin(ao)))
+		_unit_oct_pts.append(Vector2(cos(ai), sin(ai)) * 0.84)
+	_unit_diamond_pts = PackedVector2Array([
+		Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)
+	])
+
+func _process(delta: float):
+	if not tree_canvas or not is_visible_in_tree():
+		return
+	var needs_redraw = false
+
+	# Smooth zoom (rueda de mouse / botones + y -)
+	if _is_smooth_zooming:
+		var old_zoom = zoom_level
+		var t = clampf(delta * 16.0, 0.0, 1.0)
+		zoom_level = lerp(zoom_level, _target_zoom, t)
+		if abs(zoom_level - _target_zoom) < 0.002:
+			zoom_level = _target_zoom
+			_is_smooth_zooming = false
+		if not is_equal_approx(old_zoom, zoom_level):
+			var world_under = (_zoom_anchor_screen - pan_offset) / old_zoom
+			pan_offset = _zoom_anchor_screen - world_under * zoom_level
+			_clamp_pan()
+			needs_redraw = true
+
+	# Inercia suave de arrastre (solo cuando no se está arrastrando ni haciendo pinch)
+	if not is_panning and not _pinch_active and _active_touches.is_empty():
+		if _pan_velocity.length_squared() > 4.0:
+			pan_offset += _pan_velocity * delta
+			_pan_velocity *= exp(-8.5 * delta)
+			_clamp_pan()
+			needs_redraw = true
+		elif _pan_velocity.length_squared() > 0.0:
+			_pan_velocity = Vector2.ZERO
+
+	if needs_redraw:
+		tree_canvas.queue_redraw()
 
 func update_ui():
 	if not inv_main:
@@ -94,6 +172,11 @@ func update_ui():
 	# Reconstrucción → nueva cámara (centrar una vez en el próximo resize)
 	_camera_ready = false
 	is_panning = false
+	_is_smooth_zooming = false
+	_pan_velocity = Vector2.ZERO
+	_active_touches.clear()
+	_pinch_active = false
+	_touch_primary_idx = -1
 	_press_node_id = ""
 	_drag_moved = false
 	hovered_node_id = ""
@@ -126,6 +209,141 @@ func _load_talents_config():
 	if is_instance_valid(talent_system):
 		player_skill_tree = talent_system.skill_tree.duplicate(true)
 		skill_points = talent_system.skill_points
+
+	_rebuild_caches()
+
+func _rebuild_caches():
+	_talent_by_id.clear()
+	_cat_idx_by_id.clear()
+	_locked_ids.clear()
+	_incoming_by_id.clear()
+	_node_pos_world.clear()
+	_conn_curves.clear()
+	_cat_nebulas.clear()
+
+	# 1. Mapa O(1) de talentos e índices por categoría
+	var cat_counters: Dictionary = {}
+	for t in talents_list:
+		var tid = str(t.get("id", ""))
+		if tid == "":
+			continue
+		_talent_by_id[tid] = t
+		var cat = str(t.get("category", ""))
+		var idx = int(cat_counters.get(cat, 0))
+		_cat_idx_by_id[tid] = idx
+		cat_counters[cat] = idx + 1
+
+	# 2. Caché de bloqueos
+	var unlocks: Array = []
+	if talent_system and talent_system.has_method("get_unlocks"):
+		unlocks = talent_system.get_unlocks()
+	var locked_lookup: Dictionary = {}
+	for locked in locked_config:
+		var lcat = str(locked.get("category", ""))
+		var lidx = int(locked.get("index", -1))
+		locked_lookup[lcat + ":" + str(lidx)] = true
+	for tid in _talent_by_id:
+		var t = _talent_by_id[tid]
+		var cat = str(t.get("category", ""))
+		var idx = int(_cat_idx_by_id.get(tid, -1))
+		var key = cat + ":" + str(idx)
+		if locked_lookup.has(key):
+			if not (("talent:" + key) in unlocks):
+				_locked_ids[tid] = true
+
+	# 3. Posiciones mundo + bounds + nebulosas por categoría
+	var min_p = Vector2(INF, INF)
+	var max_p = Vector2(-INF, -INF)
+	var cat_sums: Dictionary = {}
+	var cat_counts: Dictionary = {}
+	for nid in nodes_data:
+		var nd = nodes_data[nid]
+		var p = Vector2(float(nd.get("x", 0)), float(nd.get("y", 0)))
+		_node_pos_world[nid] = p
+		min_p.x = min(min_p.x, p.x)
+		min_p.y = min(min_p.y, p.y)
+		max_p.x = max(max_p.x, p.x)
+		max_p.y = max(max_p.y, p.y)
+		var t = _talent_by_id.get(nid, {})
+		var cat = str(t.get("category", ""))
+		if cat != "":
+			cat_sums[cat] = cat_sums.get(cat, Vector2.ZERO) + p
+			cat_counts[cat] = int(cat_counts.get(cat, 0)) + 1
+
+	if min_p.x == INF:
+		_bounds_cached = Rect2(Vector2(-250, -250), Vector2(500, 500))
+	else:
+		var pad = 220.0
+		_bounds_cached = Rect2(min_p - Vector2(pad, pad), (max_p - min_p) + Vector2(pad * 2.0, pad * 2.0))
+
+	for cat in cat_sums:
+		var cnt = int(cat_counts.get(cat, 1))
+		var center = cat_sums[cat] / float(max(cnt, 1))
+		var max_d = 260.0
+		for nid in _node_pos_world:
+			var t = _talent_by_id.get(nid, {})
+			if str(t.get("category", "")) == cat:
+				max_d = max(max_d, center.distance_to(_node_pos_world[nid]) + 90.0)
+		_cat_nebulas.append({
+			"center": center,
+			"radius": min(max_d, 780.0),
+			"color": cat_colors.get(cat, Color.CYAN)
+		})
+
+	# 4. Conexiones entrantes y curvas Bézier orgánicas precalculadas (espacio mundo)
+	var SEGMENTS = 10
+	for conn in connections_data:
+		var from_id = str(conn.get("from", ""))
+		var to_id = str(conn.get("to", ""))
+		if not _node_pos_world.has(from_id) or not _node_pos_world.has(to_id):
+			continue
+		if not _incoming_by_id.has(to_id):
+			_incoming_by_id[to_id] = []
+		_incoming_by_id[to_id].append(from_id)
+
+		var p0: Vector2 = _node_pos_world[from_id]
+		var p1: Vector2 = _node_pos_world[to_id]
+		var mid = (p0 + p1) * 0.5
+		var d = p1 - p0
+		var dist = d.length()
+		var ctrl = mid
+		if dist > 1.0:
+			var perp = Vector2(-d.y, d.x) / dist
+			# Orientar la curvatura de forma orgánica respecto al origen (efecto constelación / PoE)
+			var cross = mid.x * d.y - mid.y * d.x
+			var sign_dir = 1.0 if cross >= 0.0 else -1.0
+			# Curva más pronunciada en arcos largos/puentes, sutil en enlaces cortos
+			var bend = clampf(dist * 0.14, 6.0, 58.0) * sign_dir
+			# Si está cerca del origen (anillo de puentes), curvar ligeramente hacia afuera
+			if mid.length() < 460.0:
+				var out_dir = mid.normalized() if mid.length() > 1.0 else perp
+				if out_dir.dot(perp * sign_dir) < 0.0:
+					bend = -bend
+			ctrl = mid + perp * bend
+
+		var pts = PackedVector2Array()
+		pts.resize(SEGMENTS + 1)
+		var cmin = p0
+		var cmax = p0
+		for i in range(SEGMENTS + 1):
+			var u = float(i) / float(SEGMENTS)
+			var inv = 1.0 - u
+			var pt = (inv * inv) * p0 + (2.0 * inv * u) * ctrl + (u * u) * p1
+			pts[i] = pt
+			cmin.x = min(cmin.x, pt.x)
+			cmin.y = min(cmin.y, pt.y)
+			cmax.x = max(cmax.x, pt.x)
+			cmax.y = max(cmax.y, pt.y)
+
+		var from_t = _talent_by_id.get(from_id, {})
+		var cat_col = cat_colors.get(str(from_t.get("category", "")), Color.CYAN)
+		_conn_curves.append({
+			"from": from_id,
+			"to": to_id,
+			"pts": pts,
+			"rect": Rect2(cmin, cmax - cmin),
+			"color": cat_col
+		})
 
 func _load_categories_from_config(tc: Dictionary):
 	cat_colors.clear()
@@ -235,6 +453,45 @@ func _build_ui():
 	# eso reseteaba la cámara y "parpadeaba" el árbol al arrastrar / abrir paneles)
 	tree_canvas.resized.connect(_on_tree_canvas_resized)
 	call_deferred("_on_tree_canvas_resized")
+
+	# ═══ Controles flotantes de Zoom / Centrado (ideales para Android y PC) ═══
+	var zoom_bar = VBoxContainer.new()
+	zoom_bar.name = "FloatingZoomControls"
+	zoom_bar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	zoom_bar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	zoom_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	zoom_bar.offset_right = -14
+	zoom_bar.offset_bottom = -14
+	zoom_bar.add_theme_constant_override("separation", 6)
+	zoom_bar.mouse_filter = Control.MOUSE_FILTER_PASS
+	zoom_bar.z_index = 20
+	tree_canvas.add_child(zoom_bar)
+
+	var make_zbtn = func(txt: String, tip: String, cb: Callable) -> Button:
+		var b = Button.new()
+		b.text = txt
+		b.tooltip_text = tip
+		b.custom_minimum_size = Vector2(38, 38)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 16)
+		b.add_theme_color_override("font_color", Color(0.88, 0.96, 1.0))
+		var sbn = StyleBoxFlat.new()
+		sbn.bg_color = Color(0.02, 0.05, 0.1, 0.86)
+		sbn.border_width_left = 1; sbn.border_width_top = 1
+		sbn.border_width_right = 1; sbn.border_width_bottom = 1
+		sbn.border_color = Color(0.0, 0.82, 1.0, 0.45)
+		sbn.set_corner_radius_all(8)
+		b.add_theme_stylebox_override("normal", sbn)
+		var sbh = sbn.duplicate()
+		sbh.bg_color = Color(0.0, 0.25, 0.38, 0.92)
+		sbh.border_color = Color(0.2, 0.92, 1.0, 0.85)
+		b.add_theme_stylebox_override("hover", sbh)
+		b.pressed.connect(cb)
+		return b
+
+	zoom_bar.add_child(make_zbtn.call("+", "Acercar (Zoom In)", func(): _zoom_center_step(1.25)))
+	zoom_bar.add_child(make_zbtn.call("−", "Alejar (Zoom Out)", func(): _zoom_center_step(1.0 / 1.25)))
+	zoom_bar.add_child(make_zbtn.call("⌖", "Ajustar y centrar todo el árbol", func(): _fit_tree_to_view()))
 
 	# ═══ Tooltip (hijo de tree_canvas para que la posición sea correcta) ═══
 	tooltip_panel = PanelContainer.new()
@@ -748,80 +1005,121 @@ func _update_summary_display():
 	summary_rtl.append_text(bb)
 
 # ═══════════════════════════════════════════════════════
-# DIBUJADO
+# DIBUJADO (Optimizado O(N) con culling, LOD y estética PoE)
 # ═══════════════════════════════════════════════════════
 
 func _on_tree_draw():
 	if not tree_canvas:
 		return
 	var sz = tree_canvas.size
-
-	# Fondo
-	tree_canvas.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.02, 0.04, 0.08))
-
-	# Rejilla
-	_draw_grid(sz)
-
-	# Centro visual + bounds
-	_draw_center_and_bounds(sz)
-
-	# Conexiones
-	_draw_connections()
-
-	# Nodos
-	_draw_nodes()
-
-func _draw_grid(sz: Vector2):
-	var spacing = max(40.0 * zoom_level, 15.0)
-	if spacing < 10:
+	if sz.x <= 0 or sz.y <= 0:
 		return
-	var ox = fmod(pan_offset.x, spacing)
-	var oy = fmod(pan_offset.y, spacing)
-	var c = Color(0, 0.82, 1, 0.04)
-	var x = ox
-	while x < sz.x:
-		tree_canvas.draw_line(Vector2(x, 0), Vector2(x, sz.y), c, 1)
-		x += spacing
-	var y = oy
-	while y < sz.y:
-		tree_canvas.draw_line(Vector2(0, y), Vector2(sz.x, y), c, 1)
-		y += spacing
 
-func _draw_center_and_bounds(_sz: Vector2):
-	if nodes_data.is_empty():
-		return
-	var bounds = _get_node_bounds()
-	var tl = _world_to_screen(bounds.position)
-	var br = _world_to_screen(bounds.position + bounds.size)
-	var bc = Color(0, 0.82, 1, 0.12)
-	_draw_dashed_line(tl, Vector2(br.x, tl.y), bc, 1.0, 8.0, 6.0)
-	_draw_dashed_line(Vector2(br.x, tl.y), br, bc, 1.0, 8.0, 6.0)
-	_draw_dashed_line(br, Vector2(tl.x, br.y), bc, 1.0, 8.0, 6.0)
-	_draw_dashed_line(Vector2(tl.x, br.y), tl, bc, 1.0, 8.0, 6.0)
+	# 1. Fondo abisal limpio
+	tree_canvas.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.014, 0.024, 0.05))
 
-func _draw_connections():
-	for conn in connections_data:
-		var from_id = conn.get("from", "")
-		var to_id = conn.get("to", "")
-		var fp = nodes_data.get(from_id, {})
-		var tp = nodes_data.get(to_id, {})
-		if fp.is_empty() or tp.is_empty():
+	# 2. Nebulosas suaves por categoría + anillos orbitales tipo astrolabio/PoE
+	_draw_cosmic_backdrop(sz)
+
+	# 3. Conexiones curvas Bézier con culling de viewport
+	_draw_connections(sz)
+
+	# 4. Nodos con culling de viewport y LOD de texto
+	_draw_nodes(sz)
+
+func _draw_cosmic_backdrop(sz: Vector2):
+	var vp_rect = Rect2(Vector2(-120, -120), sz + Vector2(240, 240))
+
+	# Halos suaves de constelación detrás de cada gran rama
+	for neb in _cat_nebulas:
+		var c_scr = _world_to_screen(neb["center"])
+		var r_scr = neb["radius"] * zoom_level
+		if c_scr.x + r_scr < 0 or c_scr.x - r_scr > sz.x or c_scr.y + r_scr < 0 or c_scr.y - r_scr > sz.y:
+			continue
+		var col: Color = neb["color"]
+		tree_canvas.draw_circle(c_scr, r_scr, Color(col.r, col.g, col.b, 0.028))
+		tree_canvas.draw_circle(c_scr, r_scr * 0.65, Color(col.r, col.g, col.b, 0.032))
+		tree_canvas.draw_circle(c_scr, r_scr * 0.34, Color(col.r, col.g, col.b, 0.038))
+
+	# Anillos orbitales concéntricos centrados en (0,0) — reemplazan la grilla cuadrada
+	var origin_scr = _world_to_screen(Vector2.ZERO)
+	var ring_radii = [250.0, 415.0, 585.0, 815.0, 1065.0, 1300.0]
+	for rr in ring_radii:
+		var r_scr = rr * zoom_level
+		if r_scr < 18.0:
+			continue
+		tree_canvas.draw_arc(origin_scr, r_scr, 0.0, TAU, 72, Color(0.25, 0.72, 1.0, 0.055), 1.0, false)
+
+	# Ejes cardinales y diagonales muy sutiles (guía espacial tipo constelación)
+	var axis_len = 1480.0 * zoom_level
+	for i in range(4):
+		var a = float(i) * PI * 0.25
+		var d = Vector2(cos(a), sin(a)) * axis_len
+		var p_a = origin_scr - d
+		var p_b = origin_scr + d
+		if vp_rect.has_point(origin_scr) or vp_rect.intersects(Rect2(p_a, p_b - p_a).abs()):
+			tree_canvas.draw_line(p_a, p_b, Color(0.25, 0.72, 1.0, 0.035), 1.0)
+
+	# Núcleo ornamental central en (0,0)
+	var core_r = 26.0 * zoom_level
+	if core_r > 4.0 and vp_rect.has_point(origin_scr):
+		_draw_unit_polygon(origin_scr, core_r * 1.45, _unit_diamond_pts, Color(0.0, 0.85, 1.0, 0.05), Color(0.0, 0.85, 1.0, 0.18), 1.0)
+		_draw_unit_polygon(origin_scr, core_r * 0.65, _unit_diamond_pts, Color(0.0, 0.9, 1.0, 0.12), Color(0.6, 0.95, 1.0, 0.35), 1.2)
+
+func _draw_connections(sz: Vector2):
+	var margin = 40.0
+	var min_x = -margin
+	var min_y = -margin
+	var max_x = sz.x + margin
+	var max_y = sz.y + margin
+
+	var screen_pts = PackedVector2Array()
+	for cv in _conn_curves:
+		var r: Rect2 = cv["rect"]
+		var tl = r.position * zoom_level + pan_offset
+		var br = (r.position + r.size) * zoom_level + pan_offset
+		# Frustum culling rápido
+		if br.x < min_x or tl.x > max_x or br.y < min_y or tl.y > max_y:
 			continue
 
-		var from_scr = _world_to_screen(Vector2(fp.get("x", 0), fp.get("y", 0)))
-		var to_scr = _world_to_screen(Vector2(tp.get("x", 0), tp.get("y", 0)))
+		var from_id: String = cv["from"]
+		var to_id: String = cv["to"]
+		var from_saved = _get_saved_level(from_id)
+		var from_pend = int(pending_points.get(from_id, 0))
+		var to_saved = _get_saved_level(to_id)
+		var to_pend = int(pending_points.get(to_id, 0))
+		var from_tot = from_saved + from_pend
+		var to_tot = to_saved + to_pend
 
-		var from_lvl = _get_total_level(from_id)
-		var to_lvl = _get_total_level(to_id)
-		var active = from_lvl > 0 and to_lvl > 0
+		var wpts: PackedVector2Array = cv["pts"]
+		var cnt = wpts.size()
+		if screen_pts.size() != cnt:
+			screen_pts.resize(cnt)
+		for i in range(cnt):
+			screen_pts[i] = wpts[i] * zoom_level + pan_offset
 
-		var col = Color(0, 0.82, 1, 0.4) if active else Color(0, 0.82, 1, 0.12)
-		var w = 3.0 if active else 2.0
+		var cat_col: Color = cv["color"]
+		var is_hovered_edge = (hovered_node_id != "" and (from_id == hovered_node_id or to_id == hovered_node_id))
 
-		if not active:
-			_draw_dashed_line(from_scr, to_scr, col, w, 8.0, 6.0)
+		if from_tot > 0 and to_tot > 0:
+			if from_pend > 0 or to_pend > 0:
+				# Ruta con puntos pendientes: dorado luminoso
+				tree_canvas.draw_polyline(screen_pts, Color(1.0, 0.84, 0.15, 0.24), max(5.5 * zoom_level, 3.0), true)
+				tree_canvas.draw_polyline(screen_pts, Color(1.0, 0.88, 0.28, 0.92), max(2.6 * zoom_level, 1.8), true)
+			else:
+				# Ruta activa guardada: glow del color de la categoría + núcleo brillante
+				tree_canvas.draw_polyline(screen_pts, Color(cat_col.r, cat_col.g, cat_col.b, 0.26), max(6.0 * zoom_level, 3.2), true)
+				var core = cat_col.lerp(Color.WHITE, 0.45)
+				tree_canvas.draw_polyline(screen_pts, Color(core.r, core.g, core.b, 0.92), max(2.6 * zoom_level, 1.6), true)
+		elif is_hovered_edge:
+			var hi = cat_col.lerp(Color.WHITE, 0.4)
+			tree_canvas.draw_polyline(screen_pts, Color(hi.r, hi.g, hi.b, 0.65), max(2.8 * zoom_level, 1.6), true)
+		elif from_tot > 0 and to_tot == 0:
+			# Camino disponible para desbloquear
+			tree_canvas.draw_polyline(screen_pts, Color(cat_col.r, cat_col.g, cat_col.b, 0.36), max(2.0 * zoom_level, 1.3), true)
 		else:
-			tree_canvas.draw_line(from_scr, to_scr, col, w)
+			# Camino inactivo: limpio y sutil
+			tree_canvas.draw_polyline(screen_pts, Color(cat_col.r * 0.5 + 0.18, cat_col.g * 0.5 + 0.24, cat_col.b * 0.5 + 0.32, 0.18), max(1.4 * zoom_level, 1.0), true)
 
 func _draw_dashed_line(from: Vector2, to: Vector2, color: Color, width: float, dash: float, gap: float):
 	var dir = (to - from).normalized()
@@ -836,172 +1134,140 @@ func _draw_dashed_line(from: Vector2, to: Vector2, color: Color, width: float, d
 		t += seg
 		drawing = not drawing
 
-func _draw_nodes():
-	var time = Time.get_ticks_msec() / 1000.0
+func _draw_unit_polygon(center: Vector2, radius: float, unit_pts: PackedVector2Array, fill: Color, border: Color, bw: float):
+	var cnt = unit_pts.size()
+	var pts = PackedVector2Array()
+	pts.resize(cnt)
+	for i in range(cnt):
+		pts[i] = center + unit_pts[i] * radius
+	if fill.a > 0.001:
+		tree_canvas.draw_colored_polygon(pts, fill)
+	if border.a > 0.001 and bw > 0.0:
+		var closed = PackedVector2Array()
+		closed.resize(cnt + 1)
+		for i in range(cnt):
+			closed[i] = pts[i]
+		closed[cnt] = pts[0]
+		tree_canvas.draw_polyline(closed, border, bw, true)
 
-	for node_id in nodes_data:
+func _draw_unit_outline(center: Vector2, radius: float, unit_pts: PackedVector2Array, border: Color, bw: float):
+	var cnt = unit_pts.size()
+	var closed = PackedVector2Array()
+	closed.resize(cnt + 1)
+	for i in range(cnt):
+		closed[i] = center + unit_pts[i] * radius
+	closed[cnt] = closed[0]
+	tree_canvas.draw_polyline(closed, border, bw, true)
+
+func _draw_nodes(sz: Vector2):
+	var default_font = ThemeDB.fallback_font
+	var draw_bars_lod = zoom_level >= 0.34
+	var draw_icons_lod = zoom_level >= 0.22
+	var draw_names_small = zoom_level >= 0.56
+	var draw_names_notable = zoom_level >= 0.38
+	var draw_names_keystone = zoom_level >= 0.24
+
+	for node_id in _node_pos_world:
+		var scr = _node_pos_world[node_id] * zoom_level + pan_offset
 		var nd = nodes_data[node_id]
-		var scr = _world_to_screen(Vector2(nd.get("x", 0), nd.get("y", 0)))
-		var talent = _get_talent_by_id(node_id)
+		var ntype = nd.get("nodeType", "small")
+		var ti = node_types.get(ntype, node_types["small"])
+		var radius = max(ti["radius"] * zoom_level, ti["radius"] * 0.26)
+
+		# Frustum culling rápido (incluye margen para texto y barritas)
+		var cull_m = radius + 68.0 * zoom_level
+		if scr.x < -cull_m or scr.x > sz.x + cull_m or scr.y < -cull_m or scr.y > sz.y + cull_m:
+			continue
+
+		var talent = _talent_by_id.get(node_id, {})
 		if talent.is_empty():
 			continue
 
-		var ntype = nd.get("nodeType", "small")
-		var ti = node_types.get(ntype, node_types["small"])
-		var radius = max(ti["radius"] * zoom_level, ti["radius"] * 0.35)
-		var cat = talent.get("category", "engineering")
-		var cc = cat_colors.get(cat, Color.CYAN)
-		var ccd = cat_colors_dark.get(cat, Color.DARK_BLUE)
+		var cat = str(talent.get("category", "attack"))
+		var cc: Color = cat_colors.get(cat, Color.CYAN)
+		var ccd: Color = cat_colors_dark.get(cat, Color.DARK_BLUE)
 		var saved_lvl = _get_saved_level(node_id)
-		var pend = pending_points.get(node_id, 0)
+		var pend = int(pending_points.get(node_id, 0))
+		var is_active = (saved_lvl + pend) > 0
 		var max_lvl = int(talent.get("maxLevel", 5))
-		var is_locked = _is_node_locked(node_id)
-		var is_hovered = hovered_node_id == node_id
-		var alpha = 0.4 if is_locked else 1.0
+		var is_locked = _locked_ids.has(node_id)
+		var is_hovered = (hovered_node_id == node_id)
+		var alpha = 0.42 if is_locked else 1.0
 
-		# ════════════ HOVER Y GLOW PREMIUM POLIGONAL ════════════
-		# Resplandor cristalino armónico con la categoría del nodo (sin colores discordantes ni formas circulares)
-		var hover_rim = cc.lerp(Color.WHITE, 0.65)
-		var hover_glow = cc.lerp(Color.WHITE, 0.35)
+		var hover_rim = cc.lerp(Color.WHITE, 0.72)
+		var fill_col = Color(ccd.r * (1.55 if is_active else 0.95), ccd.g * (1.55 if is_active else 0.95), ccd.b * (1.55 if is_active else 0.95), 0.94 * alpha)
+		if is_hovered:
+			fill_col = fill_col.lerp(cc, 0.28)
+		var border_col = hover_rim if is_hovered else (cc.lerp(Color.WHITE, 0.28) if is_active else Color(cc.r, cc.g, cc.b, 0.72 * alpha))
+		if pend > 0 and not is_hovered:
+			border_col = Color(1.0, 0.86, 0.2, 0.95 * alpha)
 
-		# ════════════ SMALL (Hexágono compacto con puntas) ════════════
+		# Halo suave para nodos activos o con hover
+		if is_hovered or is_active:
+			var glow_c = Color(1.0, 0.84, 0.15) if (pend > 0 and not is_hovered) else cc
+			tree_canvas.draw_circle(scr, radius * (1.55 if is_hovered else 1.32), Color(glow_c.r, glow_c.g, glow_c.b, (0.20 if is_hovered else 0.12) * alpha))
+
+		# ═══ Formas diferenciadas tipo PoE ═══
 		if ntype == "small":
-			if is_hovered:
-				# Doble contorno fino hexagonal que acaricia las 6 puntas
-				_draw_hexagon_border(scr, radius + 3.0 * zoom_level, Color(hover_glow.r, hover_glow.g, hover_glow.b, 0.45 * alpha), 1.4)
-				_draw_hexagon_border(scr, radius + 6.0 * zoom_level, Color(cc.r, cc.g, cc.b, 0.20 * alpha), 1.0)
-				_draw_hexagon(scr, radius, Color(ccd.r * 1.25, ccd.g * 1.25, ccd.b * 1.25, alpha), hover_rim, ti["border"] + 0.6)
-				# Micro-destellos sutiles en los 6 vértices
-				for i in range(6):
-					var a = PI / 3.0 * i - PI / 6.0
-					var p1 = scr + Vector2(cos(a), sin(a)) * radius
-					var p2 = scr + Vector2(cos(a), sin(a)) * (radius + 3.5 * zoom_level)
-					tree_canvas.draw_line(p1, p2, hover_rim, 1.2)
-			else:
-				_draw_hexagon(scr, radius, Color(ccd.r, ccd.g, ccd.b, alpha), Color(cc.r, cc.g, cc.b, alpha * 0.8), ti["border"])
-
-			# Borde hexagonal punteado si tiene pendientes
+			_draw_unit_polygon(scr, radius, _unit_hex_pts, fill_col, border_col, (2.4 if is_hovered else 1.8) * clampf(zoom_level, 0.7, 1.3))
 			if pend > 0:
-				_draw_hexagon_dashed(scr, radius + 4.0 * zoom_level, Color(1, 0.84, 0, 0.85 * alpha), 1.8)
-
-		# ════════════ NOTABLE (Hexágono reforzado de doble borde con rayos) ════════════
+				_draw_unit_outline(scr, radius + 4.0 * zoom_level, _unit_hex_pts, Color(1, 0.84, 0, 0.85 * alpha), 1.6)
 		elif ntype == "notable":
-			var gp = 0.7 + sin(time * 2.5) * 0.3
-
-			if is_hovered:
-				# Doble contorno hexagonal exterior fino y delicado
-				_draw_hexagon_border(scr, radius + 3.5 * zoom_level, Color(hover_glow.r, hover_glow.g, hover_glow.b, 0.50 * alpha), 1.6)
-				_draw_hexagon_border(scr, radius + 7.0 * zoom_level, Color(cc.r, cc.g, cc.b, 0.22 * alpha), 1.0)
-				_draw_hexagon(scr, radius, Color(ccd.r * 1.25, ccd.g * 1.25, ccd.b * 1.25, alpha), hover_rim, ti["border"] + 0.6)
-				# 6 rayos de energía cristalina que nacen de los vértices
-				for i in range(6):
-					var a = PI / 3.0 * i - PI / 6.0
-					var p1 = scr + Vector2(cos(a), sin(a)) * (radius - 1 * zoom_level)
-					var p2 = scr + Vector2(cos(a), sin(a)) * (radius + 6.5 * zoom_level)
-					tree_canvas.draw_line(p1, p2, hover_rim, 1.8)
-			else:
-				# Pulso suave en aristas exteriores
-				_draw_hexagon_border(scr, radius + 2 * zoom_level, Color(cc.r, cc.g, cc.b, 0.18 * gp * alpha), 1.0)
-				_draw_hexagon(scr, radius, Color(ccd.r, ccd.g, ccd.b, alpha), Color(cc.r, cc.g, cc.b, alpha * 0.85), ti["border"])
-				# Rayos normales en los 6 vértices
-				for i in range(6):
-					var a = PI / 3.0 * i - PI / 6.0
-					var p1 = scr + Vector2(cos(a), sin(a)) * (radius - 2 * zoom_level)
-					var p2 = scr + Vector2(cos(a), sin(a)) * (radius + 4 * zoom_level)
-					tree_canvas.draw_line(p1, p2, Color(cc.r, cc.g, cc.b, 0.45 * alpha), 1.5)
-
+			if is_hovered or is_active:
+				_draw_unit_outline(scr, radius + 4.5 * zoom_level, _unit_hex_pts, Color(border_col.r, border_col.g, border_col.b, 0.35 * alpha), 1.2)
+			_draw_unit_polygon(scr, radius, _unit_hex_pts, fill_col, border_col, (2.8 if is_hovered else 2.2) * clampf(zoom_level, 0.7, 1.3))
+			_draw_unit_outline(scr, radius * 0.72, _unit_hex_pts, Color(border_col.r, border_col.g, border_col.b, 0.35 * alpha), 1.0)
 			if pend > 0:
-				_draw_hexagon_dashed(scr, radius + 5.5 * zoom_level, Color(1, 0.84, 0, 0.85 * alpha), 2.0)
-
-		# ════════════ KEYSTONE (Escudo octogonal con diamantes angulares) ════════════
-		elif ntype == "keystone":
-			var gp = 0.6 + sin(time * 1.8) * 0.4
-
-			if is_hovered:
-				# Halo octagonal exterior delicado (sigue con exactitud las 8 puntas del escudo)
-				_draw_octagon_outline(scr, radius + 4.5 * zoom_level, Color(hover_glow.r, hover_glow.g, hover_glow.b, 0.55 * alpha), 1.8)
-				_draw_octagon_outline(scr, radius + 8.5 * zoom_level, Color(cc.r, cc.g, cc.b, 0.22 * alpha), 1.2)
-				# Escudo octogonal principal iluminado con el color de su rama
-				_draw_octagon_shield(scr, radius, Color(ccd.r * 1.25, ccd.g * 1.25, ccd.b * 1.25, alpha), hover_rim, 2.8)
-			else:
-				_draw_octagon_outline(scr, radius + 3 * zoom_level, Color(cc.r, cc.g, cc.b, 0.18 * gp * alpha), 1.0)
-				_draw_octagon_shield(scr, radius, Color(ccd.r, ccd.g, ccd.b, alpha), Color(cc.r, cc.g, cc.b, alpha), 2.4)
-
-			# 4 Diamantes flotantes en las diagonales (puntas de las 4 esquinas)
+				_draw_unit_outline(scr, radius + 6.0 * zoom_level, _unit_hex_pts, Color(1, 0.84, 0, 0.9 * alpha), 1.8)
+		else:
+			# Keystone: escudo octogonal ornamental + 4 diamantes diagonales
+			_draw_unit_outline(scr, radius + (5.5 if is_hovered else 3.5) * zoom_level, _unit_oct_pts, Color(border_col.r, border_col.g, border_col.b, (0.45 if is_hovered else 0.22) * alpha), 1.4)
+			_draw_unit_polygon(scr, radius, _unit_oct_pts, fill_col, border_col, (3.2 if is_hovered else 2.5) * clampf(zoom_level, 0.75, 1.35))
 			for i in range(4):
-				var a = PI / 2.0 * i + PI / 4.0
-				var dist_d = radius + (7.0 if is_hovered else 6.0) * zoom_level
-				var dx = scr.x + dist_d * cos(a)
-				var dy = scr.y + dist_d * sin(a)
-				var ds = (3.8 if is_hovered else 3.0) * zoom_level
-				var diamond = PackedVector2Array([
-					Vector2(dx, dy - ds), Vector2(dx + ds, dy),
-					Vector2(dx, dy + ds), Vector2(dx - ds, dy)
-				])
-				var d_col = hover_rim if is_hovered else Color(cc.r, cc.g, cc.b, 0.8 * gp * alpha)
-				tree_canvas.draw_colored_polygon(diamond, d_col)
-
-			# 4 Micro-diamantes en las puntas cardinales (arriba, abajo, izquierda, derecha)
-			for i in range(4):
-				var a = PI / 2.0 * i
-				var dist_d = radius + (5.5 if is_hovered else 5.0) * zoom_level
-				var dx = scr.x + dist_d * cos(a)
-				var dy = scr.y + dist_d * sin(a)
-				var ds = (2.4 if is_hovered else 2.0) * zoom_level
-				var diamond = PackedVector2Array([
-					Vector2(dx, dy - ds), Vector2(dx + ds, dy),
-					Vector2(dx, dy + ds), Vector2(dx - ds, dy)
-				])
-				var d_col = hover_glow if is_hovered else Color(cc.r, cc.g, cc.b, 0.55 * gp * alpha)
-				tree_canvas.draw_colored_polygon(diamond, d_col)
-
+				var a = PI * 0.5 * i + PI * 0.25
+				var dp = scr + Vector2(cos(a), sin(a)) * (radius + 6.5 * zoom_level)
+				var ds = (3.8 if is_hovered else 2.8) * zoom_level
+				_draw_unit_polygon(dp, ds, _unit_diamond_pts, border_col, Color.TRANSPARENT, 0.0)
 			if pend > 0:
-				_draw_octagon_outline_dashed(scr, radius + 6.5 * zoom_level, Color(1, 0.84, 0, 0.85 * alpha), 2.0)
+				_draw_unit_outline(scr, radius + 7.5 * zoom_level, _unit_oct_pts, Color(1, 0.84, 0, 0.92 * alpha), 2.0)
 
-		# ═══════ Barritas de nivel (justo debajo del nodo con margen generoso) ═══════
-		var bar_h = 3.5 * zoom_level
-		var bar_gap = (12.0 if ntype == "keystone" else (9.0 if ntype == "notable" else 7.0)) * zoom_level
+		# ═══ Barritas de nivel (LOD) ═══
+		var bar_h = 3.2 * zoom_level
+		var bar_gap = (11.0 if ntype == "keystone" else (8.0 if ntype == "notable" else 6.0)) * zoom_level
 		var bar_y = scr.y + radius + bar_gap
-		_draw_level_bars(scr.x, bar_y, saved_lvl, pend, max_lvl, cc, alpha)
+		if draw_bars_lod or is_hovered or pend > 0:
+			_draw_level_bars(scr.x, bar_y, saved_lvl, pend, max_lvl, cc, alpha)
 
-		# ═══════ Texto e icono ═══════
-		var default_font = ThemeDB.fallback_font
+		# ═══ Icono y Nombre (LOD) ═══
 		if default_font:
-			# Fondo poligonal oscuro detrás del icono para nitidez
-			_draw_hexagon(scr, radius * 0.52, Color(0.01, 0.02, 0.06, 0.65 * alpha), Color(cc.r, cc.g, cc.b, 0.2 * alpha), 1.0)
+			if draw_icons_lod or is_hovered or ntype == "keystone":
+				var icon = talent.get("icon", "🌳")
+				var icon_drawn := false
+				if typeof(icon) == TYPE_STRING and (icon.begins_with("res://") or icon.contains("/assets/") or icon.ends_with(".png") or icon.ends_with(".webp") or icon.ends_with(".jpg")):
+					var tex = _get_talent_icon_texture(icon)
+					if tex:
+						var base_sz = (radius * 1.16) if ntype != "small" else (radius * 1.06)
+						tree_canvas.draw_texture_rect(tex, Rect2(scr - Vector2(base_sz, base_sz) * 0.5, Vector2(base_sz, base_sz)), false, Color(1, 1, 1, alpha))
+						icon_drawn = true
+				if not icon_drawn:
+					var icon_fs = max(int((26 if ntype == "keystone" else (19 if ntype == "notable" else 15)) * zoom_level), 8)
+					var icon_sz = default_font.get_string_size(icon, HORIZONTAL_ALIGNMENT_CENTER, -1, icon_fs)
+					tree_canvas.draw_string(default_font, Vector2(scr.x - icon_sz.x * 0.45, scr.y + icon_sz.y * 0.34), icon, HORIZONTAL_ALIGNMENT_LEFT, -1, icon_fs, Color(1, 1, 1, alpha))
 
-			# Icono: textura si el icon es ruta res://, si no emoji
-			var icon = talent.get("icon", "🌳")
-			var icon_drawn := false
-			if typeof(icon) == TYPE_STRING and (icon.begins_with("res://") or icon.contains("/assets/") or icon.ends_with(".png") or icon.ends_with(".webp") or icon.ends_with(".jpg")):
-				var tex = _get_talent_icon_texture(icon)
-				if tex:
-					var base_sz = (radius * 1.15) if ntype != "small" else (radius * 1.05)
-					var tex_sz = Vector2(base_sz, base_sz)
-					var dest = Rect2(scr - tex_sz * 0.5, tex_sz)
-					tree_canvas.draw_texture_rect(tex, dest, false, Color(1, 1, 1, alpha))
-					icon_drawn = true
-			if not icon_drawn:
-				var icon_fs = max(int(16 * zoom_level), 8) if ntype == "small" else (max(int(20 * zoom_level), 10) if ntype == "notable" else max(int(28 * zoom_level), 14))
-				var icon_sz = default_font.get_string_size(icon, HORIZONTAL_ALIGNMENT_CENTER, -1, icon_fs)
-				tree_canvas.draw_string(default_font, Vector2(scr.x - icon_sz.x * 0.45, scr.y + icon_sz.y * 0.35), icon, HORIZONTAL_ALIGNMENT_LEFT, -1, icon_fs, Color(1, 1, 1, alpha))
+			var show_name = is_hovered or pend > 0 or (ntype == "keystone" and draw_names_keystone) or (ntype == "notable" and draw_names_notable) or (ntype == "small" and draw_names_small)
+			if show_name:
+				var nm = talent.get("name", "")
+				var nm_fs = max(int((11 if ntype == "keystone" else (10 if ntype == "notable" else 9)) * zoom_level), 8)
+				var nm_sz = default_font.get_string_size(nm, HORIZONTAL_ALIGNMENT_CENTER, -1, nm_fs)
+				var name_y = bar_y + bar_h + 6.0 * zoom_level + nm_sz.y * 0.72
+				tree_canvas.draw_string(default_font, Vector2(scr.x - nm_sz.x * 0.5 + 1, name_y + 1), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nm_fs, Color(0, 0, 0, 0.75 * alpha))
+				tree_canvas.draw_string(default_font, Vector2(scr.x - nm_sz.x * 0.5, name_y), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nm_fs, Color(0.95, 0.97, 1.0, (1.0 if is_hovered else 0.86) * alpha))
 
-			# Nombre: ubicado de manera limpia y con espacio DEBAJO de las barritas (sin taparse jamás)
-			var nm = talent.get("name", "")
-			var nm_fs = max(int(9 * zoom_level), 6)
-			var nm_sz = default_font.get_string_size(nm, HORIZONTAL_ALIGNMENT_CENTER, -1, nm_fs)
-			var bg_pad = 2.0 * zoom_level
-			var bar_bottom = bar_y + bar_h + bg_pad
-			var name_gap = 5.0 * zoom_level
-			var name_y = bar_bottom + name_gap + (nm_sz.y * 0.8)
-			tree_canvas.draw_string(default_font, Vector2(scr.x - nm_sz.x / 2, name_y), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nm_fs, Color(1, 1, 1, 0.85 * alpha))
-
-			# Indicador de bloqueado (al centro del nodo si está sellado)
-			if is_locked:
+			if is_locked and (draw_icons_lod or is_hovered):
 				var lk = "🔒"
-				var lk_fs = max(int(16 * zoom_level), 6)
+				var lk_fs = max(int(14 * zoom_level), 8)
 				var lk_sz = default_font.get_string_size(lk, HORIZONTAL_ALIGNMENT_CENTER, -1, lk_fs)
-				tree_canvas.draw_string(default_font, scr - lk_sz / 2, lk, HORIZONTAL_ALIGNMENT_LEFT, -1, lk_fs, Color(1, 0.84, 0, 0.85))
+				tree_canvas.draw_string(default_font, scr - lk_sz * 0.5, lk, HORIZONTAL_ALIGNMENT_LEFT, -1, lk_fs, Color(1, 0.84, 0, 0.9))
 
 func _get_talent_icon_texture(icon: String) -> Texture2D:
 	if icon == "":
@@ -1126,16 +1392,116 @@ func _draw_rect_dashed_border(rect: Rect2, color: Color, width: float):
 	_draw_dashed_line(p3, p0, color, width, 4, 3)
 
 # ═══════════════════════════════════════════════════════
-# INPUT
+# INPUT (Mouse + Android Multi-touch Pinch-to-Zoom + Gestos)
 # ═══════════════════════════════════════════════════════
 
 func _on_tree_input(event: InputEvent):
 	if not tree_canvas or not is_visible_in_tree():
 		return
 
-	# ═══ Presión / botones (gui_input del canvas — siempre activo) ═══
+	# ═══ Táctil / Android: Multi-touch Pan + Pinch-to-Zoom ═══
+	if event is InputEventScreenTouch:
+		accept_event()
+		if event.pressed:
+			_active_touches[event.index] = event.position
+			_pan_velocity = Vector2.ZERO
+			_is_smooth_zooming = false
+			if _active_touches.size() == 1:
+				_touch_primary_idx = event.index
+				_touch_press_pos = event.position
+				_touch_drag_moved = false
+				_touch_press_node_id = _get_node_at_position(event.position)
+				_pinch_active = false
+				_last_drag_delta = Vector2.ZERO
+				_last_drag_msec = Time.get_ticks_msec()
+			elif _active_touches.size() >= 2:
+				_pinch_active = true
+				_touch_drag_moved = true
+				var pts = _get_two_touch_points()
+				_pinch_prev_dist = pts[0].distance_to(pts[1])
+				_pinch_prev_center = (pts[0] + pts[1]) * 0.5
+				hovered_node_id = ""
+				_hide_tooltip()
+		else:
+			var was_pinching = _pinch_active
+			_active_touches.erase(event.index)
+			if _active_touches.size() < 2:
+				_pinch_active = false
+			if event.index == _touch_primary_idx and _active_touches.is_empty():
+				if not was_pinching and not _touch_drag_moved and _touch_press_node_id != "":
+					var nid = _touch_press_node_id
+					hovered_node_id = nid
+					_try_add_pending(nid)
+					_update_tooltip(event.position)
+					tree_canvas.queue_redraw()
+				elif _touch_drag_moved and (Time.get_ticks_msec() - _last_drag_msec) < 90:
+					_pan_velocity = _last_drag_delta * 26.0
+				_touch_primary_idx = -1
+				_touch_press_node_id = ""
+				_touch_drag_moved = false
+			elif _active_touches.size() == 1:
+				var rem_idx = _active_touches.keys()[0]
+				_touch_primary_idx = rem_idx
+				_touch_drag_moved = true
+				_touch_press_node_id = ""
+		return
+
+	if event is InputEventScreenDrag:
+		accept_event()
+		if not _active_touches.has(event.index):
+			_active_touches[event.index] = event.position
+		else:
+			_active_touches[event.index] = event.position
+
+		if _active_touches.size() >= 2:
+			_pinch_active = true
+			_touch_drag_moved = true
+			var pts = _get_two_touch_points()
+			var curr_dist = pts[0].distance_to(pts[1])
+			var curr_center = (pts[0] + pts[1]) * 0.5
+			if _pinch_prev_dist > 10.0 and curr_dist > 10.0:
+				var factor = curr_dist / _pinch_prev_dist
+				# Pan + zoom simultáneo anclado al centro de los dedos
+				pan_offset += (curr_center - _pinch_prev_center)
+				_zoom_at_immediate(curr_center, factor)
+			_pinch_prev_dist = curr_dist
+			_pinch_prev_center = curr_center
+			return
+
+		if event.index == _touch_primary_idx:
+			if not _touch_drag_moved and event.position.distance_to(_touch_press_pos) >= 10.0:
+				_touch_drag_moved = true
+				hovered_node_id = ""
+				_hide_tooltip()
+			if _touch_drag_moved:
+				pan_offset += event.relative
+				_last_drag_delta = event.relative
+				_last_drag_msec = Time.get_ticks_msec()
+				_clamp_pan()
+				tree_canvas.queue_redraw()
+		return
+
+	# ═══ Gestos de Zoom/Pan (Trackpad / Android emulado) ═══
+	if event is InputEventMagnifyGesture:
+		accept_event()
+		_is_smooth_zooming = false
+		_zoom_at_immediate(event.position, event.factor)
+		return
+
+	if event is InputEventPanGesture:
+		accept_event()
+		pan_offset -= event.delta * 18.0
+		_clamp_pan()
+		tree_canvas.queue_redraw()
+		return
+
+	# ═══ Mouse (PC) ═══
 	if event is InputEventMouseButton:
-		# Zoom (rueda)
+		# Ignorar mouse emulado cuando ya hay un toque físico activo en Android
+		if not _active_touches.is_empty():
+			return
+
+		# Zoom (rueda suave)
 		if event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			accept_event()
 			_zoom_at(event.position, 1.0)
@@ -1149,10 +1515,13 @@ func _on_tree_input(event: InputEvent):
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			accept_event()
 			if event.pressed:
+				_pan_velocity = Vector2.ZERO
 				pan_start = event.global_position
 				_press_node_id = _get_node_at_position(event.position)
 				_drag_moved = false
 				is_panning = true
+				_last_drag_delta = Vector2.ZERO
+				_last_drag_msec = Time.get_ticks_msec()
 			else:
 				_end_pan(event.global_position, true)
 			return
@@ -1165,15 +1534,16 @@ func _on_tree_input(event: InputEvent):
 				_try_remove_pending(nid)
 			return
 
-		# Middle: zoom 1 + centrar en el origen (0,0)
+		# Middle: ajustar y centrar todo el árbol
 		if event.button_index == MOUSE_BUTTON_MIDDLE and event.pressed:
 			accept_event()
-			zoom_level = 1.0
-			_center_camera_on_origin()
+			_fit_tree_to_view()
 			return
 
-	# ═══ Motion: pan mientras se arrastra (gui_input) ═══
+	# ═══ Motion: pan mientras se arrastra (PC) ═══
 	if event is InputEventMouseMotion:
+		if not _active_touches.is_empty():
+			return
 		if is_panning:
 			accept_event()
 			_apply_pan(event.global_position)
@@ -1188,9 +1558,12 @@ func _on_tree_input(event: InputEvent):
 			else:
 				_hide_tooltip()
 
+func _get_two_touch_points() -> Array:
+	var keys = _active_touches.keys()
+	return [_active_touches[keys[0]], _active_touches[keys[1]]]
+
 func _on_tree_mouse_exit():
-	# No cortar el hover/pan si el ratón sale un frame al arrastrar
-	if is_panning:
+	if is_panning or not _active_touches.is_empty():
 		return
 	hovered_node_id = ""
 	tree_canvas.queue_redraw()
@@ -1204,6 +1577,8 @@ func _apply_pan(global_pos: Vector2):
 		return
 	pan_offset += delta
 	pan_start = global_pos
+	_last_drag_delta = delta
+	_last_drag_msec = Time.get_ticks_msec()
 	if hovered_node_id != "" or (tooltip_panel and tooltip_panel.visible):
 		hovered_node_id = ""
 		_hide_tooltip()
@@ -1213,12 +1588,13 @@ func _apply_pan(global_pos: Vector2):
 func _end_pan(global_pos: Vector2, on_canvas: bool):
 	if not is_panning:
 		return
-	# Click solo si no se arrastró y se soltó encima de un nodo en el canvas
 	var add_id = ""
 	if on_canvas and not _drag_moved:
 		if _press_node_id != "" and tree_canvas:
 			if tree_canvas.get_global_rect().has_point(global_pos):
 				add_id = _press_node_id
+	elif _drag_moved and (Time.get_ticks_msec() - _last_drag_msec) < 85:
+		_pan_velocity = _last_drag_delta * 26.0
 	_press_node_id = ""
 	_drag_moved = false
 	is_panning = false
@@ -1262,26 +1638,46 @@ func _input(event):
 
 func _notification(what: int):
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
-		# Si la pestaña se oculta a mitad de drag, no dejar pan "pegado"
 		if not is_visible_in_tree():
 			is_panning = false
+			_is_smooth_zooming = false
+			_pan_velocity = Vector2.ZERO
+			_active_touches.clear()
+			_pinch_active = false
+			_touch_primary_idx = -1
 			_press_node_id = ""
 			_drag_moved = false
 			hovered_node_id = ""
 			_hide_tooltip()
 
 func _zoom_at(mouse_pos: Vector2, dir: float):
-	var old_zoom = zoom_level
-	# Multiplicativo: natural y estable en 0.15–4.0
-	zoom_level = clamp(zoom_level * (1.12 if dir > 0 else 1.0 / 1.12), 0.15, 4.0)
-	if old_zoom == zoom_level:
+	var base = _target_zoom if _is_smooth_zooming else zoom_level
+	var next_z = clampf(base * (1.16 if dir > 0 else 1.0 / 1.16), 0.16, 3.6)
+	if is_equal_approx(next_z, base):
 		return
+	_target_zoom = next_z
+	_zoom_anchor_screen = mouse_pos
+	_is_smooth_zooming = true
 
-	var world_under_mouse = (mouse_pos - pan_offset) / old_zoom
-	pan_offset = mouse_pos - world_under_mouse * zoom_level
-
+func _zoom_at_immediate(anchor_pos: Vector2, factor: float):
+	var old_zoom = zoom_level
+	var next_z = clampf(zoom_level * factor, 0.16, 3.6)
+	if is_equal_approx(old_zoom, next_z):
+		return
+	zoom_level = next_z
+	_target_zoom = next_z
+	var world_under = (anchor_pos - pan_offset) / old_zoom
+	pan_offset = anchor_pos - world_under * zoom_level
 	_clamp_pan()
 	tree_canvas.queue_redraw()
+
+func _zoom_center_step(factor: float):
+	if not tree_canvas:
+		return
+	var base = _target_zoom if _is_smooth_zooming else zoom_level
+	_target_zoom = clampf(base * factor, 0.16, 3.6)
+	_zoom_anchor_screen = tree_canvas.size * 0.5
+	_is_smooth_zooming = true
 
 # ═══════════════════════════════════════════════════════
 # PUNTOS PENDIENTES
@@ -1344,23 +1740,13 @@ func _try_remove_pending(node_id: String):
 		_update_tooltip(tree_canvas.get_local_mouse_position())
 
 func _check_connection_reqs(node_id: String, _extra_pend: int) -> bool:
-	# Verificar que al menos un nodo padre tenga nivel > 0 o pendientes
-	var has_incoming = false
-	var has_any_active_parent = false
-	for conn in connections_data:
-		if conn.get("to", "") == node_id:
-			has_incoming = true
-			var from_id = conn.get("from", "")
-			var from_saved = _get_saved_level(from_id)
-			var from_pend = pending_points.get(from_id, 0)
-			if from_saved + from_pend > 0:
-				has_any_active_parent = true
-				break
-
-	if has_incoming and not has_any_active_parent:
-		return false
-
-	return true  # Si no tiene conexiones de entrada o al menos un padre está activo
+	var parents: Array = _incoming_by_id.get(node_id, [])
+	if parents.is_empty():
+		return true
+	for from_id in parents:
+		if _get_saved_level(from_id) + int(pending_points.get(from_id, 0)) > 0:
+			return true
+	return false
 
 # ═══════════════════════════════════════════════════════
 # ACCIONES: GUARDAR / CANCELAR / RESETEAR
@@ -1610,17 +1996,51 @@ func _on_tree_canvas_resized():
 	if not tree_canvas or tree_canvas.size.x <= 0:
 		return
 	if _camera_ready:
-		# Solo re-clamp suave; no resetear la vista del jugador
 		_clamp_pan()
 		tree_canvas.queue_redraw()
 		return
 	_camera_ready = true
-	_center_camera_on_origin()
+	# Al abrir, encuadrar con vista cómoda tipo PoE (anillo central + keystones visibles)
+	_fit_initial_view()
+
+func _fit_initial_view():
+	if not tree_canvas or tree_canvas.size.x <= 0 or tree_canvas.size.y <= 0:
+		return
+	var sz = tree_canvas.size
+	var bounds = _get_node_bounds()
+	var fit_x = sz.x / max(bounds.size.x, 1.0)
+	var fit_y = sz.y / max(bounds.size.y, 1.0)
+	var fit_z = clampf(min(fit_x, fit_y) * 0.96, 0.24, 0.95)
+	# Vista inicial ligeramente más cercana que todo el árbol completo para leer bien los nodos
+	zoom_level = clampf(max(fit_z * 1.15, 0.42), 0.28, 0.95)
+	_target_zoom = zoom_level
+	_is_smooth_zooming = false
+	_pan_velocity = Vector2.ZERO
+	pan_offset = sz * 0.5
+	_clamp_pan()
+	tree_canvas.queue_redraw()
+
+func _fit_tree_to_view():
+	if not tree_canvas or tree_canvas.size.x <= 0 or tree_canvas.size.y <= 0:
+		return
+	var sz = tree_canvas.size
+	var bounds = _get_node_bounds()
+	var fit_x = sz.x / max(bounds.size.x, 1.0)
+	var fit_y = sz.y / max(bounds.size.y, 1.0)
+	zoom_level = clampf(min(fit_x, fit_y) * 0.96, 0.2, 1.5)
+	_target_zoom = zoom_level
+	_is_smooth_zooming = false
+	_pan_velocity = Vector2.ZERO
+	var center = bounds.position + bounds.size * 0.5
+	pan_offset = sz * 0.5 - center * zoom_level
+	_clamp_pan()
+	tree_canvas.queue_redraw()
 
 func _center_camera_on_origin():
-	# El punto (0,0) del árbol queda en el centro del canvas
 	if not tree_canvas or tree_canvas.size.x <= 0:
 		return
+	_is_smooth_zooming = false
+	_pan_velocity = Vector2.ZERO
 	pan_offset = tree_canvas.size * 0.5
 	tree_canvas.queue_redraw()
 
@@ -1636,48 +2056,28 @@ func _world_to_screen(world_pos: Vector2) -> Vector2:
 	return world_pos * zoom_level + pan_offset
 
 func _get_node_bounds() -> Rect2:
-	if nodes_data.is_empty():
-		return Rect2(Vector2(-200, -200), Vector2(400, 400))
-	var min_pos = Vector2.ZERO
-	var max_pos = Vector2.ZERO
-	for node_id in nodes_data:
-		var nd = nodes_data[node_id]
-		var p = Vector2(nd.get("x", 0), nd.get("y", 0))
-		min_pos.x = min(min_pos.x, p.x)
-		min_pos.y = min(min_pos.y, p.y)
-		max_pos.x = max(max_pos.x, p.x)
-		max_pos.y = max(max_pos.y, p.y)
-	var pad = 200.0
-	return Rect2(min_pos - Vector2(pad, pad), (max_pos - min_pos) + Vector2(pad * 2, pad * 2))
+	return _bounds_cached
 
 func _get_tree_center() -> Vector2:
 	var bounds = _get_node_bounds()
 	return bounds.position + bounds.size * 0.5
 
 func _clamp_pan():
-	# Soft clamp: solo evita perder el árbol por completo.
-	# NO fuerza el origen (0,0) a la pantalla (eso peleaba con el drag y
-	# bloqueaba llegar a los bordes al hacer zoom in).
 	if not tree_canvas or tree_canvas.size.x <= 0:
 		return
 	var sz = tree_canvas.size
-	if nodes_data.is_empty():
+	if _node_pos_world.is_empty():
 		return
 
 	var bounds = _get_node_bounds()
 	var tl = _world_to_screen(bounds.position)
 	var br = _world_to_screen(bounds.position + bounds.size)
+	var min_visible = min(100.0, sz.x * 0.14, sz.y * 0.14)
 
-	# Debe quedar al menos un trozo del árbol visible en cada eje
-	var min_visible = min(80.0, sz.x * 0.12, sz.y * 0.12)
-
-	# Árbol casi fuera por la derecha/abajo → empujar de vuelta
 	if tl.x > sz.x - min_visible:
 		pan_offset.x -= tl.x - (sz.x - min_visible)
 	if tl.y > sz.y - min_visible:
 		pan_offset.y -= tl.y - (sz.y - min_visible)
-
-	# Árbol casi fuera por la izquierda/arriba → empujar de vuelta
 	if br.x < min_visible:
 		pan_offset.x += min_visible - br.x
 	if br.y < min_visible:
@@ -1685,62 +2085,39 @@ func _clamp_pan():
 
 func _get_node_at_position(screen_pos: Vector2) -> String:
 	var closest_id = ""
-	var closest_dist = INF
-	for node_id in nodes_data:
+	var closest_dist_sq = INF
+	var touch_bonus = 12.0 if not _active_touches.is_empty() else 8.0
+	for node_id in _node_pos_world:
+		var scr = _node_pos_world[node_id] * zoom_level + pan_offset
 		var nd = nodes_data[node_id]
-		var scr = _world_to_screen(Vector2(nd.get("x", 0), nd.get("y", 0)))
 		var ntype = nd.get("nodeType", "small")
 		var ti = node_types.get(ntype, node_types["small"])
-		var radius = max(ti["radius"] * zoom_level, ti["radius"] * 0.35)
-		var dist = scr.distance_to(screen_pos)
-		if dist <= radius + 8 and dist < closest_dist:
-			closest_dist = dist
+		var radius = max(ti["radius"] * zoom_level, ti["radius"] * 0.35) + touch_bonus
+		var dist_sq = scr.distance_squared_to(screen_pos)
+		if dist_sq <= radius * radius and dist_sq < closest_dist_sq:
+			closest_dist_sq = dist_sq
 			closest_id = node_id
 	return closest_id
 
 func _get_talent_by_id(talent_id: String) -> Dictionary:
-	for t in talents_list:
-		if t.get("id", "") == talent_id:
-			return t
-	return {}
+	return _talent_by_id.get(talent_id, {})
 
 func _get_talent_index_in_category(talent_id: String) -> int:
-	var talent = _get_talent_by_id(talent_id)
-	if talent.is_empty():
-		return -1
-	var cat = talent.get("category", "")
-	var idx = 0
-	for t in talents_list:
-		if t.get("category") == cat:
-			if t.get("id") == talent_id:
-				return idx
-			idx += 1
-	return -1
+	return int(_cat_idx_by_id.get(talent_id, -1))
 
 func _get_saved_level(node_id: String) -> int:
-	var talent = _get_talent_by_id(node_id)
+	var talent = _talent_by_id.get(node_id, {})
 	if talent.is_empty():
 		return 0
-	var cat = talent.get("category", "")
+	var cat = str(talent.get("category", ""))
 	var branch = player_skill_tree.get(cat, [])
-	var idx = _get_talent_index_in_category(node_id)
+	var idx = int(_cat_idx_by_id.get(node_id, -1))
 	if idx == -1 or idx >= branch.size():
 		return 0
-	return branch[idx]
+	return int(branch[idx])
 
 func _get_total_level(node_id: String) -> int:
-	return _get_saved_level(node_id) + pending_points.get(node_id, 0)
+	return _get_saved_level(node_id) + int(pending_points.get(node_id, 0))
 
 func _is_node_locked(talent_id: String) -> bool:
-	var talent = _get_talent_by_id(talent_id)
-	if talent.is_empty():
-		return false
-	var cat = talent.get("category", "")
-	var idx = _get_talent_index_in_category(talent_id)
-	for locked in locked_config:
-		if locked.get("category") == cat and int(locked.get("index", -1)) == idx:
-			if talent_system and talent_system.has_method("get_unlocks"):
-				var unlocks = talent_system.get_unlocks()
-				return ("talent:" + cat + ":" + str(idx)) not in unlocks
-			return true
-	return false
+	return _locked_ids.has(talent_id)
