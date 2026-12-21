@@ -987,6 +987,25 @@ function startGameLoop(io, state, aiManager) {
                 }
             }
 
+            // Expiración autoritativa del Buff de Velocidad de Definitiva Paso Fantasma
+            if (p.ultSpeedBuffActive) {
+                if (!p.ultSpeedBuffUntil || now >= p.ultSpeedBuffUntil) {
+                    p.ultSpeedBuffActive = false;
+                    p.ultSpeedBuffPct = 0;
+                    p.ultSpeedBuffUntil = 0;
+                    calculateFinalStats(p, state.SERVER_CONFIG);
+                    io.to(`zone_${p.zone}`).emit('playerStatSync', {
+                        id: p.socketId,
+                        speed: p.speed,
+                        ultSpeedBuff: {
+                            duration: 0,
+                            pct: 0
+                        }
+                    });
+                    changed = true;
+                }
+            }
+
             // Limpieza y sync de pools de cargas de combos expirados
             tickPlayerCharges(p, io, state, now);
 

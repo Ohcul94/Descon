@@ -42,6 +42,8 @@ var _wall_dn_mat: ShaderMaterial = null
 var _veil_mat: ShaderMaterial = null
 
 var _active_tween: Tween = null
+var _burst_max_r: float = 2.75
+var _burst_z_corr: float = 1.0
 var _initialized: bool = false
 
 func _ready() -> void:
@@ -87,14 +89,41 @@ func _init_nodes() -> void:
 	_initialized = true
 
 func play_aura() -> void:
-	start_phantom(2.1)
+	_burst_max_r = 2.75
+	_burst_z_corr = 1.0
+	start_phantom(2.1, true)
 
-func start_phantom(duration_sec: float = 5.0) -> void:
+func start_area_burst(p_range_px: float, p_scale_factor: float = 0.02, p_z_corr: float = 1.0) -> void:
 	if not _initialized:
 		_init_nodes()
 	if _active_tween and _active_tween.is_valid():
 		_active_tween.kill()
 		_active_tween = null
+	_burst_max_r = maxf(p_range_px, 120.0) * p_scale_factor
+	_burst_z_corr = maxf(0.5, p_z_corr)
+	active_power = 0.0
+	if _mist_trail:
+		_mist_trail.emitting = false
+	if _sparks:
+		_sparks.emitting = false
+	if _burst_wisps:
+		_burst_wisps.restart()
+		_burst_wisps.emitting = true
+	var anim := get_node_or_null(\"AnimationPlayer\") as AnimationPlayer
+	if anim and anim.has_animation(\"Init\"):
+		anim.stop()
+		anim.play(\"Init\")
+
+func start_phantom(duration_sec: float = 5.0, include_area_burst: bool = true) -> void:
+	if not _initialized:
+		_init_nodes()
+	if _active_tween and _active_tween.is_valid():
+		_active_tween.kill()
+		_active_tween = null
+
+	if not include_area_burst:
+		_burst_max_r = 1.45
+		_burst_z_corr = 1.0
 
 	active_power = 1.0
 	if _burst_wisps:
@@ -141,19 +170,21 @@ func _apply_visuals() -> void:
 	var b_vis := burst_intensity > 0.015
 	if _disc:
 		_disc.visible = b_vis
+		var disc_s := _burst_max_r / 2.8
+		_disc.scale = Vector3(disc_s, 1.0, disc_s * _burst_z_corr)
 		if _disc_mat:
 			_disc_mat.set_shader_parameter(\"progress\", burst_progress)
 			_disc_mat.set_shader_parameter(\"intensity\", burst_intensity)
 
-	var wall_r := lerpf(0.45, 2.75, clampf(burst_progress, 0.0, 1.0))
+	var wall_r := lerpf(0.45, _burst_max_r, clampf(burst_progress, 0.0, 1.0))
 	if _wall_up:
 		_wall_up.visible = b_vis
-		_wall_up.scale = Vector3(wall_r, 1.0, wall_r)
+		_wall_up.scale = Vector3(wall_r, 1.0, wall_r * _burst_z_corr)
 		if _wall_up_mat:
 			_wall_up_mat.set_shader_parameter(\"wall_alpha\", burst_intensity)
 	if _wall_dn:
 		_wall_dn.visible = b_vis
-		_wall_dn.scale = Vector3(wall_r, -1.0, wall_r)
+		_wall_dn.scale = Vector3(wall_r, -1.0, wall_r * _burst_z_corr)
 		if _wall_dn_mat:
 			_wall_dn_mat.set_shader_parameter(\"wall_alpha\", burst_intensity * 0.85)
 

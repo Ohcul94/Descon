@@ -307,6 +307,9 @@ function calculateFinalStats(player, config) {
         const stacks = player.electronSpeedBuffStacks || 1;
         currentSpeed = currentSpeed * (1.0 + (bonusPct * stacks));
     }
+    if (player.ultSpeedBuffUntil && player.ultSpeedBuffUntil > Date.now() && Number(player.ultSpeedBuffPct) > 0) {
+        currentSpeed = currentSpeed * (1.0 + (Number(player.ultSpeedBuffPct) / 100));
+    }
     player.speed = Math.round(currentSpeed);
 
     // 6. Guardar talent bonuses para uso en gameLoop (regen, etc.)

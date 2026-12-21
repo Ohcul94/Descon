@@ -131,12 +131,16 @@ func _bind_existing_buttons():
 func _scan_and_bind_buttons(node: Node):
 	if node is BaseButton:
 		_bind_button(node)
+	elif node is TabContainer or node is TabBar:
+		_bind_tabs(node)
 	for child in node.get_children():
 		_scan_and_bind_buttons(child)
 
 func _on_tree_node_added(node: Node):
 	if node is BaseButton:
 		_bind_button(node)
+	elif node is TabContainer or node is TabBar:
+		_bind_tabs(node)
 
 func _bind_button(btn: BaseButton):
 	if not is_instance_valid(btn):
@@ -144,7 +148,16 @@ func _bind_button(btn: BaseButton):
 	if not btn.pressed.is_connected(_on_any_button_pressed):
 		btn.pressed.connect(_on_any_button_pressed)
 
+func _bind_tabs(tab_node: Node):
+	if not is_instance_valid(tab_node):
+		return
+	if tab_node.has_signal("tab_clicked") and not tab_node.is_connected("tab_clicked", _on_any_tab_clicked):
+		tab_node.connect("tab_clicked", _on_any_tab_clicked)
+
 func _on_any_button_pressed():
+	play_ui_click()
+
+func _on_any_tab_clicked(_tab: int):
 	play_ui_click()
 
 func _on_nm_level_up(_data = null):
@@ -483,7 +496,7 @@ func play_enemy_death_sound(pos: Variant = Vector2.INF, is_boss: bool = false, c
 
 # ─── SFX de UI, Recompensas y Eventos de Jugador ──────────────────────────
 func play_ui_click() -> bool:
-	return play_sfx_path(UI_CLICK_SOUND, Vector2.INF, -7.0, 1200.0, "UI", 1.0, 0.04, 55, "ui_click", 1)
+	return play_sfx_path(UI_CLICK_SOUND, Vector2.INF, -3.5, 1200.0, "UI", 1.0, 0.03, 55, "ui_click", 1)
 
 func play_ui_equip() -> bool:
 	return play_sfx_path(UI_EQUIP_SOUND, Vector2.INF, -0.5, 1200.0, "UI", 1.0, 0.03, 70, "ui_equip", 4)

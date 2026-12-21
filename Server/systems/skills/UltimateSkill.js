@@ -189,6 +189,7 @@ class UltimateSkill extends BaseSkill {
         let visualPos = { x: p.x, y: p.y };
         let allyDrTargetIds = [];
         let allyShieldTargetIds = [];
+        let allySpeedTargetIds = [];
         let slowedTargetIds = [];
         let slowDurationMs = 0;
 
@@ -304,17 +305,48 @@ class UltimateSkill extends BaseSkill {
                 slowDurationMs = duration;
             }
         } else if (ultEffect === 'phantom_surge') {
-            p.electronSpeedBuffActive = true;
-            p.electronSpeedBuffPct = Math.max(p.electronSpeedBuffPct || 0, amount);
-            p.electronSpeedBuffStacks = 1;
-            p.electronSpeedBuffEndTime = now + duration;
-            p.ultSpeedBuffUntil = now + duration;
-            p.slowUntil = 0;
-            p.isSlowed = false;
-            p.slowEndTime = 0;
-            calculateFinalStats(p, state.SERVER_CONFIG);
-            this._syncPlayer(p, io, { speed: p.speed });
-            socket.emit('statusEffectsSync', { ult_speed: duration, slow: 0 });
+            const speedPct = Math.max(0, Number(amount) || 0);
+            const applyPhantomSurge = (target) => {
+                target.slowUntil = 0;
+                target.isSlowed = false;
+                target.slowEndTime = 0;
+                target.slowAmount = 0;
+                target.slowMultiplier = 1;
+                target.ultSpeedBuffPct = speedPct;
+                target.ultSpeedBuffUntil = now + duration;
+                target.ultSpeedBuffActive = speedPct > 0 && duration > 0;
+                calculateFinalStats(target, state.SERVER_CONFIG);
+                this._syncPlayer(target, io, {
+                    speed: target.speed,
+                    isSlowed: false,
+                    ultSpeedBuff: { duration, pct: speedPct }
+                });
+                io.to(target.socketId).emit('statusEffectsSync', {
+                    ult_speed: duration,
+                    ultSpeedPct: speedPct,
+                    slow: 0
+                });
+            };
+
+            // 1. Siempre aplica al caster
+            applyPhantomSurge(p);
+
+            // 2. Aplica a todos los aliados dentro del área configurada en AdminDash
+            const filters = cfg.targetFilters || { allies: true, clan: false };
+            const allowAllies = !!filters.allies;
+            const allowClan = !!filters.clan;
+            if (range > 0 && (allowAllies || allowClan)) {
+                Object.values(state.players || {}).forEach(ally => {
+                    if (!ally || ally.socketId === p.socketId || ally.zone !== p.zone || ally.isDead) return;
+                    const sameClan = !!(p.clanId && ally.clanId && String(p.clanId) === String(ally.clanId));
+                    const isValidAlly = (allowAllies && this._isAlly(p, ally, state)) || (allowClan && sameClan);
+                    if (!isValidAlly) return;
+                    if (Math.hypot(ally.x - p.x, ally.y - p.y) <= range) {
+                        applyPhantomSurge(ally);
+                        allySpeedTargetIds.push(ally.socketId);
+                    }
+                });
+            }
         } else if (ultEffect === 'temporal_overclock') {
             const resetPct = Math.max(10, Math.min(100, Number(cfg.cdResetPct !== undefined ? cfg.cdResetPct : 100)));
             const isFullReset = resetPct >= 100;
@@ -419,6 +451,7 @@ class UltimateSkill extends BaseSkill {
             targetId: socket.id,
             allyDrTargetIds: allyDrTargetIds,
             allyShieldTargetIds: allyShieldTargetIds,
+            allySpeedTargetIds: allySpeedTargetIds,
             slowedTargetIds: slowedTargetIds,
             slowDurationMs: slowDurationMs,
             powerValue: amount,

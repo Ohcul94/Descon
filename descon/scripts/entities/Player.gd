@@ -169,6 +169,8 @@ var active_combo_charges: Dictionary = {}
 var electron_speed_buff_timer: float = 0.0
 var electron_speed_buff_pct: float = 0.0
 var electron_speed_buff_stacks: int = 0
+var ult_speed_buff_timer: float = 0.0
+var ult_speed_buff_pct: float = 0.0
 var _base_calculated_speed: float = 0.0
 
 # v410: Polimorfia (Cubito)
@@ -539,6 +541,12 @@ func _on_status_effects_sync(data: Dictionary):
 		electron_speed_buff_stacks = int(eb.get("stacks", 0))
 		set_debuff_timer("electron_speed", electron_speed_buff_timer, electron_speed_buff_stacks)
 		_recalculate_stats()
+	if data.has("ultSpeedBuff"):
+		var ub = data.ultSpeedBuff
+		ult_speed_buff_timer = float(ub.get("duration", 0.0)) / 1000.0
+		ult_speed_buff_pct = float(ub.get("pct", 0.0))
+		set_debuff_timer("ult_speed", ult_speed_buff_timer)
+		_recalculate_stats()
 	_apply_synced_buffs(data)
 
 func _apply_synced_buffs(data: Dictionary):
@@ -553,6 +561,25 @@ func _apply_synced_buffs(data: Dictionary):
 				ult_damage_buff_pct = 25.0
 		else:
 			ult_damage_buff_pct = 0.0
+	if data.has("ult_speed"):
+		var us_sec: float = float(data["ult_speed"]) / 1000.0
+		if us_sec > 0.0:
+			var changed_us := ult_speed_buff_timer <= 0.0
+			ult_speed_buff_timer = maxf(ult_speed_buff_timer, us_sec)
+			if data.has("ultSpeedPct"):
+				var next_pct := float(data["ultSpeedPct"])
+				if absf(next_pct - ult_speed_buff_pct) > 0.01:
+					ult_speed_buff_pct = next_pct
+					changed_us = true
+			elif ult_speed_buff_pct <= 0.0:
+				ult_speed_buff_pct = 45.0
+				changed_us = true
+			if changed_us:
+				_recalculate_stats()
+		elif ult_speed_buff_timer > 0.0:
+			ult_speed_buff_timer = 0.0
+			ult_speed_buff_pct = 0.0
+			_recalculate_stats()
 
 func _on_stun_state(data: Dictionary):
 	if data.has("active") and data.active:
@@ -903,6 +930,12 @@ func _physics_process(p_delta):
 			electron_speed_buff_stacks = 0
 			_recalculate_stats()
 			set_debuff_timer("electron_speed", 0.0)
+	if ult_speed_buff_timer > 0.0:
+		ult_speed_buff_timer = maxf(0.0, ult_speed_buff_timer - p_delta)
+		if ult_speed_buff_timer <= 0.0:
+			ult_speed_buff_pct = 0.0
+			_recalculate_stats()
+			set_debuff_timer("ult_speed", 0.0)
 	if not active_combo_charges.is_empty():
 		var expired_pools := []
 		for pid in active_combo_charges:
@@ -1864,6 +1897,8 @@ func _recalculate_stats():
 	
 	if electron_speed_buff_timer > 0.0:
 		speed = round(speed * (1.0 + (electron_speed_buff_pct * electron_speed_buff_stacks) / 100.0))
+	if ult_speed_buff_timer > 0.0 and ult_speed_buff_pct > 0.0:
+		speed = round(speed * (1.0 + ult_speed_buff_pct / 100.0))
 	_base_calculated_speed = speed
 	if _temp_speed_bonus > 0.0:
 		speed += _temp_speed_bonus
@@ -2425,6 +2460,9 @@ func respawn():
 	slow_is_percentage = false
 	slow_timer = 0.0
 	set_debuff_timer("slow", 0.0)
+	ult_speed_buff_timer = 0.0
+	ult_speed_buff_pct = 0.0
+	set_debuff_timer("ult_speed", 0.0)
 	_stop_sleep_aura()
 	_stop_sleep_zzz()
 	_recalculate_stats()
@@ -2605,6 +2643,16 @@ func update_stats(data):
 		electron_speed_buff_stacks = int(eb.get("stacks", 0))
 		set_debuff_timer("electron_speed", electron_speed_buff_timer, electron_speed_buff_stacks)
 		_recalculate_stats()
+	if data.has("ultSpeedBuff"):
+		var ub = data.ultSpeedBuff
+		ult_speed_buff_timer = float(ub.get("duration", 0.0)) / 1000.0
+		ult_speed_buff_pct = float(ub.get("pct", 0.0))
+		set_debuff_timer("ult_speed", ult_speed_buff_timer)
+		_recalculate_stats()
+	if data.has("isSlowed") and not bool(data.isSlowed):
+		slow_timer = 0.0
+		slow_points = 0.0
+		set_debuff_timer("slow", 0.0)
 	_apply_synced_buffs(data)
 
 	# Raíces: sync periódico. Solo afecta el movimiento.

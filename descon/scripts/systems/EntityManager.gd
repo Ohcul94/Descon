@@ -33,6 +33,7 @@ var _vfx_ult_fortress_scene: PackedScene = null
 var _vfx_smoke_storm_scene: PackedScene = null
 var _vfx_wind_barrier_scene: PackedScene = null
 var _vfx_resurrection_beam_scene: PackedScene = null
+var _vfx_ult_phantom_scene: PackedScene = null
 var zone_cleanup_timer = 0.0
 const ZONE_CLEANUP_INTERVAL = 1.0
 var is_in_strange_dimension: bool = false
@@ -4767,7 +4768,32 @@ func _spawn_ultimate_shockwave_3d(emisor_node, range_px: float, ult_effect: Stri
 	var base_y: float = _attack_vfx_base_y() + 0.05
 	var emisor_2d: Vector2 = emisor_node.global_position
 
-	if ult_effect == "phantom_surge" or ult_effect == "temporal_overclock":
+	if ult_effect == "temporal_overclock":
+		return
+
+	if ult_effect == "phantom_surge":
+		if range_px > 0.0:
+			if _vfx_ult_phantom_scene == null:
+				_vfx_ult_phantom_scene = load("res://VFX/scenes/VFX_Ult_PhantomSurge.tscn") as PackedScene
+			var ph_aura = VFXSystem.get_vfx_from_pool(_vfx_ult_phantom_scene)
+			if is_instance_valid(ph_aura):
+				var ship_y_ph: float = base_y
+				if is_instance_valid(emisor_node.get("world_root_3d")):
+					ship_y_ph = emisor_node.world_root_3d.position.y
+				parent_3d.add_child(ph_aura)
+				ph_aura.scale = Vector3.ONE
+				if parent_3d == sub_vp:
+					ph_aura.position = Vector3(emisor_2d.x * s_factor, ship_y_ph, emisor_2d.y * s_factor * correction_z)
+				else:
+					ph_aura.position = Vector3.ZERO
+				if ph_aura.has_method("start_area_burst"):
+					ph_aura.start_area_burst(range_px, s_factor, correction_z)
+				var tw_ph: Tween = ph_aura.create_tween()
+				tw_ph.tween_interval(1.15)
+				tw_ph.tween_callback(func():
+					if is_instance_valid(ph_aura):
+						VFXSystem.recycle_vfx_to_pool(ph_aura)
+				)
 		return
 
 	if ult_effect == "vital_bloom" or ult_effect == "purify_sanctuary" or ult_effect == "disruptor_pulse" or ult_effect == "fortress_pulse":

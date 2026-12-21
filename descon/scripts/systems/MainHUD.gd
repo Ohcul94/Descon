@@ -1442,10 +1442,6 @@ func _is_pos_over_priority_ui(p: Vector2, ignore_editable: bool = false) -> bool
 		if p_hud and p_hud.visible:
 			if p_hud.get_global_rect().has_point(p): return true
 
-		var s_hud = get_node_or_null("StatusEffects")
-		if s_hud and s_hud.visible:
-			if s_hud.get_global_rect().has_point(p): return true
-
 	# Ventanas modales y tácticas flotantes (Inventario, Stats, Clan, Talentos, Mapa, Inspeccionar, Misiones, Baúl, Trade, etc.)
 	var floating_groups = [
 		"inventory_ui", "player_inventory_ui", "stats_ui", "player_stats_ui",
@@ -1784,7 +1780,7 @@ func toggle_hud_editing(slot_index: int = -1):
 				win.global_position = gp
 				win.mouse_filter = Control.MOUSE_FILTER_STOP
 			else:
-				win.mouse_filter = Control.MOUSE_FILTER_PASS
+				win.mouse_filter = Control.MOUSE_FILTER_IGNORE if win_id == "StatusEffects" else Control.MOUSE_FILTER_PASS
 			
 			_make_node_draggable(win, win_id)
 			
@@ -2986,6 +2982,7 @@ func _setup_status_effects_panel():
 	_status_effects_panel = PanelContainer.new()
 	_status_effects_panel.name = "StatusEffects"
 	_status_effects_panel.custom_minimum_size = Vector2(500, 55)
+	_status_effects_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	
 	# Contenedor invisible (StyleBoxEmpty)
 	var sb = StyleBoxEmpty.new()
@@ -2995,6 +2992,7 @@ func _setup_status_effects_panel():
 	_status_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	_status_hbox.add_theme_constant_override("separation", 6)
 	_status_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_status_effects_panel.add_child(_status_hbox)
 	
 	add_child(_status_effects_panel)
@@ -3116,6 +3114,7 @@ func _update_or_create_status_box(key: String, emoji: String, text: String, colo
 		box.custom_minimum_size = Vector2(32, 32)
 		box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		
 		var sb = StyleBoxFlat.new()
 		sb.bg_color = color
@@ -3132,6 +3131,7 @@ func _update_or_create_status_box(key: String, emoji: String, text: String, colo
 		icon_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		icon_lbl.add_theme_font_size_override("font_size", 20)
 		icon_lbl.modulate.a = 0.55
+		icon_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(icon_lbl)
 		
 		var overlay = ColorRect.new()
@@ -3152,6 +3152,7 @@ func _update_or_create_status_box(key: String, emoji: String, text: String, colo
 		txt_lbl.add_theme_color_override("font_color", Color.WHITE)
 		txt_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 		txt_lbl.add_theme_constant_override("outline_size", 3)
+		txt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(txt_lbl)
 		
 		_status_hbox.add_child(box)
@@ -3206,6 +3207,7 @@ func _add_status_box(emoji: String, text: String, color: Color, progress: float 
 	box.custom_minimum_size = Vector2(32, 32)
 	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	
 	var sb = StyleBoxFlat.new()
 	sb.bg_color = color
@@ -3221,6 +3223,7 @@ func _add_status_box(emoji: String, text: String, color: Color, progress: float 
 	icon_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	icon_lbl.add_theme_font_size_override("font_size", 20)
 	icon_lbl.modulate.a = 0.55
+	icon_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(icon_lbl)
 	
 	if progress > 0.0:
@@ -3241,6 +3244,7 @@ func _add_status_box(emoji: String, text: String, color: Color, progress: float 
 	txt_lbl.add_theme_color_override("font_color", Color.WHITE)
 	txt_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	txt_lbl.add_theme_constant_override("outline_size", 3)
+	txt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(txt_lbl)
 	
 	_status_hbox.add_child(box)

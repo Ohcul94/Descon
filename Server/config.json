@@ -24031,7 +24031,7 @@
             "canTargetOthers": false,
             "castTimeMs": 100,
             "cd": 3000,
-            "desc": "Activa: Limpia ralentizaciones y otorga un gran impulso de velocidad.",
+            "desc": "Activa: Limpia ralentizaciones y otorga un impulso de velocidad de movimiento a vos y a los aliados dentro del área.",
             "duration": 5000,
             "emojiIcon": "👻",
             "icon": "res://assets/Skills/Iconos/Definitivas/Paso Fantasma/Paso Fantasma.png",
@@ -24064,7 +24064,7 @@
                     "speedPct": 10
                 }
             },
-            "range": 0,
+            "range": 280,
             "requirements": [
                 {
                     "minLevel": 1,

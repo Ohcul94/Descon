@@ -5086,7 +5086,7 @@ func _on_remote_skill_used(data: Dictionary):
 			elif ult_eff in ["vital_bloom", "purify_sanctuary"]:
 				ult_heal_buff_timer = max(ult_heal_buff_timer, _get_skill_duration(s_name, data, 2.5))
 			elif ult_eff == "phantom_surge":
-				_activate_ult_phantom_vfx(_get_skill_duration(s_name, data, 5.0))
+				_activate_ult_phantom_vfx(_get_skill_duration(s_name, data, 5.0), false)
 			elif ult_eff == "temporal_overclock":
 				_activate_ult_overclock_vfx(_get_skill_duration(s_name, data, 4.0))
 			elif ult_eff == "overload_burst":
@@ -5107,6 +5107,14 @@ func _on_remote_skill_used(data: Dictionary):
 				for aid in ally_shield_ids:
 					if str(aid) == my_id:
 						_spawn_shield_burst_vfx()
+						break
+		elif ult_eff_other == "phantom_surge":
+			var ally_speed_ids = data.get("allySpeedTargetIds", [])
+			if typeof(ally_speed_ids) == TYPE_ARRAY:
+				for aid in ally_speed_ids:
+					if str(aid) == my_id:
+						var s_name_ally_ps = str(data.get("skillName", ""))
+						_activate_ult_phantom_vfx(_get_skill_duration(s_name_ally_ps, data, 5.0), false)
 						break
 		if not is_in_group("player"):
 			var slow_dur_ms = float(data.get("slowDurationMs", 0.0))
@@ -5246,7 +5254,7 @@ func _update_ult_heal_buff_indicator(active: bool) -> void:
 		_ult_heal_buff_particles = p
 	_ult_heal_buff_particles.emitting = true
 
-func _activate_ult_phantom_vfx(duration_sec: float) -> void:
+func _activate_ult_phantom_vfx(duration_sec: float, include_area_burst: bool = false) -> void:
 	var dur: float = maxf(duration_sec, 0.8)
 	ult_phantom_timer = maxf(ult_phantom_timer, dur)
 	if not is_instance_valid(_3d_model):
@@ -5265,7 +5273,7 @@ func _activate_ult_phantom_vfx(duration_sec: float) -> void:
 		_3d_model.add_child(vfx)
 		_ult_phantom_vfx = vfx
 	if _ult_phantom_vfx.has_method("start_phantom"):
-		_ult_phantom_vfx.start_phantom(dur)
+		_ult_phantom_vfx.start_phantom(dur, include_area_burst)
 
 func _activate_ult_overclock_vfx(duration_sec: float) -> void:
 	var dur: float = clampf(duration_sec, 1.6, 2.5)
