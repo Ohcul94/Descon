@@ -309,12 +309,12 @@ func _clear_unread_whisper_indicator():
 func _play_whisper_chime():
 	if not AudioManager or not AudioManager.has_method("play_sfx"):
 		return
-	if SettingsManager and SettingsManager.get("sfx_muted") == true:
+	if SettingsManager and SettingsManager.has_method("is_audio_category_muted") and SettingsManager.is_audio_category_muted("events"):
 		return
 	if _whisper_chime_stream == null:
 		_whisper_chime_stream = _build_whisper_chime_stream()
 	if _whisper_chime_stream != null:
-		AudioManager.play_sfx(_whisper_chime_stream, -8.0)
+		AudioManager.play_sfx(_whisper_chime_stream, -8.0, "Events")
 
 func _build_whisper_chime_stream() -> AudioStreamWAV:
 	var mix_rate: int = 22050

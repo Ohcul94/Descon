@@ -4,6 +4,7 @@ extends Control
 
 var _ammo_nodes = {}
 var _max_cds = {}
+var _prev_cds = {}
 var _touch_registry = {}
 var _is_interference_ui_active = false
 var _cooldown_fill_shader: Shader = null
@@ -232,7 +233,7 @@ func _sync_hud_keys():
 			lbl.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 			lbl.grow_horizontal = Control.GROW_DIRECTION_BOTH
 			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			lbl.offset_top = 8 
+			lbl.offset_top = 2
 			lbl.add_theme_font_size_override("font_size", 12)
 			lbl.add_theme_color_override("font_color", Color.WHITE)
 			lbl.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -860,6 +861,64 @@ void fragment() {
 }"
 	return _cooldown_dark_shader
 
+func _track_cooldown_max(track_key: String, rv: float, fallback_max: float = 0.0) -> float:
+	if rv <= 0.05:
+		_max_cds.erase(track_key)
+		_prev_cds[track_key] = 0.0
+		return maxf(fallback_max, 0.1)
+	var prev_rv: float = float(_prev_cds.get(track_key, 0.0))
+	if not _max_cds.has(track_key):
+		# Si recién arrancó el CD (frame anterior en 0), usamos el valor exacto de inicio (respeta reducción de CD).
+		# Si el HUD apareció con un CD ya en curso, usamos el mayor entre rv y fallback_max.
+		if prev_rv <= 0.05:
+			_max_cds[track_key] = maxf(rv, 0.1)
+		else:
+			_max_cds[track_key] = maxf(rv, maxf(fallback_max, 0.1))
+	elif rv > prev_rv + 0.05:
+		# Se lanzó de nuevo o se refrescó el CD hacia arriba
+		_max_cds[track_key] = maxf(rv, 0.1)
+	elif rv > float(_max_cds[track_key]):
+		_max_cds[track_key] = rv
+	_prev_cds[track_key] = rv
+	return maxf(float(_max_cds[track_key]), 0.1)
+
+func _apply_radial_cooldown_visual(slot: Control, icon_rect: TextureRect, rv: float, max_cd: float) -> void:
+	var overlay = slot.get_node_or_null("CooldownOverlay") as ColorRect
+	var has_icon_tex = is_instance_valid(icon_rect) and icon_rect.visible and icon_rect.texture != null
+	if rv > 0.05 and max_cd > 0.05:
+		var progress = clampf(1.0 - (rv / max_cd), 0.0, 1.0)
+		if has_icon_tex:
+			var mat = icon_rect.material as ShaderMaterial
+			if not mat or mat.shader != _get_cooldown_fill_shader():
+				mat = ShaderMaterial.new()
+				mat.shader = _get_cooldown_fill_shader()
+				icon_rect.material = mat
+			mat.set_shader_parameter("progress", progress)
+			if is_instance_valid(overlay):
+				overlay.visible = false
+		else:
+			if is_instance_valid(icon_rect):
+				icon_rect.material = null
+			if not is_instance_valid(overlay):
+				overlay = ColorRect.new()
+				overlay.name = "CooldownOverlay"
+				overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				slot.add_child(overlay)
+			slot.move_child(overlay, _cooldown_overlay_index(slot))
+			var omat = overlay.material as ShaderMaterial
+			if not omat or omat.shader != _get_cooldown_dark_shader():
+				omat = ShaderMaterial.new()
+				omat.shader = _get_cooldown_dark_shader()
+				overlay.material = omat
+			omat.set_shader_parameter("progress", clampf(rv / max_cd, 0.0, 1.0))
+			overlay.visible = true
+	else:
+		if is_instance_valid(icon_rect) and icon_rect.material is ShaderMaterial and (icon_rect.material as ShaderMaterial).shader == _get_cooldown_fill_shader():
+			icon_rect.material = null
+		if is_instance_valid(overlay):
+			overlay.visible = false
+
 func _update_ultimate_slot_ui(ref, slot):
 	if not slot: return
 	var l_fill = slot.get_node_or_null("Fill")
@@ -894,10 +953,10 @@ func _update_ultimate_slot_ui(ref, slot):
 			icon_rect.anchor_top = 0.0
 			icon_rect.anchor_right = 1.0
 			icon_rect.anchor_bottom = 1.0
-			icon_rect.offset_left = 6
-			icon_rect.offset_top = 6
-			icon_rect.offset_right = -6
-			icon_rect.offset_bottom = -6
+			icon_rect.offset_left = 0
+			icon_rect.offset_top = 0
+			icon_rect.offset_right = 0
+			icon_rect.offset_bottom = 0
 			var fill_node_u = slot.get_node_or_null("Fill")
 			var target_u_idx = fill_node_u.get_index() + 1 if is_instance_valid(fill_node_u) else 0
 			if icon_rect.get_index() != target_u_idx:
@@ -918,28 +977,10 @@ func _update_ultimate_slot_ui(ref, slot):
 	var cds = ref.get("cooldowns")
 	if cds == null: cds = {}
 	var rv = float(cds.get("ultimate", 0.0))
-	var max_cd = float(ult_cfg.get("cd", 35000.0)) / 1000.0 if typeof(ult_cfg) == TYPE_DICTIONARY else 35.0
-	if max_cd <= 0.05: max_cd = 35.0
-
-	var overlay = slot.get_node_or_null("CooldownOverlay") as ColorRect
-	if rv > 0.05:
-		var progress = clamp(rv / max_cd, 0.0, 1.0)
-		if not is_instance_valid(overlay):
-			overlay = ColorRect.new()
-			overlay.name = "CooldownOverlay"
-			overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			slot.add_child(overlay)
-		slot.move_child(overlay, _cooldown_overlay_index(slot))
-		var mat = overlay.material as ShaderMaterial
-		if not mat or mat.shader != _get_cooldown_dark_shader():
-			mat = ShaderMaterial.new()
-			mat.shader = _get_cooldown_dark_shader()
-			overlay.material = mat
-		mat.set_shader_parameter("progress", progress)
-		overlay.visible = true
-	elif is_instance_valid(overlay):
-		overlay.visible = false
+	var cfg_cd = float(ult_cfg.get("cd", 35000.0)) / 1000.0 if typeof(ult_cfg) == TYPE_DICTIONARY else 35.0
+	if cfg_cd <= 0.05: cfg_cd = 35.0
+	var max_cd = _track_cooldown_max("ultimate", rv, cfg_cd)
+	_apply_radial_cooldown_visual(slot, icon_rect, rv, max_cd)
 
 	if l_cd:
 		l_cd.visible = rv > 0.05
@@ -1056,8 +1097,8 @@ func _update_basic_attack_ui(ref, slot):
 			icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			icon_rect.anchor_left = 0.0; icon_rect.anchor_top = 0.0
 			icon_rect.anchor_right = 1.0; icon_rect.anchor_bottom = 1.0
-			icon_rect.offset_left = 6; icon_rect.offset_top = 6
-			icon_rect.offset_right = -6; icon_rect.offset_bottom = -6
+			icon_rect.offset_left = 0; icon_rect.offset_top = 0
+			icon_rect.offset_right = 0; icon_rect.offset_bottom = 0
 			slot.add_child(icon_rect)
 			var fill_node_b = slot.get_node_or_null("Fill")
 			if is_instance_valid(fill_node_b):
@@ -1088,28 +1129,12 @@ func _update_basic_attack_ui(ref, slot):
 		if ch is Label and not (ch.name in ["BindingLabel", "CD", "BasicEmojiLabel", "BasicPassiveBadge", "BasicFinisherStar"]):
 			ch.visible = false
 
-	# Cooldown overlay oscuro + numeritos de CD idénticos a habilidades y municiones
+	# Cooldown radial gris-a-color + numeritos de CD idénticos a habilidades y municiones
 	var rv: float = float(ref.get("basic_attack_cd")) if ref.get("basic_attack_cd") != null else 0.0
-	var max_cd: float = maxf(0.1, float(ref.get("basic_attack_max_cd")) if ref.get("basic_attack_max_cd") != null else 0.5)
+	var base_max_cd: float = maxf(0.1, float(ref.get("basic_attack_max_cd")) if ref.get("basic_attack_max_cd") != null else 0.5)
+	var max_cd: float = _track_cooldown_max("basic_attack", rv, base_max_cd)
+	_apply_radial_cooldown_visual(slot, icon_rect, rv, max_cd)
 	var overlay := slot.get_node_or_null("CooldownOverlay") as ColorRect
-	if rv > 0.05:
-		var progress: float = clampf(rv / max_cd, 0.0, 1.0)
-		if not is_instance_valid(overlay):
-			overlay = ColorRect.new()
-			overlay.name = "CooldownOverlay"
-			overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			slot.add_child(overlay)
-		slot.move_child(overlay, _cooldown_overlay_index(slot))
-		var mat := overlay.material as ShaderMaterial
-		if not mat or mat.shader != _get_cooldown_dark_shader():
-			mat = ShaderMaterial.new()
-			mat.shader = _get_cooldown_dark_shader()
-			overlay.material = mat
-		mat.set_shader_parameter("progress", progress)
-		overlay.visible = true
-	elif is_instance_valid(overlay):
-		overlay.visible = false
 
 	var l_cd := slot.get_node_or_null("CD") as Label
 	if not is_instance_valid(l_cd):
@@ -1299,17 +1324,12 @@ func _update_skill_ui(slot_idx: int, ref, slot):
 	
 	var cds = ref.get("cooldowns")
 	if cds == null: cds = {}
-	var rv = cds.get(type, 0.0)
+	var rv = float(cds.get(type, 0.0))
 	
 	if l_fill:
 		l_fill.visible = false
-		
-	if not _max_cds.has(type) or rv > _max_cds[type]:
-		_max_cds[type] = max(rv, 0.5)
-	if rv < 0.01:
-		_max_cds[type] = lerp(_max_cds[type], 0.5, 0.01)
 
-	var max_cd = _max_cds[type]
+	var max_cd = _track_cooldown_max("ammo_" + str(type), rv, 0.5)
 	
 	# Asegurar que el slot no tenga material propio
 	slot.material = null
@@ -1331,29 +1351,9 @@ func _update_skill_ui(slot_idx: int, ref, slot):
 	if is_instance_valid(btn_s):
 		btn_s.tooltip_text = ""
 
-	# Control de Overlay de Cooldown Oscuro (encima del icono)
-	var overlay = slot.get_node_or_null("CooldownOverlay") as ColorRect
-	if rv > 0.05 and max_cd > 0.05:
-		var progress = clamp(rv / max_cd, 0.0, 1.0)
-		if not is_instance_valid(overlay):
-			overlay = ColorRect.new()
-			overlay.name = "CooldownOverlay"
-			overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			slot.add_child(overlay)
-		# Siempre por encima del icono y Fill, debajo de labels de texto
-		slot.move_child(overlay, _cooldown_overlay_index(slot))
-
-		var mat = overlay.material as ShaderMaterial
-		if not mat or mat.shader != _get_cooldown_dark_shader():
-			mat = ShaderMaterial.new()
-			mat.shader = _get_cooldown_dark_shader()
-			overlay.material = mat
-		mat.set_shader_parameter("progress", progress)
-		overlay.visible = true
-	else:
-		if is_instance_valid(overlay):
-			overlay.visible = false
+	# Efecto de Cooldown Radial gris-a-color sobre el ícono de munición (idéntico a habilidades)
+	var ammo_icon_rect = slot.get_node_or_null("AmmoIconRect") as TextureRect
+	_apply_radial_cooldown_visual(slot, ammo_icon_rect, rv, max_cd)
 	
 	if l_cd:
 		l_cd.visible = rv > 0.05
@@ -1402,47 +1402,25 @@ func _update_sphere_ui(id: int, ref, slot):
 	
 	var sm = ref.get_node_or_null("SpheresManager")
 	var skill = null
-	var max_cd = 1.0
-	var type_color = Color.WHITE
-	var installed_sphere_color = Color.TRANSPARENT
-	var has_installed_sphere = false
+	var cfg_cd = 1.0
 	
 	if is_instance_valid(sm) and sm.spheres_data.size() > id:
 		var slot_data = sm.spheres_data[id]
-		var sp_dict = slot_data.get("sphere") if typeof(slot_data) == TYPE_DICTIONARY else null
-		if sp_dict != null and typeof(sp_dict) == TYPE_DICTIONARY and not sp_dict.is_empty():
-			has_installed_sphere = true
-		var sp_cname = sm.installed_color_name(slot_data) if sm.has_method("installed_color_name") else ""
-		match sp_cname.to_lower():
-			"roja": installed_sphere_color = Color(0.95, 0.35, 0.32)
-			"azul": installed_sphere_color = Color(0.32, 0.72, 0.98)
-			"verde": installed_sphere_color = Color(0.35, 0.9, 0.45)
-			"amarilla": installed_sphere_color = Color(0.98, 0.9, 0.35)
-		if installed_sphere_color != Color.TRANSPARENT:
-			has_installed_sphere = true
-
 		skill = slot_data["equipped"]
 		if skill:
 			var s_name = ""
 			if typeof(skill) == TYPE_DICTIONARY: s_name = skill.get("skill_name", "")
 			else: s_name = str(skill.skill_name)
 			
-			# v320.40: Limpiar acentos para coincidir exactamente con Constants.gd
-			var clean_name = s_name.to_upper().strip_edges().replace("Ó", "O").replace("É", "E").replace("Í", "I").replace("Á", "A").replace("Ú", "U").replace("Ü", "U")
-			if GameConstants.SKILLS_DATA.has(clean_name):
-				max_cd = float(GameConstants.SKILLS_DATA[clean_name].get("cd", 5000.0)) / 1000.0
+			# Buscar primero con el lookup tolerante a acentos (claves del server llevan acentos: REGENERACIÓN ALFA, etc.)
+			var sk_cfg = _find_skill_cfg_for_popup(s_name)
+			if not sk_cfg.is_empty() and sk_cfg.has("cd"):
+				var raw_cd = float(sk_cfg.get("cd", 5000.0))
+				cfg_cd = raw_cd / 1000.0 if raw_cd >= 100.0 else raw_cd
+			elif GameConstants.SKILLS_DATA.has(s_name):
+				cfg_cd = float(GameConstants.SKILLS_DATA[s_name].get("cd", 5000.0)) / 1000.0
 			elif "cooldown" in skill:
-				max_cd = skill.cooldown
-				
-			var raw_type = "ataque"
-			if typeof(skill) == TYPE_DICTIONARY: raw_type = str(skill.get("type", "ataque")).to_lower()
-			else: raw_type = str(skill.get("type")).to_lower() if skill.get("type") else "ataque"
-			
-			if "ataque" in raw_type: type_color = Color.RED
-			elif "defensa" in raw_type: type_color = Color.AQUA
-			elif "curación" in raw_type or "curacion" in raw_type: type_color = Color.GREEN
-			elif "utilidad" in raw_type or "movimiento" in raw_type: type_color = Color.YELLOW
-			else: type_color = Color.WHITE
+				cfg_cd = float(skill.cooldown)
 			
 	if l_fill:
 		l_fill.visible = false
@@ -1450,9 +1428,8 @@ func _update_sphere_ui(id: int, ref, slot):
 	# Asegurar que el slot no tenga material propio
 	slot.material = null
 	
-	var progress = 1.0
-	if rv > 0.05 and max_cd > 0.05:
-		progress = clamp(1.0 - (rv / max_cd), 0.0, 1.0)
+	var rv_f = float(rv)
+	var max_cd = _track_cooldown_max(key, rv_f, cfg_cd)
 	
 	var l_cd = slot.get_node_or_null("CD")
 	if not l_cd:
@@ -1484,53 +1461,10 @@ func _update_sphere_ui(id: int, ref, slot):
 	else:
 		slot.modulate = Color(1, 1, 1, slot.modulate.a) 
 	
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0, 0, 0, 0.6) if skill else Color(0, 0, 0, 0.25)
-	sb.draw_center = true
-	sb.border_width_left = 2; sb.border_width_right = 2; sb.border_width_top = 2; sb.border_width_bottom = 2
-	if skill:
-		sb.border_color = type_color
-	elif has_installed_sphere and installed_sphere_color != Color.TRANSPARENT:
-		sb.border_color = Color(installed_sphere_color.r, installed_sphere_color.g, installed_sphere_color.b, 0.65)
-	else:
-		sb.border_color = Color(0.2, 0.2, 0.2, 0.5)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(2)
-	sb.anti_aliasing = true
-
-	# Indicador discreto de color de esfera instalada en la esquina superior derecha
-	var sp_dot = slot.get_node_or_null("SphereDot") as Panel
-	if has_installed_sphere and installed_sphere_color != Color.TRANSPARENT:
-		if not is_instance_valid(sp_dot):
-			sp_dot = Panel.new()
-			sp_dot.name = "SphereDot"
-			sp_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			sp_dot.z_index = 15
-			sp_dot.anchor_left = 1.0; sp_dot.anchor_right = 1.0
-			sp_dot.anchor_top = 0.0; sp_dot.anchor_bottom = 0.0
-			sp_dot.offset_left = -13; sp_dot.offset_right = -4
-			sp_dot.offset_top = 4; sp_dot.offset_bottom = 13
-			slot.add_child(sp_dot)
-		sp_dot.visible = true
-		if not sp_dot.has_meta("sphere_col") or sp_dot.get_meta("sphere_col") != installed_sphere_color:
-			var dot_sb = StyleBoxFlat.new()
-			dot_sb.bg_color = installed_sphere_color
-			dot_sb.border_width_left = 1; dot_sb.border_width_right = 1
-			dot_sb.border_width_top = 1; dot_sb.border_width_bottom = 1
-			dot_sb.border_color = Color(0.05, 0.05, 0.08, 0.9)
-			dot_sb.set_corner_radius_all(5)
-			sp_dot.add_theme_stylebox_override("panel", dot_sb)
-			sp_dot.set_meta("sphere_col", installed_sphere_color)
-	elif is_instance_valid(sp_dot):
-		sp_dot.visible = false
-	
-	if slot.has_method("add_theme_stylebox_override"):
-		slot.add_theme_stylebox_override("normal", sb)
-		slot.add_theme_stylebox_override("hover", sb)
-		slot.add_theme_stylebox_override("pressed", sb)
-		slot.add_theme_stylebox_override("disabled", sb)
-		if slot is PanelContainer:
-			slot.add_theme_stylebox_override("panel", sb)
+	# Eliminar cualquier SphereDot residual (ya no se muestra el puntito de color de esfera)
+	var sp_dot = slot.get_node_or_null("SphereDot")
+	if is_instance_valid(sp_dot):
+		sp_dot.queue_free()
 	
 	var skill_icon_tex: Texture2D = null
 	var equipped_name = ""
@@ -1580,8 +1514,8 @@ func _update_sphere_ui(id: int, ref, slot):
 			icon_rect.anchor_top = 0.0
 			icon_rect.anchor_right = 1.0
 			icon_rect.anchor_bottom = 1.0
-			icon_rect.offset_left = 6; icon_rect.offset_right = -6
-			icon_rect.offset_top = 6; icon_rect.offset_bottom = -6
+			icon_rect.offset_left = 0; icon_rect.offset_right = 0
+			icon_rect.offset_top = 0; icon_rect.offset_bottom = 0
 
 			slot.add_child(icon_rect)
 
@@ -1592,20 +1526,15 @@ func _update_sphere_ui(id: int, ref, slot):
 			slot.move_child(icon_rect, target_idx)
 		icon_rect.texture = skill_icon_tex
 		
-		# Aplicar Shader de CD Radial al icono de la esfera
-		if progress < 1.0:
-			var mat = icon_rect.material as ShaderMaterial
-			if not mat or mat.shader != _get_cooldown_fill_shader():
-				mat = ShaderMaterial.new()
-				mat.shader = _get_cooldown_fill_shader()
-				icon_rect.material = mat
-			mat.set_shader_parameter("progress", progress)
-		else:
-			icon_rect.material = null
+		# Aplicar Shader de CD Radial gris-a-color al icono de la esfera
+		_apply_radial_cooldown_visual(slot, icon_rect, rv_f, max_cd)
 	elif not skill:
 		var old_icon = slot.get_node_or_null("SkillIconRect")
 		if is_instance_valid(old_icon):
 			old_icon.queue_free()
+		_apply_radial_cooldown_visual(slot, null, 0.0, 1.0)
+	else:
+		_apply_radial_cooldown_visual(slot, null, rv_f, max_cd)
 
 	for child in slot.get_children():
 		if child is Label:
@@ -1678,10 +1607,10 @@ func _update_ammo_slot_icon(slot, ammo_type: String):
 	icon.anchor_top = 0.0
 	icon.anchor_right = 1.0
 	icon.anchor_bottom = 1.0
-	icon.offset_left = 6
-	icon.offset_top = 6
-	icon.offset_right = -6
-	icon.offset_bottom = -6
+	icon.offset_left = 0
+	icon.offset_top = 0
+	icon.offset_right = 0
+	icon.offset_bottom = 0
 	icon.size_flags_horizontal = Control.SIZE_FILL
 	icon.size_flags_vertical = Control.SIZE_FILL
 	# Asegurar orden: Fill < icon < CooldownOverlay

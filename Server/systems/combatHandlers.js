@@ -704,6 +704,9 @@ function registerCombatHandlers(socket, io, state) {
                 id: sphereIdx
             };
         }
+        if (castType !== 'skill' || String(p.pendingCast.skillName || '').toUpperCase() !== 'STEALTH') {
+            StealthSkill.breakStealth(p, io, socket.id);
+        }
         const castInfo = {
             id: socket.id,
             type: castType,
@@ -903,6 +906,18 @@ socket.on('playerFire', (fireData) => {
         if (fireData.deceleration !== undefined) pData.deceleration = fireData.deceleration;
 
         recordPlayerCombat(p, state);
+        StealthSkill.breakStealth(p, io, socket.id);
+
+        // Consumir al SALIR los detonadores de combos, golpe potenciado y emboscada (si erra el disparo, se pierden)
+        comboSystem.onAmmoFired({
+            player: p,
+            ammoType: typeKey,
+            state,
+            socket,
+            io,
+            bulletId: fireData.bulletId,
+            lifetimeMs: fireData.lifetimeMs
+        });
 
         // v2.4: AOI adaptativo para playerFire
         // - Zonas especiales (arena_, extract_): broadcast completo para que todos vean los disparos
@@ -1017,6 +1032,9 @@ socket.on('playerFire', (fireData) => {
         const handled = SkillManager.useSkill(data.skillName, p, data, { io, state, socket });
         if (handled) {
             recordPlayerCombat(p, state, now);
+            if (String(data.skillName || '').toUpperCase() !== 'STEALTH') {
+                StealthSkill.breakStealth(p, io, socket.id);
+            }
         } else {
             console.warn(`[SKILL] Habilidad no reconocida o no migrada: ${data.skillName}`);
         }
@@ -1065,6 +1083,7 @@ socket.on('playerFire', (fireData) => {
 
         ultimateSkillHandler.execute(p, { ...data, skillName: ultKey }, { io, state, socket });
         recordPlayerCombat(p, state, now);
+        StealthSkill.breakStealth(p, io, socket.id);
         socket.emit('ultimateTriggered', { ultName: ultKey, cdMs: cdMs });
     });
 
@@ -1080,7 +1099,20 @@ socket.on('playerFire', (fireData) => {
         if (!target || target.hp <= 0 || target.isInvulnerable || target.inStrangeDimension) return;
 
         // 1. Aplicar daño
-        const damage = Number(data.damage) || 500;
+        let damage = Number(data.damage) || 500;
+        const fearComboRes = comboSystem.onSkillHit({
+            attacker: p,
+            target,
+            isPvP: !!target.socketId,
+            skillName: 'ESFERA DE TERROR',
+            damage,
+            io,
+            state,
+            attackerSocket: socket
+        });
+        if (fearComboRes.bonusDamage > 0) {
+            damage += fearComboRes.bonusDamage;
+        }
         let actualDmg = 0;
         const oldHp = target.hp || 0;
         if (target.shield >= damage) {

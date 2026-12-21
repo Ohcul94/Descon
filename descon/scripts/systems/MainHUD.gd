@@ -194,13 +194,12 @@ func _ready():
 	if party_hud: _apply_sci_fi_frame(party_hud, false, "panel", Color(0.0, 0.82, 0.96, 0.85), "ESCUADRÓN")
 	if control_bar: _apply_sci_fi_frame(control_bar, true)
 	
-	# v306.50: Unificar Slots de Habilidades (con variante "slot" y acentos de color)
+	# v306.50: Slots de Habilidades sin contenedor/marco exterior (manteniendo edición individual y grupal en layouts)
 	if skills_hud:
 		for slot in skills_hud.get_children():
 			if slot is Control and "Slot" in slot.name:
-				var is_weapon = slot.name in ["LaserSlot", "MissileSlot", "MineSlot"]
-				var slot_accent = Color(1.0, 0.85, 0.25, 0.92) if slot.name == "BasicAttackSlot" else (Color(1.0, 0.65, 0.15, 0.85) if is_weapon else Color(0.0, 0.82, 0.96, 0.85))
-				_apply_sci_fi_frame(slot, false, "slot", slot_accent)
+				_apply_sci_fi_frame(slot, true)
+				slot.clip_contents = false
 	
 	# v305.95: El chat puede tardar un frame en instanciarse
 	get_tree().process_frame.connect(func():

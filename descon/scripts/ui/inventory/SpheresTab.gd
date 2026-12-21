@@ -1311,12 +1311,11 @@ func _create_skill_card_compact(skill, color: Color, icon_text: String, tex_icon
 	if tex_icon:
 		var icon_rect = TextureRect.new()
 		icon_rect.texture = tex_icon
-		icon_rect.custom_minimum_size = Vector2(48, 48)
+		icon_rect.custom_minimum_size = Vector2(52, 52)
 		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		icon_rect.modulate = color
 		icon_box.add_child(icon_rect)
 	else:
 		var ico = Label.new()
@@ -1443,7 +1442,7 @@ func _create_ultimate_card_compact(u_key: String, cfg: Dictionary, parent, playe
 	if icon_path != "" and ResourceLoader.exists(icon_path):
 		var tex_rect = TextureRect.new()
 		tex_rect.texture = load(icon_path)
-		tex_rect.custom_minimum_size = Vector2(48, 48)
+		tex_rect.custom_minimum_size = Vector2(52, 52)
 		tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tex_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

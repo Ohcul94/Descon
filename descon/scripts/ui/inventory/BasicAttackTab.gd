@@ -715,15 +715,31 @@ func _build_style_card(s_id: String, st: Dictionary, is_eq: bool, cur_passive_id
 	card.add_child(vb)
 
 	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 8)
+	top.add_theme_constant_override("separation", 10)
 	vb.add_child(top)
 
+	var tex: Texture2D = _style_icon_tex(st)
+	if tex != null:
+		var tex_rect := TextureRect.new()
+		tex_rect.texture = tex
+		tex_rect.custom_minimum_size = Vector2(48, 48)
+		tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		tex_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(tex_rect)
+
+	var title_v := VBoxContainer.new()
+	title_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_v.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_v.add_theme_constant_override("separation", 2)
+	top.add_child(title_v)
+
 	var lbl := Label.new()
-	lbl.text = "%s %s" % [str(st.get("icon", "⚔️")), str(st.get("name", s_id))]
+	lbl.text = str(st.get("name", s_id)) if tex != null else ("%s %s" % [str(st.get("icon", "⚔️")), str(st.get("name", s_id))])
 	lbl.add_theme_font_size_override("font_size", 13)
 	lbl.modulate = col
-	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(lbl)
+	title_v.add_child(lbl)
 
 	var meta := Label.new()
 	meta.text = "%s%% DMG · %s px · CD %s/%s · ⏳ %s" % [
@@ -735,7 +751,7 @@ func _build_style_card(s_id: String, st: Dictionary, is_eq: bool, cur_passive_id
 	]
 	meta.add_theme_font_size_override("font_size", 10)
 	meta.modulate = Color(0.75, 0.82, 0.9)
-	top.add_child(meta)
+	title_v.add_child(meta)
 
 	var desc := Label.new()
 	desc.text = str(st.get("desc", ""))

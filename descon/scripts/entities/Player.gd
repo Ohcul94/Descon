@@ -2004,7 +2004,7 @@ func _do_shoot_immediate(p_type: String, p_angle: float, p_target_pos: Vector2 =
 				ammo_vol = linear_to_db(clamp(ammo_pct / 100.0, 0.0001, 1.0))
 				ammo_maxd = float(ammo_cfg[t_idx].get("soundMaxDist", 1000.0))
 		if not ammo_sfx_path.is_empty():
-			AudioManager.play_sfx_path(ammo_sfx_path, global_position, ammo_vol, ammo_maxd, "SFX", 1.0, 0.05, 55, "ammo_local_" + p_type, 3)
+			AudioManager.play_sfx_path(ammo_sfx_path, global_position, ammo_vol, ammo_maxd, "Combat", 1.0, 0.05, 55, "ammo_local_" + p_type, 3)
 		# Si no hay sonido configurado (AdminDash -> sound vacío) silencio intencional, sin fallback ni warning
 	
 	is_moving = false

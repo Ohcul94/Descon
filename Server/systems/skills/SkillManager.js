@@ -37,9 +37,15 @@ class SkillManager {
         skill.execute(player, data, context);
         try {
             const comboSystem = require('../comboSystem');
+            const targetPos = (data && typeof data.posX === 'number' && typeof data.posY === 'number')
+                ? { x: data.posX, y: data.posY }
+                : ((data && typeof data.x === 'number' && typeof data.y === 'number')
+                    ? { x: data.x, y: data.y }
+                    : null);
             comboSystem.onSkillUsed(player, skillName, context && context.state, context && context.socket, {
                 io: context && context.io,
-                data
+                data,
+                targetPos
             });
         } catch (e) {}
         return true;

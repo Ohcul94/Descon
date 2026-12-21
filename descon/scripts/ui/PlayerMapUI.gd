@@ -33,6 +33,26 @@ func _ready():
 	
 	_build_ui_structure()
 	_connect_network_signals()
+	if get_viewport() and not get_viewport().size_changed.is_connected(_on_viewport_size_changed):
+		get_viewport().size_changed.connect(_on_viewport_size_changed)
+
+
+func _exit_tree():
+	var vp := get_viewport()
+	if is_instance_valid(vp) and vp.size_changed.is_connected(_on_viewport_size_changed):
+		vp.size_changed.disconnect(_on_viewport_size_changed)
+	if NetworkManager:
+		if NetworkManager.game_notification.is_connected(_on_game_notification):
+			NetworkManager.game_notification.disconnect(_on_game_notification)
+		if NetworkManager.has_signal("config_updated") and NetworkManager.config_updated.is_connected(_on_server_config_updated):
+			NetworkManager.config_updated.disconnect(_on_server_config_updated)
+		if NetworkManager.has_signal("clear_zone_entities") and NetworkManager.clear_zone_entities.is_connected(_on_zone_changed):
+			NetworkManager.clear_zone_entities.disconnect(_on_zone_changed)
+
+
+func _on_viewport_size_changed():
+	if is_instance_valid(window_panel):
+		_reposition_window()
 
 
 func _connect_network_signals():
@@ -42,6 +62,29 @@ func _connect_network_signals():
 		if NetworkManager.has_signal("config_updated"):
 			if not NetworkManager.config_updated.is_connected(_on_server_config_updated):
 				NetworkManager.config_updated.connect(_on_server_config_updated)
+		if NetworkManager.has_signal("clear_zone_entities"):
+			if not NetworkManager.clear_zone_entities.is_connected(_on_zone_changed):
+				NetworkManager.clear_zone_entities.connect(_on_zone_changed)
+
+
+func _get_current_zone_id() -> int:
+	var p_node = get_tree().get_first_node_in_group("player")
+	if is_instance_valid(p_node) and "current_zone" in p_node:
+		return int(p_node.current_zone)
+	return 1
+
+
+func _on_zone_changed(payload):
+	var raw_zone = payload
+	if typeof(payload) == TYPE_DICTIONARY:
+		raw_zone = payload.get("zoneId", -1)
+	var z_str = str(raw_zone)
+	if typeof(raw_zone) == TYPE_INT or typeof(raw_zone) == TYPE_FLOAT or z_str.is_valid_int():
+		selected_zone_id = int(raw_zone)
+	else:
+		selected_zone_id = -1
+	if is_open:
+		call_deferred("update_ui")
 
 
 func _on_server_config_updated(_cfg: Dictionary = {}):
@@ -69,7 +112,6 @@ func _build_ui_structure():
 	# Ventana flotante principal
 	window_panel = PanelContainer.new()
 	window_panel.name = "GalacticMapWindow"
-	window_panel.custom_minimum_size = Vector2(860, 560)
 	window_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	window_panel.gui_input.connect(func(ev):
 		if ev is InputEventMouseButton or ev is InputEventScreenTouch:
@@ -168,7 +210,7 @@ func update_ui():
 	# COLUMNA IZQUIERDA: LISTA DE SECTORES
 	# ──────────────────────────────────────────────────────────────────────────
 	var l_col = VBoxContainer.new()
-	l_col.custom_minimum_size.x = 310
+	l_col.custom_minimum_size.x = 340
 	l_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content_container.add_child(l_col)
 
@@ -287,6 +329,7 @@ func update_ui():
 
 		var d = Label.new()
 		d.text = str(s.get("desc", ""))
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.add_theme_font_size_override("font_size", 8)
 		d.modulate.a = 0.65
 		v.add_child(d)
@@ -426,6 +469,7 @@ func update_ui():
 
 	var scroll_enem = ScrollContainer.new()
 	scroll_enem.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll_enem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col_enem.add_child(scroll_enem)
 
 	var list_enem = VBoxContainer.new()
@@ -438,6 +482,7 @@ func update_ui():
 
 	if spawns.is_empty():
 		var no_enem = Label.new(); no_enem.text = "No se detecta presencia enemiga hostil."
+		no_enem.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		no_enem.add_theme_font_size_override("font_size", 9); no_enem.modulate.a = 0.5
 		list_enem.add_child(no_enem)
 	else:
@@ -453,15 +498,28 @@ func update_ui():
 				if GameConstants.ENEMY_MODELS.has(raw_type): enemy_cfg = GameConstants.ENEMY_MODELS[raw_type]
 				elif GameConstants.ENEMY_MODELS.has(base_type): enemy_cfg = GameConstants.ENEMY_MODELS[base_type]
 
-			var e_panel = PanelContainer.new(); e_panel.custom_minimum_size.y = 48; list_enem.add_child(e_panel)
+			var e_panel = PanelContainer.new(); e_panel.custom_minimum_size.y = 76; list_enem.add_child(e_panel)
 			var esb = StyleBoxFlat.new(); esb.bg_color = Color(1.0, 0.2, 0.2, 0.04); esb.set_border_width_all(1); esb.border_color = Color(1.0, 0.2, 0.2, 0.25); esb.set_corner_radius_all(4); e_panel.add_theme_stylebox_override("panel", esb)
-			var ev = VBoxContainer.new(); ev.add_theme_constant_override("separation", 2); e_panel.add_child(ev)
+			var e_margin = MarginContainer.new()
+			e_margin.add_theme_constant_override("margin_left", 6)
+			e_margin.add_theme_constant_override("margin_right", 6)
+			e_margin.add_theme_constant_override("margin_top", 4)
+			e_margin.add_theme_constant_override("margin_bottom", 4)
+			e_panel.add_child(e_margin)
+
+			var e_hbox = HBoxContainer.new()
+			e_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			e_hbox.add_theme_constant_override("separation", 8)
+			e_margin.add_child(e_hbox)
+
+			var ev = VBoxContainer.new(); ev.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ev.size_flags_vertical = Control.SIZE_SHRINK_CENTER; ev.add_theme_constant_override("separation", 2); e_hbox.add_child(ev)
 
 			var e_name = enemy_cfg.get("name", "Enemigo T" + base_type)
 			var e_hp = int(enemy_cfg.get("hp", 100))
 			var e_sh = int(enemy_cfg.get("shield", 0))
 
 			var e_title = Label.new(); e_title.text = e_name.to_upper() + " [HP: " + str(e_hp) + " | SH: " + str(e_sh) + "]"
+			e_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			e_title.add_theme_font_size_override("font_size", 9); e_title.modulate = Color(1.0, 0.6, 0.6); ev.add_child(e_title)
 
 			var c_chance = float(enemy_cfg.get("chestDropChance", 0.1)) * drop_mult
@@ -478,7 +536,32 @@ func update_ui():
 					var item_name = _get_cached_item_name(item_id)
 					var drop_qty = (" x" + str(item_amount)) if item_amount > 1 else ""
 					var drop_lbl = Label.new(); drop_lbl.text = "  - " + item_name + drop_qty + " (" + str(item_chance) + "%)"
+					drop_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 					drop_lbl.add_theme_font_size_override("font_size", 8); drop_lbl.modulate.a = 0.85; ev.add_child(drop_lbl)
+
+			# Miniatura 3D frontal del modelo GLB cacheada vía ModelIconGenerator (1 solo SubViewport off-screen, 0 impacto en FPS)
+			var glb_path = _resolve_enemy_glb_path(raw_type, base_type, enemy_cfg)
+			var icon_fallback = str(enemy_cfg.get("icon", "")).strip_edges()
+			if ModelIconGenerator:
+				var preview_rect: TextureRect = null
+				if glb_path != "" and ModelIconGenerator.has_method("make_front_icon_rect"):
+					var enemy_rot = _resolve_enemy_rot_deg(base_type, enemy_cfg)
+					preview_rect = ModelIconGenerator.make_front_icon_rect(glb_path, enemy_rot, Vector2(68, 68))
+				elif icon_fallback != "" and ModelIconGenerator.has_method("make_icon_rect"):
+					preview_rect = ModelIconGenerator.make_icon_rect({"icon": icon_fallback}, icon_fallback, Vector2(68, 68))
+				if preview_rect:
+					var preview_frame = PanelContainer.new()
+					preview_frame.custom_minimum_size = Vector2(74, 74)
+					preview_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+					preview_frame.size_flags_horizontal = Control.SIZE_SHRINK_END
+					var psb = StyleBoxFlat.new()
+					psb.bg_color = Color(0.015, 0.025, 0.04, 0.85)
+					psb.set_border_width_all(1)
+					psb.border_color = Color(1.0, 0.3, 0.3, 0.35)
+					psb.set_corner_radius_all(4)
+					preview_frame.add_theme_stylebox_override("panel", psb)
+					preview_frame.add_child(preview_rect)
+					e_hbox.add_child(preview_frame)
 
 	# Sub-Columna 2: Mecánicas Ambientales
 	var col_amb = VBoxContainer.new()
@@ -493,6 +576,7 @@ func update_ui():
 
 	var scroll_amb = ScrollContainer.new()
 	scroll_amb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll_amb.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col_amb.add_child(scroll_amb)
 
 	var list_amb = VBoxContainer.new()
@@ -503,6 +587,7 @@ func update_ui():
 	var ambience = sel_zone_data.get("ambience", [])
 	if ambience.is_empty():
 		var no_amb = Label.new(); no_amb.text = "Entorno estable. No se detectan anomalías climáticas."
+		no_amb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		no_amb.add_theme_font_size_override("font_size", 9); no_amb.modulate.a = 0.5
 		list_amb.add_child(no_amb)
 	else:
@@ -510,10 +595,12 @@ func update_ui():
 			var a_type = str(a.get("type", ""))
 			var a_panel = PanelContainer.new(); a_panel.custom_minimum_size.y = 48; list_amb.add_child(a_panel)
 			var asb = StyleBoxFlat.new(); asb.bg_color = Color(1.0, 0.8, 0, 0.04); asb.set_border_width_all(1); asb.border_color = Color(1.0, 0.8, 0, 0.25); asb.set_corner_radius_all(4); a_panel.add_theme_stylebox_override("panel", asb)
-			var av = VBoxContainer.new(); av.add_theme_constant_override("separation", 2); a_panel.add_child(av)
+			var av = VBoxContainer.new(); av.size_flags_horizontal = Control.SIZE_EXPAND_FILL; av.add_theme_constant_override("separation", 2); a_panel.add_child(av)
 
 			var a_title_lbl = Label.new()
 			var a_desc_lbl = Label.new()
+			a_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			a_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			a_title_lbl.add_theme_font_size_override("font_size", 9); a_title_lbl.modulate = Color.YELLOW
 			a_desc_lbl.add_theme_font_size_override("font_size", 8); a_desc_lbl.modulate.a = 0.85
 
@@ -597,6 +684,66 @@ func _request_warp_to_sector(sector: Dictionary, is_current: bool, cost: int):
 			NetworkManager.send_event("changeZone", sector.get("id"))
 		toggle()
 	)
+
+
+static func _resolve_enemy_glb_path(_raw_type: String, base_type: String, enemy_cfg: Dictionary) -> String:
+	for key in ["assetPath", "model", "mesh"]:
+		var candidate = str(enemy_cfg.get(key, "")).strip_edges()
+		if candidate != "" and candidate != "null" and ResourceLoader.exists(candidate):
+			return candidate
+
+	var type_int = int(base_type) if base_type.is_valid_int() else -1
+	var fallback_path = ""
+	match type_int:
+		1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13:
+			fallback_path = "res://assets/Enemigos/3D/Enemigo" + str(type_int) + "/Enemigo" + str(type_int) + ".glb"
+		101:
+			fallback_path = "res://assets/Enemigos/3D/Bosses/Boss1/Boss1.glb"
+		102:
+			fallback_path = "res://assets/Enemigos/3D/Bosses/Boss2/Boss2.glb"
+		103:
+			fallback_path = "res://assets/Enemigos/3D/Bosses/Boss3/Boss3.glb"
+		104:
+			fallback_path = "res://assets/Enemigos/3D/Bosses/Boss4/Animaciones/AnimacionesBoss4.glb"
+		110:
+			fallback_path = "res://assets/Enemigos/3D/Bosses/Boss10/ArañaRobotica.glb"
+		200:
+			fallback_path = "res://assets/Pilares/3D/Pilar1/Pilar1.glb"
+
+	if fallback_path != "" and ResourceLoader.exists(fallback_path):
+		return fallback_path
+	return ""
+
+
+static func _resolve_enemy_rot_deg(base_type: String, enemy_cfg: Dictionary) -> Vector3:
+	var use_cfg_3d = enemy_cfg.has("assetPath") and str(enemy_cfg.get("assetPath", "")).strip_edges() != ""
+	if use_cfg_3d and (enemy_cfg.has("rotX") or enemy_cfg.has("rotY") or enemy_cfg.has("rotZ")):
+		var rx = enemy_cfg.get("rotX", 0.0)
+		var ry = enemy_cfg.get("rotY", 0.0)
+		var rz = enemy_cfg.get("rotZ", 0.0)
+		return Vector3(
+			float(rx) if rx != null else 0.0,
+			float(ry) if ry != null else 0.0,
+			float(rz) if rz != null else 0.0
+		)
+
+	var type_int = int(base_type) if base_type.is_valid_int() else -1
+	var rot_y = 0.0
+	var pitch_z = 0.0
+	match type_int:
+		1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13:
+			rot_y = 90.0
+			if type_int == 4 or type_int == 7: rot_y = 180.0
+			if type_int == 6 or type_int == 8: rot_y = 0.0
+			if type_int == 2: pitch_z = 22.0
+			if type_int == 3: pitch_z = 18.0
+		101, 102:
+			rot_y = 90.0
+		103, 104:
+			rot_y = 180.0
+		110, 200:
+			rot_y = 0.0
+	return Vector3(0.0, rot_y, pitch_z)
 
 
 static func _get_cached_item_name(item_id: String) -> String:
@@ -839,6 +986,7 @@ func toggle():
 	visible = is_open
 
 	if is_open:
+		selected_zone_id = _get_current_zone_id()
 		_reposition_window()
 		update_ui()
 		if get_parent():
@@ -854,12 +1002,12 @@ func toggle():
 
 func _reposition_window():
 	var vp_size = get_viewport_rect().size
-	var target_w = min(860.0, vp_size.x * 0.95)
-	var target_h = min(560.0, vp_size.y * 0.92)
+	var target_w = vp_size.x * 0.85
+	var target_h = vp_size.y * 0.85
 	window_panel.custom_minimum_size = Vector2(target_w, target_h)
 	window_panel.size = Vector2(target_w, target_h)
-	var pos_x = max(10.0, (vp_size.x - target_w) / 2.0)
-	var pos_y = max(10.0, (vp_size.y - target_h) / 2.0)
+	var pos_x = (vp_size.x - target_w) / 2.0
+	var pos_y = (vp_size.y - target_h) / 2.0
 	window_panel.position = Vector2(pos_x, pos_y)
 
 

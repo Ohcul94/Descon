@@ -491,6 +491,7 @@ func _render_group(parent, type, title, count):
 					
 				if tex_res:
 					it.visible = false # Ocultar texto si hay imagen
+					p.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 					var tex = TextureRect.new()
 					tex.texture = tex_res
 					tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

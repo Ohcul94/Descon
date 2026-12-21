@@ -986,151 +986,205 @@ func _setup_ui():
 	
 	var audio_vbox = VBoxContainer.new()
 	audio_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	audio_vbox.add_theme_constant_override("separation", 12)
+	audio_vbox.add_theme_constant_override("separation", 10)
 	margin_audio.add_child(audio_vbox)
 	
-	# --- MÚSICA DE LA ZONA ---
-	var audio_title = Label.new()
-	audio_title.text = "MÚSICA DE LA ZONA:"
-	audio_title.add_theme_color_override("font_color", Color.CYAN)
-	audio_vbox.add_child(audio_title)
+	var sm_audio = get_node_or_null("/root/SettingsManager")
+	var categories_container = VBoxContainer.new()
+	categories_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	categories_container.add_theme_constant_override("separation", 10)
 	
-	var audio_hint = Label.new()
-	audio_hint.text = "Cada sector tiene su propia música (configurada por el equipo en Cartografía). Acá controlás el volumen general y podés silenciarla."
-	audio_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	audio_hint.modulate.a = 0.7
-	audio_vbox.add_child(audio_hint)
+	# --- CONTROL MAESTRO (TODO EL JUEGO) ---
+	var master_panel = PanelContainer.new()
+	var master_style = StyleBoxFlat.new()
+	master_style.bg_color = Color(0.08, 0.12, 0.18, 0.92)
+	master_style.border_width_left = 2; master_style.border_width_top = 2
+	master_style.border_width_right = 2; master_style.border_width_bottom = 2
+	master_style.border_color = Color.CYAN
+	master_style.set_corner_radius_all(6)
+	master_panel.add_theme_stylebox_override("panel", master_style)
+	audio_vbox.add_child(master_panel)
 	
-	# Mute Música
-	var music_mute_row = HBoxContainer.new()
-	music_mute_row.add_theme_constant_override("separation", 10)
-	audio_vbox.add_child(music_mute_row)
+	var master_margin = MarginContainer.new()
+	master_margin.add_theme_constant_override("margin_left", 14)
+	master_margin.add_theme_constant_override("margin_right", 14)
+	master_margin.add_theme_constant_override("margin_top", 10)
+	master_margin.add_theme_constant_override("margin_bottom", 10)
+	master_panel.add_child(master_margin)
 	
-	var music_mute_check = CheckBox.new()
-	music_mute_check.text = ""
-	music_mute_check.add_theme_stylebox_override("normal", check_style)
-	music_mute_check.add_theme_stylebox_override("pressed", check_style)
-	music_mute_check.add_theme_stylebox_override("hover", check_style)
-	if get_node_or_null("/root/SettingsManager"):
-		music_mute_check.button_pressed = SettingsManager.music_muted
-	music_mute_check.toggled.connect(func(val):
-		if get_node_or_null("/root/SettingsManager"):
-			SettingsManager.music_muted = val
-			SettingsManager.save_settings()
-			SettingsManager.apply_music_settings()
-	)
-	music_mute_row.add_child(music_mute_check)
+	var master_vbox = VBoxContainer.new()
+	master_vbox.add_theme_constant_override("separation", 8)
+	master_margin.add_child(master_vbox)
 	
-	var music_mute_lbl = Label.new()
-	music_mute_lbl.text = "🔇 MUTEAR MÚSICA"
-	music_mute_row.add_child(music_mute_lbl)
+	var master_header = HBoxContainer.new()
+	master_header.add_theme_constant_override("separation", 12)
+	master_vbox.add_child(master_header)
 	
-	# Volumen Música
-	var music_vol_lbl = Label.new()
-	music_vol_lbl.text = "VOLUMEN DE LA MÚSICA:"
-	audio_vbox.add_child(music_vol_lbl)
+	var master_title = Label.new()
+	master_title.text = "VOLUMEN GENERAL (TODO EL JUEGO)"
+	master_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	master_title.add_theme_color_override("font_color", Color.CYAN)
+	master_title.add_theme_font_size_override("font_size", 14)
+	master_header.add_child(master_title)
 	
-	var music_vol_slider = HSlider.new()
-	music_vol_slider.min_value = 0; music_vol_slider.max_value = 100; music_vol_slider.step = 1
-	if get_node_or_null("/root/SettingsManager"):
-		music_vol_slider.value = SettingsManager.music_volume
-	music_vol_slider.value_changed.connect(func(val):
-		if get_node_or_null("/root/SettingsManager"):
-			SettingsManager.music_volume = val
-			SettingsManager.save_settings()
-			SettingsManager.apply_music_settings()
-	)
-	audio_vbox.add_child(music_vol_slider)
+	var master_toggle_btn = Button.new()
+	master_toggle_btn.custom_minimum_size = Vector2(180, 34)
+	master_header.add_child(master_toggle_btn)
 	
-	var music_vol_value = Label.new()
-	music_vol_value.add_theme_color_override("font_color", Color.YELLOW)
-	audio_vbox.add_child(music_vol_value)
+	var master_slider_row = HBoxContainer.new()
+	master_slider_row.add_theme_constant_override("separation", 12)
+	master_vbox.add_child(master_slider_row)
 	
-	var _update_vol_value = func():
-		var sm = get_node_or_null("/root/SettingsManager")
-		if not sm: return
-		var vol = int(sm.music_volume)
-		if sm.music_muted:
-			music_vol_value.text = "SILENCIADO (música en mute)"
-		elif vol <= 0:
-			music_vol_value.text = "VOLUMEN: 0% (silencio)"
+	var master_slider = HSlider.new()
+	master_slider.min_value = 0; master_slider.max_value = 100; master_slider.step = 1
+	master_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if sm_audio:
+		master_slider.value = sm_audio.audio_master_volume
+	master_slider_row.add_child(master_slider)
+	
+	var master_val_lbl = Label.new()
+	master_val_lbl.custom_minimum_size.x = 110
+	master_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	master_val_lbl.add_theme_color_override("font_color", Color.YELLOW)
+	master_slider_row.add_child(master_val_lbl)
+	
+	var _refresh_master_ui = func():
+		if not sm_audio: return
+		var is_muted: bool = bool(sm_audio.audio_master_muted)
+		var vol: int = int(round(sm_audio.audio_master_volume))
+		if is_muted:
+			master_toggle_btn.text = "🔇 REACTIVAR TODO"
+			master_toggle_btn.modulate = Color(1.0, 0.55, 0.45)
+			master_val_lbl.text = "SILENCIADO"
+			categories_container.modulate.a = 0.55
 		else:
-			music_vol_value.text = "VOLUMEN: " + str(vol) + "%"
-	_update_vol_value.call()
-	if get_node_or_null("/root/SettingsManager"):
-		music_vol_slider.value_changed.connect(func(_v): _update_vol_value.call())
-		music_mute_check.toggled.connect(func(_v): _update_vol_value.call())
+			master_toggle_btn.text = "🔊 MUTEAR TODO"
+			master_toggle_btn.modulate = Color(0.65, 1.0, 0.8)
+			master_val_lbl.text = "0% (silencio)" if vol <= 0 else str(vol) + "%"
+			categories_container.modulate.a = 1.0
+	_refresh_master_ui.call()
 	
-	audio_vbox.add_child(HSeparator.new())
+	master_toggle_btn.pressed.connect(func():
+		if not sm_audio: return
+		sm_audio.set_all_audio_muted(not bool(sm_audio.audio_master_muted))
+		_refresh_master_ui.call()
+	)
+	master_slider.value_changed.connect(func(val):
+		if not sm_audio: return
+		sm_audio.audio_master_volume = float(val)
+		sm_audio.save_settings()
+		sm_audio.apply_audio_settings()
+		_refresh_master_ui.call()
+	)
 	
-	# --- EFECTOS DE SONIDO (SFX) ---
-	var sfx_title = Label.new()
-	sfx_title.text = "EFECTOS DE SONIDO (SFX):"
-	sfx_title.add_theme_color_override("font_color", Color.CYAN)
-	audio_vbox.add_child(sfx_title)
-
-	var sfx_hint = Label.new()
-	sfx_hint.text = "Habilidades, disparos y mecánicas de enemigos. Volumen 2D con atenuación por distancia (Sonido/sfx/)."
-	sfx_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sfx_hint.modulate.a = 0.7
-	audio_vbox.add_child(sfx_hint)
-
-	var sfx_mute_row = HBoxContainer.new()
-	sfx_mute_row.add_theme_constant_override("separation", 10)
-	audio_vbox.add_child(sfx_mute_row)
-	var sfx_mute_check = CheckBox.new()
-	sfx_mute_check.text = ""
-	sfx_mute_check.add_theme_stylebox_override("normal", check_style)
-	sfx_mute_check.add_theme_stylebox_override("pressed", check_style)
-	sfx_mute_check.add_theme_stylebox_override("hover", check_style)
-	if get_node_or_null("/root/SettingsManager"):
-		sfx_mute_check.button_pressed = SettingsManager.sfx_muted
-	sfx_mute_check.toggled.connect(func(val):
-		if get_node_or_null("/root/SettingsManager"):
-			SettingsManager.sfx_muted = val
-			SettingsManager.save_settings()
-			SettingsManager.apply_sfx_settings()
-	)
-	sfx_mute_row.add_child(sfx_mute_check)
-	var sfx_mute_lbl = Label.new()
-	sfx_mute_lbl.text = "🔇 MUTEAR SFX"
-	sfx_mute_row.add_child(sfx_mute_lbl)
-
-	var sfx_vol_lbl = Label.new()
-	sfx_vol_lbl.text = "VOLUMEN DE SFX:"
-	audio_vbox.add_child(sfx_vol_lbl)
-	var sfx_vol_slider = HSlider.new()
-	sfx_vol_slider.min_value = 0; sfx_vol_slider.max_value = 100; sfx_vol_slider.step = 1
-	if get_node_or_null("/root/SettingsManager"):
-		sfx_vol_slider.value = SettingsManager.sfx_volume
-	sfx_vol_slider.value_changed.connect(func(val):
-		if get_node_or_null("/root/SettingsManager"):
-			SettingsManager.sfx_volume = val
-			SettingsManager.save_settings()
-			SettingsManager.apply_sfx_settings()
-	)
-	audio_vbox.add_child(sfx_vol_slider)
-	var sfx_vol_value = Label.new()
-	sfx_vol_value.add_theme_color_override("font_color", Color.YELLOW)
-	audio_vbox.add_child(sfx_vol_value)
-	var _update_sfx_vol = func():
-		var sm = get_node_or_null("/root/SettingsManager")
-		if not sm: return
-		var vol = int(sm.sfx_volume)
-		if sm.sfx_muted:
-			sfx_vol_value.text = "SILENCIADO (SFX en mute)"
-		elif vol <= 0:
-			sfx_vol_value.text = "VOLUMEN: 0% (silencio)"
-		else:
-			sfx_vol_value.text = "VOLUMEN: " + str(vol) + "%"
-	_update_sfx_vol.call()
-	if get_node_or_null("/root/SettingsManager"):
-		sfx_vol_slider.value_changed.connect(func(_v): _update_sfx_vol.call())
-		sfx_mute_check.toggled.connect(func(_v): _update_sfx_vol.call())
+	var audio_master_hint = Label.new()
+	audio_master_hint.text = "Configurá el volumen y el silencio de cada grupo por separado. Silenciar todo no borra tus niveles guardados."
+	audio_master_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	audio_master_hint.add_theme_font_size_override("font_size", 11)
+	audio_master_hint.modulate.a = 0.72
+	audio_vbox.add_child(audio_master_hint)
+	
+	audio_vbox.add_child(categories_container)
+	
+	var _add_audio_category = func(title_text: String, desc_text: String, vol_prop: String, mute_prop: String):
+		var row_panel = PanelContainer.new()
+		var row_style = StyleBoxFlat.new()
+		row_style.bg_color = Color(0.06, 0.08, 0.12, 0.82)
+		row_style.border_width_left = 1; row_style.border_width_top = 1
+		row_style.border_width_right = 1; row_style.border_width_bottom = 1
+		row_style.border_color = Color(0.22, 0.45, 0.58, 0.65)
+		row_style.set_corner_radius_all(5)
+		row_panel.add_theme_stylebox_override("panel", row_style)
+		categories_container.add_child(row_panel)
+		
+		var row_margin = MarginContainer.new()
+		row_margin.add_theme_constant_override("margin_left", 12)
+		row_margin.add_theme_constant_override("margin_right", 12)
+		row_margin.add_theme_constant_override("margin_top", 8)
+		row_margin.add_theme_constant_override("margin_bottom", 8)
+		row_panel.add_child(row_margin)
+		
+		var cat_vbox = VBoxContainer.new()
+		cat_vbox.add_theme_constant_override("separation", 4)
+		row_margin.add_child(cat_vbox)
+		
+		var top_row = HBoxContainer.new()
+		top_row.add_theme_constant_override("separation", 10)
+		cat_vbox.add_child(top_row)
+		
+		var cat_lbl = Label.new()
+		cat_lbl.text = title_text
+		cat_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cat_lbl.add_theme_color_override("font_color", Color(0.7, 0.95, 1.0))
+		top_row.add_child(cat_lbl)
+		
+		var val_lbl = Label.new()
+		val_lbl.custom_minimum_size.x = 95
+		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		val_lbl.add_theme_color_override("font_color", Color.YELLOW)
+		top_row.add_child(val_lbl)
+		
+		var mute_btn = Button.new()
+		mute_btn.custom_minimum_size = Vector2(108, 28)
+		top_row.add_child(mute_btn)
+		
+		var slider = HSlider.new()
+		slider.min_value = 0; slider.max_value = 100; slider.step = 1
+		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if sm_audio:
+			slider.value = float(sm_audio.get(vol_prop))
+		cat_vbox.add_child(slider)
+		
+		var hint_lbl = Label.new()
+		hint_lbl.text = desc_text
+		hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint_lbl.add_theme_font_size_override("font_size", 10)
+		hint_lbl.modulate.a = 0.65
+		cat_vbox.add_child(hint_lbl)
+		
+		var _update_cat_ui = func():
+			if not sm_audio: return
+			var is_m: bool = bool(sm_audio.get(mute_prop))
+			var v: int = int(round(float(sm_audio.get(vol_prop))))
+			if is_m:
+				mute_btn.text = "🔇 MUTE"
+				mute_btn.modulate = Color(1.0, 0.55, 0.45)
+				val_lbl.text = "SILENCIADO"
+				slider.modulate.a = 0.45
+			else:
+				mute_btn.text = "🔊 ACTIVO"
+				mute_btn.modulate = Color(0.75, 1.0, 0.85)
+				val_lbl.text = "0%" if v <= 0 else str(v) + "%"
+				slider.modulate.a = 1.0
+		_update_cat_ui.call()
+		
+		mute_btn.pressed.connect(func():
+			if not sm_audio: return
+			sm_audio.set(mute_prop, not bool(sm_audio.get(mute_prop)))
+			sm_audio.save_settings()
+			sm_audio.apply_audio_settings()
+			_update_cat_ui.call()
+		)
+		slider.value_changed.connect(func(val):
+			if not sm_audio: return
+			sm_audio.set(vol_prop, float(val))
+			sm_audio.save_settings()
+			sm_audio.apply_audio_settings()
+			_update_cat_ui.call()
+		)
+	
+	_add_audio_category.call("MÚSICA DE ZONA", "Música de fondo de cada sector o estación.", "music_volume", "music_muted")
+	_add_audio_category.call("MENÚES E INTERFAZ (UI)", "Clics de botones y pestañas, equipar/desequipar, comprar, craftear y errores.", "ui_volume", "ui_muted")
+	_add_audio_category.call("HABILIDADES Y DEFINITIVAS", "Lanzamiento de skills y ultimates.", "skills_volume", "skills_muted")
+	_add_audio_category.call("ATAQUES BÁSICOS Y DISPAROS", "Ataques básicos y disparos de munición.", "combat_volume", "combat_muted")
+	_add_audio_category.call("IMPACTOS Y EXPLOSIONES", "Golpes en escudo/casco, críticos, muertes y explosiones.", "impacts_volume", "impacts_muted")
+	_add_audio_category.call("MECÁNICAS DE ENEMIGOS Y JEFES", "Habilidades especiales de enemigos, jefes y meteoritos.", "mechanics_volume", "mechanics_muted")
+	_add_audio_category.call("RECOMPENSAS, EVENTOS Y CHAT", "Subir de nivel, misiones completadas, botín, recursos, portales y susurros.", "events_volume", "events_muted")
+	_add_audio_category.call("OTROS JUGADORES (MULTIJUGADOR)", "Controla o silencia las habilidades, disparos e impactos de otros jugadores.", "other_players_volume", "other_players_muted")
 	
 	# Bottom spacer para forzar scroll
 	var audio_spacer = Control.new()
-	audio_spacer.custom_minimum_size.y = 200
+	audio_spacer.custom_minimum_size.y = 140
 	audio_vbox.add_child(audio_spacer)
 
 	# ========================== TAB 5: INTERFAZ Y LAYOUT ==========================

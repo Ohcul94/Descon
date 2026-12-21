@@ -354,7 +354,7 @@ func _ammo_icon_texture(w_id: String) -> Texture2D:
 		return null
 	return load(path) as Texture2D
 
-# Mismo contenedor SciFi "slot" que los slots de habilidades del HUD (HUDFrame.gd)
+# Icono limpio de munición (sin contenedor SciFiFrame, respetando exactamente la imagen y su marco original)
 func _make_unified_ammo_slot(w_id: String, slot_size: float, locked := false, key_text := "") -> Control:
 	# Panel como raíz: respeta custom_minimum_size dentro de HBox/VBox de forma fiable
 	var root = Panel.new()
@@ -372,29 +372,7 @@ func _make_unified_ammo_slot(w_id: String, slot_size: float, locked := false, ke
 	if locked:
 		accent = Color(1.0, 0.35, 0.35, 0.85)
 
-	# Fondo/marco idéntico al de habilidades
-	var frame_script = load("res://scripts/ui/HUDFrame.gd")
-	if frame_script:
-		var frame = Control.new()
-		frame.set_script(frame_script)
-		frame.name = "SciFiFrame"
-		if "variant" in frame:
-			frame.set("variant", "slot")
-		if "accent_color" in frame:
-			frame.set("accent_color", accent)
-		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		root.add_child(frame)
-		frame.layout_mode = 1
-		frame.anchor_left = 0.0
-		frame.anchor_top = 0.0
-		frame.anchor_right = 1.0
-		frame.anchor_bottom = 1.0
-		frame.offset_left = 0
-		frame.offset_top = 0
-		frame.offset_right = 0
-		frame.offset_bottom = 0
-
-	# Icono: FULL_RECT simétrico + KEEP_ASPECT_CENTERED (mismo patrón que SkillIconRect)
+	# Icono: FULL_RECT sin márgenes extra ni tinte, igual que en el HUD
 	var tex = _ammo_icon_texture(w_id)
 	if tex:
 		var ammo_icon = TextureRect.new()
@@ -410,12 +388,12 @@ func _make_unified_ammo_slot(w_id: String, slot_size: float, locked := false, ke
 		ammo_icon.anchor_top = 0.0
 		ammo_icon.anchor_right = 1.0
 		ammo_icon.anchor_bottom = 1.0
-		ammo_icon.offset_left = 6
-		ammo_icon.offset_top = 6
-		ammo_icon.offset_right = -6
-		ammo_icon.offset_bottom = -6
+		ammo_icon.offset_left = 0
+		ammo_icon.offset_top = 0
+		ammo_icon.offset_right = 0
+		ammo_icon.offset_bottom = 0
 		if locked:
-			ammo_icon.modulate = Color(1.0, 0.45, 0.45, 0.95)
+			ammo_icon.modulate = Color(1.0, 1.0, 1.0, 0.55)
 	elif w_id != "":
 		var fallback = Label.new()
 		fallback.text = "🔒" if locked else str(cfg.get("icon", "—"))
@@ -430,12 +408,12 @@ func _make_unified_ammo_slot(w_id: String, slot_size: float, locked := false, ke
 		fallback.anchor_top = 0.0
 		fallback.anchor_right = 1.0
 		fallback.anchor_bottom = 1.0
-		fallback.offset_left = 6
-		fallback.offset_top = 6
-		fallback.offset_right = -6
-		fallback.offset_bottom = -6
+		fallback.offset_left = 0
+		fallback.offset_top = 0
+		fallback.offset_right = 0
+		fallback.offset_bottom = 0
 
-	# Tecla de atajo (esquina superior izq, como en slots HUD)
+	# Tecla de atajo (arriba centrada/izquierda, igual que en HUD)
 	if key_text != "":
 		var key_lbl = Label.new()
 		key_lbl.name = "Key"
@@ -443,13 +421,58 @@ func _make_unified_ammo_slot(w_id: String, slot_size: float, locked := false, ke
 		key_lbl.add_theme_font_size_override("font_size", 11)
 		key_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 		key_lbl.add_theme_constant_override("outline_size", 3)
-		key_lbl.modulate = Color.CYAN if not locked else Color(1, 0.5, 0.5)
+		key_lbl.modulate = Color.WHITE if not locked else Color(1, 0.5, 0.5)
 		key_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(key_lbl)
-		key_lbl.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-		key_lbl.position = Vector2(4, 2)
+		key_lbl.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		key_lbl.offset_top = 2
 
 	return root
+
+# Helper visual: renderiza las aclaraciones/stats en chips compactos uno al lado del otro
+func _build_stats_flow(lines: Array, font_size: int = 9) -> HFlowContainer:
+	var flow = HFlowContainer.new()
+	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	flow.add_theme_constant_override("h_separation", 5)
+	flow.add_theme_constant_override("v_separation", 4)
+	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for item in lines:
+		var chip = PanelContainer.new()
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var c: Color = item["color"]
+		var csb = StyleBoxFlat.new()
+		csb.bg_color = Color(c.r * 0.14, c.g * 0.14, c.b * 0.16, 0.72)
+		csb.border_color = Color(c.r, c.g, c.b, 0.30)
+		csb.set_border_width_all(1)
+		csb.set_corner_radius_all(4)
+		csb.content_margin_left = 6
+		csb.content_margin_right = 6
+		csb.content_margin_top = 2
+		csb.content_margin_bottom = 2
+		chip.add_theme_stylebox_override("panel", csb)
+
+		var s_lbl = Label.new()
+		s_lbl.text = str(item["text"])
+		s_lbl.add_theme_font_size_override("font_size", font_size)
+		s_lbl.add_theme_color_override("font_color", c)
+		s_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.add_child(s_lbl)
+		flow.add_child(chip)
+	return flow
+
+# Helper visual: botón compacto y estilizado para asignar Q / W
+func _style_assign_button(btn: Button, border_col: Color, bg_col: Color, hover_col: Color):
+	var sb_n = StyleBoxFlat.new()
+	sb_n.bg_color = bg_col
+	sb_n.border_color = border_col
+	sb_n.set_border_width_all(1)
+	sb_n.set_corner_radius_all(5)
+	var sb_h = sb_n.duplicate()
+	sb_h.bg_color = hover_col
+	btn.add_theme_stylebox_override("normal", sb_n)
+	btn.add_theme_stylebox_override("hover", sb_h)
+	btn.add_theme_stylebox_override("pressed", sb_h)
+	btn.add_theme_stylebox_override("disabled", sb_n)
 
 func setup(p_inv_main):
 	inv_main = p_inv_main
@@ -465,21 +488,22 @@ func update_ui():
 	
 	var master_v = VBoxContainer.new()
 	master_v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	master_v.offset_top = 10
-	master_v.offset_bottom = -10
+	master_v.offset_top = 8
+	master_v.offset_bottom = -8
 	master_v.offset_left = 10
 	master_v.offset_right = -10
-	master_v.add_theme_constant_override("separation", 20)
+	master_v.add_theme_constant_override("separation", 10)
 	root_tab.add_child(master_v)
 	
-	# 1. Título y estado
+	# 1. Cabecera compacta
 	var header = HBoxContainer.new()
 	master_v.add_child(header)
 	
 	var title = Label.new()
-	title.text = "SISTEMA DE CONFIGURACIÓN DE MUNICIÓN DE COMBATE"
+	title.text = "CONFIGURACIÓN DE MUNICIÓN DE COMBATE"
 	title.add_theme_font_size_override("font_size", 13)
 	title.modulate = Color.CYAN
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	
 	# Comprobar si está en combate
@@ -489,57 +513,43 @@ func update_ui():
 	if is_comb:
 		var comb_warning = Label.new()
 		comb_warning.text = "⚠️ SISTEMA BLOQUEADO: EN COMBATE"
-		comb_warning.modulate = Color.RED
+		comb_warning.modulate = Color(1.0, 0.35, 0.35)
 		comb_warning.add_theme_font_size_override("font_size", 11)
-		comb_warning.size_flags_horizontal = Control.SIZE_SHRINK_END
 		header.add_child(comb_warning)
 		
-	# Separación
+	# 2. SECCIÓN SUPERIOR: SLOTS EQUIPADOS (Q y W uno al lado del otro, arriba de todo)
+	var slots_hdr = Label.new()
+	slots_hdr.text = "SLOTS DE ACCESO RÁPIDO HUD (ACTIVOS)"
+	slots_hdr.add_theme_font_size_override("font_size", 10)
+	slots_hdr.modulate = Color(0.7, 0.82, 0.94, 0.78)
+	master_v.add_child(slots_hdr)
+
+	var slots_row = HBoxContainer.new()
+	slots_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slots_row.add_theme_constant_override("separation", 12)
+	master_v.add_child(slots_row)
+	
+	_render_equipped_slots(slots_row, p, is_comb)
+	
 	master_v.add_child(HSeparator.new())
 	
-	# Layout de dos columnas: Izquierda (Mis Slots) y Derecha (Biblioteca de armas)
-	var main_h = HBoxContainer.new()
-	main_h.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	main_h.add_theme_constant_override("separation", 25)
-	master_v.add_child(main_h)
-	
-	# Columna Izquierda: Slots Equipados (Q, W, E)
-	var slots_v = VBoxContainer.new()
-	slots_v.custom_minimum_size = Vector2(300, 0)
-	slots_v.add_theme_constant_override("separation", 15)
-	main_h.add_child(slots_v)
-	
-	var slots_title = Label.new()
-	slots_title.text = "SLOTS DE ACCESO RÁPIDO HUD"
-	slots_title.add_theme_font_size_override("font_size", 11)
-	slots_title.modulate = Color(1, 1, 1, 0.6)
-	slots_v.add_child(slots_title)
-	
-	_render_equipped_slots(slots_v, p, is_comb)
-	
-	# Vertical separator
-	var v_sep = VSeparator.new()
-	main_h.add_child(v_sep)
-	
-	# Columna Derecha: Biblioteca de Municiones
-	var library_v = VBoxContainer.new()
-	library_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	library_v.add_theme_constant_override("separation", 10)
-	main_h.add_child(library_v)
-	
+	# 3. SECCIÓN INFERIOR: BIBLIOTECA DE MUNICIONES EN GRILLA DE 2 COLUMNAS
 	var lib_title = Label.new()
 	lib_title.text = "TECNOLOGÍAS DE MUNICIÓN DISPONIBLES"
-	lib_title.add_theme_font_size_override("font_size", 11)
-	lib_title.modulate = Color(1, 1, 1, 0.6)
-	library_v.add_child(lib_title)
+	lib_title.add_theme_font_size_override("font_size", 10)
+	lib_title.modulate = Color(0.7, 0.82, 0.94, 0.78)
+	master_v.add_child(lib_title)
 	
 	var scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	library_v.add_child(scroll)
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	master_v.add_child(scroll)
 	
 	var grid = GridContainer.new()
-	grid.columns = 1
+	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 10)
 	scroll.add_child(grid)
 	
@@ -551,7 +561,7 @@ func update_ui():
 	status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_lbl.add_theme_font_size_override("font_size", 11)
-	status_lbl.custom_minimum_size = Vector2(0, 22)
+	status_lbl.custom_minimum_size = Vector2(0, 18)
 	status_lbl.modulate = Color(1.0, 0.35, 0.35)
 	master_v.add_child(status_lbl)
 
@@ -563,86 +573,96 @@ func _render_equipped_slots(parent, p, is_comb):
 		var w_id = p.ammo_slots[i]
 		var is_empty = (w_id == "" or w_id == null)
 		var w_cfg = WEAPONS_DATA.get(w_id, {"name": "", "desc": "", "color": Color(0.4, 0.4, 0.4, 0.5), "icon": "—"})
+		var col: Color = w_cfg["color"]
 		
-		# Obtener cantidad del tier seleccionado
 		var t_idx = p.selected_ammo.get(w_id, 0) if not is_empty else 0
-		var a_list = p.ammo.get(w_id, [0]) if not is_empty else [0]
-		var _count = a_list[t_idx] if t_idx < a_list.size() else 0
 		
 		var slot_panel = PanelContainer.new()
-		slot_panel.custom_minimum_size = Vector2(0, 115)
+		slot_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot_panel.custom_minimum_size = Vector2(0, 82)
 		parent.add_child(slot_panel)
 		
 		var sb = StyleBoxFlat.new()
-		sb.bg_color = Color(0, 0, 0.05, 0.6)
-		sb.border_width_left = 4
-		sb.border_color = w_cfg["color"]
-		sb.set_corner_radius_all(6)
+		sb.bg_color = Color(col.r * 0.08, col.g * 0.08, col.b * 0.11, 0.90) if not is_empty else Color(0.02, 0.03, 0.06, 0.72)
+		sb.border_width_left = 3
+		sb.border_width_top = 1
+		sb.border_width_right = 1
+		sb.border_width_bottom = 1
+		sb.border_color = Color(col.r, col.g, col.b, 0.75) if not is_empty else Color(1, 1, 1, 0.12)
+		sb.set_corner_radius_all(8)
+		sb.content_margin_left = 10
+		sb.content_margin_right = 10
+		sb.content_margin_top = 8
+		sb.content_margin_bottom = 8
 		slot_panel.add_theme_stylebox_override("panel", sb)
 		
 		var hb = HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 15)
+		hb.add_theme_constant_override("separation", 12)
 		slot_panel.add_child(hb)
 		
-		# Slot unificado estilo habilidades (mismo marco HUDFrame + icono centrado)
+		# Icono limpio con la tecla Q / W
 		var icon_slot = _make_unified_ammo_slot(
 			"" if is_empty else w_id,
-			65.0,
+			58.0,
 			false,
 			keys[i]
 		)
 		hb.add_child(icon_slot)
 		
 		if is_empty:
-			# v690.2: Slot vacío — solo mostrar tecla, sin detalles
+			var empty_v = VBoxContainer.new()
+			empty_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			empty_v.alignment = BoxContainer.ALIGNMENT_CENTER
+			hb.add_child(empty_v)
+
 			var empty_lbl = Label.new()
-			empty_lbl.text = "VACÍO"
-			empty_lbl.add_theme_font_size_override("font_size", 10)
-			empty_lbl.modulate = Color(1, 1, 1, 0.3)
-			hb.add_child(empty_lbl)
+			empty_lbl.text = "SLOT %s VACÍO" % keys[i]
+			empty_lbl.add_theme_font_size_override("font_size", 11)
+			empty_lbl.modulate = Color(1, 1, 1, 0.35)
+			empty_v.add_child(empty_lbl)
 		else:
-			# Detalles de arma equipada
 			var details_v = VBoxContainer.new()
 			details_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			details_v.alignment = BoxContainer.ALIGNMENT_CENTER
+			details_v.add_theme_constant_override("separation", 5)
 			hb.add_child(details_v)
+
+			var top_row = HBoxContainer.new()
+			top_row.add_theme_constant_override("separation", 8)
+			details_v.add_child(top_row)
 			
 			var name_lbl = Label.new()
 			name_lbl.text = w_cfg["name"]
 			name_lbl.add_theme_font_size_override("font_size", 12)
-			name_lbl.modulate = w_cfg["color"]
-			details_v.add_child(name_lbl)
+			name_lbl.modulate = col
+			name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			top_row.add_child(name_lbl)
 			
-			var ammo_lbl = Label.new()
-			ammo_lbl.text = "ÍTEM DE EQUIPAMIENTO"
-			ammo_lbl.add_theme_font_size_override("font_size", 9)
-			ammo_lbl.modulate = Color(0.2, 0.9, 0.6, 0.8)
-			details_v.add_child(ammo_lbl)
+			var slot_tag = Label.new()
+			slot_tag.text = "ACTIVO EN [%s]" % keys[i]
+			slot_tag.add_theme_font_size_override("font_size", 9)
+			slot_tag.modulate = Color(0.35, 0.95, 0.65, 0.9)
+			top_row.add_child(slot_tag)
 
-			# Stats dinámicas y desglose (Base + Modificador = Total) del tier equipado
+			# Aclaraciones/stats en chips horizontales uno al lado del otro
 			var breakdown = _get_ammo_breakdown(w_id, int(t_idx))
 			if breakdown.has_data and not breakdown.lines.is_empty():
-				var stats_v = VBoxContainer.new()
-				stats_v.name = "EqStatsContainer"
-				stats_v.add_theme_constant_override("separation", 1)
-				for item in breakdown.lines:
-					var s_lbl = Label.new()
-					s_lbl.text = item["text"]
-					s_lbl.add_theme_font_size_override("font_size", 8)
-					s_lbl.modulate = item["color"]
-					s_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-					stats_v.add_child(s_lbl)
-				details_v.add_child(stats_v)
+				var stats_flow = _build_stats_flow(breakdown.lines, 8)
+				stats_flow.name = "EqStatsContainer"
+				details_v.add_child(stats_flow)
 
-		# Efecto visual de deshabilitar si está en combate
 		if is_comb:
-			slot_panel.modulate.a = 0.5
+			slot_panel.modulate.a = 0.55
 
 func _render_weapons_library(grid, p, is_comb):
 	if not p: return
 	
+	var keys = ["Q", "W"]
+	var slot_count = min(2, p.ammo_slots.size())
+	
 	for w_id in WEAPONS_DATA:
 		var w_cfg = WEAPONS_DATA[w_id]
+		var col: Color = w_cfg["color"]
 		
 		# v690.0: Validar requisitos del tier actualmente seleccionado para este tipo de munición
 		var t_idx = int(p.selected_ammo.get(w_id, 0))
@@ -653,37 +673,56 @@ func _render_weapons_library(grid, p, is_comb):
 			locked = not req_check.get("ok", true)
 			lock_msg = str(req_check.get("msg", "REQUISITOS NO CUMPLIDOS"))
 		
+		# v690.1: Índice del slot donde ya está equipada esta munición (-1 si no está)
+		var equipped_slot_idx := -1
+		for j in range(slot_count):
+			if p.ammo_slots[j] == w_id:
+				equipped_slot_idx = j
+				break
+		
 		var card = PanelContainer.new()
-		card.custom_minimum_size = Vector2(420, 115)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(card)
 		
 		var sb = StyleBoxFlat.new()
-		sb.bg_color = Color(0, 0, 0, 0.4)
+		if equipped_slot_idx >= 0:
+			sb.bg_color = Color(col.r * 0.10, col.g * 0.10, col.b * 0.12, 0.90)
+			sb.border_color = Color(col.r, col.g, col.b, 0.80)
+		elif locked:
+			sb.bg_color = Color(0.04, 0.03, 0.05, 0.72)
+			sb.border_color = Color(1.0, 0.35, 0.35, 0.35)
+		else:
+			sb.bg_color = Color(0.03, 0.05, 0.09, 0.86)
+			sb.border_color = Color(col.r, col.g, col.b, 0.42)
 		sb.border_width_left = 3
-		sb.border_color = w_cfg["color"]
-		sb.set_corner_radius_all(4)
+		sb.border_width_top = 1
+		sb.border_width_right = 1
+		sb.border_width_bottom = 1
+		sb.set_corner_radius_all(8)
 		sb.content_margin_left = 10
 		sb.content_margin_top = 8
 		sb.content_margin_right = 10
 		sb.content_margin_bottom = 8
 		card.add_theme_stylebox_override("panel", sb)
 		
-		var hb = HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 15)
-		card.add_child(hb)
+		var card_v = VBoxContainer.new()
+		card_v.add_theme_constant_override("separation", 7)
+		card.add_child(card_v)
 		
-		# Icono unificado estilo habilidades (mismo marco + centrado fijo)
-		var icon_slot = _make_unified_ammo_slot(w_id, 58.0, locked, "")
-		hb.add_child(icon_slot)
+		# Fila superior: Icono + Nombre/Desc + Botones Q / W compactos
+		var top_h = HBoxContainer.new()
+		top_h.add_theme_constant_override("separation", 10)
+		card_v.add_child(top_h)
 		
-		# Nombre e Info de arma
+		var icon_slot = _make_unified_ammo_slot(w_id, 52.0, locked, "")
+		top_h.add_child(icon_slot)
+		
 		var info_v = VBoxContainer.new()
 		info_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info_v.alignment = BoxContainer.ALIGNMENT_CENTER
-		hb.add_child(info_v)
+		info_v.add_theme_constant_override("separation", 2)
+		top_h.add_child(info_v)
 		
-		# Título con candado si está bloqueada (ubicación despejada donde marcó el usuario)
 		var title_h = HBoxContainer.new()
 		title_h.add_theme_constant_override("separation", 6)
 		info_v.add_child(title_h)
@@ -699,82 +738,70 @@ func _render_weapons_library(grid, p, is_comb):
 		
 		var name_lbl = Label.new()
 		name_lbl.text = w_cfg["name"]
-		name_lbl.add_theme_font_size_override("font_size", 11)
-		name_lbl.modulate = w_cfg["color"]
+		name_lbl.add_theme_font_size_override("font_size", 12)
+		name_lbl.modulate = col
 		title_h.add_child(name_lbl)
 		
 		var desc_lbl = Label.new()
 		desc_lbl.text = w_cfg["desc"]
 		desc_lbl.add_theme_font_size_override("font_size", 9)
-		desc_lbl.modulate.a = 0.6
+		desc_lbl.modulate = Color(0.82, 0.87, 0.94, 0.72)
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info_v.add_child(desc_lbl)
-
-		# Stats DINÁMICAS y desglose (Base + Modificador = Total) del tier seleccionado
+		
+		# Botones Q / W compactos y centrados verticalmente (no estirados)
+		var btn_h = HBoxContainer.new()
+		btn_h.alignment = BoxContainer.ALIGNMENT_CENTER
+		btn_h.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn_h.add_theme_constant_override("separation", 5)
+		top_h.add_child(btn_h)
+		
+		for i in range(slot_count):
+			var btn = Button.new()
+			btn.custom_minimum_size = Vector2(34, 30)
+			btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			btn.add_theme_font_size_override("font_size", 11)
+			
+			if equipped_slot_idx == i:
+				btn.text = "✔"
+				btn.add_theme_color_override("font_color", Color(0.2, 1.0, 0.45))
+				_style_assign_button(btn, Color(0.2, 0.95, 0.45, 0.85), Color(0.06, 0.24, 0.12, 0.9), Color(0.06, 0.24, 0.12, 0.9))
+				btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			elif equipped_slot_idx >= 0:
+				btn.text = "✕"
+				btn.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.3))
+				_style_assign_button(btn, Color(1, 1, 1, 0.10), Color(0.05, 0.06, 0.09, 0.55), Color(0.05, 0.06, 0.09, 0.55))
+				btn.disabled = true
+				btn.tooltip_text = "YA EQUIPADA EN SLOT " + keys[equipped_slot_idx]
+			elif locked:
+				btn.text = "🔒"
+				btn.disabled = true
+				_style_assign_button(btn, Color(1.0, 0.35, 0.35, 0.35), Color(0.14, 0.04, 0.05, 0.65), Color(0.14, 0.04, 0.05, 0.65))
+				btn.tooltip_text = "MUNICIÓN BLOQUEADA: " + lock_msg
+			else:
+				if is_comb:
+					btn.disabled = true
+				btn.text = keys[i]
+				btn.add_theme_color_override("font_color", Color(0.88, 0.96, 1.0))
+				_style_assign_button(btn, Color(col.r, col.g, col.b, 0.65), Color(0.06, 0.10, 0.16, 0.92), Color(col.r * 0.28, col.g * 0.28, col.b * 0.32, 0.95))
+				btn.pressed.connect(_on_equip_pressed.bind(i, w_id))
+			
+			btn_h.add_child(btn)
+		
+		# Fila inferior: aclaraciones/stats en chips compactos una al lado de la otra
 		var breakdown = _get_ammo_breakdown(w_id, t_idx)
 		if breakdown.has_data and not breakdown.lines.is_empty():
-			var stats_v = VBoxContainer.new()
-			stats_v.name = "StatsContainer"
-			stats_v.add_theme_constant_override("separation", 2)
-			for item in breakdown.lines:
-				var s_lbl = Label.new()
-				s_lbl.text = item["text"]
-				s_lbl.add_theme_font_size_override("font_size", 9)
-				s_lbl.modulate = item["color"]
-				s_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				stats_v.add_child(s_lbl)
-			info_v.add_child(stats_v)
+			var stats_flow = _build_stats_flow(breakdown.lines, 9)
+			stats_flow.name = "StatsContainer"
+			card_v.add_child(stats_flow)
 
-		# v690.0: Aviso rojo de requisito faltante en la propia tarjeta
+		# Aviso rojo de requisito faltante si está bloqueada
 		if locked:
 			var lock_lbl = Label.new()
 			lock_lbl.text = "🔒 BLOQUEADA: " + lock_msg
 			lock_lbl.add_theme_font_size_override("font_size", 9)
 			lock_lbl.modulate = Color(1.0, 0.35, 0.35)
-			info_v.add_child(lock_lbl)
-		
-		# Botones de asignación Q, W (Slot 3 reservado para Definitiva)
-		var btn_h = HBoxContainer.new()
-		btn_h.alignment = BoxContainer.ALIGNMENT_CENTER
-		btn_h.add_theme_constant_override("separation", 6)
-		hb.add_child(btn_h)
-		
-		var keys = ["Q", "W"]
-		var slot_count = min(2, p.ammo_slots.size())
-		# v690.1: Índice del slot donde ya está equipada esta munición (-1 si no está)
-		var equipped_slot_idx := -1
-		for j in range(slot_count):
-			if p.ammo_slots[j] == w_id:
-				equipped_slot_idx = j
-				break
-		for i in range(slot_count):
-			var btn = Button.new()
-			btn.custom_minimum_size = Vector2(30, 30)
-			btn.add_theme_font_size_override("font_size", 10)
-			
-			if equipped_slot_idx == i:
-				btn.text = "✔"
-				btn.modulate = Color(0.0, 1.0, 0.0) # Verde brillante limpio para todos los ticks
-				btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			elif equipped_slot_idx >= 0:
-				# v690.1: Ya equipada en otro slot → no se puede repetir
-				btn.text = "✕"
-				btn.modulate = Color(1, 1, 1, 0.35)
-				btn.disabled = true
-				btn.tooltip_text = "YA EQUIPADA EN SLOT " + keys[equipped_slot_idx]
-			elif locked:
-				# v690.0: Requisitos no cumplidos → botones bloqueados con candado
-				btn.text = "🔒"
-				btn.disabled = true
-				btn.tooltip_text = "MUNICIÓN BLOQUEADA: " + lock_msg
-			else:
-				# Deshabilitar todos los botones de equipamiento si está en combate
-				if is_comb:
-					btn.disabled = true
-				btn.text = " " + keys[i] + " "
-				btn.pressed.connect(_on_equip_pressed.bind(i, w_id))
-			
-			btn_h.add_child(btn)
+			card_v.add_child(lock_lbl)
 
 func _on_equip_pressed(slot_idx: int, ammo_type: String):
 	print("[WEAPONS-TAB] Intentando equipar munición: ", ammo_type, " en slot ", slot_idx)

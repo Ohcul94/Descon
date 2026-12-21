@@ -63,10 +63,26 @@ var control_target_btn: String = "LMB" # "LMB" o "RMB"
 
 
 
-# v420.900: Ajustes de audio (música de la zona)
-var music_volume: float = 60.0          # Volumen de la música (0-100)
-var music_muted: bool = false           # Silenciar música
-# v900.0: SFX (habilidades + mecánicas) - default 50% para VFX/disparos/skills
+# v420.900 / v910.0: Ajustes granulares de audio por categoría
+var audio_master_volume: float = 100.0   # Volumen maestro (0-100)
+var audio_master_muted: bool = false     # Silenciar TODO el juego
+var music_volume: float = 60.0           # Música de la zona (0-100)
+var music_muted: bool = false
+var ui_volume: float = 50.0              # Sonidos de menúes e interfaz (botones, equipar, errores)
+var ui_muted: bool = false
+var skills_volume: float = 50.0          # Habilidades y definitivas
+var skills_muted: bool = false
+var combat_volume: float = 50.0          # Ataques básicos y disparos de munición
+var combat_muted: bool = false
+var impacts_volume: float = 40.0         # Impactos y explosiones (muertes)
+var impacts_muted: bool = false
+var mechanics_volume: float = 50.0       # Mecánicas de enemigos y jefes
+var mechanics_muted: bool = false
+var events_volume: float = 55.0          # Nivel, misiones, botín, recursos, portales, susurros
+var events_muted: bool = false
+var other_players_volume: float = 70.0   # Multiplicador para habilidades/disparos/impactos de otros jugadores
+var other_players_muted: bool = false
+# Compatibilidad legacy (se mantienen sincronizados con combat_volume / sfx global)
 var sfx_volume: float = 50.0
 var sfx_muted: bool = false
 
@@ -209,10 +225,27 @@ func reset_to_factory():
 	show_stars = true
 	show_sky_effects = true
 	minimap_rotate = false
+	audio_master_volume = 100.0
+	audio_master_muted = false
 	music_volume = 60.0
 	music_muted = false
+	ui_volume = 50.0
+	ui_muted = false
+	skills_volume = 50.0
+	skills_muted = false
+	combat_volume = 50.0
+	combat_muted = false
+	impacts_volume = 40.0
+	impacts_muted = false
+	mechanics_volume = 50.0
+	mechanics_muted = false
+	events_volume = 55.0
+	events_muted = false
+	other_players_volume = 70.0
+	other_players_muted = false
 	sfx_volume = 50.0
 	sfx_muted = false
+	apply_audio_settings()
 	show_player_tags = true
 	show_own_name_tag = false
 	show_enemy_tags = true
@@ -271,8 +304,24 @@ func save_settings():
 	config_file.set_value("graphics", "window_mode", window_mode)
 	config_file.set_value("graphics", "screen_resolution", screen_resolution)
 	config_file.set_value("graphics", "render_scale_3d", render_scale_3d)
+	config_file.set_value("audio", "audio_master_volume", audio_master_volume)
+	config_file.set_value("audio", "audio_master_muted", audio_master_muted)
 	config_file.set_value("audio", "music_volume", music_volume)
 	config_file.set_value("audio", "music_muted", music_muted)
+	config_file.set_value("audio", "ui_volume", ui_volume)
+	config_file.set_value("audio", "ui_muted", ui_muted)
+	config_file.set_value("audio", "skills_volume", skills_volume)
+	config_file.set_value("audio", "skills_muted", skills_muted)
+	config_file.set_value("audio", "combat_volume", combat_volume)
+	config_file.set_value("audio", "combat_muted", combat_muted)
+	config_file.set_value("audio", "impacts_volume", impacts_volume)
+	config_file.set_value("audio", "impacts_muted", impacts_muted)
+	config_file.set_value("audio", "mechanics_volume", mechanics_volume)
+	config_file.set_value("audio", "mechanics_muted", mechanics_muted)
+	config_file.set_value("audio", "events_volume", events_volume)
+	config_file.set_value("audio", "events_muted", events_muted)
+	config_file.set_value("audio", "other_players_volume", other_players_volume)
+	config_file.set_value("audio", "other_players_muted", other_players_muted)
 	config_file.set_value("audio", "sfx_volume", sfx_volume)
 	config_file.set_value("audio", "sfx_muted", sfx_muted)
 	config_file.set_value("accessibility", "hit_flash", hit_flash_enabled)
@@ -394,10 +443,28 @@ func load_settings():
 				render_scale_3d = 0.75
 			config_file.set_value("graphics", "mobile_thermal_v1", true)
 			save_settings()
-		music_volume = config_file.get_value("audio", "music_volume", 60.0)
-		music_muted = config_file.get_value("audio", "music_muted", false)
-		sfx_volume = config_file.get_value("audio", "sfx_volume", 50.0)
-		sfx_muted = config_file.get_value("audio", "sfx_muted", false)
+		audio_master_volume = float(config_file.get_value("audio", "audio_master_volume", 100.0))
+		audio_master_muted = bool(config_file.get_value("audio", "audio_master_muted", false))
+		music_volume = float(config_file.get_value("audio", "music_volume", 60.0))
+		music_muted = bool(config_file.get_value("audio", "music_muted", false))
+		# Migración suave desde sfx_volume / sfx_muted heredados
+		sfx_volume = float(config_file.get_value("audio", "sfx_volume", 50.0))
+		sfx_muted = bool(config_file.get_value("audio", "sfx_muted", false))
+		ui_volume = float(config_file.get_value("audio", "ui_volume", sfx_volume))
+		ui_muted = bool(config_file.get_value("audio", "ui_muted", sfx_muted))
+		skills_volume = float(config_file.get_value("audio", "skills_volume", sfx_volume))
+		skills_muted = bool(config_file.get_value("audio", "skills_muted", sfx_muted))
+		combat_volume = float(config_file.get_value("audio", "combat_volume", sfx_volume))
+		combat_muted = bool(config_file.get_value("audio", "combat_muted", sfx_muted))
+		impacts_volume = float(config_file.get_value("audio", "impacts_volume", minf(sfx_volume, 40.0)))
+		impacts_muted = bool(config_file.get_value("audio", "impacts_muted", sfx_muted))
+		mechanics_volume = float(config_file.get_value("audio", "mechanics_volume", sfx_volume))
+		mechanics_muted = bool(config_file.get_value("audio", "mechanics_muted", sfx_muted))
+		events_volume = float(config_file.get_value("audio", "events_volume", minf(sfx_volume + 5.0, 100.0)))
+		events_muted = bool(config_file.get_value("audio", "events_muted", sfx_muted))
+		other_players_volume = float(config_file.get_value("audio", "other_players_volume", 70.0))
+		other_players_muted = bool(config_file.get_value("audio", "other_players_muted", false))
+		call_deferred("apply_audio_settings")
 		hit_flash_enabled = config_file.get_value("accessibility", "hit_flash", true)
 		camera_shake_enabled = config_file.get_value("accessibility", "camera_shake", true)
 		camera_shake_intensity = config_file.get_value("accessibility", "camera_shake_intensity", 1.0)
@@ -450,8 +517,27 @@ func load_settings():
 		window_mode = 0
 		screen_resolution = "1280x720"
 		render_scale_3d = 0.60 if is_mobile_platform() else 0.75
+		audio_master_volume = 100.0
+		audio_master_muted = false
+		music_volume = 60.0
+		music_muted = false
+		ui_volume = 50.0
+		ui_muted = false
+		skills_volume = 50.0
+		skills_muted = false
+		combat_volume = 50.0
+		combat_muted = false
+		impacts_volume = 40.0
+		impacts_muted = false
+		mechanics_volume = 50.0
+		mechanics_muted = false
+		events_volume = 55.0
+		events_muted = false
+		other_players_volume = 70.0
+		other_players_muted = false
 		sfx_volume = 50.0
 		sfx_muted = false
+		call_deferred("apply_audio_settings")
 		hit_flash_enabled = true
 		camera_shake_enabled = true
 		camera_shake_intensity = 1.0
@@ -598,16 +684,75 @@ func get_graphics_quality() -> int:
 		return 0 # Web: siempre calidad Baja
 	return graphics_quality
 
-# v420.900: Aplicar en vivo los ajustes de música (volumen/mute) al AudioManager
-func apply_music_settings():
+# v420.900 / v910.0: Aplicar en vivo los ajustes de audio (master, música y categorías SFX) al AudioManager
+func apply_audio_settings():
 	var audio = get_node_or_null("/root/AudioManager")
-	if audio and audio.has_method("apply_settings"):
-		audio.apply_settings()
+	if audio:
+		if audio.has_method("apply_settings"):
+			audio.apply_settings()
+		if audio.has_method("apply_sfx_settings"):
+			audio.apply_sfx_settings()
+
+func apply_music_settings():
+	apply_audio_settings()
 
 func apply_sfx_settings():
-	var audio = get_node_or_null("/root/AudioManager")
-	if audio and audio.has_method("apply_sfx_settings"):
-		audio.apply_sfx_settings()
+	apply_audio_settings()
+
+func is_audio_category_muted(category: String) -> bool:
+	if audio_master_muted:
+		return true
+	match category.to_lower():
+		"music":
+			return music_muted
+		"ui":
+			return ui_muted
+		"skills":
+			return skills_muted
+		"combat":
+			return combat_muted
+		"impacts":
+			return impacts_muted
+		"mechanics":
+			return mechanics_muted
+		"events":
+			return events_muted
+		"other_players":
+			return other_players_muted
+		"sfx":
+			return sfx_muted and combat_muted and skills_muted and impacts_muted and mechanics_muted and events_muted
+		_:
+			return false
+
+func get_audio_category_volume(category: String) -> float:
+	match category.to_lower():
+		"master":
+			return clampf(audio_master_volume, 0.0, 100.0)
+		"music":
+			return clampf(music_volume, 0.0, 100.0)
+		"ui":
+			return clampf(ui_volume, 0.0, 100.0)
+		"skills":
+			return clampf(skills_volume, 0.0, 100.0)
+		"combat":
+			return clampf(combat_volume, 0.0, 100.0)
+		"impacts":
+			return clampf(impacts_volume, 0.0, 100.0)
+		"mechanics":
+			return clampf(mechanics_volume, 0.0, 100.0)
+		"events":
+			return clampf(events_volume, 0.0, 100.0)
+		"other_players":
+			return clampf(other_players_volume, 0.0, 100.0)
+		"sfx":
+			return clampf(sfx_volume, 0.0, 100.0)
+		_:
+			return 100.0
+
+func set_all_audio_muted(muted: bool):
+	audio_master_muted = muted
+	save_settings()
+	apply_audio_settings()
 
 # --- FUNCIONES DE ESCALADO DINÁMICO DE FUENTES ---
 

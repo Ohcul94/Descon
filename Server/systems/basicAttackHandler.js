@@ -20,6 +20,7 @@ const { areInSamePartyBySocket, isFriendlyFireEnabled, recordPlayerCombat } = re
 const { applyDebuff } = require('../utils/debuffUtils');
 const { isPointInStructure, raycastStructureSegment } = require('../utils/spawnValidator');
 const { getBasicAttacksConfig, sanitizeBasicAttackSelection } = require('./basicAttackConfig');
+const StealthSkill = require('./skills/StealthSkill');
 
 const AOI_CELL_SIZE = 500;
 const AOI_CELL_RADIUS = 3;
@@ -1221,6 +1222,7 @@ function registerBasicAttackHandlers(socket, io, state) {
         const finCdScaledMs = Math.max(90, Math.round(rawFinCdMs * fireRateMult));
 
         recordPlayerCombat(p, state, now);
+        StealthSkill.breakStealth(p, io, socket.id);
 
         if (!p._basicComboLastAt || (now - p._basicComboLastAt) > comboResetMs) {
             _resetBasicComboState(p);

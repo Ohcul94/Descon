@@ -244,7 +244,117 @@ const DEFAULT_COMBOS_CONFIG = {
     chargePools: DEFAULT_CHARGE_POOLS
 };
 
-const DEFERRED_HIT_SKILLS = new Set(['hookshot']);
+const DEFERRED_HIT_SKILLS = new Set(['hookshot', 'esfera de terror']);
+
+const SKILL_HIT_WINDOW_MS = {
+    hookshot: 2500,
+    'esfera de terror': 4500
+};
+
+function _cleanupExpiredArmed(mapObj, now) {
+    if (!mapObj || typeof mapObj !== 'object') return;
+    for (const [key, list] of Object.entries(mapObj)) {
+        if (!Array.isArray(list)) {
+            delete mapObj[key];
+            continue;
+        }
+        const alive = list.filter(item => item && item.expiresAt && now < item.expiresAt);
+        if (alive.length > 0) mapObj[key] = alive;
+        else delete mapObj[key];
+    }
+}
+
+function _armAmmoShot(player, ammoKey, entry) {
+    if (!player || !ammoKey || !entry) return;
+    if (!player._armedAmmoShots || typeof player._armedAmmoShots !== 'object') {
+        player._armedAmmoShots = {};
+    }
+    const list = Array.isArray(player._armedAmmoShots[ammoKey]) ? player._armedAmmoShots[ammoKey] : [];
+    const now = Date.now();
+    const alive = list.filter(item => item && item.expiresAt && now < item.expiresAt);
+    // Mantener como máximo los últimos 6 disparos armados por tipo de munición
+    if (alive.length >= 6) alive.shift();
+    alive.push(entry);
+    player._armedAmmoShots[ammoKey] = alive;
+}
+
+function _popArmedAmmoShot(player, ammoKey, now) {
+    if (!player || !player._armedAmmoShots || !Array.isArray(player._armedAmmoShots[ammoKey])) return null;
+    const list = player._armedAmmoShots[ammoKey];
+    while (list.length > 0) {
+        const item = list.shift();
+        if (item && item.expiresAt && now < item.expiresAt) {
+            if (list.length === 0) delete player._armedAmmoShots[ammoKey];
+            return item;
+        }
+    }
+    delete player._armedAmmoShots[ammoKey];
+    return null;
+}
+
+function _armSkillHit(player, skillKey, entry) {
+    if (!player || !skillKey || !entry) return;
+    if (!player._armedSkillHits || typeof player._armedSkillHits !== 'object') {
+        player._armedSkillHits = {};
+    }
+    const list = Array.isArray(player._armedSkillHits[skillKey]) ? player._armedSkillHits[skillKey] : [];
+    const now = Date.now();
+    const alive = list.filter(item => item && item.expiresAt && now < item.expiresAt);
+    if (alive.length >= 4) alive.shift();
+    alive.push(entry);
+    player._armedSkillHits[skillKey] = alive;
+}
+
+function _popArmedSkillHit(player, skillKey, now) {
+    if (!player || !player._armedSkillHits || !Array.isArray(player._armedSkillHits[skillKey])) return null;
+    const list = player._armedSkillHits[skillKey];
+    while (list.length > 0) {
+        const item = list.shift();
+        if (item && item.expiresAt && now < item.expiresAt) {
+            if (list.length === 0) delete player._armedSkillHits[skillKey];
+            return item;
+        }
+    }
+    delete player._armedSkillHits[skillKey];
+    return null;
+}
+
+function _resolveClampedTarget(player, targetPos, skillName, state) {
+    if (!player || !targetPos || !Number.isFinite(Number(targetPos.x)) || !Number.isFinite(Number(targetPos.y))) {
+        return null;
+    }
+    const px = Number(player.x) || 0;
+    const py = Number(player.y) || 0;
+    const tx = Number(targetPos.x);
+    const ty = Number(targetPos.y);
+    const skillsData = state && state.SERVER_CONFIG && state.SERVER_CONFIG.skillsData;
+    let maxRange = 450;
+    if (skillsData && typeof skillsData === 'object') {
+        const normTarget = normalizeSkillKey(skillName);
+        for (const [k, cfg] of Object.entries(skillsData)) {
+            if (normalizeSkillKey(k) === normTarget && cfg && Number(cfg.range) > 0) {
+                maxRange = Number(cfg.range);
+                break;
+            }
+        }
+    }
+    const dx = tx - px;
+    const dy = ty - py;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxRange) {
+        const angle = Math.atan2(dy, dx);
+        return { x: px + Math.cos(angle) * maxRange, y: py + Math.sin(angle) * maxRange };
+    }
+    return { x: tx, y: ty };
+}
+
+function _getAmmoWindowMs(ammoKey, lifetimeMs = 0) {
+    const lt = Number(lifetimeMs) || 0;
+    if (ammoKey === 'mine') {
+        return Math.max(4000, Math.min(20000, (lt > 0 ? lt : 12000) + 1500));
+    }
+    return Math.max(1500, Math.min(8000, (lt > 0 ? lt : 3500) + 1000));
+}
 
 function normalizeSkillKey(key) {
     if (!key) return '';
@@ -344,6 +454,8 @@ function tickPlayerCharges(player, io, state, now) {
     if (player._comboEmpoweredNext && now >= (player._comboEmpoweredNext.expiresAt || 0)) {
         player._comboEmpoweredNext = null;
     }
+    _cleanupExpiredArmed(player._armedAmmoShots, now);
+    _cleanupExpiredArmed(player._armedSkillHits, now);
     if (dirty || (player._lastChargeSyncKey && (!player._comboCharges || Object.keys(player._comboCharges).length === 0))) {
         syncComboCharges(player, null, state, io);
     }
@@ -418,9 +530,13 @@ function _isValidPvpTarget(attacker, other) {
     return true;
 }
 
-function _findDetonationTargets(player, primaryTarget, isPvP, radius, state) {
-    const cx = (primaryTarget && Number.isFinite(Number(primaryTarget.x))) ? Number(primaryTarget.x) : Number(player.x) || 0;
-    const cy = (primaryTarget && Number.isFinite(Number(primaryTarget.y))) ? Number(primaryTarget.y) : Number(player.y) || 0;
+function _findDetonationTargets(player, primaryTarget, isPvP, radius, state, centerOverride = null) {
+    const cx = (centerOverride && Number.isFinite(Number(centerOverride.x)))
+        ? Number(centerOverride.x)
+        : ((primaryTarget && Number.isFinite(Number(primaryTarget.x))) ? Number(primaryTarget.x) : (Number(player.x) || 0));
+    const cy = (centerOverride && Number.isFinite(Number(centerOverride.y)))
+        ? Number(centerOverride.y)
+        : ((primaryTarget && Number.isFinite(Number(primaryTarget.y))) ? Number(primaryTarget.y) : (Number(player.y) || 0));
     const r = Math.max(40, Number(radius) || 220);
     const out = [];
 
@@ -682,7 +798,7 @@ function _resolveDetonatorDuration(det, stacks, defaultMs = 2000) {
     return total > 0 ? total : (Number(det.effectDurationMs) || defaultMs);
 }
 
-function _executeChargeDetonator({ player, target, isPvP, currentDamage, actionKey, poolId, poolCfg, det, stacks, io, state, socket }) {
+function _executeChargeDetonator({ player, target, isPvP, currentDamage, actionKey, poolId, poolCfg, det, stacks, io, state, socket, detonationCenter = null }) {
     const now = Date.now();
     const realIo = resolveIo(io, socket);
     const effectType = String(det.effectType || 'bonus_damage_pct');
@@ -700,7 +816,7 @@ function _executeChargeDetonator({ player, target, isPvP, currentDamage, actionK
 
     const singleOrAreaTargets = () => {
         if (target) return [{ entity: target, isPvP: !!isPvP }];
-        return _findDetonationTargets(player, null, false, det.aoeRadius || 240, state);
+        return _findDetonationTargets(player, null, false, det.aoeRadius || 240, state, detonationCenter);
     };
 
     switch (effectType) {
@@ -790,7 +906,7 @@ function _executeChargeDetonator({ player, target, isPvP, currentDamage, actionK
         case 'aoe_burst': {
             const baseRef = currentDamage > 0 ? currentDamage : (Number(player.damage) || 10);
             const aoeDmg = Math.max(1, Math.round((baseRef * ((pctPer * stacks) / 100)) + (flatPer * stacks)));
-            const targets = _findDetonationTargets(player, target, isPvP, det.aoeRadius || 220, state);
+            const targets = _findDetonationTargets(player, target, isPvP, det.aoeRadius || 220, state, detonationCenter);
             targets.forEach(entry => _dealAoeDamageToTarget(player, entry, aoeDmg, realIo, state, socket));
             return {
                 bonusDamage: 0,
@@ -865,7 +981,33 @@ function _executeChargeDetonator({ player, target, isPvP, currentDamage, actionK
     };
 }
 
-function _processChargePoolsForAction({ actionKind, actionKey, player, target, isPvP, currentDamage, io, state, socket, skipDetonators = false, skipGenerators = false }) {
+function _findReadyDetonator(player, actionKind, normKey, state, now) {
+    const cfg = getCombosConfig(state);
+    const poolsCfg = cfg.chargePools || {};
+    if (!player || !normKey || !player._comboCharges || typeof player._comboCharges !== 'object') return null;
+
+    for (const [poolId, poolCfg] of Object.entries(poolsCfg)) {
+        if (!poolCfg || poolCfg.enabled === false) continue;
+        const entry = player._comboCharges[poolId];
+        if (!entry || entry.stacks <= 0 || now >= entry.expiresAt) continue;
+
+        const detonators = Array.isArray(poolCfg.detonators) ? poolCfg.detonators : [];
+        for (const det of detonators) {
+            if (!det || det.enabled === false) continue;
+            const detType = det.triggerType || 'any';
+            if (detType !== 'any' && detType !== actionKind) continue;
+            if (!matchesTrigger(det.triggers, normKey)) continue;
+
+            const minStacks = Math.max(1, Number(det.minStacks) || 1);
+            if (entry.stacks < minStacks) continue;
+
+            return { poolId, poolCfg, det, stacks: entry.stacks };
+        }
+    }
+    return null;
+}
+
+function _processChargePoolsForAction({ actionKind, actionKey, player, target, isPvP, currentDamage, io, state, socket, skipDetonators = false, skipGenerators = false, consumeOnMiss = false, detonationCenter = null }) {
     const cfg = getCombosConfig(state);
     const poolsCfg = cfg.chargePools || {};
     const normKey = normalizeSkillKey(actionKey);
@@ -884,38 +1026,24 @@ function _processChargePoolsForAction({ actionKind, actionKey, player, target, i
 
     // 1) Evaluar primero DETONADORES (EXCLUSIVO: solo se detona 1 combo por ciclo y limpia las cargas de los demás pools no usados)
     if (!skipDetonators) {
-        for (const [poolId, poolCfg] of Object.entries(poolsCfg)) {
-            if (detonatedAnyPool) break;
-            if (!poolCfg || poolCfg.enabled === false) continue;
-            const entry = player._comboCharges[poolId];
-            if (!entry || entry.stacks <= 0 || now >= entry.expiresAt) continue;
+        const ready = _findReadyDetonator(player, actionKind, normKey, state, now);
+        if (ready) {
+            const { poolId, poolCfg, det, stacks: usedStacks } = ready;
+            const res = _executeChargeDetonator({
+                player, target, isPvP, currentDamage, actionKey: normKey, poolId, poolCfg, det, stacks: usedStacks, io, state, socket, detonationCenter
+            });
 
-            const detonators = Array.isArray(poolCfg.detonators) ? poolCfg.detonators : [];
-            for (const det of detonators) {
-                if (!det || det.enabled === false) continue;
-                const detType = det.triggerType || 'any';
-                if (detType !== 'any' && detType !== actionKind) continue;
-                if (!matchesTrigger(det.triggers, normKey)) continue;
-
-                const minStacks = Math.max(1, Number(det.minStacks) || 1);
-                if (entry.stacks < minStacks) continue;
-
-                const usedStacks = entry.stacks;
-                const res = _executeChargeDetonator({
-                    player, target, isPvP, currentDamage, actionKey: normKey, poolId, poolCfg, det, stacks: usedStacks, io, state, socket
-                });
-
+            if (res.applied || consumeOnMiss) {
                 if (res.applied) {
                     totalBonusDamage += res.bonusDamage || 0;
                     totalExtraHeal += res.extraHeal || 0;
                     if (res.triggerMeta) triggered.push(res.triggerMeta);
-                    detonatedAnyPool = true;
-
-                    // Exclusividad: al elegir y detonar 1 combo, se limpian TODOS los stacks acumulados (incluso de los pools no usados)
-                    player._comboCharges = {};
-                    chargesDirty = true;
-                    break;
                 }
+                detonatedAnyPool = true;
+
+                // Exclusividad: al intentar detonar 1 combo (acierte o erre), se limpian TODOS los stacks acumulados
+                player._comboCharges = {};
+                chargesDirty = true;
             }
         }
     }
@@ -942,30 +1070,107 @@ function _processChargePoolsForAction({ actionKind, actionKey, player, target, i
     return { bonusDamage: totalBonusDamage, extraHeal: totalExtraHeal, triggered };
 }
 
+/**
+ * Se llama cuando la munición SALE en playerFire.
+ * Consume inmediatamente detonadores de chargePools, _comboEmpoweredNext y emboscada
+ * para penalizar si el jugador erra el disparo. El efecto solo se aplica si el proyectil impacta.
+ */
+function onAmmoFired({ player, ammoType, state, socket, io, bulletId = null, lifetimeMs = 0 }) {
+    if (!player || !ammoType) return false;
+    const norm = normalizeSkillKey(ammoType);
+    if (!norm) return false;
+
+    const now = Date.now();
+    const cfg = getCombosConfig(state);
+    const expiresAt = now + _getAmmoWindowMs(norm, lifetimeMs);
+
+    let armedEntry = null;
+    let chargesDirty = false;
+
+    // 1) Consumir golpe potenciado si está activo (en municiones de daño)
+    if (norm !== 'heal' && player._comboEmpoweredNext && now < (player._comboEmpoweredNext.expiresAt || 0)) {
+        armedEntry = armedEntry || { expiresAt, bulletId: bulletId || null };
+        armedEntry.empowered = player._comboEmpoweredNext;
+        player._comboEmpoweredNext = null;
+    }
+
+    // 2) Consumir emboscada clásica si está activa y coincide con el tipo de munición
+    const cEmb = cfg.emboscada;
+    const ambushUntil = player._comboBuffs && player._comboBuffs.ambushUntil;
+    if (norm !== 'heal' && cEmb && cEmb.enabled !== false && ambushUntil && now < ambushUntil && matchesTrigger(cEmb.triggerAmmos, norm)) {
+        player._comboBuffs.ambushUntil = 0;
+        armedEntry = armedEntry || { expiresAt, bulletId: bulletId || null };
+        armedEntry.emboscada = { ...cEmb };
+    }
+
+    // 3) Consumir detonador de chargePool para esta munición al salir el disparo
+    const ready = _findReadyDetonator(player, 'ammo', norm, state, now);
+    if (ready) {
+        armedEntry = armedEntry || { expiresAt, bulletId: bulletId || null };
+        armedEntry.poolDetonator = {
+            poolId: ready.poolId,
+            poolCfg: ready.poolCfg,
+            det: ready.det,
+            stacks: ready.stacks,
+            actionKey: norm
+        };
+        player._comboCharges = {};
+        chargesDirty = true;
+    }
+
+    if (armedEntry) {
+        _armAmmoShot(player, norm, armedEntry);
+    }
+
+    if (chargesDirty) {
+        syncComboCharges(player, socket, state, io);
+    }
+
+    return !!armedEntry;
+}
+
 function onSkillHit({ attacker, target, isPvP = false, skillName, damage = 0, io, state, attackerSocket }) {
     if (!attacker || !target || !skillName) {
         return { bonusDamage: 0, extraHeal: 0, triggered: [] };
     }
     const norm = normalizeSkillKey(skillName);
+    const now = Date.now();
     const realIo = resolveIo(io, attackerSocket);
-    const poolRes = _processChargePoolsForAction({
-        actionKind: 'skill',
-        actionKey: norm,
-        player: attacker,
-        target,
-        isPvP,
-        currentDamage: Number(damage) || 0,
-        io: realIo,
-        state,
-        socket: attackerSocket,
-        skipGenerators: true
-    });
 
-    if (poolRes.triggered.length > 0 && attackerSocket) {
-        const targetId = poolRes.triggered[0].targetIdOverride || (isPvP ? target.socketId : target.id);
+    let totalBonusDamage = 0;
+    let totalExtraHeal = 0;
+    const triggered = [];
+
+    // Ejecutar detonador que fue consumido al lanzar el skill proyectil (HOOKSHOT / ESFERA DE TERROR)
+    const armedSkill = _popArmedSkillHit(attacker, norm, now);
+    if (armedSkill && armedSkill.poolDetonator) {
+        const pd = armedSkill.poolDetonator;
+        const res = _executeChargeDetonator({
+            player: attacker,
+            target,
+            isPvP,
+            currentDamage: Number(damage) || 0,
+            actionKey: pd.actionKey || norm,
+            poolId: pd.poolId,
+            poolCfg: pd.poolCfg,
+            det: pd.det,
+            stacks: pd.stacks,
+            io: realIo,
+            state,
+            socket: attackerSocket
+        });
+        if (res.applied) {
+            totalBonusDamage += res.bonusDamage || 0;
+            totalExtraHeal += res.extraHeal || 0;
+            if (res.triggerMeta) triggered.push(res.triggerMeta);
+        }
+    }
+
+    if (triggered.length > 0 && attackerSocket) {
+        const targetId = triggered[0].targetIdOverride || (isPvP ? target.socketId : target.id);
         attackerSocket.emit('comboTriggered', {
             targetId,
-            combos: poolRes.triggered.map(c => ({
+            combos: triggered.map(c => ({
                 key: c.key,
                 label: c.label,
                 bonusDamage: c.bonusDamage || 0,
@@ -982,9 +1187,9 @@ function onSkillHit({ attacker, target, isPvP = false, skillName, damage = 0, io
     }
 
     return {
-        bonusDamage: poolRes.bonusDamage || 0,
-        extraHeal: poolRes.extraHeal || 0,
-        triggered: poolRes.triggered
+        bonusDamage: totalBonusDamage,
+        extraHeal: totalExtraHeal,
+        triggered
     };
 }
 
@@ -1014,7 +1219,44 @@ function onSkillUsed(player, skillName, state, socket, extraCtx = null) {
         }
     }
 
-    // 2) Pools de cargas dinámicos (generación + detonación por skill; si es proyectil diferido como HOOKSHOT, detona al impactar en onSkillHit)
+    // 2) Skills de proyectil diferido (HOOKSHOT, ESFERA DE TERROR):
+    //    CONSUMEN las cargas al salir; si impactan se ejecuta en onSkillHit, si erran se pierden.
+    if (DEFERRED_HIT_SKILLS.has(norm)) {
+        const ready = _findReadyDetonator(player, 'skill', norm, state, now);
+        if (ready) {
+            const hitWinMs = SKILL_HIT_WINDOW_MS[norm] || 3500;
+            _armSkillHit(player, norm, {
+                expiresAt: now + hitWinMs,
+                poolDetonator: {
+                    poolId: ready.poolId,
+                    poolCfg: ready.poolCfg,
+                    det: ready.det,
+                    stacks: ready.stacks,
+                    actionKey: norm
+                }
+            });
+            player._comboCharges = {};
+            syncComboCharges(player, socket, state, io);
+            return;
+        }
+        // Si no tenía detonador listo, igual corre generadores (sin detonar)
+        _processChargePoolsForAction({
+            actionKind: 'skill',
+            actionKey: norm,
+            player,
+            target: null,
+            isPvP: false,
+            currentDamage: 0,
+            io,
+            state,
+            socket,
+            skipDetonators: true
+        });
+        return;
+    }
+
+    // 3) Skills instantáneas / área: usan la posición apuntada (clampeada al rango) y SIEMPRE consumen cargas aunque no haya enemigos en rango.
+    const detonationCenter = _resolveClampedTarget(player, extraCtx && extraCtx.targetPos, skillName, state);
     const poolRes = _processChargePoolsForAction({
         actionKind: 'skill',
         actionKey: norm,
@@ -1025,7 +1267,8 @@ function onSkillUsed(player, skillName, state, socket, extraCtx = null) {
         io,
         state,
         socket,
-        skipDetonators: DEFERRED_HIT_SKILLS.has(norm)
+        consumeOnMiss: true,
+        detonationCenter
     });
 
     if (poolRes.triggered.length > 0 && socket) {
@@ -1063,10 +1306,12 @@ function processAmmoCombos({ attacker, target, isPvP, ammoType, currentDamage, i
     let totalExtraHeal = 0;
     const triggered = [];
 
-    // 0) Consumir golpe potenciado si fue cargado por un detonador de habilidad previo
-    if (currentDamage > 0 && attacker._comboEmpoweredNext && now < (attacker._comboEmpoweredNext.expiresAt || 0)) {
-        const emp = attacker._comboEmpoweredNext;
-        attacker._comboEmpoweredNext = null;
+    // Recuperar lo que el disparo armó/consumió al salir en playerFire
+    const armedShot = _popArmedAmmoShot(attacker, ammo, now);
+
+    // 0) Aplicar golpe potenciado si este disparo lo consumió al salir
+    if (currentDamage > 0 && armedShot && armedShot.empowered) {
+        const emp = armedShot.empowered;
         const empDmg = Math.max(1, Math.round(currentDamage * ((Number(emp.pct) || 0) / 100) + (Number(emp.flat) || 0)));
         totalBonusDamage += empDmg;
         triggered.push({ key: 'empowered_strike', label: emp.label || '⚡ GOLPE POTENCIADO!', bonusDamage: empDmg, effectValue: empDmg, color: emp.color || '#ffd166', actionKey: emp.actionKey || ammo, poolIcon: emp.poolIcon || '⚡', stacks: emp.stacks || 0, maxStacks: emp.maxStacks || 0, isMaxStacks: !!emp.isMaxStacks });
@@ -1074,7 +1319,7 @@ function processAmmoCombos({ attacker, target, isPvP, ammoType, currentDamage, i
 
     // 1) Combos clásicos (requieren impacto con daño > 0)
     if (currentDamage > 0) {
-        // RUPTURA CRIOGÉNICA (Slow + Misil/Plasma)
+        // RUPTURA CRIOGÉNICA (Slow + Misil/Plasma) — depende del estado del objetivo al impactar
         const cRup = cfg.ruptura;
         const targetIsSlowed = !!(target.isSlowed && (!target.slowEndTime || now < target.slowEndTime));
         if (cRup && cRup.enabled !== false && targetIsSlowed && matchesTrigger(cRup.triggerAmmos, ammo)) {
@@ -1095,7 +1340,7 @@ function processAmmoCombos({ attacker, target, isPvP, ammoType, currentDamage, i
             }
         }
 
-        // CORTOCIRCUITO (Silence + Láser/Neutrón)
+        // CORTOCIRCUITO (Silence + Láser/Neutrón) — depende del estado del objetivo al impactar
         const cCor = cfg.cortocircuito;
         const targetIsSilenced = !!(target.isSilenced || (target.silencedUntil && now < target.silencedUntil));
         if (cCor && cCor.enabled !== false && targetIsSilenced && matchesTrigger(cCor.triggerAmmos, ammo)) {
@@ -1113,7 +1358,7 @@ function processAmmoCombos({ attacker, target, isPvP, ammoType, currentDamage, i
             });
         }
 
-        // HEMORRAGIA DRENANTE (Bleed + Sifón/Neutrón)
+        // HEMORRAGIA DRENANTE (Bleed + Sifón/Neutrón) — depende del estado del objetivo al impactar
         const cHem = cfg.hemorragia;
         const targetIsBleeding = !!(target.isBleeding && (!target.bleedEndTime || now < target.bleedEndTime));
         if (cHem && cHem.enabled !== false && targetIsBleeding && matchesTrigger(cHem.triggerAmmos, ammo)) {
@@ -1143,11 +1388,9 @@ function processAmmoCombos({ attacker, target, isPvP, ammoType, currentDamage, i
             });
         }
 
-        // EMBOSCADA (Tras Sigilo / Dash)
-        const cEmb = cfg.emboscada;
-        const ambushUntil = attacker._comboBuffs && attacker._comboBuffs.ambushUntil;
-        if (cEmb && cEmb.enabled !== false && ambushUntil && now < ambushUntil && matchesTrigger(cEmb.triggerAmmos, ammo)) {
-            attacker._comboBuffs.ambushUntil = 0;
+        // EMBOSCADA (Tras Sigilo / Dash) — consumida al disparar en onAmmoFired
+        if (armedShot && armedShot.emboscada) {
+            const cEmb = armedShot.emboscada;
             const bonus = Math.round(currentDamage * ((Number(cEmb.bonusDmgPct) || 0) / 100));
             totalBonusDamage += bonus;
             _applyTargetSlow(target, isPvP, Number(cEmb.slowAmount) || 35, Number(cEmb.slowMs) || 1500, realIo, attacker.user);
@@ -1160,22 +1403,42 @@ function processAmmoCombos({ attacker, target, isPvP, ammoType, currentDamage, i
         }
     }
 
-    // 2) Pools de Cargas Dinámicos (se ejecutan incluso con munición heal aunque currentDamage === 0)
-    const poolRes = _processChargePoolsForAction({
-        actionKind: 'ammo',
-        actionKey: ammo,
-        player: attacker,
-        target,
-        isPvP,
-        currentDamage,
-        io: realIo,
-        state,
-        socket: attackerSocket
-    });
-    totalBonusDamage += poolRes.bonusDamage || 0;
-    totalExtraHeal += poolRes.extraHeal || 0;
-    for (const item of poolRes.triggered) {
-        triggered.push(item);
+    // 2) Ejecutar detonador de chargePool que este disparo consumió al salir en playerFire
+    if (armedShot && armedShot.poolDetonator) {
+        const pd = armedShot.poolDetonator;
+        const detRes = _executeChargeDetonator({
+            player: attacker,
+            target,
+            isPvP,
+            currentDamage,
+            actionKey: pd.actionKey || ammo,
+            poolId: pd.poolId,
+            poolCfg: pd.poolCfg,
+            det: pd.det,
+            stacks: pd.stacks,
+            io: realIo,
+            state,
+            socket: attackerSocket
+        });
+        if (detRes.applied) {
+            totalBonusDamage += detRes.bonusDamage || 0;
+            totalExtraHeal += detRes.extraHeal || 0;
+            if (detRes.triggerMeta) triggered.push(detRes.triggerMeta);
+        }
+    } else {
+        // Solo GENERADORES al impactar (para premiar acertar, no disparar al aire)
+        _processChargePoolsForAction({
+            actionKind: 'ammo',
+            actionKey: ammo,
+            player: attacker,
+            target,
+            isPvP,
+            currentDamage,
+            io: realIo,
+            state,
+            socket: attackerSocket,
+            skipDetonators: true
+        });
     }
 
     if (triggered.length > 0 && attackerSocket) {
@@ -1266,6 +1529,7 @@ module.exports = {
     DEFAULT_CHARGE_POOLS,
     getCombosConfig,
     normalizeSkillKey,
+    onAmmoFired,
     onSkillUsed,
     onSkillHit,
     processAmmoCombos,

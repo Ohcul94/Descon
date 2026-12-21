@@ -19,10 +19,11 @@ const THUMB_SIZE: int = 128
 # Tamaño (en unidades de mundo) al que se ajusta el modelo dentro del viewport
 const FIT_SIZE: float = 1.5
 
-var _thumbnails: Dictionary = {}       # model_path -> ImageTexture
+var _thumbnails: Dictionary = {}       # cache_key -> ImageTexture
 var _model_path_cache: Dictionary = {} # item_id en minúsculas -> model_path
-var _queue: Array = []                 # model_path pendientes de render
-var _queued: Dictionary = {}           # model_path -> true (evita duplicados)
+var _render_opts: Dictionary = {}      # cache_key -> {path, model_rot, pivot_yaw, cam_dir, dist_mult}
+var _queue: Array = []                 # cache_key pendientes de render
+var _queued: Dictionary = {}           # cache_key -> true (evita duplicados)
 var _busy: bool = false
 
 var _viewport: SubViewport = null
@@ -146,6 +147,38 @@ func make_icon_rect(item: Dictionary, icon_path: String = "", size: Vector2 = Ve
 	return rect
 
 
+# Crea un TextureRect con captura frontal de un modelo 3D (útil para enemigos/jefes).
+# En el servidor (BaseAI/BossAI), los enemigos envían rotation = angle + PI/2, por lo que
+# cuando un enemigo mira hacia abajo en 2D (hacia la cámara +Z), _3d_model.rotation_degrees.y
+# vale 180°. Replicamos exactamente esa jerarquía (rot_pivot a 180° en Y -> model con su rotX/Y/Z).
+func make_front_icon_rect(model_path: String, model_rot_deg: Vector3 = Vector3.ZERO, size: Vector2 = Vector2.ZERO) -> TextureRect:
+	if not _is_usable_model(model_path):
+		return null
+
+	var rect := TextureRect.new()
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if size.x > 0.0 and size.y > 0.0:
+		rect.custom_minimum_size = size
+
+	var cache_key := "%s|front180|%.1f,%.1f,%.1f" % [model_path, model_rot_deg.x, model_rot_deg.y, model_rot_deg.z]
+	if _thumbnails.has(cache_key):
+		rect.texture = _thumbnails[cache_key]
+		return rect
+
+	_render_opts[cache_key] = {
+		"path": model_path,
+		"model_rot": model_rot_deg,
+		"pivot_yaw": 180.0,
+		"cam_dir": Vector3(0.0, 0.14, 1.0),
+		"dist_mult": 1.38
+	}
+	_request_render_key(cache_key, model_path)
+	_apply_when_ready(rect, cache_key, model_path)
+	return rect
+
+
 # Ruta del asset 3D asociado a un ítem (assetPath propio o lookup por id).
 func resolve_model_path(item: Dictionary) -> String:
 	if item.is_empty():
@@ -178,37 +211,44 @@ func resolve_model_path_by_id(item_id: String) -> String:
 # ==============================================================================
 
 func _request_render(model_path: String) -> void:
-	if _thumbnails.has(model_path) or _queued.has(model_path):
+	_request_render_key(model_path, model_path)
+
+
+func _request_render_key(cache_key: String, model_path: String) -> void:
+	if _thumbnails.has(cache_key) or _queued.has(cache_key):
 		return
 	if not ResourceLoader.exists(model_path):
 		return
-	_queued[model_path] = true
-	_queue.append(model_path)
+	_queued[cache_key] = true
+	_queue.append(cache_key)
 
 
 func _render_next() -> void:
 	_busy = true
-	var path: String = _queue.pop_front()
+	var cache_key: String = _queue.pop_front()
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
-	var mounted := _mount_model(path)
+	var mounted := _mount_model(cache_key)
 	if mounted:
 		# Dejamos dos frames para que el viewport dibuje el modelo
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var img: Image = _viewport.get_texture().get_image()
 		if img != null and not img.is_empty():
-			_thumbnails[path] = ImageTexture.create_from_image(img)
+			_thumbnails[cache_key] = ImageTexture.create_from_image(img)
 
 	_unmount_model()
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_queued.erase(path)
+	_queued.erase(cache_key)
+	_render_opts.erase(cache_key)
 	_busy = false
-	thumbnail_ready.emit(path)
+	thumbnail_ready.emit(cache_key)
 
 
-func _mount_model(path: String) -> bool:
+func _mount_model(cache_key: String) -> bool:
 	_unmount_model()
+	var opts: Dictionary = _render_opts.get(cache_key, {})
+	var path: String = str(opts.get("path", cache_key))
 	var scene: PackedScene = InventoryCache.get_model(path)
 	if scene == null:
 		return false
@@ -222,7 +262,14 @@ func _mount_model(path: String) -> bool:
 	for child_light in model.find_children("*", "Light3D", true):
 		child_light.free()
 
-	_holder.add_child(model)
+	if opts.has("model_rot") or opts.has("pivot_yaw"):
+		var rot_pivot := Node3D.new()
+		rot_pivot.rotation_degrees.y = float(opts.get("pivot_yaw", 0.0))
+		model.rotation_degrees = opts.get("model_rot", Vector3.ZERO)
+		rot_pivot.add_child(model)
+		_holder.add_child(rot_pivot)
+	else:
+		_holder.add_child(model)
 
 	var aabb := AABB()
 	var first := true
@@ -246,8 +293,10 @@ func _mount_model(path: String) -> bool:
 	_holder.scale = Vector3.ONE * s
 	_holder.position = -aabb.get_center() * s
 
-	var dist: float = (FIT_SIZE * 0.5) / tan(deg_to_rad(_camera.fov * 0.5)) * 1.6
-	var dir := Vector3(0.35, 0.5, 1.0).normalized()
+	var dist_mult: float = float(opts.get("dist_mult", 1.6))
+	var cam_dir: Vector3 = opts.get("cam_dir", Vector3(0.35, 0.5, 1.0))
+	var dist: float = (FIT_SIZE * 0.5) / tan(deg_to_rad(_camera.fov * 0.5)) * dist_mult
+	var dir := cam_dir.normalized()
 	_camera.position = dir * dist
 	_camera.look_at(Vector3.ZERO)
 	return true
@@ -276,17 +325,18 @@ func _global_aabb(mesh_instance: MeshInstance3D) -> AABB:
 	return AABB(min_v, max_v - min_v)
 
 
-func _apply_when_ready(rect: TextureRect, model_path: String) -> void:
-	if not ResourceLoader.exists(model_path):
+func _apply_when_ready(rect: TextureRect, cache_key: String, model_path: String = "") -> void:
+	var check_path := model_path if model_path != "" else cache_key
+	if not ResourceLoader.exists(check_path):
 		return
 	while true:
 		if not is_instance_valid(rect):
 			return
-		var ready_path: String = await thumbnail_ready
-		if ready_path != model_path:
+		var ready_key: String = await thumbnail_ready
+		if ready_key != cache_key:
 			continue
 		if is_instance_valid(rect):
-			var tex = _thumbnails.get(model_path, null)
+			var tex = _thumbnails.get(cache_key, null)
 			if tex is Texture2D:
 				rect.texture = tex
 		return

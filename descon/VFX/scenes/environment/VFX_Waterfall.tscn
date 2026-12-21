@@ -1,7 +1,8 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Shader" path="res://VFX/shaders/custom/water_waterfall.gdshader" id="1_fall"]
-[ext_resource type="Shader" path="res://VFX/shaders/custom/water_laguna.gdshader" id="2_pond"]
+[ext_resource type="Shader" path="res://VFX/shaders/custom/water_waterfall_splash.gdshader" id="2_splash"]
+[ext_resource type="Shader" path="res://VFX/shaders/custom/water_mist_puff.gdshader" id="3_mist"]
 
 [sub_resource type="BoxMesh" id="Mesh_core"]
 size = Vector3(3.4, 8, 1.1)
@@ -22,44 +23,39 @@ shader_parameter/sway = 0.12
 shader_parameter/edge_erode = 0.24
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_base"]
-size = Vector2(4.5, 4.5)
-subdivide_width = 8
-subdivide_depth = 8
+size = Vector2(5.2, 5.2)
+subdivide_width = 16
+subdivide_depth = 16
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_base"]
 render_priority = 0
-shader = ExtResource("2_pond")
-shader_parameter/deep_color = Color(0.02, 0.07, 0.045, 1)
-shader_parameter/shallow_color = Color(0.1, 0.19, 0.07, 1)
-shader_parameter/algae_color = Color(0.2, 0.3, 0.08, 1)
-shader_parameter/sky_tint = Color(0.65, 0.7, 0.68, 1)
-shader_parameter/foam_color = Color(0.45, 0.52, 0.35, 1)
-shader_parameter/wave_height = 0.05
-shader_parameter/wave_speed = 1.4
-shader_parameter/wave_scale = 1.2
-shader_parameter/algae_amount = 0.3
-shader_parameter/algae_scale = 3.0
-shader_parameter/ripple_strength = 0.35
-shader_parameter/fresnel_power = 3.0
-shader_parameter/roughness_val = 0.28
-shader_parameter/specular_val = 0.55
-shader_parameter/base_alpha = 0.8
-shader_parameter/shape_irregularity = 0.55
-shader_parameter/use_rounded_shape = true
+shader = ExtResource("2_splash")
+shader_parameter/foam_core_color = Color(0.92, 0.99, 0.98, 1)
+shader_parameter/foam_mid_color = Color(0.58, 0.85, 0.84, 1)
+shader_parameter/water_tint_color = Color(0.18, 0.44, 0.44, 1)
+shader_parameter/flow_speed = 1.65
+shader_parameter/ripple_speed = 1.05
+shader_parameter/ring_count = 2.4
+shader_parameter/foam_scale = 4.2
+shader_parameter/turbulence = 0.42
+shader_parameter/boil_height = 0.46
+shader_parameter/wave_height = 0.14
+shader_parameter/foam_intensity = 1.25
+shader_parameter/base_alpha = 0.92
 
 [sub_resource type="ParticleProcessMaterial" id="PPM_splash"]
-emission_shape = 1
-emission_sphere_radius = 1.6
-direction = Vector3(0, 1, 0)
-spread = 40.0
+emission_shape = 3
+emission_box_extents = Vector3(1.5, 0.15, 0.45)
+direction = Vector3(0, 1, 0.45)
+spread = 58.0
 initial_velocity_min = 2.0
-initial_velocity_max = 4.6
-gravity = Vector3(0, -9, 0)
-damping_min = 0.5
-damping_max = 1.0
-scale_min = 0.05
-scale_max = 0.09
-color = Color(0.7, 0.87, 0.84, 1)
+initial_velocity_max = 5.8
+gravity = Vector3(0, -11, 0)
+damping_min = 0.4
+damping_max = 0.9
+scale_min = 0.07
+scale_max = 0.15
+color = Color(0.75, 0.92, 0.9, 1)
 
 [sub_resource type="StandardMaterial3D" id="Mat_foam"]
 transparency = 1
@@ -97,17 +93,17 @@ scale_min = 0.06
 scale_max = 0.09
 color = Color(0.55, 0.75, 0.74, 1)
 
-[sub_resource type="StandardMaterial3D" id="Mat_mist"]
-transparency = 1
-albedo_color = Color(0.88, 0.95, 0.93, 0.3)
-emission_enabled = true
-emission = Color(0.85, 0.93, 0.91, 1)
-emission_energy_multiplier = 1.0
-shading_mode = 0
+[sub_resource type="ShaderMaterial" id="Mat_mist"]
+render_priority = 1
+shader = ExtResource("3_mist")
+shader_parameter/tint_color = Color(0.9, 0.98, 0.96, 1)
+shader_parameter/edge_softness = 2.2
+shader_parameter/noise_strength = 0.38
+shader_parameter/opacity = 0.62
 
 [sub_resource type="Gradient" id="Grad_mist"]
-offsets = PackedFloat32Array(0, 0.7, 1)
-colors = PackedColorArray(0.88, 0.95, 0.93, 0, 0.88, 0.95, 0.93, 0.35, 0.88, 0.95, 0.93, 0)
+offsets = PackedFloat32Array(0, 0.35, 0.75, 1)
+colors = PackedColorArray(0.9, 0.98, 0.96, 0, 0.9, 0.98, 0.96, 0.75, 0.9, 0.98, 0.96, 0.45, 0.9, 0.98, 0.96, 0)
 
 [sub_resource type="GradientTexture1D" id="GT_mist"]
 gradient = SubResource("Grad_mist")
@@ -115,22 +111,22 @@ gradient = SubResource("Grad_mist")
 [sub_resource type="SphereMesh" id="Mesh_puff"]
 radius = 1.0
 height = 2.0
-radial_segments = 6
-rings = 4
+radial_segments = 10
+rings = 6
 material = SubResource("Mat_mist")
 
 [sub_resource type="ParticleProcessMaterial" id="PPM_mist"]
-emission_shape = 1
-emission_sphere_radius = 1.7
-direction = Vector3(0, 1, 0)
+emission_shape = 3
+emission_box_extents = Vector3(1.5, 0.2, 0.5)
+direction = Vector3(0, 0.85, 0.55)
 spread = 55.0
-initial_velocity_min = 0.6
-initial_velocity_max = 1.2
-gravity = Vector3(0, 0.5, 0)
-damping_min = 1.0
-damping_max = 2.0
-scale_min = 0.5
-scale_max = 0.9
+initial_velocity_min = 1.4
+initial_velocity_max = 3.0
+gravity = Vector3(0, -2.6, 0)
+damping_min = 0.8
+damping_max = 1.6
+scale_min = 0.42
+scale_max = 0.88
 color_ramp = SubResource("GT_mist")
 
 [sub_resource type="ParticleProcessMaterial" id="PPM_lip"]
@@ -177,24 +173,24 @@ surface_material_override/0 = SubResource("ShaderMaterial_base")
 [node name="Salpicadura" type="GPUParticles3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0.3)
 cast_shadow = 0
-amount = 96
-lifetime = 0.7
-preprocess = 0.7
-explosiveness = 0.0
-randomness = 0.6
+amount = 110
+lifetime = 0.72
+preprocess = 0.72
+explosiveness = 0.08
+randomness = 0.85
 fixed_fps = 30
 visibility_aabb = AABB(-4, -1, -4, 8, 10, 8)
 process_material = SubResource("PPM_splash")
 draw_pass_1 = SubResource("Mesh_drop")
 
 [node name="Niebla" type="GPUParticles3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0.35)
 cast_shadow = 0
-amount = 32
-lifetime = 1.6
-preprocess = 1.6
-explosiveness = 0.0
-randomness = 0.8
+amount = 42
+lifetime = 0.95
+preprocess = 0.95
+explosiveness = 0.06
+randomness = 0.85
 fixed_fps = 30
 visibility_aabb = AABB(-4, -1, -4, 8, 10, 8)
 process_material = SubResource("PPM_mist")

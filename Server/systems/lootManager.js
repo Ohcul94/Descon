@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const { getPlayerRAMAdapter } = require('../utils/ramAdapter'); // v6.02
+const StealthSkill = require('./skills/StealthSkill');
 
 /**
  * lootManager.js
@@ -187,6 +188,9 @@ function registerLootHandlers(socket, io, state) {
                 return socket.emit('gameNotification', { msg: 'Estás demasiado lejos para inspeccionar el botín.', type: 'error' });
             }
 
+            // Abrir el cofre/botín rompe la invisibilidad
+            StealthSkill.breakStealth(p, io, socket.id);
+
             // Enviar contenido solo al jugador que está inspeccionando
             socket.emit('lootContent', { lootId, items: drop.items });
         } catch (err) {
@@ -238,6 +242,8 @@ function registerLootHandlers(socket, io, state) {
             if (claimedCount === 0) {
                 return socket.emit('gameNotification', { msg: `INVENTARIO LLENO: Desbloquea más slots.`, type: 'error' });
             }
+
+            StealthSkill.breakStealth(p, io, socket.id);
 
             user.markModified('gameData.inventory');
             user.markModified('gameData');
@@ -310,10 +316,13 @@ function registerLootHandlers(socket, io, state) {
                     
                     sendInventoryData(socket, user, state.SERVER_CONFIG);
                     socket.emit('lootContent', { lootId, items: drop.items });
+                    StealthSkill.breakStealth(p, io, socket.id);
                     return socket.emit('gameNotification', { msg: `Recogido parcialmente. Inventario lleno.`, type: 'warning' });
                 }
                 return socket.emit('gameNotification', { msg: `INVENTARIO LLENO: Desbloquea más slots para recoger este ítem.`, type: 'error' });
             }
+
+            StealthSkill.breakStealth(p, io, socket.id);
 
             // Extraer ítem del drop por completo
             drop.items.splice(itemIndex, 1);

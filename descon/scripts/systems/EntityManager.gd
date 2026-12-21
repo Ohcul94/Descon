@@ -1504,9 +1504,9 @@ func _on_enemy_action(data: Dictionary):
 			var m_pos: Vector2 = Vector2(float(data.get("x", 0.0)), float(data.get("y", 0.0)))
 			var m_id: String = str(data.get("mId", ""))
 			if action == "meteor_summon":
-				AudioManager.play_sfx_path("res://Sonido/sfx/Mecanicas/meteor_fall.wav", m_pos, -6.5, 1350.0, "SFX", 1.0, 0.06, 45, "meteor_fall_" + m_id, 2)
+				AudioManager.play_sfx_path("res://Sonido/sfx/Mecanicas/meteor_fall.wav", m_pos, -6.5, 1350.0, "Mechanics", 1.0, 0.06, 45, "meteor_fall_" + m_id, 2)
 			else:
-				AudioManager.play_sfx_path("res://Sonido/sfx/Mecanicas/meteor_impact.wav", m_pos, -5.0, 1400.0, "SFX", 1.0, 0.06, 45, "meteor_imp_" + m_id, 3)
+				AudioManager.play_sfx_path("res://Sonido/sfx/Mecanicas/meteor_impact.wav", m_pos, -5.0, 1400.0, "Mechanics", 1.0, 0.06, 45, "meteor_imp_" + m_id, 3)
 		_handle_meteor_action(data)
 		return
 	if action == "meteor_zone_start" or action == "meteor_zone_end":
@@ -4616,7 +4616,7 @@ func _on_player_fired(d):
 				var sp = str(cfg[tier].get("sound", ""))
 				if not sp.is_empty():
 					var ammo_pct = float(cfg[tier].get("soundVolumePercent", cfg[tier].get("soundVolume", 100.0)))
-					AudioManager.play_sfx_path(sp, pos, linear_to_db(clamp(ammo_pct / 100.0, 0.0001, 1.0)) - 3.5, minf(float(cfg[tier].get("soundMaxDist", 1000.0)), 950.0), "SFX", 1.0, 0.06, 95, "ammo_remote_" + btype, 1)
+					AudioManager.play_sfx_path(sp, pos, linear_to_db(clamp(ammo_pct / 100.0, 0.0001, 1.0)) - 3.5, minf(float(cfg[tier].get("soundMaxDist", 1000.0)), 950.0), "Combat", 1.0, 0.06, 95, "ammo_remote_" + btype, 1, true)
 
 func _on_enemy_fired(d): 
 	if is_in_strange_dimension: return

@@ -1503,34 +1503,41 @@ func _create_slot_card(slot_type: String, slot_index: int, item_data, theme_colo
 	p.custom_minimum_size = Vector2(46, 46)
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	
-	var sb = StyleBoxFlat.new()
-	sb.set_corner_radius_all(4)
-	sb.content_margin_left = 2
-	sb.content_margin_top = 2
-	sb.content_margin_right = 2
-	sb.content_margin_bottom = 2
+
+	var slot_icon_rect: TextureRect = null
 	if item_data != null:
-		var rarity = int(item_data.get("rarity", 0))
-		var r_color = ItemInfoHelper.rarity_color(rarity)
-		sb.bg_color = Color(r_color.r, r_color.g, r_color.b, 0.12)
-		sb.border_width_left = 2; sb.border_width_top = 2
-		sb.border_width_right = 2; sb.border_width_bottom = 2
-		sb.border_color = r_color
+		slot_icon_rect = ModelIconGenerator.make_icon_rect(item_data, _resolve_item_icon(item_data), Vector2(46, 46))
+
+	if item_data != null and slot_icon_rect != null:
+		# Sin contenedor ni borde artificial: solo la imagen con su propio marco
+		p.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	else:
-		sb.bg_color = Color(0.02, 0.04, 0.06, 0.75)
-		sb.border_width_left = 1; sb.border_width_top = 1
-		sb.border_width_right = 1; sb.border_width_bottom = 1
-		sb.border_color = Color(theme_color.r, theme_color.g, theme_color.b, 0.35)
-	p.add_theme_stylebox_override("panel", sb)
+		var sb = StyleBoxFlat.new()
+		sb.set_corner_radius_all(4)
+		sb.content_margin_left = 2
+		sb.content_margin_top = 2
+		sb.content_margin_right = 2
+		sb.content_margin_bottom = 2
+		if item_data != null:
+			var rarity = int(item_data.get("rarity", 0))
+			var r_color = ItemInfoHelper.rarity_color(rarity)
+			sb.bg_color = Color(r_color.r, r_color.g, r_color.b, 0.12)
+			sb.border_width_left = 2; sb.border_width_top = 2
+			sb.border_width_right = 2; sb.border_width_bottom = 2
+			sb.border_color = r_color
+		else:
+			sb.bg_color = Color(0.02, 0.04, 0.06, 0.75)
+			sb.border_width_left = 1; sb.border_width_top = 1
+			sb.border_width_right = 1; sb.border_width_bottom = 1
+			sb.border_color = Color(theme_color.r, theme_color.g, theme_color.b, 0.35)
+		p.add_theme_stylebox_override("panel", sb)
 
 	var center = CenterContainer.new()
-	center.custom_minimum_size = Vector2(42, 42)
+	center.custom_minimum_size = Vector2(46, 46) if (item_data != null and slot_icon_rect != null) else Vector2(42, 42)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(center)
 
 	if item_data != null:
-		var slot_icon_rect = ModelIconGenerator.make_icon_rect(item_data, _resolve_item_icon(item_data), Vector2(36, 36))
 		if slot_icon_rect:
 			center.add_child(slot_icon_rect)
 		else:
@@ -1619,28 +1626,30 @@ func _create_bag_slot_cell(item: Dictionary) -> PanelContainer:
 	if item.has("color") and str(item.get("color", "")) != "":
 		rarity_color = Color.from_string(str(item["color"]), rarity_color)
 
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(rarity_color.r, rarity_color.g, rarity_color.b, 0.08)
-	sb.border_width_left = 2; sb.border_width_top = 2
-	sb.border_width_right = 2; sb.border_width_bottom = 2
-	sb.border_color = rarity_color
-	sb.set_corner_radius_all(4)
-	p.add_theme_stylebox_override("panel", sb)
-
 	var icon_path = _resolve_item_icon(item)
-	var icon_rect = ModelIconGenerator.make_icon_rect(item, icon_path, Vector2(38, 38))
+	var icon_rect = ModelIconGenerator.make_icon_rect(item, icon_path, Vector2(50, 50))
 	if icon_rect:
+		# Sin contenedor ni borde artificial: solo la imagen con su propio marco
+		p.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		p.add_child(icon_rect)
-	elif item.has("grantSlot") or str(item.get("id", "")).to_lower().begins_with("exp_slot_"):
-		var gs = str(item.get("grantSlot", "")).to_upper()
-		var badge_lbl = Label.new()
-		badge_lbl.text = "🧩\n+" + (gs if gs != "" else "S")
-		badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		badge_lbl.add_theme_font_size_override("font_size", 10)
-		badge_lbl.modulate = rarity_color
-		badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		p.add_child(badge_lbl)
+	else:
+		var sb = StyleBoxFlat.new()
+		sb.bg_color = Color(rarity_color.r, rarity_color.g, rarity_color.b, 0.08)
+		sb.border_width_left = 2; sb.border_width_top = 2
+		sb.border_width_right = 2; sb.border_width_bottom = 2
+		sb.border_color = rarity_color
+		sb.set_corner_radius_all(4)
+		p.add_theme_stylebox_override("panel", sb)
+		if item.has("grantSlot") or str(item.get("id", "")).to_lower().begins_with("exp_slot_"):
+			var gs = str(item.get("grantSlot", "")).to_upper()
+			var badge_lbl = Label.new()
+			badge_lbl.text = "🧩\n+" + (gs if gs != "" else "S")
+			badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			badge_lbl.add_theme_font_size_override("font_size", 10)
+			badge_lbl.modulate = rarity_color
+			badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			p.add_child(badge_lbl)
 
 	var amount = int(item.get("amount", 1))
 	if amount > 1:

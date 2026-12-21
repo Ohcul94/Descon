@@ -2,6 +2,7 @@ const Logger = require('../utils/logger');
 const spawnValidator = require('../utils/spawnValidator');
 const { getPlayerRAMAdapter } = require('../utils/ramAdapter');
 const { addItemToInventory, getCategorizedInventory } = require('./inventoryHandlers');
+const StealthSkill = require('./skills/StealthSkill');
 
 /**
  * resourceNodeManager.js
@@ -435,6 +436,7 @@ class ResourceNodeManager {
                 }
 
                 node.collecting = { socketId: socket.id, startedAt: Date.now(), x: p.x, y: p.y };
+                StealthSkill.breakStealth(p, io, socket.id);
                 socket.emit('resourceCollectStarted', { nodeId: node.id, gatherTime: getGatherTime(mat), amount: node.amount });
             } catch (err) {
                 console.error('[RESOURCE-START-ERR]', err);
@@ -518,6 +520,7 @@ class ResourceNodeManager {
                 await user.save();
                 socket.dbUser = user;
                 p.inventory = JSON.parse(JSON.stringify(user.gameData.inventory));
+                StealthSkill.breakStealth(p, io, socket.id);
 
                 // Descontar un stack por cada canal completado
                 const curRemaining = (node.remainingStacks !== undefined) ? node.remainingStacks : 1;
