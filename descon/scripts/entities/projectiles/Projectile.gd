@@ -88,6 +88,27 @@ static var _cached_fear_glow_mat: StandardMaterial3D = null
 static var _cached_electron_body_mesh: SphereMesh = null
 static var _cached_electron_body_mat: StandardMaterial3D = null
 static var _cached_electron_glow_mesh: SphereMesh = null
+
+# --- Flyweight Cache para Evolución Visual "MAESTRÍA" (10/10 en los 5 nodos de munición) ---
+static var _mst_init: bool = false
+static var _mst_ring_mesh: TorusMesh = null
+static var _mst_trail_mesh: BoxMesh = null
+static var _mst_spark_mesh: BoxMesh = null
+static var _mst_flash_mesh: TorusMesh = null
+static var _mst_mat_cache: Dictionary = {} # key -> StandardMaterial3D
+
+var _is_mastered_ammo: bool = false
+var _mst_color_main: Color = Color(1.0, 0.82, 0.2)
+var _mst_color_sec: Color = Color(1.0, 1.0, 0.7)
+var _mst_fx_root: Node3D = null
+var _mst_ring_a: MeshInstance3D = null
+var _mst_ring_b: MeshInstance3D = null
+var _mst_light: OmniLight3D = null
+var _mst_trail_accum: float = 0.0
+var _mst_spark_accum: float = 0.0
+var _mst_saved_mats: Array = [] # [{ "mesh": MeshInstance3D, "mat": Material }]
+var _mst_saved_sprite_modulate: Color = Color.WHITE
+var _mst_sprite_tinted: bool = false
 static var _cached_electron_glow_mat: StandardMaterial3D = null
 static var _cached_electron_fuse_mesh: CylinderMesh = null
 static var _cached_electron_fuse_mat: StandardMaterial3D = null
@@ -554,6 +575,7 @@ func _safe_free_world_root_3d() -> void:
 	if is_instance_valid(_hook_chain_3d):
 		_safe_free_3d_node(_hook_chain_3d)
 		_hook_chain_3d = null
+	_cleanup_mastery_vfx()
 	if is_instance_valid(world_root_3d):
 		var wr = world_root_3d
 		world_root_3d = null
@@ -590,6 +612,9 @@ func _process(_delta):
 		var dir_2d = Vector2.RIGHT.rotated(rotation)
 		var diff_3d = Vector3(dir_2d.x * s_factor, 0.0, dir_2d.y * s_factor * correction_z)
 		var target_yaw_3d = atan2(-diff_3d.x, -diff_3d.z)
+
+		if _is_mastered_ammo:
+			_update_mastery_vfx(_delta, active_map, world_root_3d.position, target_yaw_3d)
 
 		if type == "mega_laser":
 			world_root_3d.rotation.y = target_yaw_3d
@@ -899,6 +924,7 @@ func setup(p_pos: Vector2, p_angle: float, p_data: Dictionary):
 					tw.tween_callback(func(): VFXSystem.recycle_vfx_to_pool(antic))
 
 	_setup_visual_sprite()
+	_try_apply_ammo_mastery_vfx()
 	_is_setup = true
 	queue_redraw()
 
@@ -2916,3 +2942,256 @@ func _predict_local_heal(target: Node2D, amount: float):
 		target.call("_update_tags")
 	if target.is_in_group("player") and target.has_method("_emit_stats"):
 		target.call("_emit_stats")
+
+# ═══════════════════════════════════════════════════════
+# EVOLUCIÓN VISUAL "MAESTRÍA DE MUNICIÓN" (5 nodos en nivel 2 = 10/10)
+# - Aplica a TODAS las municiones: laser, missile, ice_missile, mine,
+#   orbital_mine, siphon, shield_steal, life_steal, emp, electron,
+#   bomb, melee, heal.
+# - JAMÁS modifica el tamaño (scale) ni la hitbox del proyectil.
+# - Usa un Node3D hermano (_mst_fx_root) para no contaminar el object pool
+#   y mantener escala consistente en todas las municiones.
+# ═══════════════════════════════════════════════════════
+
+const MASTERY_AMMO_TYPES = [
+	"laser", "missile", "ice_missile", "mine", "orbital_mine",
+	"siphon", "shield_steal", "life_steal", "emp", "electron",
+	"bomb", "melee", "heal"
+]
+
+static func _ensure_mastery_vfx_cache() -> void:
+	if _mst_init:
+		return
+	_mst_init = true
+
+	_mst_ring_mesh = TorusMesh.new()
+	_mst_ring_mesh.inner_radius = 0.50
+	_mst_ring_mesh.outer_radius = 0.62
+	_mst_ring_mesh.rings = 20
+	_mst_ring_mesh.ring_segments = 8
+
+	_mst_trail_mesh = BoxMesh.new()
+	_mst_trail_mesh.size = Vector3(0.22, 0.16, 1.45)
+
+	_mst_spark_mesh = BoxMesh.new()
+	_mst_spark_mesh.size = Vector3(0.14, 0.14, 0.44)
+
+	_mst_flash_mesh = TorusMesh.new()
+	_mst_flash_mesh.inner_radius = 0.48
+	_mst_flash_mesh.outer_radius = 0.66
+	_mst_flash_mesh.rings = 20
+	_mst_flash_mesh.ring_segments = 8
+
+static func _get_mastery_mat(key: String, color: Color, is_emission: bool = false, emission_energy: float = 8.0) -> StandardMaterial3D:
+	if _mst_mat_cache.has(key):
+		return _mst_mat_cache[key]
+	var mat = StandardMaterial3D.new()
+	if is_emission:
+		mat.albedo_color = color
+		mat.emission_enabled = true
+		mat.emission = color
+		mat.emission_energy_multiplier = emission_energy
+	else:
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = color
+	_mst_mat_cache[key] = mat
+	return mat
+
+static func _get_mastery_palette(ammo_type: String) -> Array:
+	match ammo_type:
+		"laser": return [Color(2.2, 1.55, 0.20, 0.95), Color(2.5, 2.25, 0.95, 1.0)]
+		"missile": return [Color(2.1, 0.45, 2.4, 0.95), Color(2.4, 1.55, 0.35, 1.0)]
+		"ice_missile": return [Color(0.35, 1.9, 2.6, 0.95), Color(2.0, 2.4, 2.8, 1.0)]
+		"mine", "orbital_mine": return [Color(2.3, 0.28, 1.7, 0.95), Color(2.4, 1.85, 0.35, 1.0)]
+		"siphon", "shield_steal", "life_steal": return [Color(1.45, 0.35, 2.5, 0.95), Color(0.35, 2.35, 1.35, 1.0)]
+		"emp": return [Color(0.25, 2.1, 2.6, 0.95), Color(2.1, 2.5, 2.8, 1.0)]
+		"electron", "bomb": return [Color(0.55, 1.2, 2.6, 0.95), Color(2.2, 2.4, 2.8, 1.0)]
+		"melee": return [Color(2.4, 0.35, 0.55, 0.95), Color(2.5, 1.95, 0.45, 1.0)]
+		"heal": return [Color(0.35, 2.4, 1.05, 0.95), Color(2.4, 2.15, 0.65, 1.0)]
+		_: return [Color(2.2, 1.65, 0.25, 0.95), Color(2.4, 2.3, 1.0, 1.0)]
+
+func _is_local_player_projectile() -> bool:
+	var p = get_tree().get_first_node_in_group("player")
+	if not is_instance_valid(p):
+		return false
+	if is_instance_valid(_owner_node) and _owner_node == p:
+		return true
+	var p_id = str(p.get("entity_id")) if "entity_id" in p else ""
+	if p_id != "" and owner_id != "" and owner_id == p_id:
+		return true
+	return false
+
+func _try_apply_ammo_mastery_vfx() -> void:
+	_is_mastered_ammo = false
+	if not (type in MASTERY_AMMO_TYPES):
+		return
+	if not _is_local_player_projectile():
+		return
+	var ts = get_tree().get_first_node_in_group("talent_system")
+	if not is_instance_valid(ts) or not ts.has_method("is_ammo_mastered"):
+		return
+	if not ts.is_ammo_mastered(type):
+		return
+
+	_ensure_mastery_vfx_cache()
+	_is_mastered_ammo = true
+	var pal = _get_mastery_palette(type)
+	_mst_color_main = pal[0]
+	_mst_color_sec = pal[1]
+	_mst_trail_accum = 0.0
+	_mst_spark_accum = 0.0
+
+	var mat_main = _get_mastery_mat(type + "_main", _mst_color_main, false)
+	var mat_sec = _get_mastery_mat(type + "_sec", _mst_color_sec, false)
+	var mat_body = _get_mastery_mat(type + "_body", Color(_mst_color_main.r * 0.55, _mst_color_main.g * 0.55, _mst_color_main.b * 0.55, 1.0), true, 7.5)
+
+	# 1) Cambio de color / emisión del asset original (guardando para restaurar en pool)
+	if is_instance_valid(world_root_3d) and not world_root_3d.has_meta("pool_scene_path"):
+		_tint_procedural_meshes_mastery(world_root_3d, mat_body)
+	if is_instance_valid(sprite):
+		_mst_saved_sprite_modulate = sprite.modulate
+		_mst_sprite_tinted = true
+		sprite.modulate = Color(min(_mst_color_main.r, 1.8), min(_mst_color_main.g, 1.8), min(_mst_color_main.b, 1.8), 1.0)
+
+	# 2) Contenedor hermano 3D en el SubViewport (no contamina pool y no hereda scale del laser)
+	var map_node = get_tree().get_first_node_in_group("map")
+	if is_instance_valid(map_node) and map_node.get("sub_viewport") != null:
+		var target_vp = map_node.sub_viewport
+		var s_factor = map_node.scale_factor if "scale_factor" in map_node else 0.02
+		var correction_z = map_node.correction_z if "correction_z" in map_node else 1.41421356
+		var start_pos_3d = world_root_3d.position if is_instance_valid(world_root_3d) else Vector3(global_position.x * s_factor, _aim_height(), global_position.y * s_factor * correction_z)
+
+		_mst_fx_root = Node3D.new()
+		_mst_fx_root.name = "MasteryFX_" + str(get_instance_id())
+		_mst_fx_root.position = start_pos_3d
+		target_vp.add_child(_mst_fx_root)
+
+		# Doble anillo orbital contrarrotante bien notorio (aura de maestría)
+		_mst_ring_a = MeshInstance3D.new()
+		_mst_ring_a.mesh = _mst_ring_mesh
+		_mst_ring_a.material_override = mat_main
+		_mst_ring_a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_mst_ring_a.rotation.x = 0.45
+		_mst_fx_root.add_child(_mst_ring_a)
+
+		_mst_ring_b = MeshInstance3D.new()
+		_mst_ring_b.mesh = _mst_ring_mesh
+		_mst_ring_b.material_override = mat_sec
+		_mst_ring_b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_mst_ring_b.rotation.z = -0.55
+		_mst_ring_b.scale = Vector3(0.86, 1.0, 0.86)
+		_mst_fx_root.add_child(_mst_ring_b)
+
+		# Luz maestra vibrante
+		_mst_light = OmniLight3D.new()
+		_mst_light.light_color = Color(clampf(_mst_color_main.r, 0.0, 1.0), clampf(_mst_color_main.g, 0.0, 1.0), clampf(_mst_color_main.b, 0.0, 1.0))
+		_mst_light.light_energy = 5.5
+		_mst_light.omni_range = 7.5
+		_mst_fx_root.add_child(_mst_light)
+
+		# Flash de ignición al nacer
+		_spawn_mastery_ring_pulse(target_vp, start_pos_3d, mat_sec, 4.2, 0.24)
+
+func _tint_procedural_meshes_mastery(node: Node, mat: StandardMaterial3D) -> void:
+	if node is MeshInstance3D:
+		_mst_saved_mats.append({ "mesh": node, "mat": node.material_override })
+		node.material_override = mat
+	for ch in node.get_children():
+		_tint_procedural_meshes_mastery(ch, mat)
+
+func _spawn_mastery_ring_pulse(target_vp: Node, pos_3d: Vector3, mat: StandardMaterial3D, end_scale: float, duration: float) -> void:
+	if not is_instance_valid(target_vp):
+		return
+	var flash = MeshInstance3D.new()
+	flash.mesh = _mst_flash_mesh
+	flash.material_override = mat
+	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flash.position = pos_3d
+	target_vp.add_child(flash)
+	var tw = target_vp.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(flash, "scale", Vector3(end_scale, 1.0, end_scale), duration)
+	tw.chain().tween_callback(flash.queue_free)
+
+func _update_mastery_vfx(delta: float, active_map: Node, pos_3d: Vector3, yaw_3d: float) -> void:
+	if is_instance_valid(_mst_fx_root):
+		_mst_fx_root.position = pos_3d
+		if is_instance_valid(_mst_ring_a):
+			_mst_ring_a.rotation.y += delta * 5.2
+			_mst_ring_a.rotation.z += delta * 2.1
+		if is_instance_valid(_mst_ring_b):
+			_mst_ring_b.rotation.y -= delta * 6.4
+			_mst_ring_b.rotation.x += delta * 2.8
+		if is_instance_valid(_mst_light):
+			var pulse = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.018)
+			_mst_light.light_energy = 4.2 + pulse * 3.8
+
+	var target_vp = active_map.sub_viewport if is_instance_valid(active_map) and active_map.get("sub_viewport") != null else null
+	if not is_instance_valid(target_vp):
+		return
+
+	var mat_main = _get_mastery_mat(type + "_main", _mst_color_main, false)
+	var mat_sec = _get_mastery_mat(type + "_sec", _mst_color_sec, false)
+
+	# Estela maestra continua mientras recorre distancia
+	if velocity.length_squared() > 25.0:
+		_mst_trail_accum += delta
+		if _mst_trail_accum >= 0.022:
+			_mst_trail_accum = 0.0
+			var seg = MeshInstance3D.new()
+			seg.mesh = _mst_trail_mesh
+			seg.material_override = mat_main
+			seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			seg.position = pos_3d
+			seg.rotation.y = yaw_3d
+			target_vp.add_child(seg)
+			var tw = target_vp.create_tween()
+			tw.tween_property(seg, "scale", Vector3(0.05, 0.05, 1.8), 0.30)
+			tw.tween_callback(seg.queue_free)
+
+		# Chispas maestras en vuelo
+		_mst_spark_accum += delta
+		if _mst_spark_accum >= 0.05:
+			_mst_spark_accum = 0.0
+			var sp = MeshInstance3D.new()
+			sp.mesh = _mst_spark_mesh
+			sp.material_override = mat_sec
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var jitter = Vector3(randf_range(-0.48, 0.48), randf_range(-0.22, 0.34), randf_range(-0.48, 0.48))
+			sp.position = pos_3d + jitter * 0.6
+			sp.rotation = Vector3(randf_range(-1.3, 1.3), randf_range(0.0, TAU), randf_range(-1.3, 1.3))
+			target_vp.add_child(sp)
+			var tw = target_vp.create_tween()
+			tw.set_parallel(true)
+			tw.tween_property(sp, "position", sp.position + jitter * 2.1 + Vector3(0, 0.36, 0), 0.24)
+			tw.tween_property(sp, "scale", Vector3(0.04, 0.04, 0.04), 0.24)
+			tw.chain().tween_callback(sp.queue_free)
+
+func _cleanup_mastery_vfx() -> void:
+	# Restaurar materiales originales en caso de mallas procedurales
+	for entry in _mst_saved_mats:
+		var m = entry.get("mesh")
+		if is_instance_valid(m):
+			m.material_override = entry.get("mat")
+	_mst_saved_mats.clear()
+
+	if _mst_sprite_tinted and is_instance_valid(sprite):
+		sprite.modulate = _mst_saved_sprite_modulate
+	_mst_sprite_tinted = false
+
+	# Flash maestro de impacto/expiración si había un fx activo
+	if _is_mastered_ammo and is_instance_valid(_mst_fx_root):
+		var parent_vp = _mst_fx_root.get_parent()
+		if is_instance_valid(parent_vp):
+			var mat_sec = _get_mastery_mat(type + "_sec", _mst_color_sec, false)
+			_spawn_mastery_ring_pulse(parent_vp, _mst_fx_root.position, mat_sec, 5.0, 0.26)
+
+	if is_instance_valid(_mst_fx_root):
+		_safe_free_3d_node(_mst_fx_root)
+	_mst_fx_root = null
+	_mst_ring_a = null
+	_mst_ring_b = null
+	_mst_light = null
+	_is_mastered_ammo = false

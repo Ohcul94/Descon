@@ -273,6 +273,57 @@ func get_talent_unlocks() -> Array:
 	return result
 
 # ═══════════════════════════════════════════════════════
+# MAESTRÍA DE MUNICIÓN (5 nodos al máximo: nivel 2 cada uno)
+# Atributos requeridos: damage, range, bulletSpeed, cooldown, castTimeMs
+# ═══════════════════════════════════════════════════════
+
+const AMMO_MASTERY_ATTRS = ["damage", "range", "bulletSpeed", "cooldown", "castTimeMs"]
+
+func _normalize_ammo_key(ammo_type: String) -> String:
+	match ammo_type:
+		"ice_missile": return "missile"
+		"orbital_mine": return "mine"
+		"shield_steal", "life_steal": return "siphon"
+		"bomb": return "electron"
+		_: return ammo_type
+
+func is_ammo_mastered(ammo_type: String) -> bool:
+	var key = _normalize_ammo_key(ammo_type)
+	if key == "" or typeof(skill_tree) != TYPE_DICTIONARY:
+		return false
+	var tc = talents_visual_config
+	var talents_list = tc.get("talents", [])
+	if talents_list.is_empty():
+		return false
+
+	var prefix = "ammo:" + key + ":"
+	var levels = {}
+	for attr in AMMO_MASTERY_ATTRS:
+		levels[attr] = 0
+
+	var cat_counters = {}
+	for t in talents_list:
+		var cat = str(t.get("category", ""))
+		var idx = int(cat_counters.get(cat, 0))
+		cat_counters[cat] = idx + 1
+
+		var effects = t.get("effects", {})
+		if typeof(effects) != TYPE_DICTIONARY:
+			continue
+		for ek in effects:
+			if ek.begins_with(prefix):
+				var attr = ek.substr(prefix.length())
+				if levels.has(attr):
+					var branch = skill_tree.get(cat, [])
+					var lvl = int(branch[idx]) if idx < branch.size() else 0
+					levels[attr] = int(levels[attr]) + lvl
+
+	for attr in AMMO_MASTERY_ATTRS:
+		if int(levels[attr]) < 2:
+			return false
+	return true
+
+# ═══════════════════════════════════════════════════════
 # ACCIONES
 # ═══════════════════════════════════════════════════════
 
