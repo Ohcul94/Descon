@@ -1,9 +1,14 @@
 require('dotenv').config(); // v6.01 - Auto-trigger reload
 const express = require('express');
 const app = express();
+if (process.env.TRUST_PROXY === 'true') {
+    app.set('trust proxy', 1);
+}
 const http = require('http').createServer(app);
 const cors = require('cors');
-app.use(cors());
+const rawCorsOrigins = (process.env.CORS_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean);
+const corsOption = rawCorsOrigins.length > 0 ? rawCorsOrigins : '*';
+app.use(cors({ origin: corsOption }));
 // Headers básicos de seguridad HTTP (compatibles con COOP/COEP de Godot Web)
 app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -13,7 +18,7 @@ app.use((req, res, next) => {
 });
 const io = require('socket.io')(http, {
     cors: {
-        origin: "*",
+        origin: corsOption,
         methods: ["GET", "POST"]
     },
     maxHttpBufferSize: 12 * 1024 * 1024 // 12 MB: permite reportes de bugs con hasta 2 imágenes de 3 MB (base64)

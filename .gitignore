@@ -23,8 +23,10 @@ Server/public/cdn/
 deploy.bat
 .env.deploy
 
-# Server runtime data (reports, logs - each server has its own)
+# Server runtime data (reports, logs, backups - each server has its own)
 Server/data/
+Server/logs/
+Server/backups/
 
 # System
 .DS_Store

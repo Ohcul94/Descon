@@ -1,0 +1,32 @@
+# ========================================================================
+# Caddyfile para DESCON MMO (Oracle Cloud - Ubuntu)
+# Provee HTTPS + WSS automático con certificados Let's Encrypt renovados
+# sin intervención manual, haciendo proxy inverso a Node.js (127.0.0.1:3333).
+#
+# Reemplazá TU_DOMINIO_AQUI (o usá Despliegue/setup_https_oracle.sh <dominio>)
+# por tu dominio real apuntando con registro A -> 138.2.241.76
+# ========================================================================
+
+TU_DOMINIO_AQUI {
+    encode zstd gzip
+
+    header {
+        # HSTS (fuerza HTTPS en navegadores)
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        -Server
+    }
+
+    # Proxy inverso completo (HTTP + WebSockets / Socket.IO) hacia mmo-server
+    reverse_proxy 127.0.0.1:3333 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+        transport http {
+            read_timeout 0
+            write_timeout 0
+        }
+    }
+}

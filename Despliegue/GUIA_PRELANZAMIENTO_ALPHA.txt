@@ -1,0 +1,50 @@
+========================================================================
+CHECKLIST PRE-LANZAMIENTO ALPHA - DESCON MMO (ORACLE CLOUD)
+========================================================================
+
+1. ROTACIÓN DE LOGS PM2 + BACKUP AUTOMÁTICO (MongoDB + config.json)
+------------------------------------------------------------------------
+Una vez que subas tus cambios al servidor Oracle Cloud:
+
+  ssh -i E:\Descon\OracleCloud\ssh-key-2026-04-20.key ubuntu@138.2.241.76
+  bash ~/Descon/Despliegue/setup_pm2_and_backups.sh
+
+Esto deja activo:
+  - mmo-server gestionado con Server/ecosystem.config.js (kill_timeout=10s
+    para que gracefulShutdown guarde a todos los jugadores antes de reiniciar).
+  - pm2-logrotate: rota cada 20 MB o diariamente, comprime en .gz y retiene 7.
+  - Backup diario automático a las 04:00 AM en ~/Descon/Server/backups/
+    (todas las colecciones de MongoDB en .json.gz + config.json + bug_reports.json,
+    conservando los últimos 14 backups).
+
+
+2. ACTIVAR HTTPS / WSS (TLS GRATUITO CON LET'S ENCRYPT + CADDY)
+------------------------------------------------------------------------
+Requisitos previos:
+  a) Tener un dominio (o subdominio gratis en DuckDNS / Cloudflare) con
+     registro DNS tipo A apuntando a: 138.2.241.76
+  b) En Oracle Cloud Console -> Networking -> VCN -> Security Lists ->
+     Ingress Rules, asegurarse de tener abiertos TCP 80 y TCP 443 (0.0.0.0/0).
+
+Luego en el servidor Oracle Cloud:
+  sudo bash ~/Descon/Despliegue/setup_https_oracle.sh play.tudominio.com
+
+Cuando confirmes que responde `curl -I https://play.tudominio.com`, actualizá
+la URL cloud a tu dominio en:
+  - descon/scripts/systems/Bootloader.gd  (target_ip = "play.tudominio.com")
+  - descon/scripts/systems/LoginUI.gd     (target_ip = "play.tudominio.com")
+  - AdminDash/js/app.js                   (SERVER_URLS.cloud = 'https://play.tudominio.com')
+
+Tanto NetworkManager.gd (wss://) como Bootloader.gd (https://) ya detectan
+automáticamente que es un dominio y omiten el puerto :3333.
+
+
+3. STRESS TEST LOCAL O CONTRA STAGING (30-50 BOTS CONTRA UN JEFE)
+------------------------------------------------------------------------
+Desde e:\Descon:
+  node Tests/stress_test_boss.js --bots=40 --duration=25 --url=http://127.0.0.1:3333
+
+Opcional: pasar credenciales de admin para leer P50/P99 y RAM en vivo
+desde el mismo servidor (y limpiar las cuentas bot al terminar con --cleanup):
+  node Tests/stress_test_boss.js --bots=40 --duration=25 --admin-user=Caelli94 --admin-pass=TU_PASS --cleanup
+========================================================================

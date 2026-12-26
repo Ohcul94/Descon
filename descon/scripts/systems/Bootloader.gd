@@ -126,9 +126,14 @@ func _setup_background_cinematic():
 	else:
 		print("[Bootloader-WARN] VFXSystem no está disponible o no tiene _setup_cinematic_3d")
 
+func _build_cdn_url(rel_path: String) -> String:
+	if target_ip.contains(".") and not target_ip.is_valid_ip_address():
+		return "https://" + target_ip + rel_path
+	return "http://" + target_ip + ":" + str(SERVER_PORT) + rel_path
+
 func _check_for_updates():
 	status_lbl.text = "Buscando actualizaciones..."
-	var url = "http://" + target_ip + ":" + str(SERVER_PORT) + "/cdn/manifest.json"
+	var url = _build_cdn_url("/cdn/manifest.json")
 	
 	# Conectar señal de respuesta de HTTPRequest
 	if http_request.request_completed.is_connected(_on_manifest_download_completed):
@@ -201,7 +206,7 @@ func _compare_versions():
 func _download_pck(package_info: Dictionary):
 	var file_name = package_info.get("file")
 	total_bytes = package_info.get("size", 0)
-	var url = "http://" + target_ip + ":" + str(SERVER_PORT) + "/cdn/" + file_name.uri_encode()
+	var url = _build_cdn_url("/cdn/" + file_name.uri_encode())
 	
 	status_lbl.text = "Descargando recursos (0%)..."
 	progress_bar.value = 0

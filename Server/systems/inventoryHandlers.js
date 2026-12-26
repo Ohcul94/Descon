@@ -330,39 +330,76 @@ function registerInventoryHandlers(socket, io, state) {
         }
     });
 
-    // COMPRA DE ÍTEMS
+    // COMPRA DE ÍTEMS (100% Autoritativa + Anti-Race + Validación de Moneda/Precio/Requisitos)
     socket.on('buyItem', async (data) => {
-        if (!socket.dbUser) return;
-        try {
-            const { category, itemId, currency, amount } = data;
-            const user = getPlayerRAMAdapter(state.players[socket.id]);
-            if (!user) return;
+        if (!socket.dbUser || !state.players[socket.id]) return;
+        if (!data || typeof data !== 'object') return;
+        const p = state.players[socket.id];
 
-            const p = state.players[socket.id];
-            if (p && p.isExtracting) {
-                return socket.emit('gameNotification', { msg: 'TIENDA BLOQUEADA: No puedes comprar durante una Raid.', type: 'error' });
+        if (p.isProcessingInventory) {
+            return socket.emit('gameNotification', { msg: 'Transacción en curso. Espera un momento.', type: 'error' });
+        }
+        if (p.isDead) {
+            return socket.emit('gameNotification', { msg: 'TIENDA BLOQUEADA: No puedes comprar estando destruido.', type: 'error' });
+        }
+        if (p.isExtracting) {
+            return socket.emit('gameNotification', { msg: 'TIENDA BLOQUEADA: No puedes comprar durante una Raid.', type: 'error' });
+        }
+
+        const ALLOWED_BUY_CATEGORIES = new Set([
+            'weapons', 'shields', 'engines', 'extra', 'extras',
+            'spheres', 'slotExpanders', 'resources', 'ammo', 'ships', 'ship'
+        ]);
+
+        p.isProcessingInventory = true;
+        try {
+            const category = typeof data.category === 'string' ? data.category.trim() : '';
+            const itemId = data.itemId;
+            const currency = typeof data.currency === 'string' ? data.currency.trim().toLowerCase() : '';
+
+            if (!ALLOWED_BUY_CATEGORIES.has(category)) {
+                return socket.emit('authError', 'CATEGORÍA NO VÁLIDA');
+            }
+            if (currency !== 'hubs' && currency !== 'ohcu') {
+                return socket.emit('authError', 'MONEDA NO VALIDA');
+            }
+            if (itemId === undefined || itemId === null || (typeof itemId !== 'string' && typeof itemId !== 'number')) {
+                return socket.emit('authError', 'ITEM NO ENCONTRADO');
             }
 
-            console.log(`[SHOP-DEBUG] Iniciando compra: User=${user.username}, Cat=${category}, Item=${itemId}, Amount=${amount}, Currency=${currency}`);
-            console.log(`[SHOP-DEBUG] Fondos actuales: Hubs=${user.gameData.hubs}, Ohcu=${user.gameData.ohcu}`);
+            const user = getPlayerRAMAdapter(p);
+            if (!user) return;
 
             let itemConfig = null;
+            let foundAmmoType = null;
             const isShip = category === 'ships' || category === 'ship';
 
             if (category === 'ammo') {
-                for (const type in state.SERVER_CONFIG.shopItems.ammo) {
-                    const found = state.SERVER_CONFIG.shopItems.ammo[type].find(i => i.id === itemId);
-                    if (found) { itemConfig = found; break; }
+                const ammoCatalog = state.SERVER_CONFIG?.shopItems?.ammo || {};
+                for (const type of Object.keys(ammoCatalog)) {
+                    const list = ammoCatalog[type];
+                    if (!Array.isArray(list)) continue;
+                    const found = list.find(i => i && String(i.id) === String(itemId));
+                    if (found) {
+                        itemConfig = found;
+                        foundAmmoType = type;
+                        break;
+                    }
                 }
             } else if (isShip) {
-                const targetShipId = parseInt(itemId);
-                itemConfig = state.SERVER_CONFIG.shipModels.find(s => s.id === targetShipId);
-            } else if (state.SERVER_CONFIG.shopItems[category]) {
-                itemConfig = state.SERVER_CONFIG.shopItems[category].find(i => i.id === itemId);
+                const targetShipId = parseInt(itemId, 10);
+                if (!Number.isFinite(targetShipId)) {
+                    return socket.emit('authError', 'ITEM NO ENCONTRADO');
+                }
+                itemConfig = (state.SERVER_CONFIG?.shipModels || []).find(s => s && Number(s.id) === targetShipId);
+            } else {
+                const catList = state.SERVER_CONFIG?.shopItems?.[category];
+                if (Array.isArray(catList)) {
+                    itemConfig = catList.find(i => i && String(i.id) === String(itemId));
+                }
             }
 
             if (!itemConfig) {
-                console.log(`[SHOP-DEBUG] Error: Item ${itemId} no encontrado en config.`);
                 return socket.emit('authError', 'ITEM NO ENCONTRADO');
             }
 
@@ -371,66 +408,76 @@ function registerInventoryHandlers(socket, io, state) {
             if (itemConfig.hidden && !isAdmin) {
                 return socket.emit('authError', 'ITEM NO ENCONTRADO');
             }
-
             if (itemConfig.inShop === false && !isAdmin) {
                 return socket.emit('authError', 'ITEM NO DISPONIBLE EN TIENDA');
             }
 
+            // Validación autoritativa de requisitos de desbloqueo/nivel/misión si aplica
+            if (!isAdmin && Array.isArray(itemConfig.requirements) && itemConfig.requirements.length > 0) {
+                const reqCheck = checkRequirements(p, itemConfig.requirements, state.SERVER_CONFIG);
+                if (!reqCheck.ok) {
+                    return socket.emit('gameNotification', { msg: `COMPRA BLOQUEADA: ${reqCheck.msg}`, type: 'error' });
+                }
+            }
+
             if (isShip) {
-                const targetShipId = parseInt(itemId);
-                if (user.gameData.ownedShips.includes(targetShipId)) {
+                const targetShipId = parseInt(itemId, 10);
+                if (Array.isArray(user.gameData.ownedShips) && user.gameData.ownedShips.includes(targetShipId)) {
                     return socket.emit('gameNotification', { msg: 'ERROR: Ya posees esta nave.', type: 'error' });
                 }
             }
 
-            // Blindaje de seguridad y sanitización de inputs (Anti-Hack / Anti-Exploit)
-            if (currency !== 'hubs' && currency !== 'ohcu') {
-                return socket.emit('authError', 'MONEDA NO VALIDA');
-            }
-
             if (category === 'ammo') {
-                let checkType = "mine";
-                if (itemId.startsWith("am_l")) checkType = "laser";
-                else if (itemId.startsWith("am_me")) checkType = "melee";
-                else if (itemId.startsWith("am_m")) checkType = "missile";
-                else if (itemId.startsWith("am_n")) checkType = "mine";
-                else if (itemId.startsWith("am_h")) checkType = "heal";
-                else if (itemId.startsWith("am_s")) checkType = "siphon";
-                else if (itemId.startsWith("am_el")) checkType = "electron";
-                else if (itemId.startsWith("am_e")) checkType = "emp";
-
-                if (user.gameData.ammo && user.gameData.ammo[checkType] && (user.gameData.ammo[checkType][0] || 0) >= 1) {
+                if (!foundAmmoType) {
+                    return socket.emit('authError', 'ITEM NO ENCONTRADO');
+                }
+                if (user.gameData.ammo && user.gameData.ammo[foundAmmoType] && (user.gameData.ammo[foundAmmoType][0] || 0) >= 1) {
                     return socket.emit('gameNotification', { msg: 'Ya posees esta munición.', type: 'warning' });
                 }
             }
 
-            const price = itemConfig.prices[currency] || 0;
-            const totalPrice = price;
-            if (totalPrice < 0) {
+            // Validación autoritativa de precio y moneda (cierra bypass de moneda con precio 0)
+            const pricesObj = (itemConfig.prices && typeof itemConfig.prices === 'object') ? itemConfig.prices : {};
+            const hubsPrice = Number(pricesObj.hubs) || 0;
+            const ohcuPrice = Number(pricesObj.ohcu) || 0;
+            const rawPrice = Number(pricesObj[currency]);
+
+            if (!Number.isFinite(rawPrice) || rawPrice < 0) {
                 return socket.emit('authError', 'PRECIO INVALIDO');
             }
-            console.log(`[SHOP-DEBUG] Precio calculado: ${totalPrice} ${currency}`);
+            if (!isAdmin) {
+                if (rawPrice <= 0 && (hubsPrice > 0 || ohcuPrice > 0)) {
+                    return socket.emit('gameNotification', {
+                        msg: `Este ítem no se puede comprar con ${currency.toUpperCase()}.`,
+                        type: 'error'
+                    });
+                }
+                if (hubsPrice <= 0 && ohcuPrice <= 0 && itemConfig.isFree !== true) {
+                    return socket.emit('authError', 'ITEM SIN PRECIO CONFIGURADO');
+                }
+            }
 
-            if ((user.gameData[currency] || 0) < totalPrice) {
-                console.log(`[SHOP-DEBUG] Error: Fondos insuficientes (${user.gameData[currency]} < ${totalPrice})`);
+            const totalPrice = Math.round(rawPrice);
+            if ((Number(user.gameData[currency]) || 0) < totalPrice) {
                 return socket.emit('authError', 'FONDOS INSUFICIENTES');
             }
 
             user.gameData[currency] -= totalPrice;
 
             if (isShip) {
-                const targetShipId = parseInt(itemId);
+                const targetShipId = parseInt(itemId, 10);
+                if (!Array.isArray(user.gameData.ownedShips)) user.gameData.ownedShips = [1];
                 user.gameData.ownedShips.push(targetShipId);
                 user.markModified('gameData.ownedShips');
 
                 if (!user.gameData.equippedByShip) user.gameData.equippedByShip = {};
                 let ebs = user.gameData.equippedByShip;
-                
+
                 let hasKey = false;
                 if (typeof ebs.get === 'function') {
                     hasKey = ebs.has(String(targetShipId));
                 } else {
-                    hasKey = ebs[String(targetShipId)];
+                    hasKey = !!ebs[String(targetShipId)];
                 }
 
                 if (!hasKey) {
@@ -441,12 +488,11 @@ function registerInventoryHandlers(socket, io, state) {
                     }
                     user.markModified('gameData.equippedByShip');
                 }
-                console.log(`[SHOP-DEBUG] Nave comprada y añadida: ${itemConfig.name}`);
             } else if (category !== 'ammo') {
                 let type = (itemConfig.type || "utility").toLowerCase();
-                const id = itemConfig.id.toLowerCase();
+                const id = String(itemConfig.id || '').toLowerCase();
                 if (id.startsWith('las') || id.startsWith('w')) type = "weapon";
-                else if (id.startsWith('esfera_') || id.startsWith('sphere_') || id.startsWith('exp_slot_') || category === 'spheres' || category === 'slotExpanders' || category === 'slotexpanders' || !!itemConfig.grantSlot) type = "consumible";
+                else if (id.startsWith('esfera_') || id.startsWith('sphere_') || id.startsWith('exp_slot_') || category === 'spheres' || category === 'slotExpanders' || !!itemConfig.grantSlot) type = "consumible";
                 else if (id.startsWith('sh') || id.startsWith('s')) type = "shield";
                 else if (id.startsWith('en') || id.startsWith('e')) type = "engine";
 
@@ -478,24 +524,12 @@ function registerInventoryHandlers(socket, io, state) {
                     return socket.emit('gameNotification', { msg: `INVENTARIO LLENO: Desbloquea más slots.`, type: 'error' });
                 }
                 user.markModified('gameData.inventory');
-                console.log(`[SHOP-DEBUG] Item normal añadido al inventario: ${itemConfig.name}`);
             } else {
-                let ammoType = "mine";
-                if (itemId.startsWith("am_l")) ammoType = "laser";
-                else if (itemId.startsWith("am_me")) ammoType = "melee";
-                else if (itemId.startsWith("am_m")) ammoType = "missile";
-                else if (itemId.startsWith("am_n")) ammoType = "mine";
-                else if (itemId.startsWith("am_h")) ammoType = "heal";
-                else if (itemId.startsWith("am_s")) ammoType = "siphon";
-                else if (itemId.startsWith("am_el")) ammoType = "electron";
-                else if (itemId.startsWith("am_e")) ammoType = "emp";
-
-                const tierIndex = 0;
-                
+                const ammoType = foundAmmoType;
                 if (!user.gameData.ammo) {
-                    user.gameData.ammo = { 
-                        laser: [0], 
-                        missile: [0], 
+                    user.gameData.ammo = {
+                        laser: [0],
+                        missile: [0],
                         mine: [0],
                         melee: [0],
                         heal: [0],
@@ -507,7 +541,6 @@ function registerInventoryHandlers(socket, io, state) {
                 if (!user.gameData.ammo[ammoType] || !Array.isArray(user.gameData.ammo[ammoType])) user.gameData.ammo[ammoType] = [0];
 
                 user.gameData.ammo[ammoType] = [1];
-                console.log(`[SHOP-DEBUG] Munición ${ammoType} desbloqueada como ítem directo.`);
                 user.markModified(`gameData.ammo.${ammoType}`);
                 user.markModified('gameData.ammo');
             }
@@ -515,24 +548,26 @@ function registerInventoryHandlers(socket, io, state) {
             user.markModified('gameData.hubs');
             user.markModified('gameData.ohcu');
             user.markModified('gameData');
-            
-            console.log(`[SHOP-DEBUG] Intentando guardar en DB...`);
+
             await user.save();
-            console.log(`[SHOP-DEBUG] ¡Guardado exitoso!`);
             socket.dbUser = user;
 
-            // v269.100: Sincronización crítica RAM <-> DB
-            if (p) {
-                p.ammo = JSON.parse(JSON.stringify(user.gameData.ammo));
-                p.hubs = user.gameData.hubs;
-                p.ohcu = user.gameData.ohcu;
-                p.inventory = JSON.parse(JSON.stringify(user.gameData.inventory));
-                console.log(`[SHOP-DEBUG] RAM sincronizada para ${user.username}`);
+            // v269.100: Sincronización crítica RAM <-> DB (incluye naves)
+            p.ammo = JSON.parse(JSON.stringify(user.gameData.ammo));
+            p.hubs = user.gameData.hubs;
+            p.ohcu = user.gameData.ohcu;
+            p.inventory = JSON.parse(JSON.stringify(user.gameData.inventory));
+            if (isShip) {
+                p.ownedShips = Array.isArray(user.gameData.ownedShips) ? [...user.gameData.ownedShips] : p.ownedShips;
+                p.equippedByShip = user.gameData.equippedByShip;
             }
 
             sendInventoryData(socket, user);
-            console.log(`[SHOP-DEBUG] Evento inventoryData enviado al cliente.`);
-        } catch (e) { console.error(e); }
+        } catch (e) {
+            console.error('[BUY-ITEM] Error:', e);
+        } finally {
+            p.isProcessingInventory = false;
+        }
     });
 
     // EQUIPAR ÍTEM
