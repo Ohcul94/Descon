@@ -317,6 +317,7 @@ function startGameLoop(io, state, aiManager) {
                                     const inCombat = isEnemyInCombat(e);
                                     const currentSpeed = getEnemyRealSpeedPxPerSec(e, now);
                                     const status_effects = getStatusEffects(e);
+                                    const tauntTargetId = status_effects.provoked ? (e.forcedTarget || null) : null;
                                     const slowEndSnap = Number(e.slowEndTime || 0);
                                     const silenceEndSnap = Number(e.silencedUntil || 0);
                                     const last = p._lastSentEnemies[e.id];
@@ -352,6 +353,7 @@ function startGameLoop(io, state, aiManager) {
                                                              last.isCamouflaged !== isCamouflaged ||
                                                              last.isBurrowed !== isBurrowed ||
                                                              last.inCombat !== inCombat ||
+                                                             (last.tauntTargetId || null) !== tauntTargetId ||
                                                              seChanged;
 
                                         if (posChanged || rotChanged || stateChanged) {
@@ -376,6 +378,7 @@ function startGameLoop(io, state, aiManager) {
                                             isCamouflaged: isCamouflaged,
                                             isBurrowed: isBurrowed,
                                             inCombat: inCombat,
+                                            tauntTargetId: tauntTargetId,
                                             status_effects: Object.assign({}, e.status_effects || {}, status_effects),
                                             statusTimers: getStatusTimers(e, now)
                                         };
@@ -404,6 +407,7 @@ function startGameLoop(io, state, aiManager) {
                                             isCamouflaged: isCamouflaged,
                                             isBurrowed: isBurrowed,
                                             inCombat: inCombat,
+                                            tauntTargetId: tauntTargetId,
                                             slowEndTime: slowEndSnap,
                                             silencedUntil: silenceEndSnap,
                                             status_effects: Object.assign({}, status_effects)

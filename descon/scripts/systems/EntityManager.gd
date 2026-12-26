@@ -6037,32 +6037,57 @@ func _on_boss_colors_end(data: Dictionary):
 			if rp.has_method("remove_color_aura"):
 				rp.remove_color_aura()
 
+func resolve_player_node_by_id(socket_id: String) -> Node2D:
+	if socket_id == "":
+		return null
+	if is_instance_valid(world) and is_instance_valid(world.local_player):
+		var local_id: String = str(NetworkManager.my_socket_id) if NetworkManager else ""
+		var lp_eid: String = str(world.local_player.get("entity_id")) if world.local_player.get("entity_id") != null else ""
+		if socket_id == local_id or (lp_eid != "" and socket_id == lp_eid):
+			return world.local_player
+	if remote_players.has(socket_id):
+		var rp = remote_players[socket_id]
+		if is_instance_valid(rp):
+			return rp
+	return null
+
 func _on_taunt_event(data: Dictionary):
 	if typeof(data) != TYPE_DICTIONARY: return
-	var epicenter = Vector2(data.get("x", 0.0), data.get("y", 0.0))
-	var radius = float(data.get("radius", 220.0))
-	var duration = float(data.get("duration", 4000.0))
+	var caster_id: String = str(data.get("casterId", ""))
+	var epicenter: Vector2 = Vector2(data.get("x", 0.0), data.get("y", 0.0))
+	var radius: float = float(data.get("radius", 220.0))
+	var duration: float = float(data.get("duration", 4000.0))
 	var affected_ids = data.get("affectedEnemies", [])
-	
-	var affected_nodes: Array[Node2D] = []
+
+	# Activar de inmediato el vínculo 3D en cada enemigo confirmado por el servidor
+	var dur_sec: float = maxf(0.2, duration / 1000.0)
 	for eid in affected_ids:
 		var en = enemies.get(str(eid))
-		if is_instance_valid(en):
-			affected_nodes.append(en)
-	
-	var proj_pos = _get_projected_position(epicenter)
+		if is_instance_valid(en) and en.has_method("set_taunt_target"):
+			en.set_taunt_target(caster_id, dur_sec)
 
-	# VFX 3D de atracción de agro en el SubViewport con el radio real del servidor
+	# VFX 3D volumétrico de Provocación en el SubViewport centrado a la altura de la nave (no en el piso)
 	var map_node = get_tree().get_first_node_in_group("map")
 	var sub_vp = map_node.sub_viewport if is_instance_valid(map_node) and map_node.get("sub_viewport") != null else null
-	var prov_scene = load("res://VFX/scenes/VFX_Provocacion.tscn") as PackedScene
+	var prov_scene: PackedScene = load("res://VFX/scenes/VFX_Provocacion.tscn") as PackedScene
 	if is_instance_valid(sub_vp) and prov_scene:
 		var pvfx = VFXSystem.get_vfx_from_pool(prov_scene) if VFXSystem else prov_scene.instantiate()
 		if is_instance_valid(pvfx):
-			var sf = float(map_node.scale_factor) if "scale_factor" in map_node else 0.02
-			var cz = float(map_node.correction_z) if "correction_z" in map_node else 1.41421356
-			var ty = float(map_node.call("get_terrain_height_at_pos", epicenter)) + 0.15 if map_node.has_method("get_terrain_height_at_pos") else 0.15
-			pvfx.position = Vector3(epicenter.x * sf, ty, epicenter.y * sf * cz)
+			var sf: float = float(map_node.scale_factor) if "scale_factor" in map_node else 0.02
+			var cz: float = float(map_node.correction_z) if "correction_z" in map_node else 1.41421356
+			var caster_node: Node2D = resolve_player_node_by_id(caster_id)
+			var ship_y: float = 1.15
+			var spawn_pos_3d: Vector3 = Vector3(epicenter.x * sf, ship_y, epicenter.y * sf * cz)
+			if is_instance_valid(caster_node):
+				var caster_root = caster_node.get("world_root_3d")
+				if caster_root is Node3D and is_instance_valid(caster_root):
+					var c_pos3d: Vector3 = (caster_root as Node3D).global_position
+					ship_y = c_pos3d.y
+					if epicenter.distance_to(caster_node.global_position) < 40.0:
+						spawn_pos_3d = c_pos3d
+					else:
+						spawn_pos_3d = Vector3(epicenter.x * sf, ship_y, epicenter.y * sf * cz)
+			pvfx.position = spawn_pos_3d
 			sub_vp.add_child(pvfx)
 			if pvfx.has_method("set_range_px"):
 				pvfx.set_range_px(radius, sf, cz)
@@ -6077,12 +6102,6 @@ func _on_taunt_event(data: Dictionary):
 					else:
 						pvfx.queue_free()
 			)
-	
-	var taunt_vfx = TauntVFX.new()
-	if is_instance_valid(world) and is_instance_valid(world.entities_node):
-		world.entities_node.add_child(taunt_vfx)
-		taunt_vfx.init(null, affected_nodes, proj_pos, radius, duration)
-		taunt_vfx.top_level = true
 
 func _clear_enemy_firing_meta(enemy_id: String):
 	if is_instance_valid(world) and world.enemies.has(enemy_id):

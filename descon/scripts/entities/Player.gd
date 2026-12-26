@@ -138,6 +138,7 @@ var cast_payload: Dictionary = {}
 var cast_angle: float = 0.0
 var cast_start_pos: Vector2 = Vector2.ZERO
 var _cast_visual_2d: Control = null
+var _cast_visual_3d: Node3D = null
 var _current_cast_color: Color = Color.WHITE
 var _buffered_cast_action: Dictionary = {}
 var _buffered_cast_time: float = 0.0
@@ -1609,6 +1610,32 @@ func _get_hud_base_y() -> float:
 func _ensure_cast_visual(p_type: String, p_detail: String):
 	_current_cast_color = _get_cast_color(p_type, p_detail)
 	_ensure_cast_visual_2d(p_type, p_detail)
+	_ensure_cast_visual_3d(p_type, p_detail)
+
+func _ensure_cast_visual_3d(p_type: String, p_detail: String):
+	if is_instance_valid(_cast_visual_3d):
+		_cast_visual_3d.queue_free()
+		_cast_visual_3d = null
+	if p_type != "skill":
+		return
+	var norm_detail: String = p_detail.to_upper().strip_edges().replace("Ó", "O").replace("É", "E").replace("Í", "I").replace("Á", "A").replace("Ú", "U")
+	if norm_detail != "PROVOCACION":
+		return
+	if not is_instance_valid(world_root_3d):
+		return
+	var charge_scene: PackedScene = load("res://VFX/scenes/VFX_Provocacion_Charge.tscn") as PackedScene
+	if not charge_scene:
+		return
+	var inst: Node = charge_scene.instantiate()
+	if inst is Node3D:
+		var charge_node: Node3D = inst as Node3D
+		charge_node.position = Vector3.ZERO
+		world_root_3d.add_child(charge_node)
+		_cast_visual_3d = charge_node
+		if _cast_visual_3d.has_method("play_charge"):
+			_cast_visual_3d.call("play_charge")
+		if _cast_visual_3d.has_method("set_charge_progress"):
+			_cast_visual_3d.call("set_charge_progress", 0.0)
 
 func _ensure_cast_visual_2d(_p_type: String, _p_detail: String):
 	if is_instance_valid(_cast_visual_2d):
@@ -1658,11 +1685,16 @@ func _update_cast_visual(progress: float):
 		if is_instance_valid(fg):
 			fg.anchor_right = progress
 			fg.color = _current_cast_color
+	if is_instance_valid(_cast_visual_3d) and _cast_visual_3d.has_method("set_charge_progress"):
+		_cast_visual_3d.call("set_charge_progress", progress)
 
 func _clear_cast_visual():
 	if is_instance_valid(_cast_visual_2d):
 		_cast_visual_2d.queue_free()
 		_cast_visual_2d = null
+	if is_instance_valid(_cast_visual_3d):
+		_cast_visual_3d.queue_free()
+		_cast_visual_3d = null
 
 func _start_remote_cast_visual(duration_ms: float, angle: float, p_type: String, p_detail: String):
 	_remote_cast_active = true
@@ -3061,6 +3093,7 @@ func _on_combo_triggered(data):
 			_spawn_damage_text(txt, col, icon_tex, true, act_key.to_lower(), stacks, is_max)
 
 func _exit_tree():
+	_clear_cast_visual()
 	if NetworkManager:
 		if NetworkManager.has_signal("basic_attack_updated") and NetworkManager.basic_attack_updated.is_connected(_on_basic_attack_updated):
 			NetworkManager.basic_attack_updated.disconnect(_on_basic_attack_updated)

@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Shield_Burst.tscn" id="8_shield_burst"]
 [ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Shield_Cellular.tscn" id="9_shield_cellular"]
 [ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Provocacion.tscn" id="10_provocacion"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/VFX_Provocacion_Charge.tscn" id="11_provocacion_charge"]
 
 [sub_resource type="GDScript" id="GDScript_workbench"]
 resource_name = "vfx_workbench"
@@ -353,23 +354,40 @@ font_size = 42
 [node name="VFX_UltAura_DisruptorPulse" parent="VFX_Slots/06_Ult_PulsoDisruptor" instance=ExtResource("6_ult_disruptor")]
 
 [node name="07_Provocacion" type="Node3D" parent="VFX_Slots"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 0.05, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 1.2, 0)
 
 [node name="DummyShip" type="MeshInstance3D" parent="VFX_Slots/07_Provocacion"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
 material_override = SubResource("StandardMaterial3D_dummy_ship")
 mesh = SubResource("SphereMesh_dummy_ship")
 
 [node name="Label3D" type="Label3D" parent="VFX_Slots/07_Provocacion"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
 billboard = 1
 modulate = Color(1, 0.45, 0.2, 1)
 text = "7. PROVOCACIÓN
-(Atracción de Agro 3D)"
+(Onda 3D Volumétrica)"
 font_size = 42
 
 [node name="VFX_Provocacion" parent="VFX_Slots/07_Provocacion" instance=ExtResource("10_provocacion")]
 range_px = 220.0
+
+[node name="08_Provocacion_Carga" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48, 1.2, 0)
+
+[node name="DummyShip" type="MeshInstance3D" parent="VFX_Slots/08_Provocacion_Carga"]
+material_override = SubResource("StandardMaterial3D_dummy_ship")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/08_Provocacion_Carga"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+billboard = 1
+modulate = Color(1, 0.65, 0.25, 1)
+text = "8. PROVOCACIÓN CARGA
+(Casteo 3D en Nave)"
+font_size = 42
+
+[node name="VFX_Provocacion_Charge" parent="VFX_Slots/08_Provocacion_Carga" instance=ExtResource("11_provocacion_charge")]
+charge_progress = 0.75
 
 [node name="HUD" type="CanvasLayer" parent="."]
 

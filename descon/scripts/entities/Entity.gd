@@ -433,6 +433,9 @@ var _turbo_cfg: Dictionary = {}
 var _turbo_speed_bonus: float = 0.0
 var _turbo_vfx_node: Node3D = null
 var _hyper_vfx_node: Node3D = null
+var taunt_target_id: String = ""
+var _taunt_local_timer: float = 0.0
+var _taunt_link_vfx: Node3D = null
 var _last_prop_pos: Vector2 = Vector2.ZERO
 var _last_debuff_popup_time: int = 0
 var target_position: Vector2 = Vector2.ZERO
@@ -780,6 +783,8 @@ func _process(delta):
 
 	if reflect_timer > 0:
 		reflect_timer -= delta
+
+	_update_taunt_link_vfx(delta)
 
 	# v903.3: Ventana de vulnerabilidad (El Juicio del Coloso)
 	if vulnerability_timer > 0.0:
@@ -1831,6 +1836,21 @@ func update_stats(data):
 		if typeof(srv_timers) != TYPE_DICTIONARY:
 			srv_timers = {}
 		_refresh_debuffs_from_status_effects(srv_timers)
+		if not bool(status_effects.get("provoked", false)) and _taunt_local_timer <= 0.0:
+			taunt_target_id = ""
+			_clear_taunt_link_vfx()
+	if data.has("tauntTargetId"):
+		var raw_tt = data.get("tauntTargetId")
+		var next_tt: String = "" if (raw_tt == null or str(raw_tt) == "") else str(raw_tt)
+		if next_tt != "":
+			taunt_target_id = next_tt
+			var srv_t = data.get("statusTimers", {})
+			if typeof(srv_t) == TYPE_DICTIONARY and srv_t.has("provoked"):
+				_taunt_local_timer = maxf(_taunt_local_timer, float(srv_t["provoked"]) / 1000.0)
+		elif not bool(status_effects.get("provoked", false)):
+			taunt_target_id = ""
+			_taunt_local_timer = 0.0
+			_clear_taunt_link_vfx()
 	if data.has("polymorphed") or data.has("isPolymorphed"):
 		# v410.3: SOLO estos campos (de playerStatSync) pueden cambiar el estado autoritativo de poly
 		var p_active = bool(data.get("isPolymorphed", data.get("polymorphed", false)))
@@ -2078,7 +2098,7 @@ func update_stats(data):
 	if data.has("isRage") or data.has("isRyze"):
 		is_rage = bool(data.get("isRage", data.get("isRyze", false)))
 		
-	if data.has("type"):
+	if data.has("type") and is_in_group("enemies"):
 		var raw_type = str(data.get("type", entity_type))
 		if raw_type != raw_entity_type:
 			raw_entity_type = raw_type
@@ -2089,7 +2109,7 @@ func update_stats(data):
 			if is_instance_valid(_3d_model):
 				_3d_model.queue_free()
 				_3d_model = null
-			if has_method("_setup_enemy_visuals") and not is_in_group("player"):
+			if has_method("_setup_enemy_visuals"):
 				call("_setup_enemy_visuals")
 			
 	# Forzar regenerar el tag para enemigos si estamos en local y somos T1/T4 etc
@@ -3129,6 +3149,9 @@ func die(silent_visuals: bool = false):
 	if is_instance_valid(_ult_overclock_vfx):
 		if _ult_overclock_vfx.has_method("stop_and_fade"):
 			_ult_overclock_vfx.stop_and_fade(0.15)
+	_clear_taunt_link_vfx()
+	if has_method("_clear_cast_visual"):
+		call("_clear_cast_visual")
 	# Limpieza explícita de esferas 3D en muerte para evitar que queden flotando y agrandadas
 	for s in _3d_spheres:
 		if is_instance_valid(s):
@@ -4068,33 +4091,9 @@ func play_skill_vfx(skill_name: String, amount: float = 0.0, skill_params: Dicti
 
 		
 		"TAUNT_ACTIVATE":
-			var _now_taunt := Time.get_ticks_msec() / 1000.0
-			if _now_taunt - float(get_meta("taunt_vfx_last", -10.0)) > 0.5:
-				set_meta("taunt_vfx_last", _now_taunt)
-				var map_node = get_tree().get_first_node_in_group("map")
-				var sub_vp = map_node.sub_viewport if is_instance_valid(map_node) and map_node.get("sub_viewport") != null else null
-				var prov_scene = load("res://VFX/scenes/VFX_Provocacion.tscn") as PackedScene
-				if is_instance_valid(sub_vp) and prov_scene:
-					var pvfx = VFXSystem.get_vfx_from_pool(prov_scene) if VFXSystem else prov_scene.instantiate()
-					if is_instance_valid(pvfx):
-						var sf = float(map_node.scale_factor) if "scale_factor" in map_node else 0.02
-						var cz = float(map_node.correction_z) if "correction_z" in map_node else 1.41421356
-						var base_y = world_root_3d.position.y if is_instance_valid(world_root_3d) else 0.2
-						pvfx.position = Vector3(global_position.x * sf, maxf(0.05, base_y - 0.6), global_position.y * sf * cz)
-						sub_vp.add_child(pvfx)
-						if pvfx.has_method("set_range_px"):
-							pvfx.set_range_px(220.0, sf, cz)
-						if pvfx.has_method("play_aura"):
-							pvfx.play_aura()
-						var tw_p = pvfx.create_tween()
-						tw_p.tween_interval(1.35)
-						tw_p.tween_callback(func():
-							if is_instance_valid(pvfx):
-								if VFXSystem:
-									VFXSystem.recycle_vfx_to_pool(pvfx)
-								else:
-									pvfx.queue_free()
-						)
+			# El VFX 3D autoritativo de Provocación (posición y radio reales) se dispara
+			# una sola vez desde EntityManager._on_taunt_event() al recibir el evento del servidor.
+			pass
 				
 		"FROST-TRAIL", "FROST_ACTIVATE":
 			var _now_frost := Time.get_ticks_msec() / 1000.0
@@ -5972,8 +5971,9 @@ func _restore_default_overlay() -> void:
 	var is_poisoned = status_effects.get("poisoned", false) or debuffs.has("poison") or poison_timer > 0.0
 	var is_bleeding = status_effects.get("bleeding", false) or debuffs.has("bleed") or bleed_timer > 0.0
 	var is_slowed = status_effects.get("slowed", false) or debuffs.has("slow") or slow_timer > 0.0 or (has_method("get") and get("slow_points") != null and float(get("slow_points")) > 1.0)
+	var is_provoked = bool(status_effects.get("provoked", false)) or (taunt_target_id != "" and _taunt_local_timer > 0.0)
 
-	var has_state = is_cc or is_poisoned or is_bleeding or is_slowed
+	var has_state = is_cc or is_poisoned or is_bleeding or is_slowed or is_provoked
 
 	if has_state:
 		if not _debuff_overlay_material:
@@ -6011,6 +6011,11 @@ func _restore_default_overlay() -> void:
 			# Azul gélido continuo mientras el efecto esté activo
 			_debuff_overlay_material.albedo_color = Color(0.18, 0.68, 0.98, 0.44 * pulse)
 			_debuff_overlay_material.emission = Color(0.08, 0.45, 0.85)
+			_debuff_overlay_material.emission_energy_multiplier = 0.50 * pulse
+		elif is_provoked:
+			# Rojo-anaranjado pulsante de agro mientras esté provocado
+			_debuff_overlay_material.albedo_color = Color(1.00, 0.28, 0.08, 0.40 * pulse)
+			_debuff_overlay_material.emission = Color(0.95, 0.22, 0.05)
 			_debuff_overlay_material.emission_energy_multiplier = 0.50 * pulse
 
 		_debuff_overlay_material.next_pass = outline_mat
@@ -6253,6 +6258,94 @@ static func _get_wreckage_bar_mat() -> StandardMaterial3D:
 		_wreckage_bar_mat.emission = Color(0.02, 0.01, 0.02)
 	return _wreckage_bar_mat
 
+func set_taunt_target(target_socket_id: String, duration_sec: float = 4.0) -> void:
+	if target_socket_id == "" or is_dead:
+		taunt_target_id = ""
+		_taunt_local_timer = 0.0
+		_clear_taunt_link_vfx()
+		return
+	taunt_target_id = target_socket_id
+	_taunt_local_timer = maxf(0.2, duration_sec)
+	if not status_effects.has("provoked"):
+		status_effects["provoked"] = true
+
+func _clear_taunt_link_vfx() -> void:
+	if is_instance_valid(_taunt_link_vfx):
+		_taunt_link_vfx.queue_free()
+	_taunt_link_vfx = null
+
+func _resolve_taunt_target_node(target_id: String) -> Node2D:
+	if target_id == "":
+		return null
+	var w: Node = get_tree().get_first_node_in_group("world_node")
+	if is_instance_valid(w):
+		var em_node = w.get("entity_manager")
+		if is_instance_valid(em_node) and em_node.has_method("resolve_player_node_by_id"):
+			return em_node.call("resolve_player_node_by_id", target_id) as Node2D
+	var lp: Node = get_tree().get_first_node_in_group("player")
+	if is_instance_valid(lp) and lp is Node2D:
+		var local_id: String = str(NetworkManager.my_socket_id) if NetworkManager else ""
+		var lp_eid: String = str(lp.get("entity_id")) if lp.get("entity_id") != null else ""
+		if target_id == local_id or (lp_eid != "" and target_id == lp_eid):
+			return lp as Node2D
+	for rp in get_tree().get_nodes_in_group("remote_players"):
+		if is_instance_valid(rp) and rp is Node2D:
+			var rp_eid: String = str(rp.get("entity_id")) if rp.get("entity_id") != null else ""
+			if rp_eid == target_id:
+				return rp as Node2D
+	return null
+
+func _update_taunt_link_vfx(delta: float) -> void:
+	if _taunt_local_timer > 0.0:
+		_taunt_local_timer = maxf(0.0, _taunt_local_timer - delta)
+	var is_pooled_flag: bool = bool(get_meta("is_pooled", false))
+	var provoked_flag: bool = bool(status_effects.get("provoked", false))
+	var active: bool = (not is_dead) and (not is_pooled_flag) and visible and taunt_target_id != "" and (provoked_flag or _taunt_local_timer > 0.0)
+	if not active:
+		if _taunt_local_timer <= 0.0 and not provoked_flag:
+			taunt_target_id = ""
+		if is_instance_valid(_taunt_link_vfx):
+			_clear_taunt_link_vfx()
+		return
+
+	var map_node = get_tree().get_first_node_in_group("map")
+	var sub_vp = map_node.sub_viewport if is_instance_valid(map_node) and map_node.get("sub_viewport") != null else null
+	if not is_instance_valid(sub_vp):
+		return
+
+	if not is_instance_valid(_taunt_link_vfx):
+		var script_res = load("res://VFX/scripts/procedural/TauntLinkVFX.gd")
+		if script_res:
+			_taunt_link_vfx = script_res.new()
+			sub_vp.add_child(_taunt_link_vfx)
+
+	if not is_instance_valid(_taunt_link_vfx):
+		return
+
+	var sf: float = float(map_node.scale_factor) if "scale_factor" in map_node else 0.02
+	var cz: float = float(map_node.correction_z) if "correction_z" in map_node else 1.41421356
+	var enemy_pos_3d: Vector3 = Vector3(global_position.x * sf, 1.15, global_position.y * sf * cz)
+	if is_instance_valid(world_root_3d):
+		enemy_pos_3d = world_root_3d.global_position
+
+	var target_node: Node2D = _resolve_taunt_target_node(taunt_target_id)
+	var target_dead: bool = false
+	if is_instance_valid(target_node) and target_node.get("is_dead") != null:
+		target_dead = bool(target_node.get("is_dead"))
+	var has_target: bool = is_instance_valid(target_node) and target_node.visible and (not target_dead)
+	var target_pos_3d: Vector3 = enemy_pos_3d
+	if has_target:
+		target_pos_3d = Vector3(target_node.global_position.x * sf, enemy_pos_3d.y, target_node.global_position.y * sf * cz)
+		var target_root = target_node.get("world_root_3d")
+		if target_root is Node3D and is_instance_valid(target_root):
+			target_pos_3d = (target_root as Node3D).global_position
+
+	var r_scale: float = 1.0
+	if has_meta("is_boss") and bool(get_meta("is_boss")):
+		r_scale = 1.65
+	if _taunt_link_vfx.has_method("update_link"):
+		_taunt_link_vfx.call("update_link", enemy_pos_3d, target_pos_3d, delta, has_target, r_scale)
+
 func _exit_tree():
 	ult_heal_buff_timer = 0.0
 	_ult_heal_buff_particles = null
@@ -6260,9 +6353,15 @@ func _exit_tree():
 	_ult_phantom_vfx = null
 	ult_overclock_timer = 0.0
 	_ult_overclock_vfx = null
+	_clear_taunt_link_vfx()
 	_safe_free_world_root_3d()
 
 func deactivate_for_pooling():
+	taunt_target_id = ""
+	_taunt_local_timer = 0.0
+	_clear_taunt_link_vfx()
+	if has_method("_clear_cast_visual"):
+		call("_clear_cast_visual")
 	invalidate_map_cache()
 	set_meta("is_pooled", true)
 	visible = false

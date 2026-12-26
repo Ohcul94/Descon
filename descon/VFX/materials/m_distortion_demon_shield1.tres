@@ -23,5 +23,5 @@ shader_parameter/Disolver_Noise_Line = ExtResource("2_spiral")
 shader_parameter/Line_Distortion_Divider = 3.0
 shader_parameter/Gradient_Disappear = SubResource("GradientTexture2D_7r3cn")
 shader_parameter/Gradient_Line = 1.05
-shader_parameter/Tint_Color = Color(1, 0.14, 0.06, 1)
-shader_parameter/Opacity = 0.16
+shader_parameter/Tint_Color = Color(1, 1, 1, 1)
+shader_parameter/Opacity = 0.45

@@ -1,0 +1,418 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="1_noise"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="2_flare"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_Hex1_inv.jpg" id="3_hex"]
+
+[sub_resource type="GDScript" id="GDScript_provocacion_charge"]
+resource_name = "vfx_provocacion_charge_ctrl"
+script/source = "@tool
+extends Node3D
+
+@export_range(0.0, 1.0, 0.01) var charge_progress: float = 0.0:
+	set(value):
+		charge_progress = clampf(value, 0.0, 1.0)
+		_apply_progress()
+
+@export var editor_preview_loop: bool = true
+
+var _sphere_mat: ShaderMaterial = null
+var _core_mat: ShaderMaterial = null
+var _vortex_mat: ShaderMaterial = null
+var _ring1_mat: StandardMaterial3D = null
+var _ring2_mat: StandardMaterial3D = null
+var _ring3_mat: StandardMaterial3D = null
+var _initialized: bool = false
+var _editor_elapsed: float = 0.0
+
+func _ready() -> void:
+	_init_materials()
+	_apply_progress()
+
+func _init_materials() -> void:
+	if _initialized:
+		return
+	var sphere := get_node_or_null(\"ChargeSphere3D\") as MeshInstance3D
+	var core := get_node_or_null(\"CoreOrb3D\") as MeshInstance3D
+	var vortex := get_node_or_null(\"ChargeVortexWall\") as MeshInstance3D
+	var r1 := get_node_or_null(\"GyroRing1\") as MeshInstance3D
+	var r2 := get_node_or_null(\"GyroRing2\") as MeshInstance3D
+	var r3 := get_node_or_null(\"GyroRing3\") as MeshInstance3D
+
+	if sphere and sphere.material_override is ShaderMaterial:
+		_sphere_mat = (sphere.material_override as ShaderMaterial).duplicate() as ShaderMaterial if not Engine.is_editor_hint() else (sphere.material_override as ShaderMaterial)
+		sphere.material_override = _sphere_mat
+	if core and core.material_override is ShaderMaterial:
+		_core_mat = (core.material_override as ShaderMaterial).duplicate() as ShaderMaterial if not Engine.is_editor_hint() else (core.material_override as ShaderMaterial)
+		core.material_override = _core_mat
+	if vortex and vortex.material_override is ShaderMaterial:
+		_vortex_mat = (vortex.material_override as ShaderMaterial).duplicate() as ShaderMaterial if not Engine.is_editor_hint() else (vortex.material_override as ShaderMaterial)
+		vortex.material_override = _vortex_mat
+	if r1 and r1.material_override is StandardMaterial3D:
+		_ring1_mat = (r1.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D if not Engine.is_editor_hint() else (r1.material_override as StandardMaterial3D)
+		r1.material_override = _ring1_mat
+	if r2 and r2.material_override is StandardMaterial3D:
+		_ring2_mat = (r2.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D if not Engine.is_editor_hint() else (r2.material_override as StandardMaterial3D)
+		r2.material_override = _ring2_mat
+	if r3 and r3.material_override is StandardMaterial3D:
+		_ring3_mat = (r3.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D if not Engine.is_editor_hint() else (r3.material_override as StandardMaterial3D)
+		r3.material_override = _ring3_mat
+	_initialized = true
+
+func set_charge_progress(p: float) -> void:
+	charge_progress = clampf(p, 0.0, 1.0)
+
+func play_charge() -> void:
+	_init_materials()
+	charge_progress = 0.0
+	var parts := get_node_or_null(\"InwardParticles3D\") as GPUParticles3D
+	if parts:
+		parts.restart()
+		parts.emitting = true
+
+func play_aura() -> void:
+	play_charge()
+	var tw: Tween = create_tween()
+	tw.tween_property(self, \"charge_progress\", 1.0, 1.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+
+func _process(delta: float) -> void:
+	var spin_mult: float = lerpf(1.6, 8.2, charge_progress * charge_progress)
+	var r1 := get_node_or_null(\"GyroRing1\") as Node3D
+	var r2 := get_node_or_null(\"GyroRing2\") as Node3D
+	var r3 := get_node_or_null(\"GyroRing3\") as Node3D
+	var vortex := get_node_or_null(\"ChargeVortexWall\") as Node3D
+	if r1:
+		r1.rotate_y(delta * 2.2 * spin_mult)
+		r1.rotate_x(delta * 0.9 * spin_mult)
+	if r2:
+		r2.rotate_y(-delta * 2.7 * spin_mult)
+		r2.rotate_z(delta * 1.1 * spin_mult)
+	if r3:
+		r3.rotate_x(delta * 2.4 * spin_mult)
+		r3.rotate_z(-delta * 1.3 * spin_mult)
+	if vortex:
+		vortex.rotate_y(delta * 1.8 * spin_mult)
+
+	# Ligero temblor de sobrecarga cuando está casi listo para disparar
+	var core := get_node_or_null(\"CoreOrb3D\") as Node3D
+	if core:
+		if charge_progress > 0.65:
+			var jitter_amp: float = (charge_progress - 0.65) * 0.16
+			var t: float = float(Time.get_ticks_msec()) * 0.055
+			core.position = Vector3(sin(t * 1.7) * jitter_amp, cos(t * 2.3) * jitter_amp, sin(t * 1.3) * jitter_amp)
+		else:
+			core.position = Vector3.ZERO
+
+	if Engine.is_editor_hint() and editor_preview_loop:
+		if get_parent() and get_parent().get_parent() and get_parent().get_parent().name == \"VFX_Slots\":
+			return
+		_editor_elapsed += delta
+		charge_progress = fmod(_editor_elapsed, 1.5) / 1.5
+
+func _apply_progress() -> void:
+	_init_materials()
+	var p: float = charge_progress
+	var ease_in: float = pow(p, 1.4)
+	var pulse: float = 0.92 + 0.10 * sin(p * 24.0)
+
+	# Esfera envolvente 3D sobre la nave: arranca amplia y se comprime con más intensidad
+	var sphere := get_node_or_null(\"ChargeSphere3D\") as Node3D
+	if sphere:
+		var s_rad: float = lerpf(1.75, 1.12, ease_in) * pulse
+		sphere.scale = Vector3(s_rad, s_rad, s_rad)
+	if _sphere_mat:
+		_sphere_mat.set_shader_parameter(\"charge_level\", p)
+		_sphere_mat.set_shader_parameter(\"intensity\", lerpf(0.55, 2.2, p))
+
+	# Núcleo central incandescente que crece mientras carga (sensación de que va a estallar)
+	var core := get_node_or_null(\"CoreOrb3D\") as Node3D
+	if core:
+		var c_s: float = lerpf(0.28, 0.98, pow(p, 0.85)) * (1.0 + 0.12 * sin(p * 32.0))
+		core.scale = Vector3(c_s, c_s, c_s)
+	if _core_mat:
+		_core_mat.set_shader_parameter(\"charge_level\", p)
+		_core_mat.set_shader_parameter(\"intensity\", lerpf(0.7, 3.0, p))
+
+	# Muro vorticial 3D alrededor de la nave cerrándose hacia adentro
+	var vortex := get_node_or_null(\"ChargeVortexWall\") as Node3D
+	if vortex:
+		var vr: float = lerpf(1.95, 1.05, ease_in)
+		var vh: float = lerpf(0.75, 1.35, p)
+		vortex.scale = Vector3(vr, vh, vr)
+	if _vortex_mat:
+		_vortex_mat.set_shader_parameter(\"wall_alpha\", lerpf(0.35, 1.35, p))
+
+	# 3 anillos giroscópicos 3D inclinados contrayéndose hacia la nave
+	var r1 := get_node_or_null(\"GyroRing1\") as Node3D
+	var r2 := get_node_or_null(\"GyroRing2\") as Node3D
+	var r3 := get_node_or_null(\"GyroRing3\") as Node3D
+	var r_scale_1: float = lerpf(2.25, 1.05, ease_in)
+	var r_scale_2: float = lerpf(1.85, 0.95, ease_in)
+	var r_scale_3: float = lerpf(1.50, 0.88, ease_in)
+	if r1:
+		r1.scale = Vector3(r_scale_1, r_scale_1, r_scale_1)
+	if r2:
+		r2.scale = Vector3(r_scale_2, r_scale_2, r_scale_2)
+	if r3:
+		r3.scale = Vector3(r_scale_3, r_scale_3, r_scale_3)
+
+	var col_hot: Color = Color(1.8, 0.28, 0.10, 0.72).lerp(Color(3.2, 1.55, 0.35, 0.98), p)
+	if _ring1_mat:
+		_ring1_mat.albedo_color = col_hot
+	if _ring2_mat:
+		_ring2_mat.albedo_color = Color(2.4, 0.55, 0.12, 0.78).lerp(Color(3.4, 1.85, 0.55, 1.0), p)
+	if _ring3_mat:
+		_ring3_mat.albedo_color = Color(2.8, 0.95, 0.22, 0.82).lerp(Color(3.6, 2.2, 0.85, 1.0), p)
+
+	var light := get_node_or_null(\"ChargeLight\") as OmniLight3D
+	if light:
+		light.light_energy = lerpf(1.2, 7.5, p * p)
+		light.omni_range = lerpf(3.5, 7.5, p)
+"
+
+[sub_resource type="Shader" id="Shader_charge_sphere"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded, shadows_disabled, fog_disabled;
+
+uniform vec4 color_crimson : source_color = vec4(1.0, 0.14, 0.06, 1.0);
+uniform vec4 color_amber : source_color = vec4(1.0, 0.72, 0.18, 1.0);
+uniform vec4 color_whitehot : source_color = vec4(1.0, 0.94, 0.65, 1.0);
+uniform float charge_level : hint_range(0.0, 1.0) = 0.5;
+uniform float intensity : hint_range(0.0, 4.0) = 1.4;
+uniform sampler2D noise_tex : source_color;
+uniform sampler2D hex_tex : source_color;
+
+void fragment() {
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float fresnel = pow(1.0 - clamp(ndotv, 0.0, 1.0), 1.85);
+
+	float speed = mix(0.8, 2.8, charge_level);
+	float n1 = texture(noise_tex, UV * vec2(3.0, 2.0) + vec2(TIME * speed * 0.45, -TIME * speed * 0.7)).r;
+	float n2 = texture(noise_tex, UV * vec2(5.0, 3.5) + vec2(-TIME * speed * 0.35, TIME * speed * 0.55)).r;
+	float hex = texture(hex_tex, UV * 5.0 + vec2(0.0, -TIME * speed * 0.4)).r;
+
+	float bands = smoothstep(0.32, 0.78, n1 * 0.6 + n2 * 0.4);
+	float shell = fresnel * (0.65 + bands * 0.95 + hex * 0.45 * charge_level);
+	float inner_haze = (1.0 - fresnel) * bands * 0.16 * charge_level;
+
+	vec3 col = mix(color_crimson.rgb, color_amber.rgb, clamp(fresnel * 0.7 + charge_level * 0.55, 0.0, 1.0));
+	col = mix(col, color_whitehot.rgb, clamp(pow(charge_level, 2.0) * fresnel * 0.75, 0.0, 1.0));
+
+	ALBEDO = col * intensity;
+	ALPHA = clamp((shell + inner_haze) * (0.45 + 0.55 * charge_level), 0.0, 0.9);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_charge_sphere"]
+render_priority = 3
+shader = SubResource("Shader_charge_sphere")
+shader_parameter/color_crimson = Color(1, 0.14, 0.06, 1)
+shader_parameter/color_amber = Color(1, 0.72, 0.18, 1)
+shader_parameter/color_whitehot = Color(1, 0.94, 0.65, 1)
+shader_parameter/charge_level = 0.0
+shader_parameter/intensity = 1.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+shader_parameter/hex_tex = ExtResource("3_hex")
+
+[sub_resource type="SphereMesh" id="SphereMesh_charge_outer"]
+radius = 1.0
+height = 2.0
+radial_segments = 28
+rings = 14
+
+[sub_resource type="Shader" id="Shader_core_orb"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_back, unshaded, shadows_disabled, fog_disabled;
+
+uniform vec4 color_outer : source_color = vec4(1.0, 0.35, 0.08, 1.0);
+uniform vec4 color_core : source_color = vec4(1.0, 0.96, 0.72, 1.0);
+uniform float charge_level : hint_range(0.0, 1.0) = 0.5;
+uniform float intensity : hint_range(0.0, 5.0) = 1.8;
+uniform sampler2D noise_tex : source_color;
+
+void fragment() {
+	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float n = texture(noise_tex, UV * 3.0 + vec2(TIME * 1.4, -TIME * 1.9)).r;
+	float core_glow = pow(ndotv, 1.15) * (0.75 + 0.35 * n);
+	float rim_glow = pow(1.0 - ndotv, 2.2) * 0.7;
+
+	vec3 col = mix(color_outer.rgb, color_core.rgb, clamp(core_glow * (0.45 + 0.55 * charge_level), 0.0, 1.0));
+	ALBEDO = col * intensity;
+	ALPHA = clamp((core_glow * 0.78 + rim_glow * 0.45) * (0.3 + 0.7 * charge_level), 0.0, 0.95);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_core_orb"]
+render_priority = 4
+shader = SubResource("Shader_core_orb")
+shader_parameter/color_outer = Color(1, 0.35, 0.08, 1)
+shader_parameter/color_core = Color(1, 0.96, 0.72, 1)
+shader_parameter/charge_level = 0.0
+shader_parameter/intensity = 1.4
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="SphereMesh" id="SphereMesh_core_orb"]
+radius = 0.65
+height = 1.3
+radial_segments = 20
+rings = 10
+
+[sub_resource type="Shader" id="Shader_vortex_wall"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded, shadows_disabled, fog_disabled;
+
+uniform vec4 color_base : source_color = vec4(1.0, 0.16, 0.06, 1.0);
+uniform vec4 color_hot : source_color = vec4(1.0, 0.78, 0.24, 1.0);
+uniform float wall_alpha : hint_range(0.0, 2.0) = 0.8;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_h;
+
+void vertex() {
+	v_h = clamp((VERTEX.y + 0.9) / 1.8, 0.0, 1.0);
+}
+
+void fragment() {
+	float v_center = 1.0 - abs(v_h - 0.5) * 2.0;
+	float n1 = texture(noise_tex, vec2(UV.x * 4.0 + TIME * 1.1, v_h * 1.6 - TIME * 1.8)).r;
+	float n2 = texture(noise_tex, vec2(UV.x * 7.0 - TIME * 1.5, v_h * 2.2 + TIME * 1.4)).r;
+	float streaks = pow(clamp(n1 * 0.6 + n2 * 0.4, 0.0, 1.0), 1.6);
+
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float rim = mix(0.35, 1.35, pow(1.0 - clamp(ndotv, 0.0, 1.0), 1.1));
+
+	float mask = smoothstep(0.0, 0.35, v_center) * streaks * rim;
+	vec3 col = mix(color_base.rgb, color_hot.rgb, clamp(streaks * 0.85 + v_center * 0.35, 0.0, 1.0));
+	ALBEDO = col * 2.2;
+	ALPHA = clamp(mask * wall_alpha, 0.0, 0.85);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_vortex_wall"]
+render_priority = 2
+shader = SubResource("Shader_vortex_wall")
+shader_parameter/color_base = Color(1, 0.16, 0.06, 1)
+shader_parameter/color_hot = Color(1, 0.78, 0.24, 1)
+shader_parameter/wall_alpha = 0.6
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_vortex_wall"]
+top_radius = 1.15
+bottom_radius = 0.82
+height = 1.8
+radial_segments = 32
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="TorusMesh" id="TorusMesh_gyro"]
+inner_radius = 0.90
+outer_radius = 1.0
+rings = 32
+ring_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ring1"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(2.2, 0.35, 0.12, 0.82)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ring2"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(2.6, 0.65, 0.16, 0.88)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ring3"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(3.0, 1.1, 0.28, 0.92)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_inward_spark"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("2_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+
+[sub_resource type="Gradient" id="Gradient_inward_sparks"]
+offsets = PackedFloat32Array(0, 0.25, 0.8, 1)
+colors = PackedColorArray(1, 0.2, 0.08, 0, 2.4, 0.5, 0.12, 0.95, 2.8, 1.75, 0.45, 1, 1, 0.95, 0.7, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_inward_sparks"]
+gradient = SubResource("Gradient_inward_sparks")
+use_hdr = true
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_inward_sparks"]
+emission_shape = 2
+emission_sphere_radius = 2.4
+direction = Vector3(0, 1, 0)
+spread = 180.0
+initial_velocity_min = 0.0
+initial_velocity_max = 0.15
+radial_velocity_min = -6.2
+radial_velocity_max = -4.2
+gravity = Vector3(0, 0, 0)
+scale_min = 0.28
+scale_max = 0.68
+color_ramp = SubResource("GradientTexture1D_inward_sparks")
+
+[sub_resource type="QuadMesh" id="QuadMesh_inward_spark"]
+material = SubResource("StandardMaterial3D_inward_spark")
+size = Vector2(0.55, 0.55)
+
+[node name="VFX_Provocacion_Charge" type="Node3D"]
+script = SubResource("GDScript_provocacion_charge")
+
+[node name="ChargeSphere3D" type="MeshInstance3D" parent="."]
+material_override = SubResource("ShaderMaterial_charge_sphere")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_charge_outer")
+
+[node name="CoreOrb3D" type="MeshInstance3D" parent="."]
+material_override = SubResource("ShaderMaterial_core_orb")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_core_orb")
+
+[node name="ChargeVortexWall" type="MeshInstance3D" parent="."]
+material_override = SubResource("ShaderMaterial_vortex_wall")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_vortex_wall")
+
+[node name="GyroRing1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.866025, -0.5, 0, 0.5, 0.866025, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_ring1")
+cast_shadow = 0
+mesh = SubResource("TorusMesh_gyro")
+
+[node name="GyroRing2" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.866025, 0.5, 0, -0.5, 0.866025, 0, 0, 0, 1, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_ring2")
+cast_shadow = 0
+mesh = SubResource("TorusMesh_gyro")
+
+[node name="GyroRing3" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.866025, 0, 0.5, 0.25, 0.866025, -0.433013, -0.433013, 0.5, 0.75, 0, 0, 0)
+material_override = SubResource("StandardMaterial3D_ring3")
+cast_shadow = 0
+mesh = SubResource("TorusMesh_gyro")
+
+[node name="InwardParticles3D" type="GPUParticles3D" parent="."]
+cast_shadow = 0
+amount = 42
+lifetime = 0.5
+local_coords = true
+process_material = SubResource("ParticleProcessMaterial_inward_sparks")
+draw_pass_1 = SubResource("QuadMesh_inward_spark")
+
+[node name="ChargeLight" type="OmniLight3D" parent="."]
+light_color = Color(1, 0.36, 0.1, 1)
+light_energy = 2.0
+omni_range = 4.5

@@ -302,8 +302,11 @@ class ThreatTable {
         const newTankThreat = Math.max(highestThreat * bonusMult, (this.entries.get(tankSocketId)?.threat || 0) + (highestThreat * 0.1) + 100);
 
         const entry = this._getOrCreateEntry(tankSocketId, pName);
+        const prevThreat = entry.threat;
         entry.threat = Math.max(entry.threat, newTankThreat);
-        entry.tankThreat += (newTankThreat - entry.threat);
+        if (entry.threat > prevThreat) {
+            entry.tankThreat += (entry.threat - prevThreat);
+        }
         entry.lastActionTime = now;
 
         // 3. Fijación de Provocación temporal autoritativa

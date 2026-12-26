@@ -61,14 +61,25 @@ class ProvocacionSkill extends BaseSkill {
                     const d = Math.hypot(e.x - targetX, e.y - targetY);
                     if (d <= radius) {
                         const now = Date.now();
-                        // Aplicación del estado de provocación autoritativo
-                        e.forcedTarget = socket.id;
-                        e.tauntEndTime = now + tauntDuration;
-                        wakeEnemy(e, socket.id, p, state, now, { addPullThreat: true });
-                        if (e.threatTable) {
-                            e.threatTable.applyTaunt(socket.id, tauntDuration);
+                        let applied = false;
+                        if (e.threatTable && typeof e.threatTable.applyTaunt === 'function') {
+                            applied = e.threatTable.applyTaunt(socket.id, tauntDuration);
+                        } else {
+                            const enemyCfg = state.SERVER_CONFIG?.enemyModels?.[e.type] || {};
+                            if (!enemyCfg.immuneToTaunt) {
+                                e.forcedTarget = socket.id;
+                                e.tauntEndTime = now + tauntDuration;
+                                applied = true;
+                            }
                         }
-                        affectedEnemies.push(e.id);
+
+                        if (applied) {
+                            // Asegurar campos autoritativos sincronizados para IA y AOI
+                            e.forcedTarget = socket.id;
+                            e.tauntEndTime = now + tauntDuration;
+                            wakeEnemy(e, socket.id, p, state, now, { addPullThreat: true });
+                            affectedEnemies.push(e.id);
+                        }
                     }
                 }
             });
