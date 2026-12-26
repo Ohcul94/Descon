@@ -45,11 +45,26 @@ function checkChatAntiSpam(player, channel, isAdminUser, serverConfig, now = Dat
     if (!player) return { allowed: true };
 
     const ch = String(channel || 'global');
-    if (ch === 'team' || ch === 'clan') return { allowed: true };
+
+    // Canales privados ('team', 'clan'): exentos de cooldown estricto pero protegidos contra flood masivo (DoS)
+    if (ch === 'team' || ch === 'clan') {
+        if (!player._chatPrivateSpam) player._chatPrivateSpam = [];
+        player._chatPrivateSpam = player._chatPrivateSpam.filter(t => (now - t) < 5000);
+        if (player._chatPrivateSpam.length >= 15) {
+            return {
+                allowed: false,
+                reason: 'rate',
+                retryAfterSec: 3,
+                msg: '🚫 Anti-Spam: demasiados mensajes seguidos. Espera unos segundos.'
+            };
+        }
+        player._chatPrivateSpam.push(now);
+        return { allowed: true };
+    }
 
     const isGlobal = ch === 'global';
     const bucketKey = isGlobal ? 'global' : 'normal';
-    const channelLabel = isGlobal ? 'Global' : 'Local';
+    const channelLabel = isGlobal ? 'Global' : (ch === 'whisper' ? 'Susurro' : 'Local');
     const rule = cfg.antiSpam[bucketKey];
 
     if (!player._chatSpamState) {

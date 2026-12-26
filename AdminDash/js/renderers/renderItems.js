@@ -72,18 +72,20 @@ function renderMarketListingsTable() {
                     </tr>
                 </thead>
                 <tbody>
-                    ${listings.map(l => `
+                    ${listings.map(l => {
+                        const safeId = String(l._id || '').replace(/[^a-fA-F0-9]/g, '');
+                        return `
                         <tr style="border-top: 1px solid rgba(255,255,255,0.05);">
-                            <td style="padding: 0.8rem 1rem;">${l.sellerName || '—'}</td>
-                            <td style="padding: 0.8rem 1rem;">${(l.item && l.item.name) || '—'}</td>
-                            <td style="padding: 0.8rem 1rem;">${l.amount}</td>
-                            <td style="padding: 0.8rem 1rem;">${l.price.toLocaleString()}</td>
-                            <td style="padding: 0.8rem 1rem; text-transform: uppercase;">${l.currency}</td>
-                            <td style="padding: 0.8rem 1rem;">${statusLabel[l.status] || l.status}</td>
+                            <td style="padding: 0.8rem 1rem;">${escapeHtml(l.sellerName || '—')}</td>
+                            <td style="padding: 0.8rem 1rem;">${escapeHtml((l.item && l.item.name) || '—')}</td>
+                            <td style="padding: 0.8rem 1rem;">${Number(l.amount) || 0}</td>
+                            <td style="padding: 0.8rem 1rem;">${(Number(l.price) || 0).toLocaleString()}</td>
+                            <td style="padding: 0.8rem 1rem; text-transform: uppercase;">${escapeHtml(l.currency || '')}</td>
+                            <td style="padding: 0.8rem 1rem;">${statusLabel[l.status] || escapeHtml(l.status || '')}</td>
                             <td style="padding: 0.8rem 1rem;">${l.status === 'active' && l.expiresAt ? new Date(l.expiresAt).toLocaleString() : '—'}</td>
-                            <td style="padding: 0.8rem 1rem;">${l.status === 'active' ? `<button class="btn" style="background:rgba(255,60,60,0.08); border:1px solid rgba(255,60,60,0.3); color:#ff6060; cursor:pointer;" onclick="socket.emit('adminCancelMarketListing', { listingId: '${l._id}' }); setTimeout(() => socket.emit('adminGetMarketListings', { limit: 50, status: document.getElementById('market-status-filter').value }), 800);">✕ CANCELAR</button>` : ''}</td>
+                            <td style="padding: 0.8rem 1rem;">${l.status === 'active' ? `<button class="btn" style="background:rgba(255,60,60,0.08); border:1px solid rgba(255,60,60,0.3); color:#ff6060; cursor:pointer;" onclick="socket.emit('adminCancelMarketListing', { listingId: '${safeId}' }); setTimeout(() => socket.emit('adminGetMarketListings', { limit: 50, status: document.getElementById('market-status-filter').value }), 800);">✕ CANCELAR</button>` : ''}</td>
                         </tr>
-                    `).join('')}
+                    `; }).join('')}
                 </tbody>
             </table>
         </div>

@@ -117,8 +117,21 @@ function registerMovementHandlers(socket, io, state) {
 
     // EVENTO DE MOVIMIENTO DE JUGADORES
     socket.on('playerMovement', async (movementData) => {
-        if (!players[socket.id] || !socket.dbUser) return;
+        if (!players[socket.id] || !socket.dbUser || !movementData || typeof movementData !== 'object') return;
         const p = players[socket.id];
+
+        // SEGURIDAD: Rechazar NaN / Infinity que evaden comparaciones del anti-speedhack y corrompen p.x/p.y
+        const reqX = Number(movementData.x);
+        const reqY = Number(movementData.y);
+        if (!Number.isFinite(reqX) || !Number.isFinite(reqY)) {
+            return;
+        }
+        movementData.x = reqX;
+        movementData.y = reqY;
+        if (movementData.rotation !== undefined) {
+            const reqRot = Number(movementData.rotation);
+            movementData.rotation = Number.isFinite(reqRot) ? reqRot : (p.rotation || 0);
+        }
 
         // v421.0: Descartar movimiento si el servidor sabe que el jugador está muerto
         if (p.isDead) return;
@@ -386,22 +399,42 @@ function registerMovementHandlers(socket, io, state) {
     socket.on('playerRespawn', (respawnData) => {
         if (!players[socket.id]) return;
         const p = players[socket.id];
+
+        // SEGURIDAD / AUTORIDAD: Solo permitir respawn si el jugador realmente está muerto (evita curación/limpieza/teletransporte estando vivo)
+        if (!p.isDead && !p.isAdmin) {
+            Logger.warn('SECURITY', `Intento de playerRespawn estando vivo bloqueado para [${p.user}]`);
+            return;
+        }
         
         const oldZone = p.zone;
         p.isDead = false;
         p.isDeadDropProcessed = false;
         resetDeathRecap(p);
-        p.hp = respawnData.hp || p.maxHp || 1000;
-        p.shield = respawnData.sh || p.maxShield || 500;
+        // Autoridad del servidor: restaurar HP y Shield según maxHp/maxShield reales del servidor (nunca del cliente)
+        p.hp = p.maxHp || 1000;
+        p.shield = p.maxShield || 500;
         
         // v410.5: Limpiar de forma autoritativa todos los debuffs y estados alterados en respawn
         // (incluye los nuevos ROOT y SILENCIO - ver utils/debuffUtils.js)
         clearAllDebuffs(p);
         
-        // v_fix_dead: Validar zona autoritativamente
-        if (respawnData.zone) {
-            const rz = Number(respawnData.zone);
-            p.zone = (!isNaN(rz) && rz > 0 && rz < 1000) ? rz : 1;
+        // v_fix_dead: Zona de respawn autoritativa
+        // En Arena se queda en su arena; en cualquier otro caso solo puede reaparecer en el Lobby (1) o en la zona de respawn configurada para el mapa actual
+        const isArenaZone = (typeof oldZone === 'string' && oldZone.startsWith('arena_'));
+        if (!isArenaZone) {
+            const oldMapCfg = state.SERVER_CONFIG?.mapsConfig?.[String(oldZone)];
+            const configuredRespawnZone = oldMapCfg && oldMapCfg.respawnZone !== undefined ? Number(oldMapCfg.respawnZone) : 1;
+            const requestedZone = respawnData && respawnData.zone !== undefined ? Number(respawnData.zone) : null;
+            // Permitir elegir entre Lobby (1) y la zona de respawn configurada (o su zona actual normal si no es instancia)
+            const allowedRespawnZones = new Set([1, configuredRespawnZone]);
+            if (typeof oldZone === 'number' || /^\d+$/.test(String(oldZone))) {
+                allowedRespawnZones.add(Number(oldZone));
+            }
+            if (requestedZone !== null && Number.isFinite(requestedZone) && allowedRespawnZones.has(requestedZone)) {
+                p.zone = requestedZone;
+            } else {
+                p.zone = Number.isFinite(configuredRespawnZone) && configuredRespawnZone > 0 ? configuredRespawnZone : 1;
+            }
         }
         const targetZone = p.zone;
 
@@ -412,10 +445,10 @@ function registerMovementHandlers(socket, io, state) {
         if (mapCfg && mapCfg.spawnX !== undefined && mapCfg.spawnY !== undefined) {
             targetX = Number(mapCfg.spawnX);
             targetY = Number(mapCfg.spawnY);
-        } else if (respawnData.x !== undefined && respawnData.y !== undefined) {
+        } else {
             const bounds = getMapBounds(targetZone, state);
-            targetX = Math.max(100, Math.min(bounds.w - 100, Number(respawnData.x)));
-            targetY = Math.max(100, Math.min(bounds.h - 100, Number(respawnData.y)));
+            targetX = Math.round(bounds.w / 2);
+            targetY = Math.round(bounds.h / 2);
         }
 
         if (typeof p.zone === 'string' && p.zone.startsWith('arena_')) {

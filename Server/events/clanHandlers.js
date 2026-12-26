@@ -108,7 +108,7 @@ function registerClanHandlers(socket, io, state) {
             socket.leave(`clan_${p.clanId}`);
             p.clanId = null;
             p.clanTag = ""; 
-            io.emit('playerUpdated', { id: socket.id, clanTag: "" }); 
+            io.to(`zone_${p.zone}`).emit('playerUpdated', { id: socket.id, clanTag: "" }); 
             socket.emit('clanData', null);
             socket.emit('gameNotification', { msg: 'HAS ABANDONADO LA FLOTA', type: 'info' });
 
@@ -142,7 +142,7 @@ function registerClanHandlers(socket, io, state) {
                     if (state.players[sid]) {
                         state.players[sid].clanId = null;
                         state.players[sid].clanTag = ""; 
-                        io.emit('playerUpdated', { id: sid, clanTag: "" }); 
+                        io.to(`zone_${state.players[sid].zone}`).emit('playerUpdated', { id: sid, clanTag: "" }); 
                     }
                     const s = io.sockets.sockets.get(sid);
                     if (s) s.leave(roomName);
@@ -176,7 +176,7 @@ function registerClanHandlers(socket, io, state) {
     // EXPULSAR MIEMBRO
     socket.on('kickClanMember', async (data) => {
         if (!socket.dbUser || !state.players[socket.id]) return;
-        const { username } = data;
+        const username = typeof data?.username === 'string' ? data.username.trim() : '';
         if (!username) return;
 
         try {
@@ -203,7 +203,7 @@ function registerClanHandlers(socket, io, state) {
                     if (state.players[targetSocketId]) {
                         state.players[targetSocketId].clanId = null;
                         state.players[targetSocketId].clanTag = ""; 
-                        io.emit('playerUpdated', { id: targetSocketId, clanTag: "" }); 
+                        io.to(`zone_${state.players[targetSocketId].zone}`).emit('playerUpdated', { id: targetSocketId, clanTag: "" }); 
                     }
                     targetSocket.emit('clanData', null);
                     targetSocket.emit('gameNotification', { msg: 'HAS SIDO EXPULSADO DE LA FLOTA', type: 'warning' });
@@ -219,8 +219,9 @@ function registerClanHandlers(socket, io, state) {
     // GESTIONAR SOLICITUD
     socket.on('handleClanRequest', async (data) => {
         if (!socket.dbUser || !state.players[socket.id]) return;
-        const { username, action } = data; 
-        if (!username || !action) return;
+        const username = typeof data?.username === 'string' ? data.username.trim() : '';
+        const action = data?.action;
+        if (!username || (action !== 'accept' && action !== 'reject')) return;
 
         try {
             const clan = await Clan.findOne({ leader: socket.dbUser._id });
@@ -228,6 +229,11 @@ function registerClanHandlers(socket, io, state) {
 
             const targetUser = await User.findOne({ username: username.toLowerCase() });
             if (!targetUser) return;
+
+            const hadRequest = Array.isArray(clan.requests) && clan.requests.some(r => r.toString() === targetUser._id.toString());
+            if (!hadRequest) {
+                return socket.emit('gameNotification', { msg: 'NO EXISTE UNA SOLICITUD PENDIENTE DE ESTE PILOTO', type: 'error' });
+            }
 
             clan.requests = clan.requests.filter(r => r.toString() !== targetUser._id.toString());
 
@@ -269,7 +275,7 @@ function registerClanHandlers(socket, io, state) {
                             if (state.players[targetSocketId]) {
                                 state.players[targetSocketId].clanId = clan._id;
                                 state.players[targetSocketId].clanTag = clan.tag; 
-                                io.emit('playerUpdated', { id: targetSocketId, clanTag: clan.tag }); 
+                                io.to(`zone_${state.players[targetSocketId].zone}`).emit('playerUpdated', { id: targetSocketId, clanTag: clan.tag }); 
                             }
                             targetSocket.emit('gameNotification', { msg: `┬íHAS SIDO ACEPTADO EN [${clan.tag}]!`, type: 'success' });
                         }
@@ -287,9 +293,16 @@ function registerClanHandlers(socket, io, state) {
     // CREAR CLAN
     socket.on('createClan', async (data) => {
         if (!socket.dbUser || !state.players[socket.id]) return;
-        const { name, tag } = data;
+        const name = typeof data?.name === 'string' ? data.name.trim() : '';
+        const tag = typeof data?.tag === 'string' ? data.tag.trim().toUpperCase() : '';
+        if (!/^[a-zA-Z0-9 _-]{3,24}$/.test(name)) {
+            return socket.emit('gameNotification', { msg: 'NOMBRE DE FLOTA INVÁLIDO (3-24 caracteres alfanuméricos)', type: 'error' });
+        }
+        if (!/^[A-Z0-9]{2,4}$/.test(tag)) {
+            return socket.emit('gameNotification', { msg: 'TAG INVÁLIDO (2-4 caracteres alfanuméricos)', type: 'error' });
+        }
         try {
-            const existing = await Clan.findOne({ $or: [{ name }, { tag: tag.toUpperCase() }] });
+            const existing = await Clan.findOne({ $or: [{ name }, { tag }] });
             if (existing) return socket.emit('gameNotification', { msg: 'NOMBRE O TAG YA REGISTRADO', type: 'error' });
 
             const user = await User.findById(socket.dbUser._id);
@@ -297,7 +310,7 @@ function registerClanHandlers(socket, io, state) {
 
             const newClan = new Clan({
                 name,
-                tag: tag.toUpperCase(),
+                tag,
                 leader: user._id,
                 members: [user._id]
             });
@@ -317,7 +330,7 @@ function registerClanHandlers(socket, io, state) {
 
             state.players[socket.id].clanId = newClan._id;
             state.players[socket.id].clanTag = newClan.tag; 
-            io.emit('playerUpdated', { id: socket.id, clanTag: newClan.tag }); 
+            io.to(`zone_${state.players[socket.id].zone}`).emit('playerUpdated', { id: socket.id, clanTag: newClan.tag }); 
             socket.join(`clan_${newClan._id}`);
             
             const clanData = await getClanDataPayload(newClan._id, state);
@@ -330,7 +343,7 @@ function registerClanHandlers(socket, io, state) {
     // INVITAR AL CLAN
     socket.on('inviteToClan', async (data) => {
         if (!socket.dbUser || !state.players[socket.id]) return;
-        const { username } = data;
+        const username = typeof data?.username === 'string' ? data.username.trim() : '';
         if (!username) return;
 
         try {
@@ -383,7 +396,7 @@ function registerClanHandlers(socket, io, state) {
     // CANCELAR INVITACIÓN
     socket.on('cancelClanInvite', async (data) => {
         if (!socket.dbUser || !state.players[socket.id]) return;
-        const { username } = data;
+        const username = typeof data?.username === 'string' ? data.username.trim() : '';
         if (!username) return;
 
         try {
@@ -419,14 +432,21 @@ function registerClanHandlers(socket, io, state) {
     // RESPONDER INVITACIÓN
     socket.on('handleClanInvite', async (data) => {
         if (!socket.dbUser || !state.players[socket.id]) return;
-        const { clanId, action } = data; 
-        if (!clanId || !action) return;
+        const clanId = (typeof data?.clanId === 'string' && /^[a-fA-F0-9]{24}$/.test(data.clanId)) ? data.clanId : null;
+        const action = data?.action;
+        if (!clanId || (action !== 'accept' && action !== 'reject')) return;
 
         try {
             const user = await User.findById(socket.dbUser._id);
-            if (!user.gameData.receivedClanInvites) return;
+            if (!user || !Array.isArray(user.gameData.receivedClanInvites)) return;
 
-            user.gameData.receivedClanInvites = user.gameData.receivedClanInvites.filter(inv => inv.id.toString() !== clanId.toString());
+            // SEGURIDAD: Verificar que realmente exista la invitación en el usuario antes de aceptar
+            const hasUserInvite = user.gameData.receivedClanInvites.some(inv => inv && inv.id && inv.id.toString() === clanId);
+            if (!hasUserInvite) {
+                return socket.emit('gameNotification', { msg: 'NO TIENES UNA INVITACIÓN VÁLIDA DE ESTA FLOTA', type: 'error' });
+            }
+
+            user.gameData.receivedClanInvites = user.gameData.receivedClanInvites.filter(inv => inv && inv.id && inv.id.toString() !== clanId);
             user.markModified('gameData.receivedClanInvites');
 
             if (action === 'accept') {
@@ -435,19 +455,23 @@ function registerClanHandlers(socket, io, state) {
                 const clan = await Clan.findById(clanId);
                 if (!clan) return socket.emit('gameNotification', { msg: 'LA FLOTA YA NO EXISTE', type: 'error' });
 
-                if (clan.sentInvites) {
-                    clan.sentInvites = clan.sentInvites.filter(id => id.toString() !== user._id.toString());
-                    await clan.save();
+                const hasClanInvite = Array.isArray(clan.sentInvites) && clan.sentInvites.some(id => id.toString() === user._id.toString());
+                if (!hasClanInvite) {
+                    await user.save();
+                    return socket.emit('gameNotification', { msg: 'LA INVITACIÓN YA FUE CANCELADA POR EL LÍDER', type: 'error' });
                 }
+
+                clan.sentInvites = clan.sentInvites.filter(id => id.toString() !== user._id.toString());
 
                 if (clan.members.length >= (clan.maxMembers || 20)) {
-                    return socket.emit('gameNotification', { msg: 'LA FLOTA EST├ü LLENA', type: 'error' });
+                    await clan.save();
+                    return socket.emit('gameNotification', { msg: 'LA FLOTA ESTÁ LLENA', type: 'error' });
                 }
 
-                if (!clan.members.includes(user._id)) {
+                if (!clan.members.some(m => m.toString() === user._id.toString())) {
                     clan.members.push(user._id);
-                    await clan.save();
                 }
+                await clan.save();
 
                 user.gameData.clanId = clan._id;
                 user.gameData.clanRole = 'member';
@@ -456,11 +480,13 @@ function registerClanHandlers(socket, io, state) {
                 user.markModified('gameData.pendingClanRequests');
                 
                 state.players[socket.id].clanId = clan._id;
+                state.players[socket.id].clanTag = clan.tag;
+                io.to(`zone_${state.players[socket.id].zone}`).emit('playerUpdated', { id: socket.id, clanTag: clan.tag });
                 socket.join(`clan_${clan._id}`);
 
                 const payload = await getClanDataPayload(clan._id, state);
                 io.to(`clan_${clan._id}`).emit('clanData', payload);
-                socket.emit('gameNotification', { msg: `┬íBIENVENIDO A [${clan.tag}]!`, type: 'success' });
+                socket.emit('gameNotification', { msg: `¡BIENVENIDO A [${clan.tag}]!`, type: 'success' });
             }
 
             await user.save();
@@ -483,9 +509,12 @@ function registerClanHandlers(socket, io, state) {
     // UNIRSE AL CLAN (Auto-Join o Solicitud)
     socket.on('joinClan', async (data) => {
         if (!socket.dbUser || !state.players[socket.id]) return;
-        const { tag } = data;
+        const tag = typeof data?.tag === 'string' ? data.tag.trim().toUpperCase() : '';
+        if (!tag || !/^[A-Z0-9]{2,4}$/.test(tag)) {
+            return socket.emit('gameNotification', { msg: 'TAG DE FLOTA INVÁLIDO', type: 'error' });
+        }
         try {
-            const clan = await Clan.findOne({ tag: tag.toUpperCase() });
+            const clan = await Clan.findOne({ tag });
             if (!clan) return socket.emit('gameNotification', { msg: 'FLOTA NO ENCONTRADA', type: 'error' });
 
             const user = await User.findById(socket.dbUser._id);
@@ -539,7 +568,7 @@ function registerClanHandlers(socket, io, state) {
 
             state.players[socket.id].clanId = clan._id;
             state.players[socket.id].clanTag = clan.tag; 
-            io.emit('playerUpdated', { id: socket.id, clanTag: clan.tag }); 
+            io.to(`zone_${state.players[socket.id].zone}`).emit('playerUpdated', { id: socket.id, clanTag: clan.tag }); 
             socket.join(`clan_${clan._id}`);
             
             const payload = await getClanDataPayload(clan._id, state);

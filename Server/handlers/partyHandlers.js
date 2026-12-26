@@ -1,5 +1,28 @@
 const Logger = require('../utils/logger');
 
+const PARTY_INVITE_TTL_MS = 60 * 1000;
+// Invitaciones de party válidas: targetSid -> Map<leaderSid, expiresAt>
+const pendingPartyInvites = new Map();
+
+function registerPartyInvite(leaderSid, targetSid) {
+    if (!leaderSid || !targetSid) return;
+    let map = pendingPartyInvites.get(targetSid);
+    if (!map) {
+        map = new Map();
+        pendingPartyInvites.set(targetSid, map);
+    }
+    map.set(leaderSid, Date.now() + PARTY_INVITE_TTL_MS);
+}
+
+function consumePartyInvite(leaderSid, targetSid) {
+    const map = pendingPartyInvites.get(targetSid);
+    if (!map) return false;
+    const exp = map.get(leaderSid);
+    map.delete(leaderSid);
+    if (map.size === 0) pendingPartyInvites.delete(targetSid);
+    return !!(exp && exp > Date.now());
+}
+
 function registerPartyHandlers(socket, io, state) {
     const { players, parties, playerParty } = state;
 
@@ -46,6 +69,7 @@ function registerPartyHandlers(socket, io, state) {
             if (targetSocket.id === socket.id) return socket.emit('authError', 'NO PUEDES INVITARTE A TI MISMO');
             if (!players[socket.id]) return;
 
+            registerPartyInvite(socket.id, targetSocket.id);
             targetSocket.emit('partyInvitation', {
                 from: players[socket.id].user || 'Desconocido',
                 fromId: socket.id
@@ -55,6 +79,12 @@ function registerPartyHandlers(socket, io, state) {
 
     socket.on('acceptParty', (leaderSid) => {
         try {
+            if (typeof leaderSid !== 'string' || !leaderSid) return;
+            // SEGURIDAD: Exigir invitación real y vigente emitida por el líder
+            if (!consumePartyInvite(leaderSid, socket.id)) {
+                return socket.emit('authError', 'INVITACIÓN DE GRUPO INVÁLIDA O EXPIRADA');
+            }
+
             const leaderSocket = io.sockets.sockets.get(leaderSid);
             if (!leaderSocket || !leaderSocket.dbUser || !socket.dbUser) return socket.emit('authError', 'PILOTO NO DISPONIBLE');
 
@@ -77,9 +107,11 @@ function registerPartyHandlers(socket, io, state) {
             playerParty[myUid] = partyId;
 
             emitPartyUpdate(parties[partyId]);
-            io.emit('chatMessage', {
+            // Avisar solo a los miembros de la party (no io.emit global)
+            const joinMsg = {
                 sender: 'SYSTEM', msg: `${socket.dbUser.username.toUpperCase()} se ha unido al grupo.`, channel: 'team', senderId: 'server'
-            });
+            };
+            getMemberSocketIds(parties[partyId]).forEach(sid => io.to(sid).emit('chatMessage', joinMsg));
         } catch (e) {
             console.error("Error en acceptParty:", e);
         }
@@ -202,4 +234,4 @@ function registerPartyHandlers(socket, io, state) {
     });
 }
 
-module.exports = { registerPartyHandlers };
+module.exports = { registerPartyHandlers, registerPartyInvite };

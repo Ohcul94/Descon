@@ -3,16 +3,52 @@ const { getPlayerRAMAdapter } = require('../utils/ramAdapter'); // v6.02
 const visibilityGuard = require('./visibilityGuard'); // v620.0: Ojito de visibilidad de ítems
 const { isAdminSocket } = require('../utils/security'); // v6.03 - Centralización de Admin
 const { isSafeZone } = require('../utils/zoneUtils');
+const { checkCombatLock, getCategorizedInventory } = require('./inventoryHandlers');
 
 function parsePrice(priceConfig) {
     if (priceConfig && typeof priceConfig === 'object') {
         return {
-            hubs: parseInt(priceConfig.hubs) || 0,
-            ohcu: parseInt(priceConfig.ohcu) || 0
+            hubs: parseInt(priceConfig.hubs, 10) || 0,
+            ohcu: parseInt(priceConfig.ohcu, 10) || 0
         };
     }
-    const val = parseInt(priceConfig) || 0;
+    const val = parseInt(priceConfig, 10) || 0;
     return { hubs: val, ohcu: 0 };
+}
+
+function filterVaultItemsForClient(vaultItems, isAdmin, serverConfig) {
+    if (!Array.isArray(vaultItems)) return [];
+    if (isAdmin) return vaultItems;
+    return vaultItems.filter(it => {
+        if (!it || it.id === undefined || it.id === null) return true;
+        return !visibilityGuard.isItemConfigHidden(serverConfig, 'weapons', it.id)
+            && !visibilityGuard.isItemConfigHidden(serverConfig, 'shields', it.id)
+            && !visibilityGuard.isItemConfigHidden(serverConfig, 'engines', it.id)
+            && !visibilityGuard.isItemConfigHidden(serverConfig, 'extra', it.id)
+            && !visibilityGuard.isItemConfigHidden(serverConfig, 'ammo', it.id);
+    });
+}
+
+function emitSanitizedVaultSync(socket, user, state) {
+    const isAdmin = isAdminSocket(socket);
+    const eByShipObj = {};
+    if (user.gameData.equippedByShip instanceof Map) user.gameData.equippedByShip.forEach((v, k) => { eByShipObj[k] = v; });
+    else Object.assign(eByShipObj, user.gameData.equippedByShip);
+
+    let gdCopy = JSON.parse(JSON.stringify(user.gameData));
+    if (!isAdmin) {
+        gdCopy = visibilityGuard.sanitizeGameDataForClient(gdCopy, state.SERVER_CONFIG);
+    }
+
+    socket.emit('inventoryData', {
+        player: { ...gdCopy, equippedByShip: eByShipObj, inventoryByCategory: getCategorizedInventory(gdCopy.inventory) }
+    });
+
+    socket.emit('vaultUpdated', {
+        items: filterVaultItemsForClient(user.gameData.vaultItems, isAdmin, state.SERVER_CONFIG),
+        unlockedTabs: user.gameData.vaultUnlockedTabs,
+        inventoryMaxSlots: user.gameData.inventoryMaxSlots || state.SERVER_CONFIG.inventoryConfig?.defaultMaxSlots || 30
+    });
 }
 
 function registerVaultHandlers(socket, io, state) {
@@ -27,7 +63,7 @@ function registerVaultHandlers(socket, io, state) {
             if (!user) return;
 
             // Seguridad: El baúl solo está accesible físicamente en una Zona Segura (ej. Lobby)
-            if (!isSafeZone(p.zone, state.SERVER_CONFIG)) {
+            if (!isSafeZone(p.zone, state.SERVER_CONFIG) || p.isExtracting) {
                 return socket.emit('gameNotification', { msg: 'ACCESO RESTRINGIDO: El baúl solo está disponible en una Zona Segura.', type: 'error' });
             }
 
@@ -39,20 +75,9 @@ function registerVaultHandlers(socket, io, state) {
             if (user.gameData.inventoryMaxSlots === undefined || user.gameData.inventoryMaxSlots === null) {
                 user.gameData.inventoryMaxSlots = state.SERVER_CONFIG.inventoryConfig?.defaultMaxSlots || 30;
             }
- 
-            // v620.0: Ojito de visibilidad — ítems hidden no se muestran en el baúl (excepto para admins)
+
             const isAdmin = isAdminSocket(socket);
-            const vaultItemsFiltered = Array.isArray(user.gameData.vaultItems)
-                ? user.gameData.vaultItems.filter(it => {
-                    if (!it || it.id === undefined || it.id === null) return true;
-                    if (isAdmin) return true;
-                    return !visibilityGuard.isItemConfigHidden(state.SERVER_CONFIG, 'weapons', it.id)
-                        && !visibilityGuard.isItemConfigHidden(state.SERVER_CONFIG, 'shields', it.id)
-                        && !visibilityGuard.isItemConfigHidden(state.SERVER_CONFIG, 'engines', it.id)
-                        && !visibilityGuard.isItemConfigHidden(state.SERVER_CONFIG, 'extra', it.id)
-                        && !visibilityGuard.isItemConfigHidden(state.SERVER_CONFIG, 'ammo', it.id);
-                  })
-                : user.gameData.vaultItems;
+            const vaultItemsFiltered = filterVaultItemsForClient(user.gameData.vaultItems, isAdmin, state.SERVER_CONFIG);
 
             socket.emit('vaultData', {
                 items: vaultItemsFiltered,
@@ -69,15 +94,16 @@ function registerVaultHandlers(socket, io, state) {
     // 2. GUARDAR ÍTEM EN EL BAÚL
     socket.on('storeVaultItem', async (data) => {
         if (!socket.dbUser || !data) return;
-        if (socket.isProcessingVaultTransaction) return;
-        socket.isProcessingVaultTransaction = true;
+        const p = state.players[socket.id];
+        if (!p || p.isDead || p.isExtracting || p.inTrade || p.isProcessingInventory) return;
+        if (checkCombatLock(p).locked) {
+            return socket.emit('gameNotification', { msg: 'No puedes usar el baúl en combate.', type: 'error' });
+        }
+        p.isProcessingInventory = true;
         try {
             const { instanceId, tab } = data;
-            const targetTab = parseInt(tab);
-            if (isNaN(targetTab) || targetTab < 0) return;
-
-            const p = state.players[socket.id];
-            if (!p) return;
+            const targetTab = parseInt(tab, 10);
+            if (!Number.isInteger(targetTab) || targetTab < 0) return;
 
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
@@ -120,41 +146,27 @@ function registerVaultHandlers(socket, io, state) {
 
             // Sincronizar estado en memoria RAM
             p.inventory = JSON.parse(JSON.stringify(user.gameData.inventory));
-
-            // Sincronizar clientes
-            const { getCategorizedInventory } = require('./inventoryHandlers');
-            const eByShipObj = {};
-            if (user.gameData.equippedByShip instanceof Map) user.gameData.equippedByShip.forEach((v, k) => { eByShipObj[k] = v; });
-            else Object.assign(eByShipObj, user.gameData.equippedByShip);
-
-            socket.emit('inventoryData', {
-                player: { ...JSON.parse(JSON.stringify(user.gameData)), equippedByShip: eByShipObj, inventoryByCategory: getCategorizedInventory(user.gameData.inventory) }
-            });
-
-            socket.emit('vaultUpdated', {
-                items: user.gameData.vaultItems,
-                unlockedTabs: user.gameData.vaultUnlockedTabs,
-                inventoryMaxSlots: user.gameData.inventoryMaxSlots || state.SERVER_CONFIG.inventoryConfig?.defaultMaxSlots || 30
-            });
+            emitSanitizedVaultSync(socket, user, state);
 
             socket.emit('gameNotification', { msg: `ÍTEM GUARDADO EN PESTAÑA ${targetTab + 1}`, type: 'success' });
         } catch (e) {
             console.error('[VAULT ERROR] storeVaultItem:', e);
         } finally {
-            socket.isProcessingVaultTransaction = false;
+            p.isProcessingInventory = false;
         }
     });
 
     // 3. RETIRAR ÍTEM DEL BAÚL
     socket.on('withdrawVaultItem', async (data) => {
         if (!socket.dbUser || !data) return;
-        if (socket.isProcessingVaultTransaction) return;
-        socket.isProcessingVaultTransaction = true;
+        const p = state.players[socket.id];
+        if (!p || p.isDead || p.isExtracting || p.inTrade || p.isProcessingInventory) return;
+        if (checkCombatLock(p).locked) {
+            return socket.emit('gameNotification', { msg: 'No puedes usar el baúl en combate.', type: 'error' });
+        }
+        p.isProcessingInventory = true;
         try {
             const { instanceId } = data;
-            const p = state.players[socket.id];
-            if (!p) return;
-
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
 
@@ -188,40 +200,26 @@ function registerVaultHandlers(socket, io, state) {
 
             // Sincronizar estado en memoria RAM
             p.inventory = JSON.parse(JSON.stringify(user.gameData.inventory));
-
-            // Sincronizar clientes
-            const { getCategorizedInventory } = require('./inventoryHandlers');
-            const eByShipObj = {};
-            if (user.gameData.equippedByShip instanceof Map) user.gameData.equippedByShip.forEach((v, k) => { eByShipObj[k] = v; });
-            else Object.assign(eByShipObj, user.gameData.equippedByShip);
-
-            socket.emit('inventoryData', {
-                player: { ...JSON.parse(JSON.stringify(user.gameData)), equippedByShip: eByShipObj, inventoryByCategory: getCategorizedInventory(user.gameData.inventory) }
-            });
-
-            socket.emit('vaultUpdated', {
-                items: user.gameData.vaultItems,
-                unlockedTabs: user.gameData.vaultUnlockedTabs,
-                inventoryMaxSlots: user.gameData.inventoryMaxSlots || state.SERVER_CONFIG.inventoryConfig?.defaultMaxSlots || 30
-            });
+            emitSanitizedVaultSync(socket, user, state);
 
             socket.emit('gameNotification', { msg: 'ÍTEM RETIRADO AL INVENTARIO', type: 'success' });
         } catch (e) {
             console.error('[VAULT ERROR] withdrawVaultItem:', e);
         } finally {
-            socket.isProcessingVaultTransaction = false;
+            p.isProcessingInventory = false;
         }
     });
 
     // 4. DESBLOQUEAR PESTAÑA DEL BAÚL
     socket.on('unlockVaultTab', async () => {
         if (!socket.dbUser) return;
-        if (socket.isProcessingVaultTransaction) return;
-        socket.isProcessingVaultTransaction = true;
+        const p = state.players[socket.id];
+        if (!p || p.isDead || p.isExtracting || p.inTrade || p.isProcessingInventory) return;
+        if (checkCombatLock(p).locked) {
+            return socket.emit('gameNotification', { msg: 'No puedes usar el baúl en combate.', type: 'error' });
+        }
+        p.isProcessingInventory = true;
         try {
-            const p = state.players[socket.id];
-            if (!p) return;
-
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
 
@@ -265,40 +263,26 @@ function registerVaultHandlers(socket, io, state) {
             // Sincronizar estado en memoria RAM
             p.hubs = user.gameData.hubs;
             p.ohcu = user.gameData.ohcu;
-
-            // Sincronizar clientes
-            const { getCategorizedInventory } = require('./inventoryHandlers');
-            const eByShipObj = {};
-            if (user.gameData.equippedByShip instanceof Map) user.gameData.equippedByShip.forEach((v, k) => { eByShipObj[k] = v; });
-            else Object.assign(eByShipObj, user.gameData.equippedByShip);
-
-            socket.emit('inventoryData', {
-                player: { ...JSON.parse(JSON.stringify(user.gameData)), equippedByShip: eByShipObj, inventoryByCategory: getCategorizedInventory(user.gameData.inventory) }
-            });
-
-            socket.emit('vaultUpdated', {
-                items: user.gameData.vaultItems,
-                unlockedTabs: user.gameData.vaultUnlockedTabs,
-                inventoryMaxSlots: user.gameData.inventoryMaxSlots || state.SERVER_CONFIG.inventoryConfig?.defaultMaxSlots || 30
-            });
+            emitSanitizedVaultSync(socket, user, state);
 
             socket.emit('gameNotification', { msg: `PESTAÑA ${nextTabIdx + 1} DESBLOQUEADA`, type: 'success' });
         } catch (e) {
             console.error('[VAULT ERROR] unlockVaultTab:', e);
         } finally {
-            socket.isProcessingVaultTransaction = false;
+            p.isProcessingInventory = false;
         }
     });
  
     // 5. DESBLOQUEAR SLOT DE INVENTARIO ADICIONAL
     socket.on('unlockInventorySlot', async () => {
         if (!socket.dbUser) return;
-        if (socket.isProcessingVaultTransaction) return;
-        socket.isProcessingVaultTransaction = true;
+        const p = state.players[socket.id];
+        if (!p || p.isDead || p.isExtracting || p.inTrade || p.isProcessingInventory) return;
+        if (checkCombatLock(p).locked) {
+            return socket.emit('gameNotification', { msg: 'No puedes desbloquear slots en combate.', type: 'error' });
+        }
+        p.isProcessingInventory = true;
         try {
-            const p = state.players[socket.id];
-            if (!p) return;
-
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
  
@@ -306,11 +290,15 @@ function registerVaultHandlers(socket, io, state) {
                 return socket.emit('gameNotification', { msg: 'ACCESO RESTRINGIDO: Solo puedes desbloquear slots en una Zona Segura.', type: 'error' });
             }
  
+            const inventoryConfig = state.SERVER_CONFIG.inventoryConfig || { defaultMaxSlots: 30, unlockSlotPrice: 1000 };
             if (user.gameData.inventoryMaxSlots === undefined || user.gameData.inventoryMaxSlots === null) {
-                user.gameData.inventoryMaxSlots = state.SERVER_CONFIG.inventoryConfig?.defaultMaxSlots || 30;
+                user.gameData.inventoryMaxSlots = inventoryConfig.defaultMaxSlots || 30;
+            }
+            const maxSlotsHardCap = Number(inventoryConfig.maxSlotsLimit) || 200;
+            if (user.gameData.inventoryMaxSlots >= maxSlotsHardCap) {
+                return socket.emit('gameNotification', { msg: `LÍMITE ALCANZADO: Máximo de ${maxSlotsHardCap} slots de inventario.`, type: 'error' });
             }
  
-            const inventoryConfig = state.SERVER_CONFIG.inventoryConfig || { defaultMaxSlots: 30, unlockSlotPrice: 1000 };
             const rawPrice = inventoryConfig.unlockSlotPrice || 1000;
             const price = parsePrice(rawPrice);
 
@@ -337,28 +325,13 @@ function registerVaultHandlers(socket, io, state) {
             // Sincronizar estado en memoria RAM
             p.hubs = user.gameData.hubs;
             p.ohcu = user.gameData.ohcu;
- 
-            // Sincronizar clientes
-            const { getCategorizedInventory } = require('./inventoryHandlers');
-            const eByShipObj = {};
-            if (user.gameData.equippedByShip instanceof Map) user.gameData.equippedByShip.forEach((v, k) => { eByShipObj[k] = v; });
-            else Object.assign(eByShipObj, user.gameData.equippedByShip);
- 
-            socket.emit('inventoryData', {
-                player: { ...JSON.parse(JSON.stringify(user.gameData)), equippedByShip: eByShipObj, inventoryByCategory: getCategorizedInventory(user.gameData.inventory) }
-            });
- 
-            socket.emit('vaultUpdated', {
-                items: user.gameData.vaultItems,
-                unlockedTabs: user.gameData.vaultUnlockedTabs,
-                inventoryMaxSlots: user.gameData.inventoryMaxSlots
-            });
+            emitSanitizedVaultSync(socket, user, state);
  
             socket.emit('gameNotification', { msg: `SLOT DE INVENTARIO ADICIONAL DESBLOQUEADO (${user.gameData.inventoryMaxSlots} Slots Máx)`, type: 'success' });
         } catch (e) {
             console.error('[VAULT ERROR] unlockInventorySlot:', e);
         } finally {
-            socket.isProcessingVaultTransaction = false;
+            p.isProcessingInventory = false;
         }
     });
 }

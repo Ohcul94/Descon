@@ -3,7 +3,7 @@ const Logger = require('../utils/logger');
 const { handleEnemyDeath, isEnemyInCombat, wakeEnemy } = require('./enemyLogic');
 const { calculateFinalStats, applyHealTalentBonus } = require('./statCalculator');
 const { resolveShipModel } = require('../utils/shipUtils');
-const { isSafeZone } = require('../utils/zoneUtils');
+const { isSafeZone, isSameZone } = require('../utils/zoneUtils');
 const { checkAndProcessDeathDrop } = require('./deathDropHelper');
 const { computeSplitDamage, recordPlayerDamageHit, emitDeathRecap } = require('./deathRecap');
 const SkillManager = require('./skills/SkillManager');
@@ -887,23 +887,30 @@ socket.on('playerFire', (fireData) => {
         const multiplier = (mults && mults[0] !== undefined) ? mults[0] : 1;
         const finalAuthorizedDamage = Math.round((baseDamage * multiplier * dmgModMult) + dmgModFlat);
 
+        const rawFireX = Number(fireData.x);
+        const rawFireY = Number(fireData.y);
+        const useAuthPos = !Number.isFinite(rawFireX) || !Number.isFinite(rawFireY) || Math.hypot(rawFireX - p.x, rawFireY - p.y) > 250;
+        const safeFireX = useAuthPos ? Math.round(p.x) : Math.round(rawFireX);
+        const safeFireY = useAuthPos ? Math.round(p.y) : Math.round(rawFireY);
+        const safeRange = Number.isFinite(Number(fireData.range)) ? Math.max(50, Math.min(2500, Math.round(Number(fireData.range)))) : 600;
+
         const pData = {
             id: socket.id,
             bulletId: fireData.bulletId,
             damage: Math.round(finalAuthorizedDamage),
-            x: Math.round(fireData.x),
-            y: Math.round(fireData.y),
-            angle: Math.round((fireData.angle || 0) * 100) / 100,
-            rotation: Math.round((fireData.rotation || 0) * 100) / 100,
+            x: safeFireX,
+            y: safeFireY,
+            angle: Number.isFinite(Number(fireData.angle)) ? Math.round(Number(fireData.angle) * 100) / 100 : 0,
+            rotation: Number.isFinite(Number(fireData.rotation)) ? Math.round(Number(fireData.rotation) * 100) / 100 : 0,
             type: ammoType,
             ammoType: 0,
             targetId: fireData.targetId,
-            range: Math.round(fireData.range !== undefined ? fireData.range : 600.0)
+            range: safeRange
         };
-        if (fireData.bulletSpeed !== undefined) pData.bulletSpeed = fireData.bulletSpeed;
-        if (fireData.explosionRadius !== undefined) pData.explosionRadius = fireData.explosionRadius;
-        if (fireData.lifetimeMs !== undefined) pData.lifetimeMs = fireData.lifetimeMs;
-        if (fireData.deceleration !== undefined) pData.deceleration = fireData.deceleration;
+        if (Number.isFinite(Number(fireData.bulletSpeed))) pData.bulletSpeed = Math.max(50, Math.min(3500, Number(fireData.bulletSpeed)));
+        if (Number.isFinite(Number(fireData.explosionRadius))) pData.explosionRadius = Math.max(0, Math.min(600, Number(fireData.explosionRadius)));
+        if (Number.isFinite(Number(fireData.lifetimeMs))) pData.lifetimeMs = Math.max(50, Math.min(15000, Number(fireData.lifetimeMs)));
+        if (Number.isFinite(Number(fireData.deceleration))) pData.deceleration = Math.max(0, Math.min(5000, Number(fireData.deceleration)));
 
         recordPlayerCombat(p, state);
         StealthSkill.breakStealth(p, io, socket.id);
@@ -1090,16 +1097,62 @@ socket.on('playerFire', (fireData) => {
     // IMPACTO DE ESFERA DE TERROR (Mecanismo Autoritativo)
     socket.on('fearSphereHit', async (data) => {
         const p = state.players[socket.id];
-        if (!p || p.isDead || !state.SERVER_CONFIG) return;
+        if (!p || p.isDead || !state.SERVER_CONFIG || !data || typeof data !== 'object') return;
         
         if (isSafeZone(p.zone, state.SERVER_CONFIG)) return;
 
+        // Autoridad del servidor: exigir lanzamiento activo de ESFERA DE TERROR registrado por FearSphereSkill
+        const now = Date.now();
+        const activeCast = p._activeFearSphere;
+        if (!p.isAdmin) {
+            if (!activeCast || now > activeCast.expiresAt) {
+                Logger.warn('SECURITY', `fearSphereHit sin casteo activo de [${p.user}]`);
+                return;
+            }
+        }
+
         const targetId = data.enemyId || data.victimId;
+        if (!targetId) return;
         const target = state.enemies[targetId] || state.players[targetId];
         if (!target || target.hp <= 0 || target.isInvulnerable || target.inStrangeDimension) return;
+        if (target === p) return;
 
-        // 1. Aplicar daño
-        let damage = Number(data.damage) || 500;
+        // Validar misma zona y distancia autoritativa
+        if (!isSameZone(p.zone, target.zone)) return;
+        const maxRange = activeCast ? activeCast.maxRange : 1400;
+        const dist = Math.hypot((target.x || 0) - (p.x || 0), (target.y || 0) - (p.y || 0));
+        if (!p.isAdmin && dist > maxRange) {
+            Logger.warn('SECURITY', `fearSphereHit fuera de rango de [${p.user}]: ${Math.round(dist)}px > ${maxRange}px`);
+            return;
+        }
+
+        // Evitar múltiples impactos sobre el mismo objetivo con un único lanzamiento
+        if (activeCast) {
+            if (activeCast.hitIds.has(String(targetId))) return;
+            if (activeCast.hitIds.size >= 15) return;
+            activeCast.hitIds.add(String(targetId));
+        }
+
+        // Validación PvP / fuego amigo si el objetivo es otro jugador
+        if (target.socketId) {
+            const mapCfg = state.SERVER_CONFIG?.mapsConfig?.[String(target.zone)] || state.SERVER_CONFIG?.mapsConfig?.[target.zone] || null;
+            const isMandatory = mapCfg && ['mandatory', 'full_drop', 'partial_drop', 'inferno'].includes(mapCfg.pvpMode);
+            if (!isMandatory && (!p.pvpEnabled || !target.pvpEnabled)) {
+                return;
+            }
+            const friendlyFire = isFriendlyFireEnabled(mapCfg);
+            if (!friendlyFire && areInSamePartyBySocket(socket.id, target.socketId, state)) {
+                return;
+            }
+            const friendlyFireClan = !!(mapCfg && mapCfg.friendlyFireClan);
+            if (!friendlyFireClan && p.clanId && target.clanId && String(p.clanId) === String(target.clanId)) {
+                return;
+            }
+        }
+
+        // 1. Aplicar daño AUTORITATIVO desde configuración del servidor (nunca desde data.damage del cliente)
+        const fearCfg = state.SERVER_CONFIG?.skillsData?.['ESFERA DE TERROR'] || {};
+        let damage = activeCast ? activeCast.damage : (Number(fearCfg.amount) || 500);
         const fearComboRes = comboSystem.onSkillHit({
             attacker: p,
             target,
@@ -1124,9 +1177,8 @@ socket.on('playerFire', (fireData) => {
         if (target.hp < 0) target.hp = 0;
         actualDmg = Math.ceil(oldHp - target.hp);
 
-        // 2. Aplicar Fear (Miedo)
-        const now = Date.now();
-        const durationMs = Number(data.duration) || 3000;
+        // 2. Aplicar Fear (Miedo) con duración AUTORITATIVA del servidor
+        const durationMs = activeCast ? activeCast.duration : Math.max(250, Math.min(15000, Number(fearCfg.duration) || 3000));
         target.isFeared = true;
         target.fearEndTime = now + durationMs;
 
@@ -1136,11 +1188,24 @@ socket.on('playerFire', (fireData) => {
             if (damage > 0 && target.threatTable) {
                 target.threatTable.addDamageThreat(socket.id, damage, p);
             }
+            if (target.hp <= 0) {
+                await handleEnemyDeath(targetId, socket.id, state, io);
+            }
         }
 
         if (target.socketId) {
-            io.to(target.socketId).emit('stunState', { active: true, duration: durationMs, isFear: true });
-            io.to(target.socketId).emit('gameNotification', { msg: "😱 ¡ESTÁS BAJO EFECTO DE TERROR! Tus controles se han invertido.", type: "error" });
+            recordPlayerCombat(p, state, now);
+            recordPlayerCombat(target, state, now);
+            p.lastPvpCombatTime = now;
+            target.lastPvpCombatTime = now;
+            if (target.hp <= 0) {
+                target.hp = 0;
+                target.isDead = true;
+                checkAndProcessDeathDrop(target, io, state);
+            } else {
+                io.to(target.socketId).emit('stunState', { active: true, duration: durationMs, isFear: true });
+                io.to(target.socketId).emit('gameNotification', { msg: "😱 ¡ESTÁS BAJO EFECTO DE TERROR! Tus controles se han invertido.", type: "error" });
+            }
         }
 
         // Sincronizar stats del target
@@ -1149,10 +1214,12 @@ socket.on('playerFire', (fireData) => {
             hp: Math.ceil(target.hp),
             shield: Math.ceil(target.shield),
             isDead: target.hp <= 0,
-            isFeared: true
+            isFeared: target.hp > 0
         });
 
-        io.to(`zone_${p.zone}`).emit('enemyDamaged', { id: target.id, hp: Math.max(0, target.hp), shield: target.shield, bulletId: "fear_hit" });
+        if (!target.socketId) {
+            io.to(`zone_${p.zone}`).emit('enemyDamaged', { id: target.id, hp: Math.max(0, target.hp), shield: target.shield, bulletId: "fear_hit" });
+        }
     });
 
     // IMPACTO EN ENEMIGO
@@ -1403,13 +1470,21 @@ socket.on('playerFire', (fireData) => {
         let maxAllowed = (weaponsBase * maxAmmoMult + dmgModFlat) * dmgModMult * talentDmgMultBase * 1.5;
         if (maxAllowed < 1000) maxAllowed = 1000;
         
-        let finalDamage = (damage !== null && damage !== undefined && !isNaN(parseFloat(damage)))
+        let finalDamage = (damage !== null && damage !== undefined && Number.isFinite(parseFloat(damage)))
             ? parseFloat(damage)
             : 100; // Fallback solo si damage es null/undefined/NaN, no si es 0 (wake-up sin daño)
-        const isReflect = !!data.isReflect;
-        if (finalDamage > maxAllowed && !p.isAdmin && !isReflect) {
-            Logger.warn('SECURITY', `Daño PvE excedido de [${p.user}] a enemigo [${enemy.name}]: reportado ${finalDamage}, máx permitido ${Math.round(maxAllowed)} (base: ${weaponsBase}, mult: ${maxAmmoMult})`);
-            finalDamage = maxAllowed;
+        const nowHit = Date.now();
+        const hasValidReflect = !!(p.reflectActive && p.reflectEndTime && nowHit <= (p.reflectEndTime + 1500));
+        const isReflect = !!data.isReflect && (hasValidReflect || p.isAdmin);
+        if (data.isReflect && !isReflect) {
+            Logger.warn('SECURITY', `Bypass isReflect bloqueado en enemyHit para [${p.user}] (sin REFLECT-OMEGA activo).`);
+        }
+        const effectiveMaxAllowed = isReflect
+            ? Math.max(maxAllowed * 2.5, (Number(enemy.damage) || 500) * Math.max(1, Number(p.reflectMult) || 1) * 3)
+            : maxAllowed;
+        if (finalDamage > effectiveMaxAllowed && !p.isAdmin) {
+            Logger.warn('SECURITY', `Daño PvE excedido de [${p.user}] a enemigo [${enemy.name}]: reportado ${finalDamage}, máx permitido ${Math.round(effectiveMaxAllowed)} (reflect: ${isReflect})`);
+            finalDamage = effectiveMaxAllowed;
         }
         if (ultDmgBuff > 0 && finalDamage > 0 && !isReflect) {
             finalDamage = Math.round(finalDamage * (1 + ultDmgBuff));
@@ -2206,11 +2281,17 @@ socket.on('playerFire', (fireData) => {
                 const finalMaxTheoreticalDamage = (baseDmg * maxMultiplier + dmgModFlat) * dmgModMult * talentDmgMultBase;
                 const maxAllowedDmg = finalMaxTheoreticalDamage * 1.5; // 50% extra para críticos/buffs del cliente (antes del buff autoritativo de Definitiva)
 
-                const isReflect = !!data.isReflect;
-                let dmg = parseFloat(data.damage) || 50;
-                if (dmg > maxAllowedDmg && !attacker.isAdmin && !isReflect) {
-                    Logger.warn('SECURITY', `Daño PvP excedido de [${attacker.user}] a [${victim.user}]: reportado ${dmg}, máx permitido ${Math.round(maxAllowedDmg)} (base: ${baseDmg}, mult: ${maxMultiplier})`);
-                    dmg = maxAllowedDmg; // Truncar al máximo permitido
+                const hasValidPvpReflect = !!(attacker.reflectActive && attacker.reflectEndTime && now <= (attacker.reflectEndTime + 1500));
+                const isReflect = !!data.isReflect && (hasValidPvpReflect || attacker.isAdmin);
+                if (data.isReflect && !isReflect) {
+                    Logger.warn('SECURITY', `Bypass isReflect bloqueado en playerHitByPlayer para [${attacker.user}] (sin REFLECT-OMEGA activo).`);
+                }
+                const rawPvpDmg = parseFloat(data.damage);
+                let dmg = Number.isFinite(rawPvpDmg) ? rawPvpDmg : 50;
+                const effectiveMaxPvpDmg = isReflect ? (maxAllowedDmg * 2.5) : maxAllowedDmg;
+                if (dmg > effectiveMaxPvpDmg && !attacker.isAdmin) {
+                    Logger.warn('SECURITY', `Daño PvP excedido de [${attacker.user}] a [${victim.user}]: reportado ${dmg}, máx permitido ${Math.round(effectiveMaxPvpDmg)} (reflect: ${isReflect})`);
+                    dmg = effectiveMaxPvpDmg; // Truncar al máximo permitido
                 }
                 if (ultDmgBuff > 0 && dmg > 0 && !isReflect) {
                     dmg = Math.round(dmg * (1 + ultDmgBuff));
@@ -2313,11 +2394,15 @@ socket.on('playerFire', (fireData) => {
         }
     });
 
-    // SISTEMA DE DEFENSA DEL ALTAR: IMPACTO AL ALTAR
+    // SISTEMA DE DEFENSA DEL ALTAR: IMPACTO AL ALTAR (Solo uso administrativo; el daño real lo calcula el servidor desde la IA)
     socket.on('altarHit', (hitData) => {
         try {
             const p = state.players[socket.id];
             if (!p || p.isDead || !state.SERVER_CONFIG) return;
+            if (!p.isAdmin) {
+                Logger.warn('SECURITY', `Evento altarHit bloqueado desde jugador no-admin [${p.user}]`);
+                return;
+            }
 
             const altarDefenseConfig = state.SERVER_CONFIG && state.SERVER_CONFIG.gameModes && state.SERVER_CONFIG.gameModes.altar_defense;
             if (!altarDefenseConfig) return;
@@ -2336,8 +2421,8 @@ socket.on('playerFire', (fireData) => {
                 };
             }
 
-            let dmg = parseFloat(hitData.damage) || 0;
-            if (dmg <= 0) return;
+            let dmg = parseFloat(hitData?.damage) || 0;
+            if (!Number.isFinite(dmg) || dmg <= 0) return;
 
             altarDefenseManager.applyDamageToAltar(dmg, p.zone);
         } catch (e) {

@@ -2,6 +2,8 @@ const User = require('../models/User');
 const { getPlayerRAMAdapter } = require('../utils/ramAdapter');
 const Logger = require('../utils/logger');
 const { calculateFinalStats } = require('../systems/statCalculator');
+const visibilityGuard = require('../systems/visibilityGuard');
+const { isAdminSocket } = require('../utils/security');
 
 /**
  * Sanitiza autoritativamente el árbol de talentos y los puntos del usuario.
@@ -220,8 +222,11 @@ function registerSkillHandlers(socket, io, state) {
             }
 
             // 13. Sincronizar cliente y mapa
+            const gdCopy1 = isAdminSocket(socket)
+                ? JSON.parse(JSON.stringify(user.gameData))
+                : visibilityGuard.sanitizeGameDataForClient(JSON.parse(JSON.stringify(user.gameData)), state.SERVER_CONFIG);
             socket.emit('inventoryData', {
-                player: { ...JSON.parse(JSON.stringify(user.gameData)), equippedByShip: eByShipObj }
+                player: { ...gdCopy1, equippedByShip: eByShipObj }
             });
             if (io && typeof io.to === 'function') {
                 io.to(`zone_${players[socket.id].zone || 1}`).emit('playerStatSync', {
@@ -321,8 +326,11 @@ function registerSkillHandlers(socket, io, state) {
                     }
                 }
 
+                const gdCopy2 = isAdminSocket(socket)
+                    ? JSON.parse(JSON.stringify(user.gameData))
+                    : visibilityGuard.sanitizeGameDataForClient(JSON.parse(JSON.stringify(user.gameData)), state.SERVER_CONFIG);
                 socket.emit('inventoryData', {
-                    player: { ...JSON.parse(JSON.stringify(user.gameData)), equippedByShip: eByShipObj }
+                    player: { ...gdCopy2, equippedByShip: eByShipObj }
                 });
                 if (io && typeof io.to === 'function') {
                     io.to(`zone_${players[socket.id].zone || 1}`).emit('playerStatSync', {
@@ -436,8 +444,11 @@ function registerSkillHandlers(socket, io, state) {
                 }
             }
 
+            const gdCopy3 = isAdminSocket(socket)
+                ? JSON.parse(JSON.stringify(user.gameData))
+                : visibilityGuard.sanitizeGameDataForClient(JSON.parse(JSON.stringify(user.gameData)), state.SERVER_CONFIG);
             socket.emit('inventoryData', {
-                player: { ...JSON.parse(JSON.stringify(user.gameData)), equippedByShip: eByShipObj }
+                player: { ...gdCopy3, equippedByShip: eByShipObj }
             });
             if (io && typeof io.to === 'function') {
                 io.to(`zone_${players[socket.id].zone || 1}`).emit('playerStatSync', {

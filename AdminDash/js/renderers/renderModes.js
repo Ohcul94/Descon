@@ -1715,7 +1715,7 @@ window.triggerAssetUpload = function(idx, type = 'resource') {
         // ── MODO RESOLVE-ONLY: Solo buscar el archivo en el proyecto, sin copiarlo ──
         if (isResolveOnly) {
             try {
-                const response = await fetch(`${activeURL}/api/find-asset?fileName=${encodeURIComponent(file.name)}`);
+                const response = await fetch(`${activeURL}/api/find-asset?fileName=${encodeURIComponent(file.name)}`, { headers: window.getAdminAuthHeaders() });
                 const result = await response.json();
 
                 if (result.success && result.path) {
@@ -1834,9 +1834,9 @@ window.triggerAssetUpload = function(idx, type = 'resource') {
             try {
                 const response = await fetch(`${activeURL}/api/upload-asset`, {
                     method: 'POST',
-                    headers: {
+                    headers: window.getAdminAuthHeaders({
                         'Content-Type': 'application/json'
-                    },
+                    }),
                     body: JSON.stringify({
                         fileName: file.name,
                         fileData: base64Data
@@ -1937,7 +1937,7 @@ window.triggerMapObjAssetPick = async function(mapId, objIdx) {
         if (!file) return;
         const activeURL = SERVER_URLS[activeEnv] || 'http://127.0.0.1:3333';
         try {
-            const response = await fetch(`${activeURL}/api/find-asset?fileName=${encodeURIComponent(file.name)}`);
+            const response = await fetch(`${activeURL}/api/find-asset?fileName=${encodeURIComponent(file.name)}`, { headers: window.getAdminAuthHeaders() });
             const result = await response.json();
             if (result.success && result.path) {
                 config.mapsConfig[mapId].objects[objIdx].assetPath = result.path;
@@ -1964,7 +1964,7 @@ window.triggerMapResourceAssetPick = async function(mapId, resIdx, field = 'asse
         if (!file) return;
         const activeURL = SERVER_URLS[activeEnv] || 'http://127.0.0.1:3333';
         try {
-            const response = await fetch(`${activeURL}/api/find-asset?fileName=${encodeURIComponent(file.name)}`);
+            const response = await fetch(`${activeURL}/api/find-asset?fileName=${encodeURIComponent(file.name)}`, { headers: window.getAdminAuthHeaders() });
             const result = await response.json();
             if (result.success && result.path) {
                 const res = config.mapsConfig[mapId] && config.mapsConfig[mapId].resources
@@ -1996,7 +1996,7 @@ window.pickAssetPathToInput = async function(inputId) {
         if (!file) return;
         const activeURL = SERVER_URLS[activeEnv] || 'http://127.0.0.1:3333';
         try {
-            const response = await fetch(`${activeURL}/api/find-asset?fileName=${encodeURIComponent(file.name)}`);
+            const response = await fetch(`${activeURL}/api/find-asset?fileName=${encodeURIComponent(file.name)}`, { headers: window.getAdminAuthHeaders() });
             const result = await response.json();
             if (result.success && result.path) {
                 target.value = result.path;
@@ -2022,7 +2022,7 @@ window.pickMapMusic = function(mapId) {
         if (!file) return;
         const activeURL = SERVER_URLS[activeEnv] || 'http://127.0.0.1:3333';
         try {
-            const response = await fetch(`${activeURL}/api/find-asset?fileName=${encodeURIComponent(file.name)}`);
+            const response = await fetch(`${activeURL}/api/find-asset?fileName=${encodeURIComponent(file.name)}`, { headers: window.getAdminAuthHeaders() });
             const result = await response.json();
             if (result.success && result.path) {
                 const m = config.mapsConfig[mapId];

@@ -32,7 +32,13 @@ class HealSkill extends BaseSkill {
         if (!res) return;
         const { target } = res;
 
-        const powerValue = data.powerValue || 0;
+        // Autoridad del servidor: obtener el poder de curación/escudo desde SERVER_CONFIG (nunca desde data.powerValue del cliente)
+        const cfg = (state.SERVER_CONFIG && state.SERVER_CONFIG.skillsData && state.SERVER_CONFIG.skillsData[this.name]) || {};
+        const fallbackPower = (this.name === "ESCUDO CELULAR" || this.name === "FORTALEZA-X")
+            ? 600
+            : (this.name === "AUTO-REPARACIÓN" ? 400 : 300);
+        const rawCfgAmount = Number(cfg.amount);
+        const powerValue = (Number.isFinite(rawCfgAmount) && rawCfgAmount > 0) ? rawCfgAmount : fallbackPower;
 
         // Objetivo especial: totem verdadero del Oráculo. Solo ese totem es
         // targeteable y curable. La curación se delega al propio totem.

@@ -1279,9 +1279,9 @@ window.renderPerformance = function(data) {
 
             html += `
                 <tr style="border-bottom: 1px solid rgba(255,255,255,0.03); transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
-                    <td style="padding: 1rem 1.2rem; font-weight: bold; color: var(--primary); font-family: 'JetBrains Mono';">${p.username.toUpperCase()}</td>
-                    <td style="padding: 1rem 1.2rem; font-family: 'JetBrains Mono'; opacity: 0.7; font-size: 0.8rem;">${p.ip}</td>
-                    <td style="padding: 1rem 1.2rem; font-size: 0.85rem;"><span class="card-tag" style="position:static; background:rgba(234,179,8,0.1); color:#fbbf24; font-size:0.75rem; border: 1px solid rgba(234,179,8,0.25);">${zoneLabel}</span></td>
+                    <td style="padding: 1rem 1.2rem; font-weight: bold; color: var(--primary); font-family: 'JetBrains Mono';">${escapeHtml(String(p.username || '').toUpperCase())}</td>
+                    <td style="padding: 1rem 1.2rem; font-family: 'JetBrains Mono'; opacity: 0.7; font-size: 0.8rem;">${escapeHtml(p.ip || '')}</td>
+                    <td style="padding: 1rem 1.2rem; font-size: 0.85rem;"><span class="card-tag" style="position:static; background:rgba(234,179,8,0.1); color:#fbbf24; font-size:0.75rem; border: 1px solid rgba(234,179,8,0.25);">${escapeHtml(zoneLabel)}</span></td>
                     <td style="padding: 1rem 1.2rem; font-size: 0.85rem;">${timeOnline}</td>
                     <td style="padding: 1rem 1.2rem; color: #a5f3fc; font-family: 'JetBrains Mono'; font-size: 0.85rem;">${recBytes}</td>
                     <td style="padding: 1rem 1.2rem; color: #fed7aa; font-family: 'JetBrains Mono'; font-size: 0.85rem;">${sentBytes}</td>
@@ -1289,7 +1289,7 @@ window.renderPerformance = function(data) {
                         <span style="color: #60a5fa;">⬇️ ${(p.pktReceived || 0).toLocaleString()}</span> / 
                         <span style="color: #f472b6;">⬆️ ${(p.pktSent || 0).toLocaleString()}</span>
                     </td>
-                    <td style="padding: 1rem 1.2rem; font-weight: bold; color: ${latColor}; font-family: 'JetBrains Mono'; font-size: 0.85rem;">${p.latency}ms</td>
+                    <td style="padding: 1rem 1.2rem; font-weight: bold; color: ${latColor}; font-family: 'JetBrains Mono'; font-size: 0.85rem;">${Number(p.latency) || 0}ms</td>
                     <td style="padding: 1rem 1.2rem; font-weight: bold; color: #3bff31; font-family: 'JetBrains Mono'; font-size: 0.85rem;">${estPerHour}/h</td>
                 </tr>
             `;
@@ -1298,7 +1298,7 @@ window.renderPerformance = function(data) {
         if (shownPlayersCount === 0) {
             html += `
                 <tr>
-                    <td colspan="9" style="padding:3rem; text-align:center; color:#666; font-style:italic;">Ningún piloto coincide con el filtro: "${f}"</td>
+                    <td colspan="9" style="padding:3rem; text-align:center; color:#666; font-style:italic;">Ningún piloto coincide con el filtro: "${escapeHtml(f)}"</td>
                 </tr>
             `;
         }

@@ -7,6 +7,8 @@ const { getPlayerRAMAdapter } = require('../utils/ramAdapter'); // v6.02
 const Logger = require('../utils/logger');
 const { awardBattlePassExpServer } = require('./battlePassHandlers');
 const { getSkillPointsForLevelUp } = require('../handlers/skillHandlers');
+const visibilityGuard = require('./visibilityGuard');
+const { isAdminSocket } = require('../utils/security');
 const fs = require('fs-extra');
 const path = require('path');
 
@@ -443,9 +445,12 @@ function registerQuestHandlers(socket, io, state) {
                 }
             }
 
+            const gdCopy = isAdminSocket(socket)
+                ? JSON.parse(JSON.stringify(user.gameData))
+                : visibilityGuard.sanitizeGameDataForClient(JSON.parse(JSON.stringify(user.gameData)), state.SERVER_CONFIG);
             socket.emit('inventoryData', {
                 player: {
-                    ...JSON.parse(JSON.stringify(user.gameData)),
+                    ...gdCopy,
                     equippedByShip: eByShipObj
                 }
             });

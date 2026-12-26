@@ -257,13 +257,19 @@ function registerInventoryHandlers(socket, io, state) {
                 return;
             }
 
+            const isAdmin = security.isAdminSocket(socket);
+            const requester = state.players[socket.id];
+            // SEGURIDAD: Solo permitir inspeccionar jugadores en el mismo sector (salvo admins o a sí mismo)
+            if (!isAdmin && requester && targetSocketId !== socket.id && String(requester.zone) !== String(targetPlayer.zone)) {
+                socket.emit('playerInspectData', { success: false, msg: 'El piloto debe estar en tu mismo sector para inspeccionarlo' });
+                return;
+            }
+
             const targetUser = getPlayerRAMAdapter(targetPlayer);
             if (!targetUser) {
                 socket.emit('playerInspectData', { success: false, msg: 'Error al obtener datos del jugador' });
                 return;
             }
-
-            const isAdmin = security.isAdminSocket(socket);
 
             // Obtener nave activa del objetivo
             const targetShipId = Number(targetPlayer.currentShipId || targetUser.gameData.currentShipId || targetPlayer.type || 1);
@@ -962,23 +968,47 @@ function registerInventoryHandlers(socket, io, state) {
         }
 
         try {
-            const { sphereId, skill } = data;
-            if (sphereId < 0 || sphereId > 3) return;
+            const { sphereId, skill: rawSkill } = data || {};
+            if (!Number.isInteger(sphereId) || sphereId < 0 || sphereId > 3) return;
+            if (!rawSkill || typeof rawSkill !== 'object') return;
 
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
 
             if (!user.gameData.spheres) user.gameData.spheres = [];
-            
+
+            // SEGURIDAD / AUTORIDAD: Reconstruir la habilidad desde SERVER_CONFIG.skillsData (nunca guardar el objeto crudo del cliente)
+            const requestedSkillName = String(rawSkill.skill_name || rawSkill.name || '').trim();
+            if (!requestedSkillName) return;
+            const skillMaster = getSkillMasterConfig(requestedSkillName, state.SERVER_CONFIG);
+            if (!skillMaster || !skillMaster.config) {
+                sendInventoryData(socket, user);
+                return socket.emit('gameNotification', { msg: 'HABILIDAD INVÁLIDA O NO CONFIGURADA.', type: 'error' });
+            }
+            if (skillMaster.config.isUltimate) {
+                sendInventoryData(socket, user);
+                return socket.emit('gameNotification', { msg: 'LAS DEFINITIVAS NO SE EQUIPAN EN ESFERAS.', type: 'error' });
+            }
+            const cfgS = skillMaster.config;
+            const skill = {
+                id: cfgS.id || skillMaster.key,
+                skill_name: cfgS.name || skillMaster.key,
+                name: cfgS.name || skillMaster.key,
+                type: cfgS.type || 'Utilidad',
+                desc: cfgS.desc || '',
+                icon: cfgS.icon || '',
+                cd: Number(cfgS.cd) || 0,
+                amount: Number(cfgS.amount) || 0,
+                power_value: Number(cfgS.amount) || 0,
+                range: Number(cfgS.range) || 0
+            };
+
             // v400.0: Requisitos de equipamiento de habilidades (nivel, misiones completadas, etc.)
-            if (skill && skill.skill_name) {
-                const skillMaster = getSkillMasterConfig(skill.skill_name, state.SERVER_CONFIG);
-                if (skillMaster && skillMaster.config && skillMaster.config.requirements && skillMaster.config.requirements.length > 0) {
-                    const reqCheck = checkRequirements(p, skillMaster.config.requirements, state.SERVER_CONFIG);
-                    if (!reqCheck.ok) {
-                        sendInventoryData(socket, user);
-                        return socket.emit('gameNotification', { msg: `HABILIDAD BLOQUEADA: ${reqCheck.msg}`, type: 'error' });
-                    }
+            if (cfgS.requirements && cfgS.requirements.length > 0) {
+                const reqCheck = checkRequirements(p, cfgS.requirements, state.SERVER_CONFIG);
+                if (!reqCheck.ok) {
+                    sendInventoryData(socket, user);
+                    return socket.emit('gameNotification', { msg: `HABILIDAD BLOQUEADA: ${reqCheck.msg}`, type: 'error' });
                 }
             }
 
@@ -1488,6 +1518,11 @@ function registerInventoryHandlers(socket, io, state) {
                 if (remaining > 0) {
                     return socket.emit('gameNotification', { msg: `INVENTARIO LLENO: Libera espacio para recibir el ítem fabricado.`, type: 'error' });
                 }
+            }
+
+            // v620.0: Validar visibilidad de munición ANTES de descontar dinero e ingredientes
+            if (isAmmo && visibilityGuard.isItemConfigHidden(state.SERVER_CONFIG, 'ammo', resultItemId)) {
+                return socket.emit('gameNotification', { msg: 'ERROR: Receta no disponible.', type: 'error' });
             }
 
             // Descontar dinero

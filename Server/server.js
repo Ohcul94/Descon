@@ -4,6 +4,13 @@ const app = express();
 const http = require('http').createServer(app);
 const cors = require('cors');
 app.use(cors());
+// Headers básicos de seguridad HTTP (compatibles con COOP/COEP de Godot Web)
+app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    next();
+});
 const io = require('socket.io')(http, {
     cors: {
         origin: "*",
@@ -17,7 +24,21 @@ const mongoose = require('mongoose');
 const Logger = require('./utils/logger');
 const spawnValidator = require('./utils/spawnValidator');
 const { getPlayerRAMAdapter } = require('./utils/ramAdapter'); // v6.02
-const { isAdmin, isAdminSocket, checkLoginLock, registerLoginFailure, registerLoginSuccess } = require('./utils/security'); // v6.03 - Centralización de Admin
+const {
+    isAdmin,
+    isAdminSocket,
+    issueAdminHttpToken,
+    validateAdminHttpToken,
+    revokeAdminHttpToken,
+    getClientIp,
+    checkLoginLock,
+    registerLoginFailure,
+    registerLoginSuccess,
+    checkRateLimit,
+    sanitizeSafeKey,
+    isValidUsername,
+    isPlainObjectWithinLimit
+} = require('./utils/security'); // v6.03 - Centralización de Admin y Seguridad
 const bugReports = require('./systems/bugReportManager'); // v1.0: Reportes de Bugs
 
 const { normalizeZone, isSameZone, isSafeZone } = require('./utils/zoneUtils');
@@ -159,13 +180,13 @@ const { getClanDataPayload, registerClanHandlers } = require('./events/clanHandl
 const { registerCombatHandlers } = require('./systems/combatHandlers');
 const { registerBasicAttackHandlers } = require('./systems/basicAttackHandler');
 const { getBasicAttacksConfig, sanitizeBasicAttackSelection } = require('./systems/basicAttackConfig');
-const { registerInventoryHandlers, sendInventoryData } = require('./systems/inventoryHandlers');
+const { registerInventoryHandlers, sendInventoryData, checkCombatLock } = require('./systems/inventoryHandlers');
 const { applyZoneRules } = require('./systems/deathDropHelper');
-const { registerTradeHandlers, sendTradeInvite } = require('./systems/tradeHandlers');
+const { registerTradeHandlers, sendTradeInvite, cancelPlayerTrade } = require('./systems/tradeHandlers');
 const { registerZoneHandlers } = require('./handlers/zoneHandler');
 const { registerMovementHandlers } = require('./handlers/movementHandler');
 const { registerVaultHandlers } = require('./systems/vaultHandlers');
-const { registerPartyHandlers } = require('./handlers/partyHandlers');
+const { registerPartyHandlers, registerPartyInvite } = require('./handlers/partyHandlers');
 const { registerSkillHandlers, sanitizeSkillTree } = require('./handlers/skillHandlers');
 const { registerHousingHandlers } = require('./systems/housingHandlers');
 const { registerBattlePassHandlers } = require('./systems/battlePassHandlers');
@@ -691,19 +712,39 @@ app.use('/mapas', (req, res, next) => {
     next();
 }, express.static(path.join(__dirname, '../descon/Mapas')));
 
-app.post('/api/upload-asset', express.json({ limit: '20mb' }), async (req, res) => {
+// Middleware de autenticación y rate-limit para endpoints HTTP administrativos
+const requireAdminHttpAuth = (req, res, next) => {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit('admin_http', ip, 60, 60 * 1000);
+    if (!rl.allowed) {
+        return res.status(429).json({ error: `Demasiadas solicitudes. Reintentá en ${rl.retryAfterSec}s.` });
+    }
+    const token = req.headers['x-admin-token'];
+    const adminInfo = validateAdminHttpToken(token);
+    if (!adminInfo) {
+        Logger.warn('SECURITY', `Acceso HTTP admin denegado a ${req.method} ${req.path} desde ${ip}`);
+        return res.status(401).json({ error: 'No autorizado. Se requiere sesión administrativa válida.' });
+    }
+    req.adminUser = adminInfo.username;
+    next();
+};
+
+app.post('/api/upload-asset', requireAdminHttpAuth, express.json({ limit: '20mb' }), async (req, res) => {
     try {
-        const { fileName, fileData, folder } = req.body;
-        if (!fileName || !fileData) {
-            return res.status(400).json({ error: 'Faltan parámetros fileName o fileData' });
+        const { fileName, fileData, folder } = req.body || {};
+        if (typeof fileName !== 'string' || typeof fileData !== 'string' || !fileName.trim() || !fileData) {
+            return res.status(400).json({ error: 'Faltan parámetros fileName o fileData válidos' });
         }
         
         // SEGURIDAD: Prevenir Path Traversal extrayendo solo el nombre base del archivo
-        const safeFileName = path.basename(fileName);
+        const safeFileName = path.basename(fileName).replace(/[^a-zA-Z0-9._ -]/g, '_');
+        if (!safeFileName || safeFileName.startsWith('.')) {
+            return res.status(400).json({ error: 'Nombre de archivo inválido' });
+        }
         
-        // SEGURIDAD: Validar extensión contra lista blanca de assets seguros
+        // SEGURIDAD: Validar extensión contra lista blanca de assets seguros (SIN .svg para evitar Stored XSS)
         const ext = path.extname(safeFileName).toLowerCase();
-        const allowedExtensions = ['.glb', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.import', '.json', '.ogg', '.mp3', '.wav', '.flac'];
+        const allowedExtensions = ['.glb', '.png', '.jpg', '.jpeg', '.webp', '.import', '.json', '.ogg', '.mp3', '.wav', '.flac'];
         if (!allowedExtensions.includes(ext)) {
             return res.status(400).json({ error: 'Extensión de archivo no permitida por seguridad' });
         }
@@ -712,25 +753,30 @@ app.post('/api/upload-asset', express.json({ limit: '20mb' }), async (req, res) 
         const allowedFolders = ['Crafteo', 'Tutorial'];
         const targetFolder = allowedFolders.includes(folder) ? folder : 'Crafteo';
         
-        const targetDir = path.join(__dirname, '../descon/assets', targetFolder);
+        const targetDir = path.resolve(__dirname, '../descon/assets', targetFolder);
         await fs.ensureDir(targetDir);
-        const filePath = path.join(targetDir, safeFileName);
+        const filePath = path.resolve(targetDir, safeFileName);
+        if (!filePath.startsWith(targetDir + path.sep)) {
+            return res.status(400).json({ error: 'Ruta de destino inválida' });
+        }
         const buffer = Buffer.from(fileData, 'base64');
         await fs.writeFile(filePath, buffer);
         const godotPath = `res://assets/${targetFolder}/${safeFileName}`;
-        console.log(`[ASSET UPLOAD] Guardado asset local de forma segura en ${filePath}`);
+        console.log(`[ASSET UPLOAD] Admin ${req.adminUser} guardó asset en ${filePath}`);
         return res.json({ success: true, path: godotPath });
     } catch (err) {
         console.error('[ASSET UPLOAD ERROR]', err);
-        return res.status(500).json({ error: err.message });
+        return res.status(500).json({ error: 'Error interno al guardar el asset' });
     }
 });
 
 // v1.0: Endpoint para resolver la ruta res:// de un asset existente sin copiarlo
 // Busca recursivamente en la carpeta de assets del proyecto y devuelve la ruta Godot
-app.get('/api/find-asset', async (req, res) => {
-    const { fileName } = req.query;
-    if (!fileName) return res.status(400).json({ error: 'Parámetro fileName requerido' });
+app.get('/api/find-asset', requireAdminHttpAuth, async (req, res) => {
+    const { fileName } = req.query || {};
+    if (typeof fileName !== 'string' || !fileName.trim()) {
+        return res.status(400).json({ error: 'Parámetro fileName requerido' });
+    }
 
     // SEGURIDAD: Sanitizar nombre base
     const safeFileName = path.basename(fileName);
@@ -769,16 +815,16 @@ app.get('/api/find-asset', async (req, res) => {
             if (found) break;
         }
         if (!found) {
-            return res.json({ success: false, error: `"${fileName}" no encontrado en los assets del proyecto. Asegurate de que el archivo esté dentro de descon/assets, descon/Sonido, descon/Mapas o descon/VFX.` });
+            return res.json({ success: false, error: `"${safeFileName}" no encontrado en los assets del proyecto. Asegurate de que el archivo esté dentro de descon/assets, descon/Sonido, descon/Mapas o descon/VFX.` });
         }
         // Convertir la ruta absoluta a ruta res:// de Godot
         const relative = path.relative(projectRoot, found).replace(/\\/g, '/');
         const godotPath = `res://${relative}`;
-        console.log(`[FIND ASSET] Resuelto: ${fileName} → ${godotPath}`);
+        console.log(`[FIND ASSET] Resuelto: ${safeFileName} → ${godotPath}`);
         return res.json({ success: true, path: godotPath });
     } catch (err) {
         console.error('[FIND ASSET ERROR]', err);
-        return res.status(500).json({ error: err.message });
+        return res.status(500).json({ error: 'Error interno al buscar el asset' });
     }
 });
 
@@ -1187,7 +1233,6 @@ const handleUserLogin = async (socket, user, username) => {
         lastPos: { x: user.gameData.lastPos?.x || 2000, y: user.gameData.lastPos?.y || 2000 },
         lastPvpCombatTime: 0,
         lastCombatTime: 0,
-        clanId: user.gameData.clanId,
         isInvulnerable: false,
         isDead: false, // v_fix_dead: La muerte es estado en tiempo real, nunca se carga de la DB
         isAdmin: isAdmin(user.username), // v266.700: Bypass Maestro
@@ -1389,9 +1434,9 @@ const handleUserLogin = async (socket, user, username) => {
                     const pl = players[sid];
                     if (pl && pl.dbId && memberSet.has(String(pl.dbId))) {
                         io.to(sid).emit('partyUpdate', parties[pid]);
+                        io.to(sid).emit('chatMessage', { sender: 'SYSTEM', msg: `${username.toUpperCase()} ha vuelto a la flota.`, channel: 'team', senderId: 'server' });
                     }
                 });
-                io.emit('chatMessage', { sender: 'SYSTEM', msg: `${username.toUpperCase()} ha vuelto a la flota.`, channel: 'team', senderId: 'server' });
             }, 500);
         }
     }
@@ -1920,14 +1965,23 @@ io.on('connection', (socket) => {
     // REGISTRO DE USUARIO (MongoDB)
     socket.on('register', async (data) => {
         try {
+            const ip = getClientIp(socket);
+            const rl = checkRateLimit('register', ip, 5, 10 * 60 * 1000);
+            if (!rl.allowed) {
+                return socket.emit('authError', `Demasiados intentos de registro. Esperá ${rl.retryAfterSec}s.`);
+            }
+
             const username = typeof data?.user === 'string' ? data.user.trim() : '';
             const password = typeof data?.password === 'string' ? data.password : '';
             
             if (!username || !password) {
                 return socket.emit('authError', 'Usuario y contraseña requeridos.');
             }
-            if (username.length < 3 || username.length > 20) {
-                return socket.emit('authError', 'El usuario debe tener entre 3 y 20 caracteres.');
+            if (!isValidUsername(username)) {
+                return socket.emit('authError', 'El usuario debe tener entre 3 y 20 caracteres (solo letras, números, guion y guion bajo).');
+            }
+            if (password.length < 4 || password.length > 128) {
+                return socket.emit('authError', 'La contraseña debe tener entre 4 y 128 caracteres.');
             }
             const existingUser = await User.findOne({ username: username.toLowerCase() });
 
@@ -1936,7 +1990,7 @@ io.on('connection', (socket) => {
             }
 
             // ENCRIPTACIÓN DE CONTRASEÑA (v35.0)
-            const hashedPassword = await bcrypt.hash(data.password, 10);
+            const hashedPassword = await bcrypt.hash(password, 10);
 
             const pc = state.SERVER_CONFIG?.pilotConfig || {};
             const startShip = pc.startingShipId ?? 1;
@@ -1975,7 +2029,7 @@ io.on('connection', (socket) => {
     // LOGIN DE USUARIO (MongoDB)
     socket.on('login', async (data) => {
         try {
-            const ip = socket.handshake.address;
+            const ip = getClientIp(socket);
             const lock = checkLoginLock(ip);
             if (lock.locked) {
                 return socket.emit('authError', `Demasiados intentos fallidos. Tu IP está bloqueada por ${lock.remaining} segundos.`);
@@ -2014,9 +2068,13 @@ io.on('connection', (socket) => {
                     return socket.emit('authError', 'No tienes permisos de Gran Maestro.');
                 }
                 const adminConfig = await fs.readJson(CONFIG_FILE);
+                if (socket.adminHttpToken) revokeAdminHttpToken(socket.adminHttpToken);
+                const adminHttpToken = issueAdminHttpToken(user.username);
+                socket.adminHttpToken = adminHttpToken;
                 Logger.success('ADMIN', `Gran Maestro ${username} conectado desde el Command Center.`);
                 return socket.emit('loginSuccess', {
                     user: username,
+                    adminHttpToken,
                     adminConfig: adminConfig ? normalizeShipConfig(adminConfig) : adminConfig
                 });
             }
@@ -2364,17 +2422,18 @@ io.on('connection', (socket) => {
     // v304.1: Historial Detallado de un Piloto Específico (para Modal)
     socket.on('getPlayerSessions', async (data) => {
         if (!socket.dbUser || !isAdmin(socket.dbUser.username)) return;
-        if (!data || !data.username) return;
+        if (!data || typeof data.username !== 'string' || !data.username.trim()) return;
         try {
-            const page = data.page || 0;
+            const safeUsername = data.username.trim();
+            const page = Math.max(0, parseInt(data.page, 10) || 0);
             const limit = 30;
-            const sessions = await Session.find({ username: data.username })
+            const sessions = await Session.find({ username: safeUsername })
                 .sort({ loginAt: -1 })
                 .skip(page * limit)
                 .limit(limit);
             
-            const total = await Session.countDocuments({ username: data.username });
-            socket.emit('playerSessionsDetail', { username: data.username, sessions, total, page });
+            const total = await Session.countDocuments({ username: safeUsername });
+            socket.emit('playerSessionsDetail', { username: safeUsername, sessions, total, page });
         } catch (e) {
             console.error("[ADMIN-PLAYER-SESSIONS] Error:", e);
         }
@@ -2496,9 +2555,35 @@ io.on('connection', (socket) => {
     socket.on('joinExtractionMatch', async (data) => {
         const p = state.players[socket.id];
         if (!p) return;
+        if (p.isDead) {
+            return socket.emit('gameNotification', { msg: 'No puedes entrar a Extracción estando destruido.', type: 'error' });
+        }
+        if (p.isExtracting) {
+            return socket.emit('gameNotification', { msg: 'Ya te encuentras en una partida de Extracción.', type: 'error' });
+        }
+        const combatLock = checkCombatLock(p);
+        if (combatLock.locked) {
+            return socket.emit('gameNotification', { msg: `No puedes entrar a Extracción en combate (${combatLock.remaining}s).`, type: 'error' });
+        }
 
-        // Si no hay partidas activas del mapa solicitado, creamos una
-        const mapId = data.mapId || 2;
+        const extConfig = state.SERVER_CONFIG?.gameModes?.extraction;
+        if (extConfig && extConfig.enabled === false) {
+            return socket.emit('gameNotification', { msg: 'El modo Extracción está desactivado actualmente.', type: 'error' });
+        }
+
+        const requestedMapId = parseInt(data?.mapId, 10);
+        const allowedMaps = Array.isArray(extConfig?.maps) && extConfig.maps.length > 0
+            ? extConfig.maps.map(m => parseInt(m, 10)).filter(Number.isFinite)
+            : null;
+        const mapId = Number.isFinite(requestedMapId) ? requestedMapId : (allowedMaps ? allowedMaps[0] : 2);
+
+        if (allowedMaps && !allowedMaps.includes(mapId)) {
+            return socket.emit('gameNotification', { msg: 'Mapa de extracción no permitido.', type: 'error' });
+        }
+        if (!state.SERVER_CONFIG?.mapsConfig?.[String(mapId)] && !state.SERVER_CONFIG?.mapsConfig?.[mapId]) {
+            return socket.emit('gameNotification', { msg: 'Mapa de extracción inexistente.', type: 'error' });
+        }
+
         let matchId = null;
 
         // Buscar una partida existente con espacio
@@ -2556,8 +2641,10 @@ io.on('connection', (socket) => {
         const rawTrimmed = rawIncomingMsg.trim();
         const lowerTrimmed = rawTrimmed.toLowerCase();
 
-        // v300.080: COMANDOS DE CHAT (se procesan antes de canal global para funcionar en cualquier canal)
+        // v300.080: COMANDOS DE CHAT (se procesan antes de canal global, pero con anti-spam)
         if (lowerTrimmed === '/trade' || lowerTrimmed.startsWith('/trade ')) {
+            const cmdSpam = checkChatAntiSpam(p, 'normal', isAdmin(sender), state.SERVER_CONFIG);
+            if (!cmdSpam.allowed) return socket.emit('chatMessage', { sender: 'SYSTEM', msg: cmdSpam.msg, channel });
             const targetName = rawTrimmed.substring(6).trim().toLowerCase();
             if (!targetName) {
                 return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'Uso: /trade <Jugador>', channel });
@@ -2572,6 +2659,8 @@ io.on('connection', (socket) => {
         }
 
         if (lowerTrimmed === '/party' || lowerTrimmed.startsWith('/party ')) {
+            const cmdSpam = checkChatAntiSpam(p, 'normal', isAdmin(sender), state.SERVER_CONFIG);
+            if (!cmdSpam.allowed) return socket.emit('chatMessage', { sender: 'SYSTEM', msg: cmdSpam.msg, channel });
             const targetName = rawTrimmed.substring(6).trim().toLowerCase();
             if (!targetName) {
                 return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'Uso: /party <Jugador>', channel });
@@ -2583,6 +2672,7 @@ io.on('connection', (socket) => {
                     if (targetSocket.id === socket.id) {
                         return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'ERROR: No puedes invitarte a ti mismo.', channel });
                     }
+                    registerPartyInvite(socket.id, targetSocket.id);
                     targetSocket.emit('partyInvitation', {
                         from: players[socket.id].user || 'Desconocido',
                         fromId: socket.id
@@ -2602,6 +2692,10 @@ io.on('connection', (socket) => {
 
         // Susurro privado (/w Jugador mensaje)
         if (channel === 'whisper' || lowerTrimmed.startsWith('/w ') || lowerTrimmed === '/w') {
+            const whisperSpam = checkChatAntiSpam(p, 'whisper', isAdmin(sender), state.SERVER_CONFIG);
+            if (!whisperSpam.allowed) {
+                return socket.emit('chatMessage', { sender: 'SYSTEM', msg: whisperSpam.msg, channel: 'whisper' });
+            }
             const payload = rawTrimmed.toLowerCase().startsWith('/w ') ? rawTrimmed.substring(3).trim() : (rawTrimmed.toLowerCase() === '/w' ? '' : rawTrimmed);
             const spaceIdx = payload.indexOf(' ');
             if (!payload || spaceIdx === -1) {
@@ -2778,10 +2872,14 @@ io.on('connection', (socket) => {
             const p = players[socket.id];
             const isAdmin = isAdminSocket(socket);
 
-            // Validar pertenencia e inmutabilidad
+            // Validar pertenencia e inmutabilidad + rate limit
             if (!isAdmin) {
                 if (!p || report.nick.toLowerCase() !== p.user.toLowerCase()) {
                     return socket.emit('gameNotification', { msg: 'NO TIENES PERMISOS PARA RESPONDER A ESTE REPORTE.', type: 'warn' });
+                }
+                const replyRl = checkRateLimit('bug_reply', p.user.toLowerCase(), 3, 60 * 1000);
+                if (!replyRl.allowed) {
+                    return socket.emit('gameNotification', { msg: `DEMASIADAS RESPUESTAS SEGUIDAS. ESPERÁ ${replyRl.retryAfterSec}s.`, type: 'warn' });
                 }
                 if (report.status === 'closed') {
                     return socket.emit('gameNotification', { msg: 'EL REPORTE YA HA SIDO FINALIZADO Y CERRADO.', type: 'warn' });
@@ -3114,7 +3212,10 @@ io.on('connection', (socket) => {
 
     socket.on('latencyUpdate', (ms) => {
         if (players[socket.id]) {
-            players[socket.id].latency = ms;
+            const num = Number(ms);
+            if (Number.isFinite(num)) {
+                players[socket.id].latency = Math.max(0, Math.min(60000, Math.round(num)));
+            }
         }
     });
 
@@ -3154,18 +3255,35 @@ io.on('connection', (socket) => {
         const myUid = socket.dbUser._id.toString();
         const p = players[socket.id];
 
-        // Crear un ID de zona ├║nica para la Dungeon
+        if (p.isDead) {
+            return socket.emit('gameNotification', { msg: 'No puedes entrar a una Dungeon estando destruido.', type: 'error' });
+        }
+        if (p.isExtracting) {
+            return socket.emit('gameNotification', { msg: 'No puedes entrar a una Dungeon durante Extracción.', type: 'error' });
+        }
+        const combatLock = checkCombatLock(p);
+        if (combatLock.locked) {
+            return socket.emit('gameNotification', { msg: `No puedes entrar a una Dungeon en combate (${combatLock.remaining}s).`, type: 'error' });
+        }
+        const now = Date.now();
+        if (!p.isAdmin && p._lastDungeonEnterAt && (now - p._lastDungeonEnterAt) < 15000) {
+            const rem = Math.ceil((15000 - (now - p._lastDungeonEnterAt)) / 1000);
+            return socket.emit('gameNotification', { msg: `Espera ${rem}s antes de abrir otra Dungeon.`, type: 'warn' });
+        }
+        p._lastDungeonEnterAt = now;
+
+        // Crear un ID de zona única para la Dungeon
         const dungeonZoneId = `dungeon_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
 
-        // Chequear si el jugador est├í en Party
+        // Chequear si el jugador está en Party
         const partyId = playerParty[myUid];
-        let playersToMove = [socket]; // Solo ├®l por defecto
+        let playersToMove = [socket]; // Solo él por defecto
 
         if (partyId && parties[partyId]) {
-            // Mover a todos los miembros de la party que est├®n online y en la misma zona actual
+            // Mover a todos los miembros de la party que estén online, vivos, fuera de combate/extracción y en la misma zona actual
             playersToMove = parties[partyId].members
                 .map(uid => [...io.sockets.sockets.values()].find(s => s.dbUser && s.dbUser._id.toString() === uid))
-                .filter(s => s && players[s.id] && players[s.id].zone === p.zone);
+                .filter(s => s && players[s.id] && players[s.id].zone === p.zone && !players[s.id].isDead && !players[s.id].isExtracting && !checkCombatLock(players[s.id]).locked);
         }
 
         // Spawnear al Boss en la instancia Privada (Center at 1000,1000 for 2000x2000 room)
@@ -3215,6 +3333,14 @@ io.on('connection', (socket) => {
     });
     
     socket.on('disconnect', async () => {
+        if (socket.adminHttpToken) {
+            revokeAdminHttpToken(socket.adminHttpToken);
+            socket.adminHttpToken = null;
+        }
+        // Cancelar trade activo si existía para no dejar trabado al otro jugador
+        if (typeof cancelPlayerTrade === 'function') {
+            cancelPlayerTrade(socket.id, io, state, 'EL OTRO PILOTO SE DESCONECTÓ');
+        }
         // v2.2: Salir de la cola de extracción si estaba en ella
         extractionManager.leaveQueue(socket.id);
 
@@ -3259,15 +3385,24 @@ io.on('connection', (socket) => {
             socket.broadcast.emit('playerDisconnected', socket.id);
             delete players[socket.id];
             
-            if (p.user) activeSessions.delete(p.user.toLowerCase());
+            // Anti-multilogin race fix: solo borrar activeSessions si este socket sigue siendo el dueño actual
+            if (p.user && activeSessions.get(p.user.toLowerCase()) === socket.id) {
+                activeSessions.delete(p.user.toLowerCase());
+            }
             io.emit('onlineCount', Object.keys(players).length);
             // v138.10: No borrar de la party al desconectar (F5 Persistence)
             const uid = socket.dbUser ? socket.dbUser._id.toString() : null;
             if (uid && playerParty[uid]) {
                 const pid = playerParty[uid];
                 if (parties[pid]) {
-                    // Solo marcar como desconectado, NO borrar del grupo
-                    io.emit('chatMessage', { sender: 'SYSTEM', msg: `${p.user.toUpperCase()} OFFLINE.`, channel: 'team', senderId: 'server' });
+                    // Solo avisar a los miembros online de esta party (no broadcast global)
+                    const memberSet = new Set(parties[pid].members.map(String));
+                    Object.keys(players).forEach(sid => {
+                        const pl = players[sid];
+                        if (pl && pl.dbId && memberSet.has(String(pl.dbId))) {
+                            io.to(sid).emit('chatMessage', { sender: 'SYSTEM', msg: `${p.user.toUpperCase()} OFFLINE.`, channel: 'team', senderId: 'server' });
+                        }
+                    });
 
                     // Programar remoción definitiva después de 5 minutos (300000 ms)
                     if (partyTimeouts[uid]) clearTimeout(partyTimeouts[uid]);
@@ -3311,61 +3446,69 @@ io.on('connection', (socket) => {
     });
 
     socket.on('saveHudLayout', async (data) => {
-        if (players[socket.id]) {
-            const p = players[socket.id];
-            const targetId = p.id || (socket.dbUser ? socket.dbUser._id : null);
+        if (!players[socket.id] || !data || typeof data !== 'object') return;
+        const p = players[socket.id];
+        const rl = checkRateLimit('hud_save', p.id || socket.id, 20, 60 * 1000);
+        if (!rl.allowed) return;
+        const targetId = p.id || (socket.dbUser ? socket.dbUser._id : null);
 
-            // v266.130: Guardado en slot específico
-            if (data.slotIndex !== undefined && data.slotIndex >= 0 && data.slotIndex < 4) {
-                if (!p.hudLayouts) p.hudLayouts = [];
-                
-                // Asegurar que los slots previos existan
-                while (p.hudLayouts.length <= data.slotIndex) {
-                    p.hudLayouts.push({
-                        name: `Layout ${p.hudLayouts.length + 1}`,
-                        positions: {}
-                    });
-                }
-                
-                const slot = p.hudLayouts[data.slotIndex];
-                if (data.name) slot.name = data.name;
-                if (data.positions) slot.positions = data.positions;
-                
-                // Sincronizar el layout activo para persistencia global
-                p.hudPositions = data.positions || p.hudPositions;
-                
-                Logger.debug('HUD', `Guardado Slot ${data.slotIndex} para ${p.user}`);
-
-                if (targetId) {
-                    try {
-                        const updateObj = {
-                            "gameData.hudLayouts": p.hudLayouts,
-                            "gameData.hudPositions": p.hudPositions
-                        };
-                        await User.updateOne({ _id: targetId }, { $set: updateObj });
-                        Logger.debug('HUD-SLOT', `Persistencia exitosa en DB para slot ${data.slotIndex}`);
-                    } catch (e) { Logger.error('HUD-SAVE', e.message); }
-                }
-                return;
-            }
-
-            if (data.config !== undefined) p.hudConfig = data.config;
-            if (data.positions !== undefined) p.hudPositions = data.positions;
-            Logger.debug('HUD', `Config global recibida de ${p.user}`);
+        // v266.130: Guardado en slot específico
+        if (data.slotIndex !== undefined) {
+            const slotIdx = Number(data.slotIndex);
+            if (!Number.isInteger(slotIdx) || slotIdx < 0 || slotIdx >= 4) return;
+            if (data.positions !== undefined && !isPlainObjectWithinLimit(data.positions, 32768)) return;
+            if (!p.hudLayouts) p.hudLayouts = [];
             
+            // Asegurar que los slots previos existan
+            while (p.hudLayouts.length <= slotIdx) {
+                p.hudLayouts.push({
+                    name: `Layout ${p.hudLayouts.length + 1}`,
+                    positions: {}
+                });
+            }
+            
+            const slot = p.hudLayouts[slotIdx];
+            if (typeof data.name === 'string' && data.name.trim()) {
+                slot.name = data.name.trim().substring(0, 32);
+            }
+            if (data.positions) slot.positions = data.positions;
+            
+            // Sincronizar el layout activo para persistencia global
+            p.hudPositions = data.positions || p.hudPositions;
+            
+            Logger.debug('HUD', `Guardado Slot ${slotIdx} para ${p.user}`);
+
             if (targetId) {
                 try {
-                    const updateObj = {};
-                    if (data.config !== undefined) updateObj["gameData.hudConfig"] = data.config;
-                    if (data.positions !== undefined) updateObj["gameData.hudPositions"] = data.positions;
-                    
-                    if (Object.keys(updateObj).length > 0) {
-                        await User.updateOne({ _id: targetId }, { $set: updateObj });
-                        Logger.debug('HUD', `Config global persistida en DB para ${p.user}`);
-                    }
-                } catch (e) {
-                    Logger.error('HUD-SAVE', e.message);
+                    const updateObj = {
+                        "gameData.hudLayouts": p.hudLayouts,
+                        "gameData.hudPositions": p.hudPositions
+                    };
+                    await User.updateOne({ _id: targetId }, { $set: updateObj });
+                    Logger.debug('HUD-SLOT', `Persistencia exitosa en DB para slot ${slotIdx}`);
+                } catch (e) { Logger.error('HUD-SAVE', e.message); }
+            }
+            return;
+        }
+
+        if (data.config !== undefined && !isPlainObjectWithinLimit(data.config, 32768)) return;
+        if (data.positions !== undefined && !isPlainObjectWithinLimit(data.positions, 32768)) return;
+        if (data.config !== undefined) p.hudConfig = data.config;
+        if (data.positions !== undefined) p.hudPositions = data.positions;
+        Logger.debug('HUD', `Config global recibida de ${p.user}`);
+        
+        if (targetId) {
+            try {
+                const updateObj = {};
+                if (data.config !== undefined) updateObj["gameData.hudConfig"] = data.config;
+                if (data.positions !== undefined) updateObj["gameData.hudPositions"] = data.positions;
+                
+                if (Object.keys(updateObj).length > 0) {
+                    await User.updateOne({ _id: targetId }, { $set: updateObj });
+                    Logger.debug('HUD', `Config global persistida en DB para ${p.user}`);
                 }
+            } catch (e) {
+                Logger.error('HUD-SAVE', e.message);
             }
         }
     });
@@ -3405,24 +3548,29 @@ io.on('connection', (socket) => {
     });
 
     socket.on('saveHUD', async (data) => {
-        if (players[socket.id]) {
-            const p = players[socket.id];
-            const targetId = p.id || (socket.dbUser ? socket.dbUser._id : null);
-            if (targetId) {
-                try {
-                    if (!p.hudPositions) p.hudPositions = {};
-                    p.hudPositions[data.id] = data.pos;
+        if (!players[socket.id] || !data || typeof data !== 'object') return;
+        const p = players[socket.id];
+        const safeHudId = sanitizeSafeKey(data.id, 64);
+        if (!safeHudId) return;
+        if (!isPlainObjectWithinLimit(data.pos, 4096)) return;
+        const rl = checkRateLimit('hud_save_pos', p.id || socket.id, 30, 60 * 1000);
+        if (!rl.allowed) return;
 
-                    // v189.96: PERSISTENCIA INSTANTÁNEA (DB Atlas Write)
-                    const updatePath = `gameData.hudPositions.${data.id}`;
-                    await User.updateOne(
-                        { _id: targetId },
-                        { $set: { [updatePath]: data.pos } }
-                    );
+        const targetId = p.id || (socket.dbUser ? socket.dbUser._id : null);
+        if (targetId) {
+            try {
+                if (!p.hudPositions || typeof p.hudPositions !== 'object') p.hudPositions = {};
+                p.hudPositions[safeHudId] = data.pos;
 
-                    Logger.debug('HUD-DB', `Registro guardado: ${data.id} para ${p.user}`);
-                } catch (e) { Logger.error('HUD-PERSIST', e.message); }
-            }
+                // v189.96: PERSISTENCIA INSTANTÁNEA (DB Atlas Write) con clave sanitizada
+                const updatePath = `gameData.hudPositions.${safeHudId}`;
+                await User.updateOne(
+                    { _id: targetId },
+                    { $set: { [updatePath]: data.pos } }
+                );
+
+                Logger.debug('HUD-DB', `Registro guardado: ${safeHudId} para ${p.user}`);
+            } catch (e) { Logger.error('HUD-PERSIST', e.message); }
         }
     });
 

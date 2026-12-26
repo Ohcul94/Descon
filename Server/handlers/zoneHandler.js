@@ -4,6 +4,8 @@ const Logger = require('../utils/logger');
 const { onZoneChanged } = require('../systems/questHandlers');
 const { applyZoneRules } = require('../systems/deathDropHelper');
 const { resetDeathRecap } = require('../systems/deathRecap');
+const { checkCombatLock } = require('../systems/inventoryHandlers');
+const visibilityGuard = require('../systems/visibilityGuard');
 
 // v410.6: Helper para limpiar todos los debuffs y estados alterados al saltar de sector o warp
 const { clearAllDebuffs } = require('../utils/debuffUtils');
@@ -238,6 +240,17 @@ const warpY = baseY + selectedPos.dy;
             return;
         }
 
+        // SEGURIDAD / AUTORIDAD: No permitir saltar de zona estando muerto ni en combate activo
+        if (p.isDead && !p.isAdmin) {
+            socket.emit('authError', 'No puedes cambiar de sector estando destruido.');
+            return;
+        }
+        const combatLock = checkCombatLock(p);
+        if (combatLock.locked && !p.isAdmin) {
+            socket.emit('authError', `EN COMBATE: Espera ${combatLock.remaining}s para cambiar de sector.`);
+            return;
+        }
+
         const oldZone = (p.zone !== undefined ? p.zone : 1);
         const isSameZone = (Number(oldZone) === Number(zoneId));
 
@@ -404,8 +417,11 @@ const warpY = baseY + selectedPos.dy;
             socket.dbUser = user;
             p.ohcu = user.gameData.ohcu;
 
-            // v268.80: Clonación profunda para evitar Circular References y crash de terminal
-            const inventoryCopy = JSON.parse(JSON.stringify(user.gameData));
+            // v268.80: Clonación profunda + sanitización de visibilidad de ítems
+            const inventoryCopy = visibilityGuard.sanitizeGameDataForClient(
+                JSON.parse(JSON.stringify(user.gameData)),
+                state.SERVER_CONFIG
+            );
             socket.emit('inventoryData', { player: inventoryCopy });
 
             const newSize = (Number(zoneId) === 1 ? 2000 : 4000);
@@ -477,12 +493,10 @@ const baseY = destSpawnCfg && destSpawnCfg.spawnY !== undefined ? Number(destSpa
 
 const hasSpawnCfg = baseX !== null && baseY !== null;
 
+// Autoridad del Servidor: nunca aceptar requestedX/requestedY arbitrarios del cliente para teletransportar
 if (doorCfg && doorCfg.targetX !== undefined && doorCfg.targetY !== undefined) {
     p.x = Number(doorCfg.targetX) + selectedPos.dx;
     p.y = Number(doorCfg.targetY) + selectedPos.dy;
-} else if (requestedX !== null && requestedX !== undefined && requestedY !== null && requestedY !== undefined) {
-    p.x = Number(requestedX) + selectedPos.dx;
-    p.y = Number(requestedY) + selectedPos.dy;
 } else if (hasSpawnCfg) {
     p.x = baseX + selectedPos.dx;
     p.y = baseY + selectedPos.dy;

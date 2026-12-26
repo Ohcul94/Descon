@@ -1,7 +1,21 @@
 /**
  * rankingHandlers.js
  * Sistema de Clasificación / Ranking - Tracking, cálculo y administración.
- */const { isAdmin } = require('../utils/security'); // v6.03 - Centralización de Admin
+ */
+const { isAdmin, checkRateLimit, sanitizeSafeKey } = require('../utils/security'); // v6.03 - Centralización de Admin y Seguridad
+const visibilityGuard = require('./visibilityGuard');
+
+function getAllowedRankingCategories(state) {
+    const allowed = new Set(['monsters_killed', 'events_completed', 'level']);
+    const cats = state?.SERVER_CONFIG?.rankingConfig?.categories;
+    if (Array.isArray(cats)) {
+        for (const c of cats) {
+            const safe = sanitizeSafeKey(c && c.id, 48);
+            if (safe) allowed.add(safe);
+        }
+    }
+    return allowed;
+}
 
 async function addRankingKill(userId, enemyType, rankingPoints, state) {
     if (!rankingPoints || rankingPoints <= 0) return;
@@ -124,7 +138,11 @@ async function distributeRewardsForCategory(category, state, io) {
                 for (const item of rewardConfig.items) {
                     if (item.id && item.qty) {
                         for (let i = 0; i < item.qty; i++) {
-                            user.gameData.inventory.push({ id: item.id });
+                            user.gameData.inventory.push({
+                                id: item.id,
+                                instanceId: `rank_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+                                amount: 1
+                            });
                         }
                     }
                 }
@@ -157,7 +175,9 @@ async function distributeRewardsForCategory(category, state, io) {
                         msg: `🏆 ¡Has quedado #${entry.rank} en "${catConfig.name}"! Recompensa entregada.`,
                         type: 'success'
                     });
-                    sock.emit('inventoryData', { player: user.gameData });
+                    sock.emit('inventoryData', {
+                        player: visibilityGuard.sanitizeGameDataForClient(JSON.parse(JSON.stringify(user.gameData)), state.SERVER_CONFIG)
+                    });
                 }
             }
 
@@ -206,15 +226,22 @@ function registerRankingHandlers(socket, io, state) {
         state.rankingTimers = {};
     }
 
-    // Admin: Obtener datos de ranking
+    // Obtener datos de ranking (requiere autenticación, whitelist de categoría y rate limit)
     socket.on('getRankings', async (data) => {
         try {
-            const category = data?.category || 'monsters_killed';
+            if (!socket.dbUser && !state.players[socket.id]) return;
+            const rl = checkRateLimit('rankings', socket.dbUser?._id?.toString() || socket.id, 15, 60 * 1000);
+            if (!rl.allowed) return;
+
+            const rawCat = typeof data?.category === 'string' ? data.category.trim() : 'monsters_killed';
+            const allowed = getAllowedRankingCategories(state);
+            const category = allowed.has(rawCat) ? rawCat : 'monsters_killed';
+
             const rankings = await calculateRankings(category, state, 10);
             socket.emit('rankingsData', { category, rankings });
         } catch (err) {
             console.error('[RANKING] Error en getRankings:', err.message);
-            socket.emit('rankingsData', { category: data?.category, rankings: [] });
+            socket.emit('rankingsData', { category: 'monsters_killed', rankings: [] });
         }
     });
 
@@ -224,10 +251,12 @@ function registerRankingHandlers(socket, io, state) {
             return socket.emit('gameNotification', { msg: 'ACCESO DENEGADO.', type: 'error' });
         }
 
-        const category = data?.category;
-        if (!category) {
-            return socket.emit('gameNotification', { msg: 'Especificá una categoría.', type: 'error' });
+        const rawCat = typeof data?.category === 'string' ? data.category.trim() : '';
+        const allowed = getAllowedRankingCategories(state);
+        if (!rawCat || !allowed.has(rawCat)) {
+            return socket.emit('gameNotification', { msg: 'Categoría inválida.', type: 'error' });
         }
+        const category = rawCat;
 
         try {
             await distributeRewardsForCategory(category, state, io);

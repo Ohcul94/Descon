@@ -19,9 +19,10 @@ function registerHousingHandlers(socket, io, state) {
     // 1. DESBLOQUEAR / COMPRAR CASAR
     socket.on('buyHousing', async () => {
         if (!socket.dbUser) return;
+        const p = players[socket.id];
+        if (!p || p.isProcessingInventory) return;
+        p.isProcessingInventory = true;
         try {
-            const p = players[socket.id];
-            if (!p) return;
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
 
@@ -77,6 +78,8 @@ function registerHousingHandlers(socket, io, state) {
             socket.emit('gameNotification', { msg: '¡Housing adquirido con éxito! Bienvenido a tu nuevo hogar.', type: 'success' });
         } catch (e) {
             Logger.error('HOUSING', 'Error en buyHousing: ' + e.message);
+        } finally {
+            p.isProcessingInventory = false;
         }
     });
 
@@ -101,15 +104,19 @@ function registerHousingHandlers(socket, io, state) {
 
     // 3. COLOCAR/COMPRAR OBJETO EN LA GRILLA
     socket.on('placeHousingObject', async (data) => {
-        if (!socket.dbUser || !data) return;
+        if (!socket.dbUser || !data || typeof data !== 'object') return;
+        const p = players[socket.id];
+        if (!p || p.isProcessingInventory) return;
+        p.isProcessingInventory = true;
         try {
             const { itemType, x, z, rotation } = data; // x, z en rango 0..gridSize-1
-            const cellX = parseInt(x);
-            const cellZ = parseInt(z);
-            const rot = parseInt(rotation) || 0;
+            const cellX = Number(x);
+            const cellZ = Number(z);
+            const rot = Number.isFinite(Number(rotation)) ? Math.round(Number(rotation)) : 0;
+            if (!Number.isInteger(cellX) || !Number.isInteger(cellZ)) {
+                return socket.emit('gameNotification', { msg: 'Coordenadas inválidas.', type: 'error' });
+            }
 
-            const p = players[socket.id];
-            if (!p) return;
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
 
@@ -167,12 +174,13 @@ function registerHousingHandlers(socket, io, state) {
                 return socket.emit('gameNotification', { msg: `Hubs u Ohcu insuficientes para adquirir este objeto (Costo: ${finalCost} ${currencyKey.toUpperCase()}).`, type: 'error' });
             }
 
-            // Validar items de inventario requeridos (si existen)
+            // Validar items de inventario requeridos (respetando stacks item.amount)
             if (requiredItems.length > 0) {
                 const materialsCount = {};
                 user.gameData.inventory.forEach(it => {
                     const itemId = it.id;
-                    materialsCount[itemId] = (materialsCount[itemId] || 0) + 1;
+                    const amt = Math.max(1, parseInt(it.amount, 10) || 1);
+                    materialsCount[itemId] = (materialsCount[itemId] || 0) + amt;
                 });
 
                 for (const req of requiredItems) {
@@ -182,13 +190,19 @@ function registerHousingHandlers(socket, io, state) {
                     }
                 }
 
-                // Consumir los items requeridos del inventario
+                // Consumir los items requeridos del inventario (descontando stacks correctamente)
                 requiredItems.forEach(req => {
                     let toRemove = req.qty;
                     for (let i = user.gameData.inventory.length - 1; i >= 0; i--) {
                         if (user.gameData.inventory[i].id === req.itemId) {
-                            user.gameData.inventory.splice(i, 1);
-                            toRemove--;
+                            const curAmt = Math.max(1, parseInt(user.gameData.inventory[i].amount, 10) || 1);
+                            if (curAmt <= toRemove) {
+                                user.gameData.inventory.splice(i, 1);
+                                toRemove -= curAmt;
+                            } else {
+                                user.gameData.inventory[i].amount = curAmt - toRemove;
+                                toRemove = 0;
+                            }
                             if (toRemove === 0) break;
                         }
                     }
@@ -236,17 +250,20 @@ function registerHousingHandlers(socket, io, state) {
             socket.emit('gameNotification', { msg: `${itemConfig.name} colocado con éxito.`, type: 'success' });
         } catch (e) {
             Logger.error('HOUSING', 'Error en placeHousingObject: ' + e.message);
+        } finally {
+            p.isProcessingInventory = false;
         }
     });
 
     // 4. RETIRAR OBJETO DE LA GRILLA (REINTEGRA EL 50% DEL COSTO)
     socket.on('removeHousingObject', async (data) => {
-        if (!socket.dbUser || !data) return;
+        if (!socket.dbUser || !data || typeof data !== 'object') return;
+        const p = players[socket.id];
+        if (!p || p.isProcessingInventory) return;
+        p.isProcessingInventory = true;
         try {
             const { id } = data; // id del objeto colocado
 
-            const p = players[socket.id];
-            if (!p) return;
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
 
@@ -296,20 +313,26 @@ function registerHousingHandlers(socket, io, state) {
             socket.emit('gameNotification', { msg: 'Objeto removido y 50% del costo reembolsado.', type: 'success' });
         } catch (e) {
             Logger.error('HOUSING', 'Error en removeHousingObject: ' + e.message);
+        } finally {
+            p.isProcessingInventory = false;
         }
     });
 
     // 5. MOVER/ROTAR OBJETO EXISTENTE
     socket.on('moveHousingObject', async (data) => {
-        if (!socket.dbUser || !data) return;
+        if (!socket.dbUser || !data || typeof data !== 'object') return;
+        const p = players[socket.id];
+        if (!p || p.isProcessingInventory) return;
+        p.isProcessingInventory = true;
         try {
             const { id, x, z, rotation } = data;
-            const cellX = parseInt(x);
-            const cellZ = parseInt(z);
-            const rot = parseInt(rotation) || 0;
+            const cellX = Number(x);
+            const cellZ = Number(z);
+            const rot = Number.isFinite(Number(rotation)) ? Math.round(Number(rotation)) : 0;
+            if (!Number.isInteger(cellX) || !Number.isInteger(cellZ)) {
+                return socket.emit('gameNotification', { msg: 'Coordenadas inválidas.', type: 'error' });
+            }
 
-            const p = players[socket.id];
-            if (!p) return;
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
 
@@ -346,6 +369,8 @@ function registerHousingHandlers(socket, io, state) {
             socket.emit('gameNotification', { msg: 'Objeto reubicado con éxito.', type: 'info' });
         } catch (e) {
             Logger.error('HOUSING', 'Error en moveHousingObject: ' + e.message);
+        } finally {
+            p.isProcessingInventory = false;
         }
     });
 }

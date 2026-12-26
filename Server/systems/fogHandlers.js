@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const Logger = require('../utils/logger');
 const { resolveShipModel } = require('../utils/shipUtils');
+const { sanitizeSafeKey } = require('../utils/security');
 
 // v800.0: SISTEMA DE NIEBLA DE GUERRA PERSISTENTE (God of War - niebla gris degradada)
 // Grilla 64x64 = 4096 celdas por mapa. Cada celda = y*GRID_RES + x
@@ -82,7 +83,9 @@ function registerFogHandlers(socket, io, state) {
     socket.on('requestFog', async (data) => {
         if (!players[socket.id] || !socket.dbUser) return;
         const p = players[socket.id];
-        const zone = String(data && data.zone ? data.zone : p.zone);
+        const rawZone = (data && data.zone !== undefined) ? String(data.zone) : String(p.zone);
+        const zone = sanitizeSafeKey(rawZone, 48);
+        if (!zone) return;
         // Lazy init si no existe
         if (!p.exploredMaps) p.exploredMaps = {};
         // Si es primera vez, puede venir vacío; asegurar tipo
@@ -104,7 +107,9 @@ function registerFogHandlers(socket, io, state) {
         const p = players[socket.id];
         if (!data || !data.zone || !Array.isArray(data.cells)) return;
 
-        const zone = String(data.zone);
+        // SEGURIDAD: Sanitizar clave de zona (evitar inyección $set / prototype pollution) y exigir que coincida con la zona actual del jugador
+        const zone = sanitizeSafeKey(String(data.zone), 48);
+        if (!zone || zone !== String(p.zone)) return;
         let cells = data.cells;
 
         // Rate limit
@@ -227,8 +232,8 @@ function registerFogHandlers(socket, io, state) {
     socket.on('resetFog', async (data) => {
         if (!players[socket.id] || !socket.dbUser) return;
         const p = players[socket.id];
-        const zone = data && data.zone ? String(data.zone) : null;
-        if (!zone) {
+        const rawZone = data && data.zone ? String(data.zone) : null;
+        if (!rawZone) {
             // Reset todo
             if (!p.isAdmin) return; // Solo admin puede resetear todo
             p.exploredMaps = {};
@@ -237,7 +242,10 @@ function registerFogHandlers(socket, io, state) {
             socket.emit('fogData', { zone: "all", cells: [], gridRes: GRID_RES });
             Logger.info('FOG', `Niebla reseteada completa para ${p.user} por admin`);
         } else {
-            // Reset solo una zona
+            const zone = sanitizeSafeKey(rawZone, 48);
+            if (!zone) return;
+            // Reset solo una zona (solo admin o su propia zona actual)
+            if (!p.isAdmin && zone !== String(p.zone)) return;
             if (p.exploredMaps instanceof Map) {
                 p.exploredMaps.delete(zone);
                 if (p.exploredAt instanceof Map) p.exploredAt.delete(zone);

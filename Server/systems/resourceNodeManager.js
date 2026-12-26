@@ -410,7 +410,7 @@ class ResourceNodeManager {
         socket.on('startCollectResource', (data) => {
             try {
                 const p = state.players[socket.id];
-                if (!p || !data || !data.nodeId) return;
+                if (!p || p.isDead || !data || !data.nodeId) return;
                 const node = this.getNode(p.zone, data.nodeId);
                 if (!node) return;
                 if (!node.active || (node.remainingStacks !== undefined && node.remainingStacks <= 0)) {
@@ -447,7 +447,7 @@ class ResourceNodeManager {
         socket.on('cancelCollectResource', (data) => {
             try {
                 const p = state.players[socket.id];
-                if (!p || !data || !data.nodeId) return;
+                if (!p || p.isDead || !data || !data.nodeId) return;
                 const node = this.getNode(p.zone, data.nodeId);
                 if (!node || !node.collecting || node.collecting.socketId !== socket.id) return;
                 node.collecting = null;
@@ -462,7 +462,7 @@ class ResourceNodeManager {
             try {
                 if (!socket.dbUser || !state.players[socket.id]) return;
                 const p = state.players[socket.id];
-                if (!data || !data.nodeId) return;
+                if (!p || p.isDead || !data || !data.nodeId) return;
 
                 const node = this.getNode(p.zone, data.nodeId);
                 if (!node) return;

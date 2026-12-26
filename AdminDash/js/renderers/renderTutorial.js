@@ -374,7 +374,9 @@ window.triggerTutorialGlbUpload = function() {
         const activeURL = SERVER_URLS[activeEnv] || 'http://127.0.0.1:3333';
         try {
             // 1. Si el archivo ya existe dentro de descon/assets, resolvemos su ruta sin duplicarlo
-            const findRes = await fetch(`${activeURL}/api/find-asset?fileName=${encodeURIComponent(file.name)}`);
+            const findRes = await fetch(`${activeURL}/api/find-asset?fileName=${encodeURIComponent(file.name)}`, {
+                headers: window.getAdminAuthHeaders()
+            });
             const findJson = await findRes.json();
             if (findJson && findJson.success && findJson.path) {
                 config.tutorialConfig.companionGlb = findJson.path;
@@ -393,7 +395,7 @@ window.triggerTutorialGlbUpload = function() {
                 const base64Data = String(reader.result || '').split(',')[1];
                 const upRes = await fetch(`${activeURL}/api/upload-asset`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: window.getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({
                         fileName: file.name,
                         fileData: base64Data,

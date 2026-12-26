@@ -447,21 +447,56 @@ class ArenaManager {
     }
 
     handleArenaHit(socketId, data) {
+        if (!data || typeof data !== 'object' || typeof data.entityId !== 'string') return;
         const match = this.matches.get(data.matchId);
         if (!match || match.status !== 'active') return;
 
         const p = this.state.players[socketId];
         if (!p || p.isDead) return;
+        if (String(p.zone) !== String(match.zoneId)) return;
+        if (!match.players.some(pl => pl.socketId === socketId)) return;
 
-        const dmg = parseFloat(data.damage) || 0;
-        if (dmg <= 0) return;
+        // Rate limit por jugador para evitar spam de arenaHit
+        const now = Date.now();
+        if (!p.isAdmin && p._lastArenaHitAt && (now - p._lastArenaHitAt) < 120) return;
+        p._lastArenaHitAt = now;
+
+        const rawDmg = parseFloat(data.damage);
+        if (!Number.isFinite(rawDmg) || rawDmg <= 0) return;
+
+        // Autoridad del servidor: calcular tope de daño real del jugador
+        let weaponsBase = 100;
+        if (p.equipped && Array.isArray(p.equipped.w)) {
+            p.equipped.w.forEach(item => {
+                let baseVal = Number(item?.base) || 0;
+                if (!baseVal && this.state.SERVER_CONFIG?.shopItems?.weapons) {
+                    const master = this.state.SERVER_CONFIG.shopItems.weapons.find(w => String(w.id) === String(item?.id));
+                    if (master) baseVal = Number(master.base) || 0;
+                }
+                weaponsBase += baseVal;
+            });
+        }
+        const activeAmmo = data.bulletType || p.selectedAmmo || 'laser';
+        const mults = this.state.SERVER_CONFIG?.ammoMultipliers?.[activeAmmo] || [1];
+        const ammoMult = (Array.isArray(mults) && mults[0] !== undefined) ? (Number(mults[0]) || 1) : 1;
+        const talentMult = 1.0 + (Number(p._talentBonuses?.laser_dmg_pct) || 0) + (Number(p._talentBonuses?.dmg_pct) || 0);
+        const maxAllowed = Math.max(1000, weaponsBase * ammoMult * talentMult * 1.5);
+        let dmg = rawDmg;
+        if (!p.isAdmin && dmg > maxAllowed) {
+            Logger.warn('SECURITY', `arenaHit excedido de [${p.user}]: reportado ${dmg}, truncado a ${Math.round(maxAllowed)}`);
+            dmg = maxAllowed;
+        }
 
         if (data.entityId === 'nexus_red' || data.entityId === 'nexus_blue') {
             const targetTeam = (data.entityId === 'nexus_red') ? 'red' : 'blue';
             if (p.team === targetTeam) return; 
 
             const nexus = match.nexuses[targetTeam];
-            if (nexus.hp <= 0) return;
+            if (!nexus || nexus.hp <= 0) return;
+            if (!p.isAdmin && Number.isFinite(nexus.x) && Number.isFinite(nexus.y)) {
+                const dist = Math.hypot((p.x || 0) - nexus.x, (p.y || 0) - nexus.y);
+                if (dist > 1800) return;
+            }
 
             if (nexus.shield >= dmg) {
                 nexus.shield -= dmg;
@@ -480,6 +515,10 @@ class ArenaManager {
             if (!pillar || pillar.hp <= 0) return;
 
             if (p.team === pillar.team) return;
+            if (!p.isAdmin && Number.isFinite(pillar.x) && Number.isFinite(pillar.y)) {
+                const dist = Math.hypot((p.x || 0) - pillar.x, (p.y || 0) - pillar.y);
+                if (dist > 1800) return;
+            }
 
             if (pillar.shield >= dmg) {
                 pillar.shield -= dmg;

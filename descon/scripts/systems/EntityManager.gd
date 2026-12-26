@@ -4555,7 +4555,7 @@ func _on_beacon_pulse(data: Dictionary):
 			var pulse_radius = float(data.get("radius", 200.0))
 			beacon.pulse(pulse_radius)
 
-func _spawn_smoke_cloud(id, pos, radius, data = {}):
+func _spawn_smoke_cloud(id, pos, radius, _data = {}):
 	if active_areas.has(id): return
 	var current_map = get_tree().get_first_node_in_group("map")
 	if not is_instance_valid(current_map) or not current_map.get("sub_viewport"):

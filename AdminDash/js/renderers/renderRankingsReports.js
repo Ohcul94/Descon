@@ -230,7 +230,7 @@ window.removeRankingReward = function(catIdx, rIdx) {
 window.viewRankingPreview = function(categoryId) {
     const preview = document.getElementById('ranking-preview');
     if (!preview) return;
-    preview.innerHTML = `<div style="color:#888; font-style:italic;">Solicitando datos del ranking <strong>${categoryId}</strong>...</div>`;
+    preview.innerHTML = `<div style="color:#888; font-style:italic;">Solicitando datos del ranking <strong>${escapeHtml(categoryId)}</strong>...</div>`;
 
     if (typeof socket !== 'undefined' && socket && socket.connected) {
         socket.off('rankingsData');
@@ -247,8 +247,8 @@ window.viewRankingPreview = function(categoryId) {
                 html += `
                     <div style="display:flex; align-items:center; gap:12px; background:rgba(255,255,255,0.02); padding:8px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
                         <span style="font-size:1.2rem;">${medal}</span>
-                        <strong style="flex:1; color:var(--text);">${entry.username}</strong>
-                        <span style="color:var(--accent); font-weight:bold; font-family:'JetBrains Mono';">${entry.points} pts</span>
+                        <strong style="flex:1; color:var(--text);">${escapeHtml(entry.username)}</strong>
+                        <span style="color:var(--accent); font-weight:bold; font-family:'JetBrains Mono';">${Number(entry.points) || 0} pts</span>
                     </div>
                 `;
             });
@@ -330,14 +330,14 @@ function renderBugReports(data) {
 
         let actionsHTML = '';
         if (r.status !== 'closed') {
-            actionsHTML += '<button class="btn btn-secondary" onclick="setBugReportStatus(' + r.id + ', \'' + (r.status === 'resolved' ? 'open' : 'resolved') + '\', \'' + (r.source || 'local') + '\')">' + (r.status === 'resolved' ? '↩️ REABRIR' : '✅ MARCAR RESUELTO') + '</button>';
-            actionsHTML += '<button class="btn" style="background:#ff9500; color:#000; border:none; padding:6px 12px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:0.75rem; margin:0;" onclick="closeBugReport(' + r.id + ', \'' + (r.source || 'local') + '\')">🏁 FINALIZAR</button>';
+            actionsHTML += '<button class="btn btn-secondary" onclick="setBugReportStatus(' + (Number(r.id) || 0) + ', \'' + (r.status === 'resolved' ? 'open' : 'resolved') + '\', \'' + (r.source === 'cloud' ? 'cloud' : 'local') + '\')">' + (r.status === 'resolved' ? '↩️ REABRIR' : '✅ MARCAR RESUELTO') + '</button>';
+            actionsHTML += '<button class="btn" style="background:#ff9500; color:#000; border:none; padding:6px 12px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:0.75rem; margin:0;" onclick="closeBugReport(' + (Number(r.id) || 0) + ', \'' + (r.source === 'cloud' ? 'cloud' : 'local') + '\')">🏁 FINALIZAR</button>';
         }
-        actionsHTML += '<button class="btn btn-danger" onclick="deleteBugReport(' + r.id + ', \'' + (r.source || 'local') + '\')">🗑️ ELIMINAR</button>';
+        actionsHTML += '<button class="btn btn-danger" onclick="deleteBugReport(' + (Number(r.id) || 0) + ', \'' + (r.source === 'cloud' ? 'cloud' : 'local') + '\')">🗑️ ELIMINAR</button>';
 
         header.innerHTML = '<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">' +
             srcTag +
-            '<strong style="color:var(--primary); font-size:1.05rem;">#' + r.id + ' • ' + escapeHtml(String(r.nick || 'Desconocido').toUpperCase()) + '</strong>' +
+            '<strong style="color:var(--primary); font-size:1.05rem;">#' + (Number(r.id) || 0) + ' • ' + escapeHtml(String(r.nick || 'Desconocido').toUpperCase()) + '</strong>' +
             '<span class="card-tag" style="position:static; background:rgba(0,210,255,0.1); color:var(--primary);">' + fecha + '</span>' +
             '<span class="card-tag" style="position:static; background:rgba(255,255,255,0.05); color:#999;">SECTOR ' + (Number(r.zone) || 1) + ' · LVL ' + (Number(r.level) || 1) + '</span>' +
             '<span class="card-tag" style="position:static; background:' + statusBadgeColor + '">' + statusText + '</span>' +

@@ -41,6 +41,23 @@ let socketLocal = null;
 let socketCloud = null;
 let activePerformanceEnv = localStorage.getItem('admin_perf_env') || 'local';
 
+// Tokens HTTP administrativos por entorno (emitidos al autenticar por Socket.IO)
+window.adminHttpTokens = { local: '', cloud: '' };
+window.getAdminAuthHeaders = function(extra = {}) {
+    const token = (window.adminHttpTokens && window.adminHttpTokens[activeEnv]) || '';
+    return token ? Object.assign({}, extra, { 'x-admin-token': token }) : Object.assign({}, extra);
+};
+
+// Helper global anti-XSS para escapar todo contenido dinámico antes de insertarlo en HTML
+window.escapeHtml = function(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+};
+
 function setEnv(env) {
     activeEnv = env;
     localStorage.setItem('admin_env', env);
@@ -261,13 +278,12 @@ window.onload = () => {
     // Inicializar el selector de entorno al cargar
     setEnv(activeEnv);
 
+    // SEGURIDAD: nunca mantener contraseñas en texto plano en localStorage (recordar solo usuario)
+    localStorage.removeItem('admin_pass');
     const savedUser = localStorage.getItem('admin_user');
-    const savedPass = localStorage.getItem('admin_pass');
-    if (savedUser && savedPass) {
+    if (savedUser) {
         document.getElementById('admin-user').value = savedUser;
-        document.getElementById('admin-pass').value = savedPass;
         document.getElementById('remember-me').checked = true;
-        connect();
     }
 };
 
@@ -355,6 +371,13 @@ function connect() {
             socketCloud.emit('login', { user, password: pass, isAdmin: true });
         }
     });
+    // Guardar token HTTP admin para ambos entornos cuando se autentican
+    socketLocal.on('loginSuccess', (d) => {
+        if (d && d.adminHttpToken) window.adminHttpTokens.local = d.adminHttpToken;
+    });
+    socketCloud.on('loginSuccess', (d) => {
+        if (d && d.adminHttpToken) window.adminHttpTokens.cloud = d.adminHttpToken;
+    });
 
     // Direccionamiento dinámico de telemetrías
     socketLocal.on('serverPerformanceData', (data) => {
@@ -430,14 +453,17 @@ function connect() {
     setupBugReportSocket(socketCloud, 'cloud');
 
     socket.on('loginSuccess', (data) => {
+        if (data && data.adminHttpToken) {
+            window.adminHttpTokens[activeEnv] = data.adminHttpToken;
+        }
         socket.emit('getAssetFiles');
         loadBugReports(); // v1.1: Cargar reportes de bugs de ambos servidores
+        // SEGURIDAD: guardar solo el usuario en localStorage, nunca la contraseña en texto plano
+        localStorage.removeItem('admin_pass');
         if (remember) {
             localStorage.setItem('admin_user', user);
-            localStorage.setItem('admin_pass', pass);
         } else {
             localStorage.removeItem('admin_user');
-            localStorage.removeItem('admin_pass');
         }
         document.getElementById('login-overlay').style.display = 'none';
         currentLoggedUser = user;
@@ -965,6 +991,8 @@ function logout() {
     localStorage.removeItem('admin_pass');
     localStorage.removeItem('admin_last_tab');
     localStorage.removeItem('admin_perf_env');
+    window.adminHttpTokens = { local: '', cloud: '' };
+    if (chatSocket) chatSocket.disconnect();
     if (socketLocal) socketLocal.disconnect();
     if (socketCloud) socketCloud.disconnect();
     location.reload();
@@ -2759,11 +2787,21 @@ function appendGlobalChatMessage(data) {
         senderColor = 'var(--accent)';
     }
 
-    msgDiv.innerHTML = `
-        <span style="color: #555; margin-right: 8px; font-size: 0.8rem;">[${time}]</span>
-        <strong style="color: ${senderColor}; margin-right: 5px;">${data.sender}:</strong>
-        <span style="color: #ccc;">${data.msg}</span>
-    `;
+    const timeSpan = document.createElement('span');
+    timeSpan.style.cssText = 'color: #555; margin-right: 8px; font-size: 0.8rem;';
+    timeSpan.textContent = `[${time}]`;
+
+    const senderStrong = document.createElement('strong');
+    senderStrong.style.cssText = `color: ${senderColor}; margin-right: 5px;`;
+    senderStrong.textContent = `${data.sender || ''}:`;
+
+    const msgSpan = document.createElement('span');
+    msgSpan.style.color = '#ccc';
+    msgSpan.textContent = String(data.msg ?? '');
+
+    msgDiv.appendChild(timeSpan);
+    msgDiv.appendChild(senderStrong);
+    msgDiv.appendChild(msgSpan);
 
     log.appendChild(msgDiv);
     log.scrollTop = log.scrollHeight;

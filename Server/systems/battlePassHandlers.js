@@ -1,4 +1,13 @@
 const { getPlayerRAMAdapter } = require('../utils/ramAdapter'); // v6.02
+const { isAdminSocket } = require('../utils/security');
+const Logger = require('../utils/logger');
+
+function isVipCurrentlyActive(bp) {
+    if (!bp || !bp.isVip) return false;
+    if (!bp.vipActiveUntil) return true;
+    const expTime = new Date(bp.vipActiveUntil).getTime();
+    return Number.isFinite(expTime) && expTime > Date.now();
+}
 
 function registerBattlePassHandlers(socket, io, state) {
 
@@ -15,6 +24,9 @@ function registerBattlePassHandlers(socket, io, state) {
                 claimedFree: [], claimedVip: [],
                 lastDailyClaim: null
             };
+            if (bpData.isVip && !isVipCurrentlyActive(bpData)) {
+                bpData.isVip = false;
+            }
 
             const config = state.SERVER_CONFIG;
             const battlePassConfig = (config && config.battlePassConfig) ? config.battlePassConfig : null;
@@ -29,14 +41,20 @@ function registerBattlePassHandlers(socket, io, state) {
     });
 
     socket.on('claimBattlePassReward', async (data) => {
+        const p = state.players[socket.id];
+        if (!p || !data || typeof data !== 'object') return;
+        if (p.isProcessingBattlePass || p.isProcessingInventory) {
+            return socket.emit('gameNotification', { msg: 'Transacción en curso. Espera un momento.', type: 'warning' });
+        }
+        p.isProcessingBattlePass = true;
         try {
-            const p = state.players[socket.id];
-            if (!p) return;
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
 
-            const level = parseInt(data.level);
+            const level = parseInt(data.level, 10);
             const track = data.track;
+            if (!Number.isInteger(level) || (track !== 'free' && track !== 'vip')) return;
+
             const bpConfig = state.SERVER_CONFIG && state.SERVER_CONFIG.battlePassConfig;
             if (!bpConfig || !bpConfig.levels) return;
 
@@ -46,35 +64,53 @@ function registerBattlePassHandlers(socket, io, state) {
             }
 
             let bp = user.gameData.battlePass || {};
-            if (!bp.claimedFree) bp.claimedFree = [];
-            if (!bp.claimedVip) bp.claimedVip = [];
+            if (!Array.isArray(bp.claimedFree)) bp.claimedFree = [];
+            if (!Array.isArray(bp.claimedVip)) bp.claimedVip = [];
 
             if (track === 'free') {
                 if (bp.claimedFree.includes(level)) {
                     return socket.emit('gameNotification', { msg: 'Ya reclamaste esta recompensa gratuita.', type: 'error' });
                 }
-                if (bp.level < level) {
+                if ((bp.level || 1) < level) {
                     return socket.emit('gameNotification', { msg: 'No has alcanzado este nivel aún.', type: 'error' });
                 }
                 const reward = levelConfig.freeReward;
                 if (reward) {
-                    await applyReward(user, reward, socket, bpConfig);
+                    if (reward.itemName && !hasInventorySpace(user, state.SERVER_CONFIG)) {
+                        return socket.emit('gameNotification', { msg: 'Inventario lleno. Libera espacio antes de reclamar.', type: 'error' });
+                    }
+                    // Marcar ANTES del await para prevenir race conditions de doble reclamo
                     bp.claimedFree.push(level);
+                    try {
+                        await applyReward(user, reward, socket, bpConfig);
+                    } catch (e) {
+                        bp.claimedFree = bp.claimedFree.filter(lv => lv !== level);
+                        throw e;
+                    }
                 }
             } else if (track === 'vip') {
-                if (!bp.isVip) {
-                    return socket.emit('gameNotification', { msg: 'No tienes el Pase VIP activo.', type: 'error' });
+                if (!isVipCurrentlyActive(bp)) {
+                    bp.isVip = false;
+                    return socket.emit('gameNotification', { msg: 'No tienes el Pase VIP activo o ya expiró.', type: 'error' });
                 }
                 if (bp.claimedVip.includes(level)) {
                     return socket.emit('gameNotification', { msg: 'Ya reclamaste esta recompensa VIP.', type: 'error' });
                 }
-                if (bp.level < level) {
+                if ((bp.level || 1) < level) {
                     return socket.emit('gameNotification', { msg: 'No has alcanzado este nivel aún.', type: 'error' });
                 }
                 const reward = levelConfig.vipReward;
                 if (reward) {
-                    await applyReward(user, reward, socket, bpConfig);
+                    if (reward.itemName && !hasInventorySpace(user, state.SERVER_CONFIG)) {
+                        return socket.emit('gameNotification', { msg: 'Inventario lleno. Libera espacio antes de reclamar.', type: 'error' });
+                    }
                     bp.claimedVip.push(level);
+                    try {
+                        await applyReward(user, reward, socket, bpConfig);
+                    } catch (e) {
+                        bp.claimedVip = bp.claimedVip.filter(lv => lv !== level);
+                        throw e;
+                    }
                 }
             }
 
@@ -87,13 +123,19 @@ function registerBattlePassHandlers(socket, io, state) {
             });
         } catch (err) {
             console.error('[BATTLEPASS] Error al reclamar:', err);
+        } finally {
+            p.isProcessingBattlePass = false;
         }
     });
 
     socket.on('buyBattlePassVip', async () => {
+        const p = state.players[socket.id];
+        if (!p) return;
+        if (p.isProcessingBattlePass || p.isProcessingInventory) {
+            return socket.emit('gameNotification', { msg: 'Transacción en curso. Espera un momento.', type: 'warning' });
+        }
+        p.isProcessingBattlePass = true;
         try {
-            const p = state.players[socket.id];
-            if (!p) return;
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
 
@@ -101,12 +143,12 @@ function registerBattlePassHandlers(socket, io, state) {
             if (!bpConfig) return;
 
             let bp = user.gameData.battlePass || {};
-            if (bp.isVip) {
+            if (isVipCurrentlyActive(bp)) {
                 return socket.emit('gameNotification', { msg: 'Ya tienes el Pase VIP activo.', type: 'info' });
             }
 
-            const costHubs = bpConfig.vipCostHubs || 50000;
-            const costOhcu = bpConfig.vipCostOhcu || 200;
+            const costHubs = Math.max(0, Number(bpConfig.vipCostHubs ?? 50000) || 0);
+            const costOhcu = Math.max(0, Number(bpConfig.vipCostOhcu ?? 200) || 0);
 
             if ((user.gameData.hubs || 0) < costHubs) {
                 return socket.emit('gameNotification', { msg: `No tienes suficientes Hubs. Necesitas ${costHubs} Hubs.`, type: 'error' });
@@ -133,62 +175,50 @@ function registerBattlePassHandlers(socket, io, state) {
             socket.emit('walletData', { hubs: user.gameData.hubs, ohcu: user.gameData.ohcu });
         } catch (err) {
             console.error('[BATTLEPASS] Error al comprar VIP:', err);
+        } finally {
+            p.isProcessingBattlePass = false;
         }
     });
 
+    // SEGURIDAD: addBattlePassExp jamás puede ser invocado por jugadores comunes (solo uso admin para pruebas; la progresión real usa awardBattlePassExpServer)
     socket.on('addBattlePassExp', async (data) => {
         try {
             const p = state.players[socket.id];
             if (!p) return;
+            if (!isAdminSocket(socket)) {
+                Logger.warn('SECURITY', `Intento bloqueado de addBattlePassExp desde cliente no-admin [${p.user}]`);
+                return;
+            }
             const user = getPlayerRAMAdapter(p);
             if (!user) return;
 
-            const amount = parseInt(data.amount) || 0;
+            const amount = parseInt(data?.amount, 10) || 0;
             if (amount <= 0) return;
 
             const bpConfig = state.SERVER_CONFIG && state.SERVER_CONFIG.battlePassConfig;
             if (!bpConfig || !bpConfig.levels) return;
 
-            let bp = user.gameData.battlePass || {};
-            if (!bp.level) bp.level = 1;
-            if (!bp.exp) bp.exp = 0;
-
-            bp.exp += amount;
-
-            const maxLevel = bpConfig.maxLevel || 50;
-            let leveledUp = false;
-            while (bp.level < maxLevel) {
-                const levelConfig = bpConfig.levels.find(l => l.level === bp.level);
-                if (!levelConfig) break;
-                const required = levelConfig.expRequired || 2000;
-                if (bp.exp >= required) {
-                    bp.exp -= required;
-                    bp.level++;
-                    leveledUp = true;
-                } else {
-                    break;
-                }
-            }
-
-            if (bp.level >= maxLevel) {
-                bp.exp = 0;
-            }
-
-            user.gameData.battlePass = bp;
+            const res = await awardBattlePassExpServer(user, amount, state);
             await user.save();
 
-            if (leveledUp) {
-                socket.emit('gameNotification', { msg: `🎖️ ¡Subiste al Nivel ${bp.level} del Pase de Batalla!`, type: 'success' });
+            if (res.leveledUp) {
+                socket.emit('gameNotification', { msg: `🎖️ ¡Subiste al Nivel ${res.newLevel} del Pase de Batalla!`, type: 'success' });
             }
 
             socket.emit('battlePassState', {
-                battlePass: bp,
+                battlePass: user.gameData.battlePass,
                 config: bpConfig
             });
         } catch (err) {
             console.error('[BATTLEPASS] Error al añadir EXP:', err);
         }
     });
+}
+
+function hasInventorySpace(user, serverConfig) {
+    const inv = user?.gameData?.inventory || [];
+    const maxSlots = user?.gameData?.inventoryMaxSlots || serverConfig?.inventoryConfig?.defaultMaxSlots || 30;
+    return inv.length < maxSlots;
 }
 
 async function applyReward(user, reward, socket, bpConfig) {
@@ -208,6 +238,7 @@ async function applyReward(user, reward, socket, bpConfig) {
         if (!user.gameData.inventory) user.gameData.inventory = [];
         user.gameData.inventory.push({
             id: reward.itemName,
+            instanceId: `bp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
             name: reward.itemName,
             type: 'battlepass',
             base: 1,

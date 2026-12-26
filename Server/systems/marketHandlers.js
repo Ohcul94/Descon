@@ -283,17 +283,25 @@ async function processExpiredListings(io, state) {
     if (!docs || docs.length === 0) return;
 
     for (const listing of docs) {
-        listing.status = 'expired';
+        const lid = String(listing._id);
+        if (!acquireLock(lid)) continue;
         try {
-            await listing.save();
+            // Transición atómica: solo expirar si sigue 'active' en MongoDB (evita race con buy/cancel)
+            const expiredDoc = await MarketListing.findOneAndUpdate(
+                { _id: listing._id, status: 'active' },
+                { $set: { status: 'expired' } },
+                { new: true }
+            );
+            if (!expiredDoc) continue;
+            removeFromCache(lid);
+            await deliverToSellerMailbox(state, io, expiredDoc.sellerId, expiredDoc.sellerName, expiredDoc);
+            broadcastMarketUpdate(io, { _id: lid, status: 'expired' });
+            console.log(`[MARKET-EXPIRE] Publicación ${lid} de ${expiredDoc.sellerName} expirada. Ítem devuelto al buzón.`);
         } catch (e) {
-            console.error('[MARKET-EXPIRE] Error guardando expiración:', e.message);
-            continue;
+            console.error('[MARKET-EXPIRE] Error expirando publicación:', e.message);
+        } finally {
+            releaseLock(lid);
         }
-        removeFromCache(String(listing._id));
-        await deliverToSellerMailbox(state, io, listing.sellerId, listing.sellerName, listing);
-        broadcastMarketUpdate(io, { _id: String(listing._id), status: 'expired' });
-        console.log(`[MARKET-EXPIRE] Publicación ${listing._id} de ${listing.sellerName} expirada. Ítem devuelto al buzón.`);
     }
 
     // Limpieza física de registros inactivos (cancelled, sold, expired) de más de 12 horas
@@ -411,8 +419,8 @@ function registerMarketHandlers(socket, io, state) {
             return socket.emit('marketPurchaseResult', { ok: false, msg: 'Demasiadas acciones. Espera un momento.' });
         }
         socket._lastMarketAction = now;
-        if (p.isProcessingInventory) {
-            return socket.emit('marketPurchaseResult', { ok: false, msg: 'Transacción en curso. Espera un momento.' });
+        if (p.isProcessingInventory || p.isExtracting) {
+            return socket.emit('marketPurchaseResult', { ok: false, msg: 'Transacción en curso o no disponible en esta zona.' });
         }
         const lock = checkCombatLock(p);
         if (lock.locked) {
@@ -425,8 +433,8 @@ function registerMarketHandlers(socket, io, state) {
         }
 
         const instanceId = String(data?.instanceId || '').trim();
-        const rawPrice = parseInt(data?.price);
-        const rawAmount = parseInt(data?.amount) || 0;
+        const rawPrice = parseInt(data?.price, 10);
+        const rawAmount = parseInt(data?.amount, 10) || 0;
         const { currency } = data || {};
         if (!instanceId || !Number.isFinite(rawPrice) || rawPrice <= 0 || rawPrice > 2_000_000_000 || (currency !== 'hubs' && currency !== 'ohcu')) {
             return socket.emit('marketPurchaseResult', { ok: false, msg: 'Datos de publicación inválidos.' });
@@ -434,103 +442,118 @@ function registerMarketHandlers(socket, io, state) {
         const price = rawPrice;
         const amount = rawAmount;
 
-        const user = getPlayerRAMAdapter(p);
-        const idx = user.gameData.inventory.findIndex(it => it.instanceId === instanceId);
-        if (idx === -1) {
-            return socket.emit('marketPurchaseResult', { ok: false, msg: 'Ítem no encontrado en tu inventario.' });
-        }
-        const item = user.gameData.inventory[idx];
-        const isAdmin = security.isAdminSocket(socket);
-        if (!isMarketTradable(item, state) && !isAdmin) {
-            return socket.emit('marketPurchaseResult', { ok: false, msg: 'Este ítem es de misión o está bloqueado. No se puede comerciar.' });
-        }
-
-        const maxAmount = parseInt(item.amount) || 1;
-        const qty = amount ? Math.min(Math.max(1, parseInt(amount) || 1), maxAmount) : maxAmount;
-
-        const minP = currency === 'ohcu' ? (cfg.minPriceOhcu || 1) : (cfg.minPriceHubs || 10);
-        const maxP = currency === 'ohcu' ? (cfg.maxPriceOhcu || 0) : (cfg.maxPriceHubs || 0);
-        const totalPrice = Math.floor(price * qty);
-        if (totalPrice < minP) {
-            return socket.emit('marketPurchaseResult', { ok: false, msg: `Precio mínimo por esta moneda: ${minP}.` });
-        }
-        if (maxP > 0 && totalPrice > maxP) {
-            return socket.emit('marketPurchaseResult', { ok: false, msg: `Precio máximo permitido: ${maxP}.` });
-        }
-
-        const activeCount = await MarketListing.countDocuments({ sellerId: p.dbId, status: 'active' });
-        if (activeCount >= (cfg.maxActiveListingsPerPlayer || 10)) {
-            return socket.emit('marketPurchaseResult', { ok: false, msg: `Máximo de publicaciones activas: ${cfg.maxActiveListingsPerPlayer || 10}.` });
-        }
-
-        const fee = currency === 'ohcu' ? (cfg.listingFeeOhcu || 0) : (cfg.listingFeeHubs || 0);
-        const playerFunds = currency === 'ohcu' ? (user.gameData.ohcu || 0) : (user.gameData.hubs || 0);
-        if (fee > 0 && playerFunds < fee) {
-            return socket.emit('marketPurchaseResult', { ok: false, msg: `Necesitas ${fee} ${currency.toUpperCase()} para pagar la tasa de publicación.` });
-        }
-
-        // --- REMOVER ÍTEM DEL INVENTARIO INMEDIATAMENTE (anti-dupe) ---
-        if (qty < maxAmount) {
-            item.amount = maxAmount - qty;
-        } else {
-            user.gameData.inventory.splice(idx, 1);
-        }
-        if (fee > 0) {
-            if (currency === 'ohcu') user.gameData.ohcu -= fee;
-            else user.gameData.hubs -= fee;
-        }
-
-        const itemSnapshot = normalizeSellableItem(item);
-        itemSnapshot.amount = qty;
-
-        const listing = new MarketListing({
-            sellerId: p.dbId,
-            sellerName: p.user || 'Piloto',
-            item: itemSnapshot,
-            price: Math.floor(price),
-            currency: currency,
-            amount: qty,
-            status: 'active',
-            expiresAt: new Date(Date.now() + ((cfg.listingDurationHours || 48) * 3600 * 1000))
-        });
-
+        p.isProcessingInventory = true;
         try {
-            await listing.save();
-        } catch (e) {
-            // ROLLBACK: devolver el ítem al inventario
-            console.error('[MARKET-CREATE] Error guardando publicación, rollback:', e.message);
-            deliverItemToInventory(user, itemSnapshot, state.SERVER_CONFIG, qty);
-            if (fee > 0) {
-                if (currency === 'ohcu') user.gameData.ohcu += fee;
-                else user.gameData.hubs += fee;
+            const activeCount = await MarketListing.countDocuments({ sellerId: p.dbId, status: 'active' });
+            if (activeCount >= (cfg.maxActiveListingsPerPlayer || 10)) {
+                return socket.emit('marketPurchaseResult', { ok: false, msg: `Máximo de publicaciones activas: ${cfg.maxActiveListingsPerPlayer || 10}.` });
             }
-            return socket.emit('marketPurchaseResult', { ok: false, msg: 'Error interno al publicar. Intenta de nuevo.' });
+
+            // Localizar el ítem DESPUÉS del await para evitar índices stale
+            const user = getPlayerRAMAdapter(p);
+            const idx = user.gameData.inventory.findIndex(it => it.instanceId === instanceId);
+            if (idx === -1) {
+                return socket.emit('marketPurchaseResult', { ok: false, msg: 'Ítem no encontrado en tu inventario.' });
+            }
+            const item = user.gameData.inventory[idx];
+            const isAdmin = security.isAdminSocket(socket);
+            if (!isMarketTradable(item, state) && !isAdmin) {
+                return socket.emit('marketPurchaseResult', { ok: false, msg: 'Este ítem es de misión o está bloqueado. No se puede comerciar.' });
+            }
+
+            const maxAmount = parseInt(item.amount, 10) || 1;
+            const qty = amount ? Math.min(Math.max(1, parseInt(amount, 10) || 1), maxAmount) : maxAmount;
+
+            const minP = currency === 'ohcu' ? (cfg.minPriceOhcu || 1) : (cfg.minPriceHubs || 10);
+            const maxP = currency === 'ohcu' ? (cfg.maxPriceOhcu || 0) : (cfg.maxPriceHubs || 0);
+            const totalPrice = Math.floor(price * qty);
+            if (!Number.isSafeInteger(totalPrice) || totalPrice <= 0) {
+                return socket.emit('marketPurchaseResult', { ok: false, msg: 'El precio total excede el límite seguro.' });
+            }
+            if (totalPrice < minP) {
+                return socket.emit('marketPurchaseResult', { ok: false, msg: `Precio mínimo por esta moneda: ${minP}.` });
+            }
+            if (maxP > 0 && totalPrice > maxP) {
+                return socket.emit('marketPurchaseResult', { ok: false, msg: `Precio máximo permitido: ${maxP}.` });
+            }
+
+            const fee = currency === 'ohcu' ? (cfg.listingFeeOhcu || 0) : (cfg.listingFeeHubs || 0);
+            const playerFunds = currency === 'ohcu' ? (user.gameData.ohcu || 0) : (user.gameData.hubs || 0);
+            if (fee > 0 && playerFunds < fee) {
+                return socket.emit('marketPurchaseResult', { ok: false, msg: `Necesitas ${fee} ${currency.toUpperCase()} para pagar la tasa de publicación.` });
+            }
+
+            // --- REMOVER ÍTEM DEL INVENTARIO INMEDIATAMENTE (anti-dupe) ---
+            if (qty < maxAmount) {
+                item.amount = maxAmount - qty;
+            } else {
+                user.gameData.inventory.splice(idx, 1);
+            }
+            if (fee > 0) {
+                if (currency === 'ohcu') user.gameData.ohcu -= fee;
+                else user.gameData.hubs -= fee;
+            }
+
+            const itemSnapshot = normalizeSellableItem(item);
+            itemSnapshot.amount = qty;
+
+            const listing = new MarketListing({
+                sellerId: p.dbId,
+                sellerName: p.user || 'Piloto',
+                item: itemSnapshot,
+                price: Math.floor(price),
+                currency: currency,
+                amount: qty,
+                status: 'active',
+                expiresAt: new Date(Date.now() + ((cfg.listingDurationHours || 48) * 3600 * 1000))
+            });
+
+            try {
+                await listing.save();
+            } catch (e) {
+                // ROLLBACK: devolver el ítem al inventario
+                console.error('[MARKET-CREATE] Error guardando publicación, rollback:', e.message);
+                deliverItemToInventory(user, itemSnapshot, state.SERVER_CONFIG, qty);
+                if (fee > 0) {
+                    if (currency === 'ohcu') user.gameData.ohcu += fee;
+                    else user.gameData.hubs += fee;
+                }
+                return socket.emit('marketPurchaseResult', { ok: false, msg: 'Error interno al publicar. Intenta de nuevo.' });
+            }
+
+            user.markModified('gameData.inventory');
+            user.markModified('gameData');
+            await user.save();
+            socket.dbUser = user;
+
+            p.inventory = JSON.parse(JSON.stringify(user.gameData.inventory));
+            if (currency === 'ohcu') p.ohcu = user.gameData.ohcu;
+            else p.hubs = user.gameData.hubs;
+
+            upsertCache(listing);
+            sendInventoryData(socket, user);
+            broadcastMarketUpdate(io, toPublicListing(listing));
+            socket.emit('marketPurchaseResult', {
+                ok: true,
+                msg: `¡Publicado! ${qty}x ${itemSnapshot.name || itemSnapshot.id} por ${Math.floor(price)} ${currency.toUpperCase()}.`
+            });
+        } catch (e) {
+            console.error('[MARKET-CREATE] Error inesperado:', e);
+            socket.emit('marketPurchaseResult', { ok: false, msg: 'Error interno al publicar.' });
+        } finally {
+            p.isProcessingInventory = false;
         }
-
-        user.markModified('gameData.inventory');
-        user.markModified('gameData');
-        await user.save();
-        socket.dbUser = user;
-
-        p.inventory = JSON.parse(JSON.stringify(user.gameData.inventory));
-        if (currency === 'ohcu') p.ohcu = user.gameData.ohcu;
-        else p.hubs = user.gameData.hubs;
-
-        upsertCache(listing);
-        sendInventoryData(socket, user);
-        broadcastMarketUpdate(io, toPublicListing(listing));
-        socket.emit('marketPurchaseResult', {
-            ok: true,
-            msg: `¡Publicado! ${qty}x ${itemSnapshot.name || itemSnapshot.id} por ${Math.floor(price)} ${currency.toUpperCase()}.`
-        });
     });
 
     // CANCELAR PUBLICACIÓN PROPIA
     socket.on('cancelMarketListing', async (data) => {
         const p = state.players[socket.id];
         if (!p || !p.dbId) return;
-        if (!isZoneAllowed(p, state)) {
+        if (!isZoneAllowed(p, state) || p.isExtracting) {
             return socket.emit('marketPurchaseResult', { ok: false, msg: 'El Mercado solo está disponible en el Lobby.' });
+        }
+        if (p.isProcessingInventory) {
+            return socket.emit('marketPurchaseResult', { ok: false, msg: 'Transacción en curso. Espera un momento.' });
         }
 
         const listingId = data?.listingId;
@@ -541,37 +564,39 @@ function registerMarketHandlers(socket, io, state) {
         if (!acquireLock(String(listingId))) {
             return socket.emit('marketPurchaseResult', { ok: false, msg: 'Esta publicación está siendo procesada.' });
         }
+        p.isProcessingInventory = true;
         try {
-        const listing = await MarketListing.findById(listingId);
-        if (!listing || String(listing.sellerId) !== String(p.dbId)) {
-            return socket.emit('marketPurchaseResult', { ok: false, msg: 'Publicación no encontrada.' });
-        }
-        if (listing.status !== 'active') {
-            return socket.emit('marketPurchaseResult', { ok: false, msg: 'Esta publicación ya no está activa.' });
-        }
+            // Transición atómica en MongoDB: solo cancelar si sigue 'active' y pertenece al vendedor
+            const listing = await MarketListing.findOneAndUpdate(
+                { _id: listingId, sellerId: p.dbId, status: 'active' },
+                { $set: { status: 'cancelled' } },
+                { new: true }
+            );
+            if (!listing) {
+                return socket.emit('marketPurchaseResult', { ok: false, msg: 'Publicación no encontrada o ya no está activa.' });
+            }
 
-        listing.status = 'cancelled';
-        await listing.save();
-        removeFromCache(String(listing._id));
+            removeFromCache(String(listing._id));
 
-        const user = getPlayerRAMAdapter(p);
-        const leftover = deliverItemToInventory(user, listing.item, state.SERVER_CONFIG, listing.amount || 1);
-        if (leftover > 0) {
-            await deliverToSellerMailbox(state, io, p.dbId, p.user, listing);
-        }
+            const user = getPlayerRAMAdapter(p);
+            const leftover = deliverItemToInventory(user, listing.item, state.SERVER_CONFIG, listing.amount || 1);
+            if (leftover > 0) {
+                await deliverToSellerMailbox(state, io, p.dbId, p.user, listing);
+            }
 
-        user.markModified('gameData.inventory');
-        await user.save();
-        socket.dbUser = user;
-        p.inventory = JSON.parse(JSON.stringify(user.gameData.inventory));
+            user.markModified('gameData.inventory');
+            await user.save();
+            socket.dbUser = user;
+            p.inventory = JSON.parse(JSON.stringify(user.gameData.inventory));
 
-        sendInventoryData(socket, user);
-        broadcastMarketUpdate(io, { _id: String(listing._id), status: 'cancelled' });
-        socket.emit('marketPurchaseResult', { ok: true, msg: 'Publicación cancelada. Ítem devuelto a tu inventario.' });
+            sendInventoryData(socket, user);
+            broadcastMarketUpdate(io, { _id: String(listing._id), status: 'cancelled' });
+            socket.emit('marketPurchaseResult', { ok: true, msg: 'Publicación cancelada. Ítem devuelto a tu inventario.' });
         } catch(e) {
             console.error('[MARKET-CANCEL] Error al cancelar:', e.message);
             socket.emit('marketPurchaseResult', { ok: false, msg: 'Error interno al cancelar. Intenta de nuevo.' });
         } finally {
+            p.isProcessingInventory = false;
             releaseLock(String(listingId));
         }
     });
@@ -612,6 +637,7 @@ function registerMarketHandlers(socket, io, state) {
             return socket.emit('marketPurchaseResult', { ok: false, msg: 'Transacción en curso para esta publicación.' });
         }
 
+        p.isProcessingInventory = true;
         try {
             // Castear explícitamente a ObjectId nativo para asegurar compatibilidad en MongoDB
             const targetObjectId = new mongoose.Types.ObjectId(listingId);
@@ -632,10 +658,18 @@ function registerMarketHandlers(socket, io, state) {
 
             const user = getPlayerRAMAdapter(p);
             const total = listing.price * (listing.amount || 1);
+            if (!Number.isSafeInteger(total) || total <= 0) {
+                return socket.emit('marketPurchaseResult', { ok: false, msg: 'Precio de publicación inválido.' });
+            }
             const funds = listing.currency === 'ohcu' ? (user.gameData.ohcu || 0) : (user.gameData.hubs || 0);
             if (funds < total) {
                 return socket.emit('marketPurchaseResult', { ok: false, msg: `No tienes suficientes ${listing.currency.toUpperCase()}.` });
             }
+
+            // Snapshot previo para rollback limpio si falla el claim atómico
+            const prevInventory = JSON.parse(JSON.stringify(p.inventory || []));
+            const prevHubs = p.hubs;
+            const prevOhcu = p.ohcu;
 
             // Entregar ítem al comprador ANTES de debitar (si no cabe, abortar sin cambios)
             const leftover = deliverItemToInventory(user, listing.item, state.SERVER_CONFIG, listing.amount || 1);
@@ -648,39 +682,37 @@ function registerMarketHandlers(socket, io, state) {
             else user.gameData.hubs -= total;
 
             // ─── SYNC CRÍTICO ANTI-DISCONNECT ───────────────────────────────────────
-            // Sincronizar el objeto 'p' (fuente de savePlayerToDB) ANTES de cualquier
-            // await, para que si el jugador se desconecta entre listing.save() y
-            // user.save(), el handler de disconnect ya guarde el estado correcto.
-            const prevInventory = JSON.parse(JSON.stringify(p.inventory || []));
-            const prevHubs = p.hubs;
-            const prevOhcu = p.ohcu;
             p.inventory = JSON.parse(JSON.stringify(user.gameData.inventory));
             if (listing.currency === 'ohcu') p.ohcu = user.gameData.ohcu;
             else p.hubs = user.gameData.hubs;
             // ────────────────────────────────────────────────────────────────────────
 
-            listing.status = 'sold';
-            listing.soldAt = new Date();
-            listing.buyerId = p.dbId;
-
             const taxPct = cfg.sellTaxPercent || 0;
             const sellerNet = Math.floor(total * (100 - taxPct) / 100);
 
-            // GUARDAR LISTING (si falla: rollback total, la transacción no ocurrió)
-            let listingSaved = false;
+            // RECLAMO ATÓMICO EN MONGODB (impide doble compra o carrera con expiración/cancelación)
+            let claimedListing = null;
             try {
-                await listing.save();
-                listingSaved = true;
+                claimedListing = await MarketListing.findOneAndUpdate(
+                    { _id: targetObjectId, status: 'active' },
+                    { $set: { status: 'sold', soldAt: new Date(), buyerId: p.dbId } },
+                    { new: true }
+                );
             } catch (saveErr) {
-                // Rollback completo en RAM
+                claimedListing = null;
+                console.error('[MARKET-BUY] Fallo al actualizar listing atómicamente:', saveErr.message);
+            }
+
+            if (!claimedListing) {
+                // Rollback completo en RAM: ya fue comprada, cancelada o expirada
                 p.inventory = prevInventory;
                 p.hubs = prevHubs;
                 p.ohcu = prevOhcu;
                 user.gameData.inventory = JSON.parse(JSON.stringify(prevInventory));
                 if (listing.currency === 'ohcu') user.gameData.ohcu = prevOhcu;
                 else user.gameData.hubs = prevHubs;
-                console.error('[MARKET-BUY] Fallo al guardar listing, rollback aplicado:', saveErr.message);
-                return socket.emit('marketPurchaseResult', { ok: false, msg: 'Error al procesar la compra. Tu inventario no fue modificado.' });
+                removeFromCache(listingId);
+                return socket.emit('marketPurchaseResult', { ok: false, msg: 'Este ítem ya no está disponible. Tu inventario no fue modificado.' });
             }
 
             // GUARDAR USUARIO (si falla: listing ya está 'sold', devolver ítem al vendedor vía buzón)
@@ -690,13 +722,7 @@ function registerMarketHandlers(socket, io, state) {
                 await user.save();
                 socket.dbUser = user;
             } catch (userSaveErr) {
-                // Listing ya marcado como sold pero user no se guardó.
-                // El estado de p ya fue sincronizado (líneas previas), así que si el jugador
-                // se desconecta, savePlayerToDB guardará el estado correcto.
-                // Igualmente logear el incidente para revisión manual.
                 console.error(`[MARKET-BUY] INCIDENTE: listing ${listing._id} marcado sold pero user.save() falló para ${p.user}. El estado en RAM (p) ya está sincronizado. Error:`, userSaveErr.message);
-                // No revertir aquí: el estado en RAM está correcto. Si el jugador sigue
-                // conectado, su próximo saveProgress escribirá el estado correcto a DB.
             }
 
             removeFromCache(String(listing._id));
@@ -708,7 +734,6 @@ function registerMarketHandlers(socket, io, state) {
                 await creditSeller(state, io, listing.sellerId, listing.currency, sellerNet, 'VENTA EN EL MERCADO', listing.item?.name || listing.item?.id);
             } catch (creditErr) {
                 console.error(`[MARKET-BUY] INCIDENTE: Fallo al acreditar al vendedor ${listing.sellerName} por listing ${listing._id}. Monto: ${sellerNet} ${listing.currency}. Error:`, creditErr.message);
-                // En producción: encolar reintento o notificar al admin
             }
 
             broadcastMarketUpdate(io, { _id: String(listing._id), status: 'sold' });
@@ -720,6 +745,7 @@ function registerMarketHandlers(socket, io, state) {
             console.error('[MARKET-BUY] Error inesperado en compra:', e);
             socket.emit('marketPurchaseResult', { ok: false, msg: 'Error interno al procesar la compra.' });
         } finally {
+            p.isProcessingInventory = false;
             releaseLock(String(listingId));
         }
     });
@@ -728,6 +754,9 @@ function registerMarketHandlers(socket, io, state) {
     socket.on('claimMarketMailbox', async (data) => {
         const p = state.players[socket.id];
         if (!p || !p.dbId) return;
+        if (!isZoneAllowed(p, state) || p.isExtracting) {
+            return socket.emit('gameNotification', { msg: 'El Buzón del Mercado solo está disponible en el Lobby.', type: 'error' });
+        }
         // Anti-dupe: bloquear si hay otra transacción de inventario en curso
         if (p.isProcessingInventory) {
             return socket.emit('gameNotification', { msg: 'Transacción en curso. Espera un momento.', type: 'warning' });
@@ -784,9 +813,10 @@ function registerMarketHandlers(socket, io, state) {
     // ---- PANEL ADMIN: VER PUBLICACIONES ----
     socket.on('adminGetMarketListings', async (data) => {
         if (!socket.dbUser || !security.isAdmin(socket.dbUser.username)) return;
-        const limit = Math.min(parseInt(data?.limit) || 100, 200);
-        const status = data?.status;
-        const filter = status ? { status: status } : {};
+        const limit = Math.min(Math.max(1, parseInt(data?.limit, 10) || 100), 200);
+        const ALLOWED_STATUSES = ['active', 'sold', 'expired', 'cancelled'];
+        const status = (typeof data?.status === 'string' && ALLOWED_STATUSES.includes(data.status)) ? data.status : null;
+        const filter = status ? { status } : {};
         const docs = await MarketListing.find(filter).sort({ listedAt: -1 }).limit(limit).lean();
         socket.emit('adminMarketListings', {
             listings: docs.map(d => ({

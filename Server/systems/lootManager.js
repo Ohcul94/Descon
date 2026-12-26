@@ -181,7 +181,7 @@ function registerLootHandlers(socket, io, state) {
             }
 
             const p = state.players[socket.id];
-            if (p.zone !== drop.zone) return;
+            if (p.isDead || p.zone !== drop.zone) return;
 
             const dist = Math.hypot(p.x - drop.x, p.y - drop.y);
             if (isServerAuthoritative(state) && dist > getInteractRange(state)) {
@@ -209,7 +209,7 @@ function registerLootHandlers(socket, io, state) {
             }
 
             const p = state.players[socket.id];
-            if (p.zone !== drop.zone) return;
+            if (p.isDead || p.zone !== drop.zone) return;
 
             const dist = Math.hypot(p.x - drop.x, p.y - drop.y);
             if (isServerAuthoritative(state) && dist > getInteractRange(state)) {
@@ -284,7 +284,7 @@ function registerLootHandlers(socket, io, state) {
             }
 
             const p = state.players[socket.id];
-            if (p.zone !== drop.zone) return;
+            if (p.isDead || p.zone !== drop.zone) return;
 
             const dist = Math.hypot(p.x - drop.x, p.y - drop.y);
             if (isServerAuthoritative(state) && dist > getInteractRange(state)) {

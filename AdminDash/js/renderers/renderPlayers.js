@@ -22,8 +22,8 @@ function renderOnlinePlayers(data) {
         const latColor = p.latency < 100 ? 'var(--success)' : (p.latency < 250 ? 'var(--warning)' : 'var(--danger)');
 
         row.innerHTML = `
-            <td style="padding: 1.5rem; font-weight: bold; color: var(--primary);">${p.username.toUpperCase()}</td>
-            <td style="padding: 1.5rem; opacity: 0.7;">${p.ip}</td>
+            <td style="padding: 1.5rem; font-weight: bold; color: var(--primary);">${escapeHtml(String(p.username || '').toUpperCase())}</td>
+            <td style="padding: 1.5rem; opacity: 0.7;">${escapeHtml(p.ip || '')}</td>
             <td style="padding: 1.5rem;">
                 <div style="display:flex; flex-direction:column;">
                     <span style="font-weight:600;">${fecha}</span>
@@ -74,8 +74,8 @@ function renderSessions(data) {
         
         row.innerHTML = `
             <td style="padding: 1.5rem;">
-                <button class="btn-link" style="color: var(--primary); font-weight: bold; border:none; background:none; cursor:pointer; font-size: 0.9rem; padding:0; text-align:left;" onclick="openPlayerSessionsModal('${s.username}')">
-                    ${s.username.toUpperCase()}
+                <button class="btn-link session-user-btn" style="color: var(--primary); font-weight: bold; border:none; background:none; cursor:pointer; font-size: 0.9rem; padding:0; text-align:left;" data-username="${escapeHtml(s.username || '')}" onclick="openPlayerSessionsModal(this.dataset.username)">
+                    ${escapeHtml(String(s.username || '').toUpperCase())}
                 </button>
             </td>
             <td style="padding: 1.5rem; font-weight: bold; font-family: 'JetBrains Mono';">${item.totalSessions} SESIONES</td>
@@ -119,7 +119,7 @@ function renderPlayerSessionsModal(data) {
         const logoutHtml = s.logoutAt ? formatDate(s.logoutAt) : '<span style="color:var(--success); font-weight:bold; font-size:0.7rem;">EN ÓRBITA</span>';
 
         row.innerHTML = `
-            <td style="padding: 1.2rem; font-family: 'JetBrains Mono'; opacity: 0.8;">${s.ip}</td>
+            <td style="padding: 1.2rem; font-family: 'JetBrains Mono'; opacity: 0.8;">${escapeHtml(s.ip || '')}</td>
             <td style="padding: 1.2rem;">${loginHtml}</td>
             <td style="padding: 1.2rem;">${logoutHtml}</td>
             <td style="padding: 1.2rem;"><span class="card-tag" style="position:static; background:rgba(0,210,255,0.05); color:var(--primary); font-size:0.7rem;">${s.durationMinutes || 0} min</span></td>
@@ -169,7 +169,7 @@ function renderRegisteredUsers(data) {
             : '<span class="card-tag" style="position:static; background:rgba(255,255,255,0.05); color:#666;">BÁSICO</span>';
 
         row.innerHTML = `
-            <td style="padding: 1.5rem; font-weight: bold; color: var(--primary);">${u.username.toUpperCase()}</td>
+            <td style="padding: 1.5rem; font-weight: bold; color: var(--primary);">${escapeHtml(String(u.username || '').toUpperCase())}</td>
             <td style="padding: 1.5rem; color: ${inactividadColor}; font-weight: 500;">${inactividadText}</td>
             <td style="padding: 1.5rem;">${premiumBadge}</td>
             <td style="padding: 1.5rem; font-family: 'JetBrains Mono'; font-weight: bold; color: var(--accent);">LVL ${u.level}</td>
