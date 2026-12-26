@@ -198,6 +198,8 @@ class UltimateSkill extends BaseSkill {
         let allySpeedTargetIds = [];
         let slowedTargetIds = [];
         let slowDurationMs = 0;
+        let execTargetId = '';
+        let execMissingPct = 0;
 
         if (ultEffect === 'overload_burst') {
             const dmgBuffPct = Number(cfg.dmgBuffPct !== undefined ? cfg.dmgBuffPct : 25);
@@ -231,6 +233,8 @@ class UltimateSkill extends BaseSkill {
                 const bonusCapPct = Number(cfg.executeBonusPct !== undefined ? cfg.executeBonusPct : 75) / 100;
                 const finalDmg = Math.round(amount * (1 + missingPct * bonusCapPct));
                 visualPos = { x: bestTarget.x, y: bestTarget.y };
+                execTargetId = String(bestIsPvP ? bestTarget.socketId : bestTarget.id);
+                execMissingPct = Number(missingPct.toFixed(3));
                 if (bestIsPvP) {
                     this._damagePlayer(p, bestTarget, finalDmg, io, state);
                 } else {
@@ -460,6 +464,8 @@ class UltimateSkill extends BaseSkill {
             allySpeedTargetIds: allySpeedTargetIds,
             slowedTargetIds: slowedTargetIds,
             slowDurationMs: slowDurationMs,
+            execTargetId: execTargetId,
+            execMissingPct: execMissingPct,
             powerValue: amount,
             posX: visualPos.x,
             posY: visualPos.y

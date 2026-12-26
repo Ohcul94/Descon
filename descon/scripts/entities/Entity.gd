@@ -389,6 +389,8 @@ var shield_visual_timer: float = 0.0
 var heal_visual_timer: float = 0.0
 var ult_heal_buff_timer: float = 0.0
 var _ult_heal_buff_particles: GPUParticles3D = null
+var ult_overload_buff_timer: float = 0.0
+var _ult_overload_buff_particles: GPUParticles3D = null
 var ult_phantom_timer: float = 0.0
 var _ult_phantom_vfx: Node3D = null
 var _vfx_ult_phantom_scene: PackedScene = null
@@ -4500,7 +4502,7 @@ func _on_remote_skill_used(data: Dictionary):
 			elif ult_eff == "temporal_overclock":
 				_activate_ult_overclock_vfx(_get_skill_duration(s_name, data, 4.0))
 			elif ult_eff == "overload_burst":
-				reflect_timer = max(reflect_timer, 2.0)
+				ult_overload_buff_timer = maxf(ult_overload_buff_timer, _get_skill_duration(s_name, data, 6.0))
 	elif bool(data.get("isUltimate", false)):
 		var ult_eff_other = str(data.get("ultEffect", ""))
 		if ult_eff_other == "disruptor_pulse":
@@ -4541,6 +4543,8 @@ func _update_3d_shield(delta: float):
 	if heal_visual_timer > 0: heal_visual_timer -= delta
 	if ult_heal_buff_timer > 0: ult_heal_buff_timer -= delta
 	_update_ult_heal_buff_indicator(ult_heal_buff_timer > 0.0)
+	if ult_overload_buff_timer > 0: ult_overload_buff_timer -= delta
+	_update_ult_overload_buff_indicator(ult_overload_buff_timer > 0.0)
 	if ult_phantom_timer > 0: ult_phantom_timer = maxf(0.0, ult_phantom_timer - delta)
 	if ult_overclock_timer > 0: ult_overclock_timer = maxf(0.0, ult_overclock_timer - delta)
 	if invulnerable_timer > 0: invulnerable_timer -= delta
@@ -4663,6 +4667,54 @@ func _update_ult_heal_buff_indicator(active: bool) -> void:
 		_3d_model.add_child(p)
 		_ult_heal_buff_particles = p
 	_ult_heal_buff_particles.emitting = true
+
+func _update_ult_overload_buff_indicator(active: bool) -> void:
+	if not active:
+		if is_instance_valid(_ult_overload_buff_particles):
+			_ult_overload_buff_particles.emitting = false
+		return
+	if not is_instance_valid(_3d_model):
+		return
+	if not is_instance_valid(_ult_overload_buff_particles):
+		var p := GPUParticles3D.new()
+		p.name = "UltOverloadBuffParticles"
+		p.amount = 10
+		p.lifetime = 0.72
+		p.one_shot = false
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.position = Vector3(0.0, 0.16, 0.0)
+		var mat := StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.vertex_color_use_as_albedo = true
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.albedo_texture = preload("res://VFX/textures/T_VFX_Flare_15.PNG")
+		p.material_override = mat
+		var pm := ParticleProcessMaterial.new()
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		pm.emission_sphere_radius = 0.68
+		pm.direction = Vector3(0.0, 1.0, 0.0)
+		pm.spread = 32.0
+		pm.initial_velocity_min = 0.55
+		pm.initial_velocity_max = 1.15
+		pm.gravity = Vector3.ZERO
+		pm.scale_min = 0.12
+		pm.scale_max = 0.22
+		var grad := Gradient.new()
+		grad.offsets = PackedFloat32Array([0.0, 0.22, 0.7, 1.0])
+		grad.colors = PackedColorArray([Color(2.0, 1.4, 0.4, 0.0), Color(2.0, 0.62, 0.12, 0.85), Color(1.45, 0.18, 0.05, 0.42), Color(0.8, 0.05, 0.02, 0.0)])
+		var grad_tex := GradientTexture1D.new()
+		grad_tex.gradient = grad
+		pm.color_ramp = grad_tex
+		p.process_material = pm
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.46, 0.46)
+		p.draw_pass_1 = qm
+		_3d_model.add_child(p)
+		_ult_overload_buff_particles = p
+	_ult_overload_buff_particles.emitting = true
 
 func _activate_ult_phantom_vfx(duration_sec: float, include_area_burst: bool = false) -> void:
 	var dur: float = maxf(duration_sec, 0.8)

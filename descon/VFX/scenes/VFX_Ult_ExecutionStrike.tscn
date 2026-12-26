@@ -1,0 +1,605 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="1_noise"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="2_flare"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Glo31.png" id="3_glo"]
+
+[sub_resource type="GDScript" id="GDScript_ult_execution"]
+resource_name = "ult_execution_ctrl"
+script/source = "@tool
+extends Node3D
+
+@export var z_correction: float = 1.0:
+	set(value):
+		z_correction = maxf(0.5, value)
+		_apply_z()
+
+@export_range(0.0, 1.0, 0.01) var slash_progress: float = 0.0:
+	set(value):
+		slash_progress = clampf(value, 0.0, 1.0)
+		_apply_slashes()
+
+var _editor_timer: float = 0.0
+var _beam_node: MeshInstance3D = null
+
+func _ready() -> void:
+	_beam_node = get_node_or_null(\"StrikeBeam\") as MeshInstance3D
+	_apply_z()
+	if Engine.is_editor_hint() and get_parent() == null:
+		play_aura()
+
+func _process(delta: float) -> void:
+	if not Engine.is_editor_hint():
+		return
+	if get_parent() and get_parent().get_parent() and get_parent().get_parent().name == \"VFX_Slots\":
+		return
+	_editor_timer += delta
+	if _editor_timer >= 2.0:
+		_editor_timer = 0.0
+		play_aura()
+
+func set_z_correction(p_z_corr: float) -> void:
+	z_correction = p_z_corr
+
+func set_beam(caster_world_pos: Vector3, target_world_pos: Vector3) -> void:
+	if _beam_node == null:
+		_beam_node = get_node_or_null(\"StrikeBeam\") as MeshInstance3D
+	if _beam_node == null:
+		return
+	var diff: Vector3 = caster_world_pos - target_world_pos
+	diff.y = 0.0
+	var dist: float = diff.length()
+	if dist < 0.15:
+		_beam_node.visible = false
+		return
+	_beam_node.visible = true
+	var mid_local: Vector3 = diff * 0.5
+	mid_local.y = 0.35
+	_beam_node.position = mid_local
+	_beam_node.rotation = Vector3(0.0, atan2(diff.x, diff.z), 0.0)
+	_beam_node.scale = Vector3(1.0, 1.0, dist)
+
+func play_aura() -> void:
+	if _beam_node == null:
+		_beam_node = get_node_or_null(\"StrikeBeam\") as MeshInstance3D
+	if _beam_node and Engine.is_editor_hint():
+		_beam_node.visible = false
+	slash_progress = 0.0
+	var anim := get_node_or_null(\"AnimationPlayer\") as AnimationPlayer
+	if anim and anim.has_animation(\"Init\"):
+		anim.stop()
+		anim.play(\"Init\")
+	for child in get_children():
+		if child is GPUParticles3D:
+			child.restart()
+			child.emitting = true
+
+func play_strike(p_z_corr: float = 1.0, has_beam: bool = false, caster_world_pos: Vector3 = Vector3.ZERO, target_world_pos: Vector3 = Vector3.ZERO, execute_intensity: float = 1.0) -> void:
+	z_correction = p_z_corr
+	if has_beam:
+		set_beam(caster_world_pos, target_world_pos)
+	else:
+		if _beam_node == null:
+			_beam_node = get_node_or_null(\"StrikeBeam\") as MeshInstance3D
+		if _beam_node:
+			_beam_node.visible = false
+	var sc_boost: float = lerpf(0.92, 1.28, clampf(execute_intensity, 0.0, 1.0))
+	var mark := get_node_or_null(\"MarkDisc\") as Node3D
+	if mark:
+		mark.scale = Vector3(2.45 * sc_boost, 1.0, 2.45 * sc_boost * z_correction)
+	var pillar := get_node_or_null(\"ExecPillar\") as Node3D
+	if pillar:
+		pillar.scale = Vector3(sc_boost, 1.0, sc_boost * z_correction)
+	play_aura()
+
+func _apply_z() -> void:
+	var mark := get_node_or_null(\"MarkDisc\") as Node3D
+	if mark:
+		mark.scale = Vector3(2.45, 1.0, 2.45 * z_correction)
+
+func _apply_slashes() -> void:
+	var s_a := get_node_or_null(\"SlashA\") as Node3D
+	var s_b := get_node_or_null(\"SlashB\") as Node3D
+	var len_s: float = lerpf(0.35, 3.6, slash_progress)
+	var wid_s: float = lerpf(1.15, 0.18, slash_progress)
+	if s_a:
+		s_a.scale = Vector3(wid_s, 1.0, len_s)
+	if s_b:
+		s_b.scale = Vector3(wid_s, 1.0, len_s)
+"
+
+[sub_resource type="Shader" id="Shader_exec_mark"]
+code = "shader_type spatial;
+render_mode blend_mix, depth_draw_never, depth_test_disabled, cull_disabled, unshaded;
+
+uniform vec4 dark_crimson : source_color = vec4(0.65, 0.03, 0.08, 1.0);
+uniform vec4 bright_red : source_color = vec4(1.85, 0.18, 0.24, 1.0);
+uniform vec4 blade_white : source_color = vec4(2.1, 1.65, 1.6, 1.0);
+uniform float progress : hint_range(0.0, 1.0) = 0.0;
+uniform float intensity : hint_range(0.0, 3.0) = 0.0;
+uniform sampler2D noise_tex : source_color;
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float angle = atan(p.y, p.x);
+	float inside = 1.0 - smoothstep(0.95, 1.0, r);
+
+	float n = texture(noise_tex, vec2(angle / 6.283185 * 2.0 - TIME * 0.4, r * 2.2 - TIME * 1.4)).r;
+
+	// Anillo de sentencia que se contrae rapidamente y luego estalla hacia afuera
+	float ring_r = mix(0.88, 0.24, smoothstep(0.0, 0.35, progress)) + smoothstep(0.35, 1.0, progress) * 0.72;
+	float ring = exp(-pow((r - ring_r) * 18.0, 2.0)) * 1.45;
+	float outer = exp(-pow((r - 0.86) * 26.0, 2.0)) * 0.8;
+
+	// Mira en cruz de ejecucion giratoria
+	float rot = angle + progress * 1.57079;
+	float cross_h = exp(-pow(abs(sin(rot)) * r * 14.0, 2.0)) * smoothstep(0.1, 0.9, r);
+	float cross_v = exp(-pow(abs(cos(rot)) * r * 14.0, 2.0)) * smoothstep(0.1, 0.9, r);
+	float crosshair = max(cross_h, cross_v) * 0.85;
+
+	// Destello central al impactar el tajo
+	float center_hit = exp(-r * 6.5) * smoothstep(0.0, 0.16, progress) * (1.0 - smoothstep(0.32, 0.85, progress)) * 1.6;
+
+	vec3 col = mix(dark_crimson.rgb, bright_red.rgb, clamp(ring * 0.7 + crosshair * 0.8 + outer * 0.5, 0.0, 1.0));
+	col = mix(col, blade_white.rgb, clamp(center_hit * 0.85 + ring * n * 0.35, 0.0, 1.0));
+
+	float alpha = (ring + outer * 0.8 + crosshair + center_hit) * inside * intensity;
+	ALBEDO = col;
+	ALPHA = clamp(alpha, 0.0, 0.95);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_exec_mark"]
+render_priority = 2
+shader = SubResource("Shader_exec_mark")
+shader_parameter/dark_crimson = Color(0.65, 0.03, 0.08, 1)
+shader_parameter/bright_red = Color(1.85, 0.18, 0.24, 1)
+shader_parameter/blade_white = Color(2.1, 1.65, 1.6, 1)
+shader_parameter/progress = 0.0
+shader_parameter/intensity = 0.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_exec_mark"]
+size = Vector2(2, 2)
+
+[sub_resource type="Shader" id="Shader_exec_pillar"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 pillar_red : source_color = vec4(1.45, 0.1, 0.18, 1.0);
+uniform vec4 pillar_core : source_color = vec4(2.1, 1.4, 1.35, 1.0);
+uniform float pillar_alpha : hint_range(0.0, 2.0) = 0.0;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_y;
+
+void vertex() {
+	v_y = clamp((VERTEX.y + 3.2) / 6.4, 0.0, 1.0);
+}
+
+void fragment() {
+	float n = texture(noise_tex, vec2(UV.x * 3.0 + TIME * 0.5, v_y * 2.4 - TIME * 3.6)).r;
+	float ends = smoothstep(0.0, 0.18, v_y) * smoothstep(1.0, 0.72, v_y);
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float core = pow(clamp(ndotv, 0.0, 1.0), 1.45);
+	float mask = core * ends * mix(0.65, 1.4, n);
+	vec3 col = mix(pillar_red.rgb, pillar_core.rgb, core * 0.65);
+	ALBEDO = col * 1.25;
+	ALPHA = clamp(mask * pillar_alpha, 0.0, 0.95);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_exec_pillar"]
+render_priority = 3
+shader = SubResource("Shader_exec_pillar")
+shader_parameter/pillar_red = Color(1.45, 0.1, 0.18, 1)
+shader_parameter/pillar_core = Color(2.1, 1.4, 1.35, 1)
+shader_parameter/pillar_alpha = 0.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_exec_pillar"]
+top_radius = 0.38
+bottom_radius = 0.95
+height = 6.4
+radial_segments = 24
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="Shader" id="Shader_exec_slash"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, depth_test_disabled, cull_disabled, unshaded;
+
+uniform vec4 slash_crimson : source_color = vec4(1.85, 0.12, 0.2, 1.0);
+uniform vec4 slash_core : source_color = vec4(2.2, 1.9, 1.85, 1.0);
+uniform float slash_alpha : hint_range(0.0, 2.0) = 0.0;
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	// Forma de hoja/corte afilada en los extremos
+	float taper = 1.0 - pow(abs(p.y), 1.35);
+	float edge = exp(-pow(abs(p.x) / max(0.04, taper * 0.48), 2.0));
+	float core = exp(-pow(abs(p.x) / max(0.02, taper * 0.16), 2.0));
+	float ends = smoothstep(1.0, 0.65, abs(p.y));
+	vec3 col = mix(slash_crimson.rgb, slash_core.rgb, core * 0.85);
+	ALBEDO = col;
+	ALPHA = clamp((edge * 0.85 + core * 0.9) * ends * slash_alpha, 0.0, 0.98);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_exec_slash"]
+render_priority = 4
+shader = SubResource("Shader_exec_slash")
+shader_parameter/slash_crimson = Color(1.85, 0.12, 0.2, 1)
+shader_parameter/slash_core = Color(2.2, 1.9, 1.85, 1)
+shader_parameter/slash_alpha = 0.0
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_exec_slash"]
+size = Vector2(1.1, 2.0)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_exec_beam"]
+render_priority = 3
+shader = SubResource("Shader_exec_slash")
+shader_parameter/slash_crimson = Color(1.65, 0.08, 0.16, 1)
+shader_parameter/slash_core = Color(2.2, 1.7, 1.65, 1)
+shader_parameter/slash_alpha = 0.0
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_exec_beam"]
+size = Vector2(0.55, 1.0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_crimson_sparks"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("2_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_crimson_sparks"]
+offsets = PackedFloat32Array(0, 0.12, 0.52, 1)
+colors = PackedColorArray(2.2, 1.75, 1.6, 0, 2.0, 0.22, 0.28, 0.98, 1.35, 0.06, 0.12, 0.65, 0.4, 0.02, 0.06, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_crimson_sparks"]
+gradient = SubResource("Gradient_crimson_sparks")
+
+[sub_resource type="Curve" id="Curve_spark_scale"]
+_data = [Vector2(0, 0.18), 0.0, 5.5, 0, 0, Vector2(0.18, 1.25), 0.0, 0.0, 0, 0, Vector2(1, 0), -1.8, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_spark_scale"]
+curve = SubResource("Curve_spark_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_crimson_sparks"]
+emission_shape = 1
+emission_sphere_radius = 0.35
+direction = Vector3(0, 1, 0)
+spread = 180.0
+flatness = 0.38
+initial_velocity_min = 4.8
+initial_velocity_max = 10.5
+gravity = Vector3(0, -1.8, 0)
+damping_min = 3.2
+damping_max = 6.0
+scale_min = 0.42
+scale_max = 0.96
+scale_curve = SubResource("CurveTexture_spark_scale")
+color_ramp = SubResource("GradientTexture1D_crimson_sparks")
+
+[sub_resource type="QuadMesh" id="QuadMesh_crimson_spark"]
+size = Vector2(0.76, 0.76)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_blood_shards"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("3_glo")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_blood_shards"]
+offsets = PackedFloat32Array(0, 0.15, 0.58, 1)
+colors = PackedColorArray(1.9, 0.25, 0.35, 0, 1.55, 0.08, 0.18, 0.92, 0.95, 0.04, 0.1, 0.55, 0.3, 0.01, 0.05, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_blood_shards"]
+gradient = SubResource("Gradient_blood_shards")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_blood_shards"]
+emission_shape = 1
+emission_sphere_radius = 0.42
+direction = Vector3(0, 1, 0)
+spread = 75.0
+initial_velocity_min = 3.2
+initial_velocity_max = 7.8
+gravity = Vector3(0, 0.4, 0)
+damping_min = 2.5
+damping_max = 4.8
+scale_min = 0.5
+scale_max = 1.05
+scale_curve = SubResource("CurveTexture_spark_scale")
+color_ramp = SubResource("GradientTexture1D_blood_shards")
+
+[sub_resource type="QuadMesh" id="QuadMesh_blood_shard"]
+size = Vector2(0.88, 0.88)
+
+[sub_resource type="Animation" id="Animation_exec_init"]
+resource_name = "Init"
+length = 0.95
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("MarkDisc:material_override:shader_parameter/progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.92),
+"transitions": PackedFloat32Array(0.7, 1),
+"update": 0,
+"values": [0.0, 1.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("MarkDisc:material_override:shader_parameter/intensity")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.06, 0.42, 0.9),
+"transitions": PackedFloat32Array(0.3, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.55, 0.92, 0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("ExecPillar:material_override:shader_parameter/pillar_alpha")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.06, 0.28, 0.72),
+"transitions": PackedFloat32Array(0.25, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.65, 0.95, 0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("SlashA:material_override:shader_parameter/slash_alpha")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.24, 0.55),
+"transitions": PackedFloat32Array(0.2, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.85, 1.15, 0.0]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("SlashB:material_override:shader_parameter/slash_alpha")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.08, 0.28, 0.58),
+"transitions": PackedFloat32Array(0.2, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.85, 1.15, 0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath(".:slash_progress")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.22, 0.58),
+"transitions": PackedFloat32Array(0.25, 1, 1),
+"update": 0,
+"values": [0.0, 0.72, 1.0]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("StrikeBeam:material_override:shader_parameter/slash_alpha")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.04, 0.16, 0.34),
+"transitions": PackedFloat32Array(0.2, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.6, 0.9, 0.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("StrikeLight:light_energy")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.06, 0.32, 0.85),
+"transitions": PackedFloat32Array(0.3, 1, 2, 1),
+"update": 0,
+"values": [0.0, 3.6, 1.2, 0.0]
+}
+
+[sub_resource type="Animation" id="Animation_exec_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("MarkDisc:material_override:shader_parameter/progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("MarkDisc:material_override:shader_parameter/intensity")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("ExecPillar:material_override:shader_parameter/pillar_alpha")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("SlashA:material_override:shader_parameter/slash_alpha")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("SlashB:material_override:shader_parameter/slash_alpha")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath(".:slash_progress")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("StrikeBeam:material_override:shader_parameter/slash_alpha")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("StrikeLight:light_energy")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_exec"]
+_data = {
+&"Init": SubResource("Animation_exec_init"),
+&"RESET": SubResource("Animation_exec_reset")
+}
+
+[node name="VFX_Ult_ExecutionStrike" type="Node3D"]
+script = SubResource("GDScript_ult_execution")
+
+[node name="MarkDisc" type="MeshInstance3D" parent="."]
+transform = Transform3D(2.45, 0, 0, 0, 1, 0, 0, 0, 2.45, 0, 0.04, 0)
+material_override = SubResource("ShaderMaterial_exec_mark")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_exec_mark")
+
+[node name="ExecPillar" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+material_override = SubResource("ShaderMaterial_exec_pillar")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_exec_pillar")
+
+[node name="SlashA" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 0, 0.45, 0)
+material_override = SubResource("ShaderMaterial_exec_slash")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_exec_slash")
+
+[node name="SlashB" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, 0, 0.48, 0)
+material_override = SubResource("ShaderMaterial_exec_slash")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_exec_slash")
+
+[node name="StrikeBeam" type="MeshInstance3D" parent="."]
+visible = false
+material_override = SubResource("ShaderMaterial_exec_beam")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_exec_beam")
+
+[node name="CrimsonSparks" type="GPUParticles3D" parent="."]
+material_override = SubResource("StandardMaterial3D_crimson_sparks")
+cast_shadow = 0
+emitting = false
+amount = 34
+lifetime = 0.68
+one_shot = true
+explosiveness = 0.92
+randomness = 0.3
+process_material = SubResource("ParticleProcessMaterial_crimson_sparks")
+draw_pass_1 = SubResource("QuadMesh_crimson_spark")
+
+[node name="BloodShards" type="GPUParticles3D" parent="."]
+material_override = SubResource("StandardMaterial3D_blood_shards")
+cast_shadow = 0
+emitting = false
+amount = 22
+lifetime = 0.74
+one_shot = true
+explosiveness = 0.86
+randomness = 0.32
+process_material = SubResource("ParticleProcessMaterial_blood_shards")
+draw_pass_1 = SubResource("QuadMesh_blood_shard")
+
+[node name="StrikeLight" type="OmniLight3D" parent="."]
+light_color = Color(1, 0.14, 0.2, 1)
+light_energy = 0.0
+omni_range = 8.5
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_exec")
+}

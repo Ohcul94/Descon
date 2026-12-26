@@ -34,6 +34,10 @@ var _vfx_ult_disruptor_scene: PackedScene = null
 @warning_ignore("unused_private_class_variable")
 var _vfx_ult_fortress_scene: PackedScene = null
 @warning_ignore("unused_private_class_variable")
+var _vfx_ult_overload_scene: PackedScene = null
+@warning_ignore("unused_private_class_variable")
+var _vfx_ult_execution_scene: PackedScene = null
+@warning_ignore("unused_private_class_variable")
 var _vfx_smoke_storm_scene: PackedScene = null
 @warning_ignore("unused_private_class_variable")
 var _vfx_wind_barrier_scene: PackedScene = null
@@ -4100,7 +4104,7 @@ func _on_remote_skill_used(data):
 		elif remote_players.has(sender_id):
 			ult_emisor = remote_players[sender_id]
 		if is_instance_valid(ult_emisor):
-			_spawn_ultimate_shockwave_3d(ult_emisor, float(data.get("range", 260.0)), str(data.get("ultEffect", "overload_burst")))
+			_spawn_ultimate_shockwave_3d(ult_emisor, float(data.get("range", 260.0)), str(data.get("ultEffect", "overload_burst")), data)
 		return
 
 	if skill_name == "ESFERA DE TERROR":
@@ -4184,8 +4188,8 @@ func _on_remote_skill_used(data):
 				sp = {}
 			target_node.play_skill_vfx(skill_name, float(data.get("powerValue", 0.0)), sp)
 
-func _spawn_ultimate_shockwave_3d(emisor_node, range_px: float, ult_effect: String):
-	_AreaVFX.spawn_ultimate_shockwave_3d(self, emisor_node, range_px, ult_effect)
+func _spawn_ultimate_shockwave_3d(emisor_node, range_px: float, ult_effect: String, ult_data: Dictionary = {}):
+	_AreaVFX.spawn_ultimate_shockwave_3d(self, emisor_node, range_px, ult_effect, ult_data)
 
 func clear_all_entities():
 	for id in enemies:

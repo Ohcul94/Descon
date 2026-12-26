@@ -290,7 +290,7 @@ static func spawn_smoke_cloud(em: Node, id, pos, radius, _data = {}) -> void:
 	tw.tween_property(smoke, "scale", Vector3.ONE, 0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-static func spawn_ultimate_shockwave_3d(em: Node, emisor_node, range_px: float, ult_effect: String) -> void:
+static func spawn_ultimate_shockwave_3d(em: Node, emisor_node, range_px: float, ult_effect: String, ult_data: Dictionary = {}) -> void:
 	if not is_instance_valid(emisor_node):
 		return
 	var current_map = em.get_tree().get_first_node_in_group("map")
@@ -332,7 +332,38 @@ static func spawn_ultimate_shockwave_3d(em: Node, emisor_node, range_px: float, 
 				)
 		return
 
-	if ult_effect == "vital_bloom" or ult_effect == "purify_sanctuary" or ult_effect == "disruptor_pulse" or ult_effect == "fortress_pulse":
+	if ult_effect == "execution_strike":
+		if em._vfx_ult_execution_scene == null:
+			em._vfx_ult_execution_scene = load("res://VFX/scenes/VFX_Ult_ExecutionStrike.tscn") as PackedScene
+		var exec_vfx = VFXSystem.get_vfx_from_pool(em._vfx_ult_execution_scene)
+		if is_instance_valid(exec_vfx):
+			var ship_y_ex: float = base_y
+			if is_instance_valid(emisor_node.get("world_root_3d")):
+				ship_y_ex = emisor_node.world_root_3d.position.y
+			var tgt_x: float = float(ult_data.get("posX", emisor_2d.x))
+			var tgt_y: float = float(ult_data.get("posY", emisor_2d.y))
+			var target_world_pos: Vector3 = Vector3(tgt_x * s_factor, ship_y_ex, tgt_y * s_factor * correction_z)
+			var caster_world_pos: Vector3 = Vector3(emisor_2d.x * s_factor, ship_y_ex, emisor_2d.y * s_factor * correction_z)
+			var exec_missing: float = float(ult_data.get("execMissingPct", 0.5))
+			parent_3d.add_child(exec_vfx)
+			if parent_3d == sub_vp:
+				exec_vfx.position = target_world_pos
+			else:
+				exec_vfx.position = Vector3((tgt_x - emisor_2d.x) * s_factor, ship_y_ex - emisor_node.world_root_3d.position.y, (tgt_y - emisor_2d.y) * s_factor * correction_z)
+			var has_beam: bool = Vector2(tgt_x - emisor_2d.x, tgt_y - emisor_2d.y).length() > 12.0
+			if exec_vfx.has_method("play_strike"):
+				exec_vfx.play_strike(correction_z, has_beam, caster_world_pos, target_world_pos, exec_missing)
+			elif exec_vfx.has_method("play_aura"):
+				exec_vfx.play_aura()
+			var tw_exec := exec_vfx.create_tween()
+			tw_exec.tween_interval(1.1)
+			tw_exec.tween_callback(func():
+				if is_instance_valid(exec_vfx):
+					VFXSystem.recycle_vfx_to_pool(exec_vfx)
+			)
+		return
+
+	if ult_effect == "vital_bloom" or ult_effect == "purify_sanctuary" or ult_effect == "disruptor_pulse" or ult_effect == "fortress_pulse" or ult_effect == "overload_burst":
 		var aura_scene: PackedScene = null
 		if ult_effect == "vital_bloom":
 			if em._vfx_ult_bloom_scene == null:
@@ -346,6 +377,10 @@ static func spawn_ultimate_shockwave_3d(em: Node, emisor_node, range_px: float, 
 			if em._vfx_ult_fortress_scene == null:
 				em._vfx_ult_fortress_scene = load("res://VFX/scenes/VFX_UltAura_FortressPulse.tscn") as PackedScene
 			aura_scene = em._vfx_ult_fortress_scene
+		elif ult_effect == "overload_burst":
+			if em._vfx_ult_overload_scene == null:
+				em._vfx_ult_overload_scene = load("res://VFX/scenes/VFX_UltAura_OverloadBurst.tscn") as PackedScene
+			aura_scene = em._vfx_ult_overload_scene
 		else:
 			if em._vfx_ult_disruptor_scene == null:
 				em._vfx_ult_disruptor_scene = load("res://VFX/scenes/VFX_UltAura_DisruptorPulse.tscn") as PackedScene

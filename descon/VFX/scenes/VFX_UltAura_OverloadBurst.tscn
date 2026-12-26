@@ -1,0 +1,541 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Noise21d_tiled.png" id="1_noise"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Flare_15.PNG" id="2_flare"]
+[ext_resource type="Texture2D" path="res://VFX/textures/T_VFX_Glo31.png" id="3_glo"]
+
+[sub_resource type="GDScript" id="GDScript_ult_overload"]
+resource_name = "ult_overload_ctrl"
+script/source = "@tool
+extends Node3D
+
+@export_range(100.0, 1200.0, 10.0) var range_px: float = 280.0:
+	set(value):
+		range_px = value
+		_apply_range()
+
+@export var map_scale_factor: float = 0.02:
+	set(value):
+		map_scale_factor = value
+		_apply_range()
+
+@export var z_correction: float = 1.0:
+	set(value):
+		z_correction = value
+		_apply_range()
+
+@export var expand_progress: float = 1.0:
+	set(value):
+		expand_progress = value
+		_apply_wall_scale()
+
+var _editor_timer: float = 0.0
+
+func _ready() -> void:
+	_apply_range()
+	if Engine.is_editor_hint() and get_parent() == null:
+		play_aura()
+
+func _process(delta: float) -> void:
+	if not Engine.is_editor_hint():
+		return
+	if get_parent() and get_parent().get_parent() and get_parent().get_parent().name == \"VFX_Slots\":
+		return
+	_editor_timer += delta
+	if _editor_timer >= 2.0:
+		_editor_timer = 0.0
+		play_aura()
+
+func set_range_px(p_range_px: float, p_scale_factor: float = 0.02, p_z_correction: float = 1.0) -> void:
+	range_px = p_range_px
+	map_scale_factor = p_scale_factor
+	z_correction = p_z_correction
+	_apply_range()
+
+func play_aura() -> void:
+	expand_progress = 0.1
+	var anim := get_node_or_null(\"AnimationPlayer\") as AnimationPlayer
+	if anim and anim.has_animation(\"Init\"):
+		anim.stop()
+		anim.play(\"Init\")
+	for child in get_children():
+		if child is GPUParticles3D:
+			child.restart()
+			child.emitting = true
+
+func _apply_wall_scale() -> void:
+	var radius_3d: float = maxf(range_px, 140.0) * map_scale_factor
+	var cur_r: float = maxf(0.15, radius_3d * expand_progress)
+	for wall_name in [\"AuraWall\", \"AuraWallDown\"]:
+		var wall := get_node_or_null(wall_name) as Node3D
+		if wall:
+			wall.scale = Vector3(cur_r, 1.0, cur_r * z_correction)
+
+func _apply_range() -> void:
+	var radius_3d: float = maxf(range_px, 140.0) * map_scale_factor
+	var disc := get_node_or_null(\"AuraDisc\") as Node3D
+	if disc:
+		disc.scale = Vector3(radius_3d, 1.0, radius_3d * z_correction)
+	_apply_wall_scale()
+	for p_name in [\"EmberSparks\", \"PlasmaFlares\"]:
+		var parts := get_node_or_null(p_name) as GPUParticles3D
+		if parts:
+			parts.scale = Vector3(1.0, 1.0, z_correction)
+			if parts.process_material is ParticleProcessMaterial:
+				var ppm := parts.process_material as ParticleProcessMaterial
+				var spd: float = radius_3d / (0.38 if p_name == \"EmberSparks\" else 0.46)
+				ppm.initial_velocity_min = spd * 0.62
+				ppm.initial_velocity_max = spd * 1.24
+"
+
+[sub_resource type="Shader" id="Shader_overload_disc"]
+code = "shader_type spatial;
+render_mode blend_mix, depth_draw_never, depth_test_disabled, cull_disabled, unshaded;
+
+uniform vec4 deep_crimson : source_color = vec4(0.95, 0.12, 0.04, 1.0);
+uniform vec4 solar_orange : source_color = vec4(1.65, 0.58, 0.08, 1.0);
+uniform vec4 white_core : source_color = vec4(2.0, 1.75, 1.15, 1.0);
+uniform float progress : hint_range(0.0, 1.25) = 0.0;
+uniform float intensity : hint_range(0.0, 3.0) = 0.0;
+uniform sampler2D noise_tex : source_color;
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float angle = atan(p.y, p.x);
+	float inside = 1.0 - smoothstep(0.95, 1.0, r);
+
+	float n1 = texture(noise_tex, vec2(angle / 6.283185 * 3.0 + TIME * 0.35, r * 2.6 - TIME * 1.35)).r;
+	float n2 = texture(noise_tex, vec2(angle / 6.283185 * 6.0 - TIME * 0.45, r * 3.2 - TIME * 1.8)).r;
+	float turb = clamp(n1 * 0.6 + n2 * 0.4, 0.0, 1.0);
+	float rr = r + (turb - 0.5) * 0.055;
+
+	// Onda expansiva principal de plasma + onda secundaria ardiente
+	float w1 = exp(-pow((rr - progress) * 13.0, 2.0)) * 1.5;
+	float p2 = max(0.0, progress - 0.18);
+	float w2 = exp(-pow((rr - p2) * 15.0, 2.0)) * 0.95 * step(0.02, p2);
+
+	// Rayos de sobrecarga radiales
+	float rays = pow(max(0.0, sin(angle * 10.0 + turb * 5.0 - TIME * 7.5)), 6.0);
+	float trail_mask = (1.0 - smoothstep(progress - 0.04, progress + 0.03, r)) * smoothstep(max(0.0, progress - 0.56), progress, r);
+	float trail = trail_mask * (0.28 + 0.46 * turb + 0.35 * rays);
+
+	// Borde limite del area de dano
+	float outer_rim = exp(-pow((r - 0.94) * 24.0, 2.0)) * 0.62;
+
+	vec3 col = mix(deep_crimson.rgb, solar_orange.rgb, clamp(w1 * 0.78 + rays * 0.45 + outer_rim * 0.4, 0.0, 1.0));
+	col = mix(col, white_core.rgb, clamp(w1 * 0.48 + rays * trail_mask * 0.55, 0.0, 1.0));
+
+	float alpha = (w1 + w2 * 0.85 + trail + outer_rim) * inside * intensity;
+	ALBEDO = col;
+	ALPHA = clamp(alpha, 0.0, 0.94);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_overload_disc"]
+render_priority = 2
+shader = SubResource("Shader_overload_disc")
+shader_parameter/deep_crimson = Color(0.95, 0.12, 0.04, 1)
+shader_parameter/solar_orange = Color(1.65, 0.58, 0.08, 1)
+shader_parameter/white_core = Color(2, 1.75, 1.15, 1)
+shader_parameter/progress = 0.0
+shader_parameter/intensity = 0.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ult_disc"]
+size = Vector2(2, 2)
+
+[sub_resource type="Shader" id="Shader_overload_wall"]
+code = "shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 deep_crimson : source_color = vec4(1.0, 0.14, 0.04, 1.0);
+uniform vec4 solar_orange : source_color = vec4(1.85, 0.72, 0.12, 1.0);
+uniform float wall_alpha : hint_range(0.0, 1.8) = 0.0;
+uniform sampler2D noise_tex : source_color;
+
+varying float v_h;
+
+void vertex() {
+	v_h = clamp((VERTEX.y + 1.1) / 2.2, 0.0, 1.0);
+}
+
+void fragment() {
+	float n1 = texture(noise_tex, vec2(UV.x * 5.0 + TIME * 0.4, v_h * 1.9 - TIME * 1.9)).r;
+	float n2 = texture(noise_tex, vec2(UV.x * 9.0 - TIME * 0.5, v_h * 2.8 - TIME * 2.5)).r;
+	float turb = clamp(n1 * 0.55 + n2 * 0.45, 0.0, 1.0);
+
+	float wave_top = 0.72 + 0.16 * sin(UV.x * 25.1327 + TIME * 6.5) + 0.22 * turb;
+	float top_fade = 1.0 - smoothstep(0.16, clamp(wave_top, 0.34, 1.0), v_h);
+	float bottom_fade = smoothstep(0.0, 0.09, v_h);
+
+	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float rim = mix(0.5, 1.45, pow(1.0 - clamp(ndotv, 0.0, 1.0), 0.85));
+	float core_ring = exp(-v_h * 4.5) * 1.1;
+	float hot_crest = pow(turb, 1.9) * 0.9;
+
+	float mask = ((turb * 0.9 + hot_crest * 0.6) + core_ring) * top_fade * bottom_fade * rim;
+	float orange_mix = clamp(pow(turb, 1.3) * 0.8 + exp(-v_h * 6.0) * 0.65, 0.0, 1.0);
+	vec3 col = mix(deep_crimson.rgb, solar_orange.rgb, orange_mix) * 1.25;
+
+	ALBEDO = col;
+	ALPHA = clamp(mask * wall_alpha, 0.0, 0.94);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_overload_wall"]
+render_priority = 2
+shader = SubResource("Shader_overload_wall")
+shader_parameter/deep_crimson = Color(1, 0.14, 0.04, 1)
+shader_parameter/solar_orange = Color(1.85, 0.72, 0.12, 1)
+shader_parameter/wall_alpha = 0.0
+shader_parameter/noise_tex = ExtResource("1_noise")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_overload_wall"]
+top_radius = 1.12
+bottom_radius = 1.0
+height = 2.2
+radial_segments = 48
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_core_flash"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(2, 1.1, 0.35, 0)
+
+[sub_resource type="SphereMesh" id="SphereMesh_core_flash"]
+radius = 0.95
+height = 1.9
+radial_segments = 24
+rings = 12
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ember_sparks"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("2_flare")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_ember_sparks"]
+offsets = PackedFloat32Array(0, 0.12, 0.55, 1)
+colors = PackedColorArray(2.2, 1.85, 1.1, 0, 2.1, 0.95, 0.22, 0.98, 1.45, 0.28, 0.06, 0.68, 0.65, 0.06, 0.02, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_ember_sparks"]
+gradient = SubResource("Gradient_ember_sparks")
+
+[sub_resource type="Curve" id="Curve_spark_scale"]
+_data = [Vector2(0, 0.15), 0.0, 5.4, 0, 0, Vector2(0.18, 1.25), 0.0, 0.0, 0, 0, Vector2(1, 0), -1.8, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_spark_scale"]
+curve = SubResource("Curve_spark_scale")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_ember_sparks"]
+emission_shape = 2
+emission_sphere_radius = 0.55
+direction = Vector3(1, 0, 0)
+spread = 180.0
+flatness = 0.62
+initial_velocity_min = 8.5
+initial_velocity_max = 16.5
+gravity = Vector3(0, 0.35, 0)
+damping_min = 5.2
+damping_max = 9.0
+scale_min = 0.45
+scale_max = 1.05
+scale_curve = SubResource("CurveTexture_spark_scale")
+color_ramp = SubResource("GradientTexture1D_ember_sparks")
+
+[sub_resource type="QuadMesh" id="QuadMesh_ember_spark"]
+size = Vector2(0.88, 0.88)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_plasma_flares"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("3_glo")
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Gradient" id="Gradient_plasma_flares"]
+offsets = PackedFloat32Array(0, 0.15, 0.6, 1)
+colors = PackedColorArray(2, 0.65, 0.15, 0, 1.85, 0.25, 0.08, 0.92, 1.25, 0.12, 0.04, 0.55, 0.5, 0.04, 0.02, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_plasma_flares"]
+gradient = SubResource("Gradient_plasma_flares")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_plasma_flares"]
+emission_shape = 2
+emission_sphere_radius = 0.7
+direction = Vector3(1, 0, 0)
+spread = 180.0
+flatness = 0.72
+initial_velocity_min = 6.5
+initial_velocity_max = 13.5
+gravity = Vector3(0, 0.18, 0)
+damping_min = 4.6
+damping_max = 8.2
+scale_min = 0.55
+scale_max = 1.15
+scale_curve = SubResource("CurveTexture_spark_scale")
+color_ramp = SubResource("GradientTexture1D_plasma_flares")
+
+[sub_resource type="QuadMesh" id="QuadMesh_plasma_flare"]
+size = Vector2(0.95, 0.95)
+
+[sub_resource type="Animation" id="Animation_overload_init"]
+resource_name = "Init"
+length = 1.0
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("AuraDisc:material_override:shader_parameter/progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.44, 1.0),
+"transitions": PackedFloat32Array(0.28, 1, 1),
+"update": 0,
+"values": [0.0, 1.0, 1.1]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AuraDisc:material_override:shader_parameter/intensity")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.06, 0.46, 0.95),
+"transitions": PackedFloat32Array(0.3, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.58, 0.95, 0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("AuraLight:light_energy")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.42, 0.9),
+"transitions": PackedFloat32Array(0.35, 1, 2, 1),
+"update": 0,
+"values": [0.0, 3.2, 1.25, 0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:expand_progress")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.44, 0.95),
+"transitions": PackedFloat32Array(0.28, 1, 1),
+"update": 0,
+"values": [0.1, 1.0, 1.06]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("AuraWall:material_override:shader_parameter/wall_alpha")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.07, 0.46, 0.95),
+"transitions": PackedFloat32Array(0.3, 1, 2, 1),
+"update": 0,
+"values": [0.0, 1.48, 0.88, 0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("CoreFlash:scale")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.08, 0.34),
+"transitions": PackedFloat32Array(0.25, 1.8, 1),
+"update": 0,
+"values": [Vector3(0.3, 0.3, 0.3), Vector3(1.85, 1.85, 1.85), Vector3(2.8, 2.8, 2.8)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("CoreFlash:material_override:albedo_color")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.06, 0.34),
+"transitions": PackedFloat32Array(0.3, 1.6, 1),
+"update": 0,
+"values": [Color(2, 1.5, 0.6, 0.95), Color(2, 0.85, 0.25, 0.8), Color(1.4, 0.18, 0.04, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_overload_reset"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("AuraDisc:material_override:shader_parameter/progress")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("AuraDisc:material_override:shader_parameter/intensity")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("AuraLight:light_energy")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:expand_progress")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("AuraWall:material_override:shader_parameter/wall_alpha")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("CoreFlash:scale")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0.3, 0.3, 0.3)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("CoreFlash:material_override:albedo_color")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(2, 1.1, 0.35, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_overload"]
+_data = {
+&"Init": SubResource("Animation_overload_init"),
+&"RESET": SubResource("Animation_overload_reset")
+}
+
+[node name="VFX_UltAura_OverloadBurst" type="Node3D"]
+script = SubResource("GDScript_ult_overload")
+range_px = 280.0
+
+[node name="AuraDisc" type="MeshInstance3D" parent="."]
+transform = Transform3D(5.6, 0, 0, 0, 1, 0, 0, 0, 5.6, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_overload_disc")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_ult_disc")
+
+[node name="AuraWall" type="MeshInstance3D" parent="."]
+transform = Transform3D(5.6, 0, 0, 0, 1, 0, 0, 0, 5.6, 0, 1.1, 0)
+material_override = SubResource("ShaderMaterial_overload_wall")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_overload_wall")
+
+[node name="AuraWallDown" type="MeshInstance3D" parent="."]
+transform = Transform3D(5.6, 0, 0, 0, -1, -8.74228e-08, 0, 8.74228e-08, -5.6, 0, -1.1, 0)
+material_override = SubResource("ShaderMaterial_overload_wall")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_overload_wall")
+
+[node name="CoreFlash" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.3, 0, 0, 0, 0.3, 0, 0, 0, 0.3, 0, 0.25, 0)
+material_override = SubResource("StandardMaterial3D_core_flash")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_core_flash")
+
+[node name="EmberSparks" type="GPUParticles3D" parent="."]
+material_override = SubResource("StandardMaterial3D_ember_sparks")
+cast_shadow = 0
+emitting = false
+amount = 36
+lifetime = 0.78
+one_shot = true
+explosiveness = 0.88
+randomness = 0.3
+process_material = SubResource("ParticleProcessMaterial_ember_sparks")
+draw_pass_1 = SubResource("QuadMesh_ember_spark")
+
+[node name="PlasmaFlares" type="GPUParticles3D" parent="."]
+material_override = SubResource("StandardMaterial3D_plasma_flares")
+cast_shadow = 0
+emitting = false
+amount = 26
+lifetime = 0.82
+one_shot = true
+explosiveness = 0.82
+randomness = 0.35
+process_material = SubResource("ParticleProcessMaterial_plasma_flares")
+draw_pass_1 = SubResource("QuadMesh_plasma_flare")
+
+[node name="AuraLight" type="OmniLight3D" parent="."]
+light_color = Color(1, 0.42, 0.12, 1)
+light_energy = 0.0
+omni_range = 10.0
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_overload")
+}
