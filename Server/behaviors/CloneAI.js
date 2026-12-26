@@ -116,7 +116,7 @@ module.exports = class CloneAI extends BaseAI {
                 io.to(zoneStr).emit('serverEnemyAction', {
                     id: this.enemy.id, action: "circle_charging", duration: 1000, range: 150
                 });
-                setTimeout(() => {
+                this._scheduleTimeout(() => {
                     const activeClone = this.state.enemies[this.enemy.id];
                     if (activeClone && activeClone.hp > 0) {
                         io.to(zoneStr).emit('serverEnemyAction', {
@@ -128,7 +128,7 @@ module.exports = class CloneAI extends BaseAI {
                 io.to(zoneStr).emit('serverEnemyAction', {
                     id: this.enemy.id, action: "cone_charging", duration: 1000, coneAngle: 60, range: 400, angle: angle
                 });
-                setTimeout(() => {
+                this._scheduleTimeout(() => {
                     const activeClone = this.state.enemies[this.enemy.id];
                     if (activeClone && activeClone.hp > 0) {
                         io.to(zoneStr).emit('serverEnemyAction', {
@@ -140,7 +140,7 @@ module.exports = class CloneAI extends BaseAI {
                 io.to(zoneStr).emit('serverEnemyAction', {
                     id: this.enemy.id, action: "charging", duration: 1000, angle: angle, range: 1500
                 });
-                setTimeout(() => {
+                this._scheduleTimeout(() => {
                     const activeClone = this.state.enemies[this.enemy.id];
                     if (activeClone && activeClone.hp > 0) {
                         io.to(zoneStr).emit('serverEnemyAction', {

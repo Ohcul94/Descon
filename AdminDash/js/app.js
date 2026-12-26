@@ -313,6 +313,7 @@ function toggleSkillsVis() {
     const skillsView = document.getElementById('view-skills');
     const eyeBtn = document.getElementById('eye-toggle');
     const skillsOption = document.getElementById('eye-skills-option');
+    const dropdown = document.querySelector('.eye-dropdown');
     
     if (skillsView.classList.contains('active')) {
         // Ocultar panel

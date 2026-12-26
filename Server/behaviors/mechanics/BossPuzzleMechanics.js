@@ -845,8 +845,12 @@ function _handleSummoningLogic(mech, mId, now, io) {
             this.state.enemies[summonId] = summonObj;
 
             if (mech.summonDurationMode === "timed") {
-                setTimeout(() => {
-                    if (this.state.enemies[summonId]) {
+                const schedule = (typeof this._scheduleTimeout === 'function') ? this._scheduleTimeout.bind(this) : setTimeout;
+                schedule(() => {
+                    const sEnemy = this.state.enemies[summonId];
+                    if (sEnemy) {
+                        if (sEnemy.ai && typeof sEnemy.ai.cleanUp === 'function') sEnemy.ai.cleanUp(io);
+                        if (this.state.grid) this.state.grid.remove(sEnemy, 'enemy');
                         io.to(`zone_${this.enemy.zone}`).emit('enemyDead', { id: summonId });
                         delete this.state.enemies[summonId];
                     }

@@ -615,13 +615,21 @@ func _safe_free_world_root_3d() -> void:
 		else:
 			_safe_free_3d_node(wr)
 
+var _cached_map_node: Node = null
+var _cached_entity_manager: Node = null
+
+func _get_active_map() -> Node:
+	if not is_instance_valid(_cached_map_node):
+		_cached_map_node = get_tree().get_first_node_in_group("map")
+	return _cached_map_node
+
 func _exit_tree() -> void:
 	_safe_free_world_root_3d()
 
 func _process(_delta):
 	# Sincronización visual 3D en cada frame para evitar desfase con las naves (Entity.gd)
 	if is_instance_valid(world_root_3d):
-		var active_map = get_tree().get_first_node_in_group("map")
+		var active_map = _get_active_map()
 		var s_factor = active_map.scale_factor if is_instance_valid(active_map) and "scale_factor" in active_map else 0.02
 		var correction_z = active_map.correction_z if is_instance_valid(active_map) and "correction_z" in active_map else 1.41421356
 		world_root_3d.position.x = global_position.x * s_factor
@@ -686,9 +694,8 @@ func _process(_delta):
 			world_root_3d.rotation.y = target_yaw_3d
 
 		if type == "hook" and is_instance_valid(_hook_chain_3d) and is_instance_valid(_owner_node):
-			var map_n = get_tree().get_first_node_in_group("map")
-			var sf = map_n.scale_factor if is_instance_valid(map_n) and "scale_factor" in map_n else 0.02
-			var cz = map_n.correction_z if is_instance_valid(map_n) and "correction_z" in map_n else 1.41421356
+			var sf = s_factor
+			var cz = correction_z
 
 			var owner_3d = Vector3(
 				_owner_node.global_position.x * sf,
@@ -715,8 +722,8 @@ func setup(p_pos: Vector2, p_angle: float, p_data: Dictionary):
 	global_position = p_pos
 	rotation = p_angle
 	_current_data = p_data  # Guardar datos completos para acceso posterior
+	_cached_map_node = get_tree().get_first_node_in_group("map")
 	type = p_data.get("bulletType", p_data.get("type", "laser"))
-	print("[PROJECTILE SETUP] type = ", type, " | p_data = ", p_data)
 	owner_id = str(p_data.get("enemyId", p_data.get("id", p_data.get("senderId", p_data.get("entityId", "")))))
 	owner_type = p_data.get("owner_type", "player")
 	enemy_type = str(p_data.get("enemyType", "1"))
@@ -996,11 +1003,13 @@ func _setup_visual_sprite():
 						fb.name = "MeleeFB3D_" + str(get_instance_id()) + "_" + str(i)
 						_disable_shadows_recursive(fb)
 						fb.scale = Vector3(0.8, 0.8, 0.8)
-						# Rotar la estela estática 180° en Y para que quede detrás de la esfera
+						# Rotar la estela estática 180° en Y desde su basis original (sin acumular al reciclar del pool)
 						var trail1 = fb.get_node_or_null("Trail1_static")
 						if trail1:
-							var t = trail1.transform
-							trail1.transform = Transform3D(t.basis * Basis.from_euler(Vector3(0, PI, 0)), t.origin)
+							if not trail1.has_meta("_orig_trail1_basis"):
+								trail1.set_meta("_orig_trail1_basis", trail1.transform.basis)
+							var orig_b: Basis = trail1.get_meta("_orig_trail1_basis")
+							trail1.transform = Transform3D(orig_b * Basis.from_euler(Vector3(0, PI, 0)), trail1.transform.origin)
 						# Activar la estela dinámica (viene invisible en la escena)
 						var trail2 = fb.get_node_or_null("Trail2_dynamic")
 						if trail2:
@@ -1996,7 +2005,7 @@ func _physics_process(delta):
 		
 		# Sincronización de visuales 3D (Fire Balls)
 		if _melee_fireballs_3d.size() == 4:
-			var map_for_fb = get_tree().get_first_node_in_group("map")
+			var map_for_fb = _get_active_map()
 			var s_factor = 0.02
 			var correction_z = 1.41421356
 			if is_instance_valid(map_for_fb):
@@ -2041,11 +2050,14 @@ func _physics_process(delta):
 	else:
 		global_position += move_step
 		
-	# v2.7: Bloqueo de proyectiles por Barrera de Viento
+	# v2.7: Bloqueo de proyectiles por Barrera de Viento (EntityManager cacheado)
 	if owner_type == "enemy" and not _has_hit and type != "mega_laser" and type != "melee":
-		var _world_em = get_tree().get_first_node_in_group("world_node")
-		if is_instance_valid(_world_em) and _world_em.has_node("EntityManager"):
-			var _em = _world_em.get_node("EntityManager")
+		if not is_instance_valid(_cached_entity_manager):
+			var _world_em = get_tree().get_first_node_in_group("world_node")
+			if is_instance_valid(_world_em) and _world_em.has_node("EntityManager"):
+				_cached_entity_manager = _world_em.get_node("EntityManager")
+		if is_instance_valid(_cached_entity_manager):
+			var _em = _cached_entity_manager
 			for _area_id in _em.active_areas.keys():
 				var _area_node = _em.active_areas[_area_id]
 				if not is_instance_valid(_area_node): continue
@@ -2079,8 +2091,9 @@ func _physics_process(delta):
 					break
 		
 	# Detonar si el proyectil impacta contra una elevación del terreno (montaña)
+	var cached_map = _get_active_map()
 	if type != "electron" and type != "bomb" and not _has_hit:
-		var terrain_map = get_tree().get_first_node_in_group("map")
+		var terrain_map = cached_map
 		if is_instance_valid(terrain_map) and terrain_map.has_method("get_terrain_height_at_pos"):
 			var h_proj = terrain_map.get_terrain_height_at_pos(global_position)
 			var threshold = 0.8
@@ -2098,7 +2111,7 @@ func _physics_process(delta):
 	if type == "electron" or type == "bomb":
 		queue_redraw()
 		if is_instance_valid(world_root_3d):
-			var map_n = get_tree().get_first_node_in_group("map")
+			var map_n = cached_map
 			var s_factor = map_n.scale_factor if is_instance_valid(map_n) and "scale_factor" in map_n else 0.02
 			var correction_z = map_n.correction_z if is_instance_valid(map_n) and "correction_z" in map_n else 1.41421356
 			var total_flight_time = max_range / max(1.0, speed)
@@ -2153,7 +2166,7 @@ func _physics_process(delta):
 				queue_free()
 	
 	var max_map_limit = 35000.0
-	var active_map = get_tree().get_first_node_in_group("map")
+	var active_map = cached_map
 	if is_instance_valid(active_map) and "world_size" in active_map:
 		max_map_limit = float(active_map.world_size) * 1.6
 		

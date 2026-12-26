@@ -302,7 +302,7 @@ function renderBugReports(data) {
 
     lastBugReports.forEach(r => {
         if (f) {
-            const hay = (r.nick + ' ' + r.email + ' ' + r.phone + ' ' + r.description).toLowerCase();
+            const hay = ((r.nick || '') + ' ' + (r.email || '') + ' ' + (r.phone || '') + ' ' + (r.description || '')).toLowerCase();
             if (!hay.includes(f)) return;
         }
 
@@ -396,7 +396,7 @@ function renderBugReports(data) {
         // Mensaje inicial del usuario (Descripción)
         const initialBubble = document.createElement('div');
         initialBubble.style.cssText = 'padding:8px 12px; border-radius:8px; max-width:85%; font-size:0.85rem; line-height:1.4; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); align-self:flex-start; color:#ddd;';
-        initialBubble.innerHTML = '<strong style="color:var(--primary); font-size:0.75rem; display:block; margin-bottom:2px;">' + escapeHtml(r.nick.toUpperCase()) + ' (REPORTE ORIGINAL)</strong>' + escapeHtml(r.description || '');
+        initialBubble.innerHTML = '<strong style="color:var(--primary); font-size:0.75rem; display:block; margin-bottom:2px;">' + escapeHtml(String(r.nick || 'Desconocido').toUpperCase()) + ' (REPORTE ORIGINAL)</strong>' + escapeHtml(r.description || '');
         chatContainer.appendChild(initialBubble);
 
         if (r.replies && r.replies.length > 0) {
@@ -409,7 +409,7 @@ function renderBugReports(data) {
                         : 'background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); align-self:flex-start; color:#ddd;');
                 
                 bubble.innerHTML = '<strong style="color:' + (isAdmin ? 'var(--accent)' : 'var(--primary)') + '; font-size:0.75rem; display:block; margin-bottom:2px;">' +
-                    (isAdmin ? 'SOPORTE' : escapeHtml(r.nick.toUpperCase())) + '</strong>' +
+                    (isAdmin ? 'SOPORTE' : escapeHtml(String(r.nick || 'Desconocido').toUpperCase())) + '</strong>' +
                     escapeHtml(rep.text);
                 chatContainer.appendChild(bubble);
             });
@@ -418,15 +418,17 @@ function renderBugReports(data) {
 
         // Bloque de respuesta (ocultar si está cerrado)
         if (r.status !== 'closed') {
+            const safeRepId = Number(r.id) || 0;
+            const safeRepSrc = r.source === 'cloud' ? 'cloud' : 'local';
             const replyBlock = document.createElement('div');
             replyBlock.style.cssText = 'margin-top:1rem; padding-top:1rem; border-top:1px dashed rgba(255,255,255,0.08);';
             replyBlock.innerHTML = 
                 '<div style="display:flex; gap:10px; align-items:flex-end;">' +
                     '<div style="flex:1;">' +
                         '<label style="font-size:0.75rem; color:#888; display:block; margin-bottom:4px;">RESPONDER AL JUGADOR (IN-GAME BUZÓN):</label>' +
-                        '<textarea id="reply-input-' + r.id + '-' + r.source + '" rows="2" placeholder="Escribí tu respuesta de soporte..." style="width:100%; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:#fff; padding:8px; font-size:0.85rem; resize:vertical; box-sizing:border-box; outline:none;"></textarea>' +
+                        '<textarea id="reply-input-' + safeRepId + '-' + safeRepSrc + '" rows="2" placeholder="Escribí tu respuesta de soporte..." style="width:100%; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:#fff; padding:8px; font-size:0.85rem; resize:vertical; box-sizing:border-box; outline:none;"></textarea>' +
                     '</div>' +
-                    '<button class="btn btn-primary" onclick="submitBugReply(' + r.id + ', \'' + r.source + '\')" style="padding:10px 16px; font-size:0.8rem; height:fit-content; background:var(--accent); color:#000; font-weight:bold; border-radius:6px; cursor:pointer; border:none; margin:0;">✉️ ENVIAR</button>' +
+                    '<button class="btn btn-primary" onclick="submitBugReply(' + safeRepId + ', \'' + safeRepSrc + '\')" style="padding:10px 16px; font-size:0.8rem; height:fit-content; background:var(--accent); color:#000; font-weight:bold; border-radius:6px; cursor:pointer; border:none; margin:0;">✉️ ENVIAR</button>' +
                 '</div>';
             card.appendChild(replyBlock);
         } else {

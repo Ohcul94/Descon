@@ -26,7 +26,12 @@ const healerTotemsMechanics = require('./mechanics/HealerTotemsMechanics');
 const { applyDebuffsList } = require('../utils/debuffUtils');
 const { ThreatTable } = require('../systems/ThreatTable');
 
-module.exports = class BaseAI {
+const movementBehaviors = require('./movement/MovementBehaviors');
+const targetingAndPhases = require('./mechanics/TargetingAndPhases');
+const defensiveAuraMechanics = require('./mechanics/DefensiveAuraMechanics');
+const specialAttackMechanics = require('./mechanics/SpecialAttackMechanics');
+
+class BaseAI {
     constructor(enemy, config, state) {
         Object.defineProperty(this, 'enemy', { value: enemy, enumerable: false, writable: true, configurable: true });
         Object.defineProperty(this, 'state', { value: state, enumerable: false, writable: true, configurable: true });
@@ -47,6 +52,95 @@ module.exports = class BaseAI {
         }
         this.threatTable = this.enemy.threatTable;
         this.activeTarget = null;
+        Object.defineProperty(this, '_timers', { value: new Set(), enumerable: false, writable: true, configurable: true });
+    }
+
+    _scheduleTimeout(fn, ms) {
+        const t = setTimeout(() => {
+            if (this._timers) this._timers.delete(t);
+            try { fn(); } catch (err) { console.error('[AI-TIMER-ERR]', err.message); }
+        }, ms);
+        if (this._timers) this._timers.add(t);
+        return t;
+    }
+
+    cleanUp(io) {
+        if (this._cleanedUp) return;
+        this._cleanedUp = true;
+
+        // 1. Cancelar todos los timers registrados por esta IA o sus mecánicas
+        if (this._timers) {
+            for (const t of this._timers) {
+                try { clearTimeout(t); } catch {}
+            }
+            this._timers.clear();
+        }
+        if (this.enemy && this.enemy._hookSafetyTimeout) {
+            try { clearTimeout(this.enemy._hookSafetyTimeout); } catch {}
+            this.enemy._hookSafetyTimeout = null;
+        }
+
+        const players = (this.state && this.state.players) ? this.state.players : {};
+        const zoneRoom = this.enemy ? `zone_${this.enemy.zone}` : null;
+
+        // 2. Liberar jugadores atrapados en Dimensión Extraña (evita God Mode permanente)
+        if (this.enemy && this.enemy.strangeDimensionState) {
+            for (const mId of Object.keys(this.enemy.strangeDimensionState)) {
+                const st = this.enemy.strangeDimensionState[mId];
+                if (!st) continue;
+                if (Array.isArray(st.capturedTargets)) {
+                    for (const tId of st.capturedTargets) {
+                        const pObj = players[tId];
+                        if (pObj) {
+                            pObj.inStrangeDimension = false;
+                            pObj.isInvulnerable = false;
+                            if (io) {
+                                io.to(`zone_${pObj.zone}`).emit('playerStatSync', {
+                                    id: tId,
+                                    inStrangeDimension: false,
+                                    isInvulnerable: false
+                                });
+                            }
+                        }
+                    }
+                    st.capturedTargets = [];
+                }
+                if (st.isActive && io && zoneRoom) {
+                    io.to(zoneRoom).emit('serverEnemyAction', {
+                        id: this.enemy.id,
+                        mId,
+                        action: 'strange_dimension_expire',
+                        type: 'strange_dimension',
+                        silent: true
+                    });
+                }
+                st.isActive = false;
+                st.isCharging = false;
+            }
+        }
+
+        // 3. Limpiar Healer Totems huérfanos en state.healerTotemTargets y state.enemies
+        if (this.enemy && this.enemy.healerTotemsState) {
+            for (const mId of Object.keys(this.enemy.healerTotemsState)) {
+                const st = this.enemy.healerTotemsState[mId];
+                if (st && st.totemTargetId) {
+                    const tid = st.totemTargetId;
+                    if (this.state && this.state.healerTotemTargets) delete this.state.healerTotemTargets[tid];
+                    if (this.state && this.state.enemies) delete this.state.enemies[tid];
+                    if (io && zoneRoom) {
+                        io.to(zoneRoom).emit('serverEnemyAction', {
+                            id: this.enemy.id,
+                            action: 'healer_totems_remove_target',
+                            mId,
+                            targetId: tid,
+                            silent: true
+                        });
+                        io.to(zoneRoom).emit('removeEntity', { id: tid });
+                    }
+                    st.totemTargetId = null;
+                }
+            }
+        }
     }
 
     toJSON() {
@@ -823,13 +917,31 @@ module.exports = class BaseAI {
                     const st = this.enemy.strangeDimensionState[mId];
                     if (st.isActive) {
                         st.isActive = false;
+                        // Liberar jugadores capturados para no dejarlos en God Mode permanente al perder agro
+                        if (Array.isArray(st.capturedTargets)) {
+                            const allPlayers = (this.state && this.state.players) ? this.state.players : {};
+                            st.capturedTargets.forEach(tId => {
+                                const pObj = allPlayers[tId];
+                                if (pObj) {
+                                    pObj.inStrangeDimension = false;
+                                    pObj.isInvulnerable = false;
+                                    io.to(`zone_${pObj.zone}`).emit('playerStatSync', {
+                                        id: tId,
+                                        inStrangeDimension: false,
+                                        isInvulnerable: false
+                                    });
+                                }
+                            });
+                        }
                         io.to(`zone_${this.enemy.zone}`).emit("serverEnemyAction", {
                             id: this.enemy.id,
                             mId: mId,
                             action: "strange_dimension_expire",
                             type: "strange_dimension",
+                            targetIds: st.capturedTargets || [],
                             silent: false
                         });
+                        st.capturedTargets = [];
                     }
                     if (st.isCharging) {
                         st.isCharging = false;
@@ -1052,9 +1164,12 @@ module.exports = class BaseAI {
         // v268.810: Procesar combate y movimiento
         this.applyCombatLogic(activeTarget, dist, targetAngle, now, io, grid, players);
         
-        // Generic cast freeze (si cualquier mecanica esta casteando)
+        // Generic cast freeze (si cualquier mecanica esta casteando; respetar también mecánicas externas como StrangeDimension y HealerTotems)
         const anyGenericCasting = this.enemy.genericCastState && Object.values(this.enemy.genericCastState).some(g => g && g.isCasting);
-        if (!anyGenericCasting && (this.enemy._castFreezeCount || 0) > 0) {
+        const anyExternalFreeze =
+            (this.enemy.strangeDimensionState && Object.values(this.enemy.strangeDimensionState).some(s => s && s.isCharging)) ||
+            (this.enemy.healerTotemsState && Object.values(this.enemy.healerTotemsState).some(s => s && s.freezeApplied));
+        if (!anyGenericCasting && !anyExternalFreeze && (this.enemy._castFreezeCount || 0) > 0) {
             this.enemy._castFreezeCount = 0;
         }
         const hasGenericCast = anyGenericCasting || (this.enemy._castFreezeCount && this.enemy._castFreezeCount > 0);
@@ -1111,101 +1226,6 @@ module.exports = class BaseAI {
     }
 
 
-    getNearestPlayer(grid, players) {
-        // v303.0: Retornar al jugador provocador si el taunt sigue activo
-        if (this.enemy.forcedTarget && players[this.enemy.forcedTarget] && Date.now() < this.enemy.tauntEndTime) {
-            const tauntPlayer = players[this.enemy.forcedTarget];
-            if (!tauntPlayer.isDead && !tauntPlayer.isInvisible) {
-                return tauntPlayer;
-            }
-        }
-
-        let closest = null;
-        // v3.0: Rango de visión dinámico configurable desde el Panel de Admin
-        const configVision = this.config ? Number(this.config.visionRange) : 0;
-        const visionRange = this.ambienceBoost ? 50000 : (configVision > 0 ? configVision : (this.enemy.isHorde ? 10000 : 800));
-        let minDist = visionRange; 
-        
-        const maps = (this.state && this.state.SERVER_CONFIG) ? (this.state.SERVER_CONFIG.mapsConfig || this.state.SERVER_CONFIG.maps || this.state.SERVER_CONFIG.mapData || {}) : {};
-
-        // v2.5: Optimización de Visión usando el GridManager local para rangos razonables (<= 2000px)
-        if (visionRange <= 2000 && grid && typeof grid.cellSize === 'number') {
-            const cx = Math.floor(this.enemy.x / grid.cellSize);
-            const cy = Math.floor(this.enemy.y / grid.cellSize);
-            const cellRange = Math.ceil(visionRange / grid.cellSize);
-            const currentZone = this.enemy.zone;
-            const scannedSockets = new Set();
-
-            for (let dx = -cellRange; dx <= cellRange; dx++) {
-                for (let dy = -cellRange; dy <= cellRange; dy++) {
-                    const key = `${currentZone}_${cx + dx},${cy + dy}`;
-                    const cell = grid.grid.get(key);
-                    if (cell && cell.players) {
-                        cell.players.forEach(p => {
-                            if (p.isDead || p.isInvisible || scannedSockets.has(p.socketId)) return;
-                            scannedSockets.add(p.socketId);
-
-                            if (!this.enemy.isAggressive && !this._inCombat) return;
-
-                            const d = Math.hypot(p.x - this.enemy.x, p.y - this.enemy.y);
-                            if (d < minDist) {
-                                minDist = d;
-                                closest = p;
-                            }
-                        });
-                    }
-                }
-            }
-        } else {
-            // Fallback: Búsqueda lineal global para rangos extremos (Hordas, Mapas de Evento o Visión Extrema)
-            const targetList = Object.values(players || {});
-            
-            for (const p of targetList) {
-                // v269.71: Ignorar jugadores si no soy agresivo (considerando ambiente extremo) y no estoy en combate
-                if (!this.enemy.isAggressive && !this._inCombat) continue;
-                
-                // v266.999: Búsqueda Global (Si el jugador está en una zona extrema, el bicho lo detecta)
-                let pZone = parseInt(p.zone);
-                if (isNaN(pZone)) {
-                    if (typeof p.zone === 'string' && p.zone.startsWith('extract_')) {
-                        pZone = parseInt(p.zone.split('_')[1]) || 10;
-                    } else if (typeof p.zone === 'string' && p.zone.startsWith('dungeon')) {
-                        pZone = 99;
-                    } else {
-                        pZone = 0;
-                    }
-                }
-
-                let eZone = parseInt(this.enemy.zone);
-                if (isNaN(eZone)) {
-                    if (typeof this.enemy.zone === 'string' && this.enemy.zone.startsWith('extract_')) {
-                        eZone = parseInt(this.enemy.zone.split('_')[1]) || 10;
-                    } else if (typeof this.enemy.zone === 'string' && this.enemy.zone.startsWith('dungeon')) {
-                        eZone = 99;
-                    } else {
-                        eZone = 0;
-                    }
-                }
-                
-                // Verificamos si la zona del JUGADOR es extrema
-                const pMapCfg = maps[pZone] || maps[pZone.toString()];
-                const pIsExtreme = (pMapCfg && pMapCfg.ambience && pMapCfg.ambience.some(a => a.type === 'extreme_aggression'));
-
-                if (!p || p.isDead || p.isInvisible) continue;
-                
-                // Si no estamos en la misma zona y la zona del jugador NO es extrema, ignoramos
-                const isSameZone = (normalizeZone(p.zone) === normalizeZone(this.enemy.zone));
-                if (!isSameZone && !pIsExtreme) continue;
-
-                const d = Math.hypot(p.x - this.enemy.x, p.y - this.enemy.y);
-                if (d < minDist) {
-                    minDist = d;
-                    closest = p;
-                }
-            }
-        }
-        return closest;
-    }
 
     applyCombatLogic(target, dist, angle, now, io, grid, players) {
         if ((this.enemy.isInvisible || this.enemy.isCamouflaged) && this.enemy.keepAttackingWhenInvis === false) {
@@ -1358,177 +1378,6 @@ module.exports = class BaseAI {
         }
     }
 
-    _handleAuraLogic(mech, mId, now, io, grid, players) {
-        if (!this.enemy.auraState) this.enemy.auraState = {};
-        const state = this.enemy.auraState[mId] || { nextStartTime: now + this._getEffectiveInterval(mech), isActive: false, endTime: 0, lastTickTime: 0, activationTriggeredHPs: {} };
-
-        // 1. Gestión de Ciclo (Activar/Desactivar) — Soporta activationMode genérico (time/hp) + legacy activationHP
-        let hpMet = true;
-        let activationPass = false;
-        if (mech.activationMode === "time") {
-            // Tiempo en combate: respeta startDelay + interval (0 = cooldown) y requiere estar en combate si está definido
-            if (mech.activationMode !== undefined && !this._inCombat) {
-                hpMet = false;
-            } else {
-                hpMet = now >= state.nextStartTime;
-            }
-            activationPass = hpMet;
-        } else if (mech.activationMode === "hp") {
-            if (!this._inCombat) {
-                hpMet = false;
-                activationPass = false;
-            } else {
-                const thresholds = this._getHPThresholds(mech);
-                const currentHPPercent = (this.enemy.hp / this.enemy.maxHp) * 100;
-                // Reset si sube por encima
-                for (const hpVal of thresholds) {
-                    if (currentHPPercent > hpVal && state.activationTriggeredHPs[hpVal]) state.activationTriggeredHPs[hpVal] = false;
-                }
-                if (now < state.nextStartTime) {
-                    hpMet = false;
-                } else {
-                    hpMet = false;
-                    for (const hpVal of thresholds) {
-                        if (currentHPPercent <= hpVal) { hpMet = true; state.activationTriggeredHPs[hpVal]=true; break; }
-                    }
-                }
-                activationPass = hpMet;
-            }
-        } else {
-            const threshold = mech.activationHP !== undefined ? Number(mech.activationHP) : 100;
-            const currentHPPercent = (this.enemy.hp / this.enemy.maxHp) * 100;
-            hpMet = currentHPPercent <= threshold;
-            activationPass = hpMet && now >= state.nextStartTime;
-        }
-
-        if (!state.isActive && activationPass) {
-            state.isActive = true;
-            state.endTime = now + (mech.duration || 5000);
-            state.lastTickTime = 0;
-            
-            io.to(`zone_${this.enemy.zone}`).emit('serverEnemyAura', {
-                id: this.enemy.id, mId: mId, type: mech.type, radius: mech.radius || 200, duration: mech.duration || 5000,
-                intervalMs: mech.intervalMs || 1000, active: true
-            });
-        } else if (state.isActive && now >= state.endTime) {
-            state.isActive = false;
-            if (mech.activationMode === "time") {
-                state.nextStartTime = now + this._getEffectiveInterval(mech);
-            } else {
-                state.nextStartTime = now + (mech.cooldown || 10000);
-            }
-            
-            io.to(`zone_${this.enemy.zone}`).emit('serverEnemyAura', {
-                id: this.enemy.id, mId: mId, active: false
-            });
-        }
-
-        // 2. Ejecución de Efecto (Ticks para Daño/Cura, Constante para Velocidad)
-        if (state.isActive) {
-            if (mech.type === "aura_speed") {
-                this._applyAuraEffect(mech, grid, players, io);
-            } else {
-                const interval = mech.intervalMs || 1000;
-                if (now - state.lastTickTime >= interval) {
-                    state.lastTickTime = now;
-                    this._applyAuraEffect(mech, grid, players, io);
-                    io.to(`zone_${this.enemy.zone}`).emit('serverEnemyAuraTick', {
-                        id: this.enemy.id, mId: mId, type: mech.type, radius: mech.radius || 200
-                    });
-                }
-            }
-        }
-        this.enemy.auraState[mId] = state;
-    }
-
-    _applyAuraEffect(mech, grid, players, io) {
-        const radius = mech.radius || 200;
-        const { players: nearbyPlayers, enemies: nearbyEnemies } = grid.getNearbyEntities(this.enemy.x, this.enemy.y, this.enemy.zone);
-
-        if (mech.type === "aura_damage") {
-            nearbyPlayers.forEach(p => {
-                if (String(p.zone) === String(this.enemy.zone) && !p.isDead) {
-                    const d = Math.hypot(p.x - this.enemy.x, p.y - this.enemy.y);
-                    if (d <= radius) {
-                        const dmg = (mech.damage || 100) * (this.damageMult || 1);
-                        p.lastCombatTime = Date.now();
-                        this._recordRecapHit(p, dmg, mech.type || 'aoe', mech.name || null);
-                        if (p.shield >= dmg) p.shield -= dmg;
-                        else { p.hp -= (dmg - p.shield); p.shield = 0; }
-                        if (p.hp < 0) p.hp = 0;
-
-                        // v400.30: Reflejo autoritativo de habilidades directas en servidor
-                        if (p.reflectActive && !p.isInvulnerable) {
-                            const reflectMult = 0.8;
-                            const reflectedDmg = Math.round(dmg * reflectMult);
-                            if (reflectedDmg > 0) {
-                                if (this.enemy.shield >= reflectedDmg) this.enemy.shield -= reflectedDmg;
-                                else { this.enemy.hp -= (reflectedDmg - this.enemy.shield); this.enemy.shield = 0; }
-                                if (this.enemy.hp < 0) this.enemy.hp = 0;
-                                io.to(`zone_${this.enemy.zone}`).emit('enemyDamaged', {
-                                    id: this.enemy.id, hp: Math.max(0, this.enemy.hp), shield: this.enemy.shield
-                                });
-                            }
-                        }
-                        
-                        io.to(p.socketId).emit('environmentDamage', { damage: dmg, source: 'aura_damage' });
-                        io.to(`zone_${p.zone}`).emit('playerStatSync', { id: p.socketId, hp: Math.ceil(p.hp), shield: Math.ceil(p.shield) });
-                    }
-                }
-            });
-        } else if (mech.type === "aura_heal") {
-            const heal = mech.healAmount || 500;
-            const affectsEnemies = !!mech.affectsEnemies;
-            const affectsBosses = !!mech.affectsBosses;
-
-            // Primero a sí mismo siempre (es el dueño)
-            const oldHpOwner = this.enemy.hp;
-            this.enemy.hp = Math.min(this.enemy.maxHp, this.enemy.hp + heal);
-            io.to(`zone_${this.enemy.zone}`).emit('enemyHealed', { 
-                id: this.enemy.id, 
-                hp: this.enemy.hp, 
-                amount: Math.max(0, this.enemy.hp - oldHpOwner) 
-            });
-
-            // A otros cercanos
-            nearbyEnemies.forEach(e => {
-                if (e.id !== this.enemy.id && String(e.zone) === String(this.enemy.zone) && e.hp > 0) {
-                    const d = Math.hypot(e.x - this.enemy.x, e.y - this.enemy.y);
-                    if (d <= radius) {
-                        const isBoss = e.type >= 101;
-                        if ((isBoss && affectsBosses) || (!isBoss && affectsEnemies)) {
-                            const oldHp = e.hp;
-                            e.hp = Math.min(e.maxHp, e.hp + heal);
-                            io.to(`zone_${e.zone}`).emit('enemyHealed', { 
-                                id: e.id, 
-                                hp: e.hp, 
-                                amount: Math.max(0, e.hp - oldHp) 
-                            });
-                        }
-                    }
-                }
-            });
-        } else if (mech.type === "aura_speed") {
-            const speedBonus = mech.speedBonus || 2.0;
-            const affectsEnemies = !!mech.affectsEnemies;
-            const affectsBosses = !!mech.affectsBosses;
-
-            // El dueño siempre recibe el bono
-            this.enemy.auraSpeedBonus = (this.enemy.auraSpeedBonus || 0) + speedBonus;
-
-            nearbyEnemies.forEach(e => {
-                if (e.id !== this.enemy.id && String(e.zone) === String(this.enemy.zone) && e.hp > 0) {
-                    const d = Math.hypot(e.x - this.enemy.x, e.y - this.enemy.y);
-                    if (d <= radius) {
-                        const isBoss = e.type >= 101;
-                        if ((isBoss && affectsBosses) || (!isBoss && affectsEnemies)) {
-                            e.auraSpeedBonus = (e.auraSpeedBonus || 0) + speedBonus;
-                        }
-                    }
-                }
-            });
-        }
-    }
 
     // v372.2: Distancia de un punto a un segmento (colisión por barrido para gusanos rápidos)
     _distPointToSegment(px, py, ax, ay, bx, by) {
@@ -1727,8 +1576,8 @@ module.exports = class BaseAI {
                             io.to(p.socketId).emit('gameNotification', { msg: `💤 ¡Te sentís somnoliento! Ralentizado ${slowPct}% por ${slowDur}ms...`, type: "warning" });
                         }
 
-                        setTimeout(() => {
-                            if (p && p.isAsleep && !p.isDead && p.sleepEndTime > Date.now()) {
+                        this._scheduleTimeout(() => {
+                            if (p && p.isAsleep && !p.isDead && normalizeZone(p.zone) === normalizeZone(this.enemy.zone) && p.sleepEndTime > Date.now()) {
                                 p.isStunned = true;
                                 p.stunEndTime = p.sleepEndTime;
                                 io.to(p.socketId).emit('stunState', { active: true, duration: p.sleepEndTime - Date.now(), isSleep: true });
@@ -2611,844 +2460,18 @@ module.exports = class BaseAI {
             return false;
         }
 
-        // v269.500: Mecánica de Gusanos Bumerán (worm_boomerang)
+        // Mecánicas especiales delegadas a mechanics/SpecialAttackMechanics.js
         if (mech.type === "worm_boomerang") {
-            const cooldown = mech.cooldown || mech.fireRate || 8000;
-            const count = mech.projectileCount || 3;
-            const spreadRad = ((mech.spreadAngle || 60) * Math.PI) / 180;
-            const speed = mech.bulletSpeed || 600;
-            const range = (mech.fireRange !== undefined && Number(mech.fireRange) > 0) ? Number(mech.fireRange) : enemyFireRange;
-            const parkTimeMs = mech.parkTimeMs !== undefined ? mech.parkTimeMs : 1000;
-            const outDmg = Number(mech.bulletDamage !== undefined ? mech.bulletDamage : (mech.damage || 0)) * (this.damageMult || 1);
-            const returnDmg = Number(mech.returnDamage !== undefined ? mech.returnDamage : 0) * (this.damageMult || 1);
-            const hitRadius = 35;
-            const zonePlayers = () => Object.values(players || {}).filter(p => String(p.zone) === String(this.enemy.zone) && !p.isDead && !p.isInvisible && !p.isInvulnerable && !p.inStrangeDimension);
-
-            if (!state.activeWorms) state.activeWorms = [];
-
-            const applyWormDamage = (p, dmg) => {
-                if (p.isInvulnerable || p.inStrangeDimension) return;
-                p.lastCombatTime = Date.now();
-                this._recordRecapHit(p, dmg, 'worm', 'Gusano Subterráneo');
-                if (p.shield >= dmg) {
-                    p.shield -= dmg;
-                } else {
-                    p.hp -= (dmg - p.shield);
-                    p.shield = 0;
-                }
-                if (p.hp < 0) p.hp = 0;
-                if (p.hp <= 0) this._killPlayer(p, io);
-
-                // v400.30: Reflejo autoritativo de habilidades directas en servidor
-                if (p.reflectActive && !p.isInvulnerable) {
-                    const reflectMult = 0.8;
-                    const reflectedDmg = Math.round(dmg * reflectMult);
-                    if (reflectedDmg > 0) {
-                        if (this.enemy.shield >= reflectedDmg) this.enemy.shield -= reflectedDmg;
-                        else { this.enemy.hp -= (reflectedDmg - this.enemy.shield); this.enemy.shield = 0; }
-                        if (this.enemy.hp < 0) this.enemy.hp = 0;
-                        io.to(`zone_${this.enemy.zone}`).emit('enemyDamaged', {
-                            id: this.enemy.id, hp: Math.max(0, this.enemy.hp), shield: this.enemy.shield
-                        });
-                    }
-                }
-
-                io.to(p.socketId).emit('environmentDamage', { damage: dmg });
-                io.to(`zone_${p.zone}`).emit('playerStatSync', {
-                    id: p.socketId,
-                    hp: Math.ceil(p.hp),
-                    shield: Math.ceil(p.shield),
-                    isDead: p.isDead,
-                    isInvulnerable: p.isInvulnerable,
-                    isInvisible: p.isInvisible,
-                    spheres: p.spheres || []
-                });
-            };
-
-            const applyWormDebuffs = (p) => {
-                if (!p || p.isInvulnerable || p.inStrangeDimension) return;
-                applyDebuffsList(p, mech.debuffsList, io, 'El gusano');
-            };
-
-            // FASE 1: LANZAMIENTO DEL ABANICO
-            // Se dispara si no hay gusanos activos, no está activa y ya transcurrió nextShotTime
-            if (state.activeWorms.length === 0 && !state.isActive && now > state.nextShotTime) {
-                state.isActive = true;
-                state.activeWorms = [];
-                state.nextShotTime = Infinity; // Bloquear nuevo disparo mientras vuelan
-                
-                const centerAngle = (target && typeof target.x === 'number' && typeof target.y === 'number')
-                    ? Math.atan2(target.y - this.enemy.y, target.x - this.enemy.x)
-                    : (angle !== undefined ? angle : (this.enemy.rotation ? this.enemy.rotation - Math.PI / 2 : 0));
-                    
-                const step = count > 1 ? spreadRad / (count - 1) : 0;
-                const clientWorms = [];
-
-                for (let i = 0; i < count; i++) {
-                    const offset = (i - (count - 1) / 2) * step;
-                    const wormAngle = centerAngle + offset;
-                    const worm = {
-                        id: Date.now() + "_" + i,
-                        startX: this.enemy.x,
-                        startY: this.enemy.y,
-                        x: this.enemy.x,
-                        y: this.enemy.y,
-                        angle: wormAngle,
-                        speed: speed,
-                        range: range,
-                        phase: "out",
-                        dist: 0,
-                        parkEndTime: 0,
-                        outHit: new Set(),
-                        retHit: new Set(),
-                        lastSim: now,
-                        createdAt: now
-                    };
-                    state.activeWorms.push(worm);
-                    clientWorms.push({
-                        id: worm.id,
-                        startX: worm.startX,
-                        startY: worm.startY,
-                        angle: wormAngle,
-                        speed: speed,
-                        range: range,
-                        parkTimeMs: parkTimeMs,
-                        damage: outDmg,
-                        returnDamage: returnDmg
-                    });
-                }
-
-                io.to(`zone_${this.enemy.zone}`).emit('serverEnemyAction', {
-                    id: this.enemy.id,
-                    action: "worm_volley",
-                    mId: mId,
-                    worms: clientWorms
-                });
-
-                this.enemy.mechState[mId] = state;
-                return true;
-            }
-
-            // FASE 2: SIMULACIÓN POR TICK (tiempo real + homing + colisión por barrido)
-            if (state.activeWorms.length > 0) {
-                for (let i = state.activeWorms.length - 1; i >= 0; i--) {
-                    const w = state.activeWorms[i];
-                    // v372.2: Delta REAL entre ticks (evita que el daño llegue tarde si el tick se atrasa)
-                    let dt = (now - (w.lastSim || now)) / 1000;
-                    if (dt <= 0) dt = 0.033;
-                    if (dt > 0.1) dt = 0.1;
-                    w.lastSim = now;
-
-                    // Timeout de seguridad: Limpiar si por alguna anomalía supera la vida máxima estimada
-                    const maxLifetimeMs = ((w.range / Math.max(50, w.speed)) * 2 * 1000) + parkTimeMs + 5000;
-                    if (now - (w.createdAt || w.lastSim) > maxLifetimeMs) {
-                        state.activeWorms.splice(i, 1);
-                        continue;
-                    }
-
-                    const prevX = w.x;
-                    const prevY = w.y;
-                    const hitPhase = w.phase;
-                    let stationary = false;
-
-                    if (w.phase === "out") {
-                        w.dist += w.speed * dt;
-                        if (w.dist >= w.range) {
-                            w.dist = w.range;
-                            w.phase = "park";
-                            w.parkEndTime = now + parkTimeMs;
-                        }
-                        w.x = w.startX + Math.cos(w.angle) * w.dist;
-                        w.y = w.startY + Math.sin(w.angle) * w.dist;
-                    } else if (w.phase === "park") {
-                        if (now >= w.parkEndTime) w.phase = "return";
-                        stationary = true;
-                    } else if (w.phase === "return") {
-                        // v372.2: Homing hacia la posición ACTUAL del enemigo (no al origen del disparo)
-                        const dx = this.enemy.x - w.x;
-                        const dy = this.enemy.y - w.y;
-                        const dd = Math.hypot(dx, dy);
-                        const step = w.speed * dt;
-                        if (isNaN(dd) || dd <= Math.max(step, hitRadius)) {
-                            state.activeWorms.splice(i, 1);
-                            continue;
-                        }
-                        w.x += (dx / dd) * step;
-                        w.y += (dy / dd) * step;
-                    }
-
-                    zonePlayers().forEach(p => {
-                        const d = stationary
-                            ? Math.hypot(p.x - w.x, p.y - w.y)
-                            : this._distPointToSegment(p.x, p.y, prevX, prevY, w.x, w.y);
-                        if (d > hitRadius) return;
-
-                        if (hitPhase === "out" && !w.outHit.has(p.socketId)) {
-                            w.outHit.add(p.socketId);
-                            applyWormDamage(p, outDmg);
-                        } else if (hitPhase === "return" && !w.retHit.has(p.socketId)) {
-                            w.retHit.add(p.socketId);
-                            applyWormDamage(p, returnDmg);
-                            applyWormDebuffs(p);
-                        }
-                    });
-                }
-
-                // FASE 3: FIN DE LA RÁFAGA
-                if (state.activeWorms.length === 0) {
-                    state.isActive = false;
-                    state.nextShotTime = now + cooldown;
-                }
-                this.enemy.mechState[mId] = state;
-                return state.activeWorms.length > 0;
-            }
-
-            // Fallback: si por interrupción o limpieza quedó isActive sin gusanos
-            if (state.isActive && state.activeWorms.length === 0) {
-                state.isActive = false;
-                state.nextShotTime = now + cooldown;
-            }
-
-            this.enemy.mechState[mId] = state;
-            return false;
+            return specialAttackMechanics.handleWormBoomerang.call(this, mech, mId, state, target, dist, angle, now, io, players, enemyFireRange);
         }
-
-        // Mecánica de Aluvión de Viento (wind_wall)
         if (mech.type === "wind_wall") {
-            const cooldown = mech.cooldown || 8000;
-            const castTimeMs = mech.castTimeMs !== undefined ? mech.castTimeMs : 2000;
-            const speed = mech.bulletSpeed || 500;
-            const range = (mech.fireRange !== undefined && Number(mech.fireRange) > 0) ? Number(mech.fireRange) : enemyFireRange;
-            const width = mech.wallWidth || 140;
-            const dmg = Number(mech.bulletDamage !== undefined ? mech.bulletDamage : (mech.damage || 0)) * (this.damageMult || 1);
-            const pushDist = (mech.pushForce !== undefined ? Number(mech.pushForce) : 250);
-            const startOffset = (mech.wallStartOffset !== undefined ? Number(mech.wallStartOffset) : 50);
-            const zonePlayers = () => Object.values(players || {}).filter(p => String(p.zone) === String(this.enemy.zone) && !p.isDead && !p.isInvisible && !p.isInvulnerable && !p.inStrangeDimension);
-
-            const applyWindDebuffs = (p) => {
-                if (p.isInvulnerable || p.inStrangeDimension) return;
-                applyDebuffsList(p, mech.debuffsList, io, 'El viento cortante');
-            };
-
-            const hitPlayer = (p, ww) => {
-                p.lastCombatTime = Date.now();
-                this._recordRecapHit(p, dmg, 'whip', 'Torbellino');
-                if (p.shield >= dmg) {
-                    p.shield -= dmg;
-                } else {
-                    p.hp -= (dmg - p.shield);
-                    p.shield = 0;
-                }
-                if (p.hp < 0) p.hp = 0;
-                if (p.hp <= 0) this._killPlayer(p, io);
-
-                // v400.30: Reflejo autoritativo
-                if (p.reflectActive && !p.isInvulnerable) {
-                    const reflectedDmg = Math.round(dmg * 0.8);
-                    if (reflectedDmg > 0) {
-                        if (this.enemy.shield >= reflectedDmg) this.enemy.shield -= reflectedDmg;
-                        else { this.enemy.hp -= (reflectedDmg - this.enemy.shield); this.enemy.shield = 0; }
-                        if (this.enemy.hp < 0) this.enemy.hp = 0;
-                        io.to(`zone_${this.enemy.zone}`).emit('enemyDamaged', { id: this.enemy.id, hp: Math.max(0, this.enemy.hp), shield: this.enemy.shield });
-                    }
-                }
-
-                io.to(p.socketId).emit('environmentDamage', { damage: dmg });
-
-                // Expulsión hacia afuera (dirección de vuelo de la pared)
-                const dx = Math.cos(ww.angle);
-                const dy = Math.sin(ww.angle);
-                p.x += dx * ww.pushDist;
-                p.y += dy * ww.pushDist;
-
-                io.to(`zone_${p.zone}`).emit('windPush', {
-                    victimId: p.socketId,
-                    dirX: dx,
-                    dirY: dy,
-                    distance: ww.pushDist
-                });
-
-                applyWindDebuffs(p);
-
-                io.to(`zone_${p.zone}`).emit('playerStatSync', {
-                    id: p.socketId,
-                    hp: Math.ceil(p.hp),
-                    shield: Math.ceil(p.shield),
-                    isDead: p.isDead,
-                    isInvulnerable: p.isInvulnerable,
-                    isInvisible: p.isInvisible,
-                    spheres: p.spheres || []
-                });
-            };
-
-            // FASE 1: CARGA EN PANTALLA
-            if (!state.isCharging && !state.activeWindWall && now > state.nextShotTime && target && dist <= fireRange) {
-                state.isCharging = true;
-                state.chargeAngle = angle;
-                state.chargeEndTime = now + castTimeMs;
-                state.activeWindWall = null;
-
-                if (castTimeMs > 0) {
-                    this.enemy._castFreezeCount = (this.enemy._castFreezeCount || 0) + 1;
-                    io.to(`zone_${this.enemy.zone}`).emit('enemyCastStart', {
-                        id: this.enemy.id,
-                        mId: mId,
-                        type: mech.type,
-                        castTimeMs: castTimeMs,
-                        x: this.enemy.x,
-                        y: this.enemy.y
-                    });
-                }
-
-                io.to(`zone_${this.enemy.zone}`).emit('serverEnemyAction', {
-                    id: this.enemy.id,
-                    action: "wind_charging",
-                    type: "wind_wall",
-                    wallId: mId,
-                    duration: castTimeMs,
-                    angle: angle,
-                    range: range,
-                    width: width,
-                    launchOffset: startOffset,
-                    targetId: target?.id || target?.socketId || ""
-                });
-            } else if (state.isCharging && now > state.chargeEndTime) {
-                // FASE 2: DISPARO DE LA PARED (ligeramente adelantada del enemigo)
-                state.isCharging = false;
-                state.isActive = true;
-
-                if (castTimeMs > 0) {
-                    this.enemy._castFreezeCount = Math.max(0, (this.enemy._castFreezeCount || 1) - 1);
-                    io.to(`zone_${this.enemy.zone}`).emit('enemyCastEnd', {
-                        id: this.enemy.id,
-                        mId: mId,
-                        type: mech.type
-                    });
-                }
-                const fireAngle = state.chargeAngle !== undefined ? state.chargeAngle : angle;
-                const sx = this.enemy.x + Math.cos(fireAngle) * startOffset;
-                const sy = this.enemy.y + Math.sin(fireAngle) * startOffset;
-                state.activeWindWall = {
-                    startX: sx,
-                    startY: sy,
-                    x: sx,
-                    y: sy,
-                    angle: fireAngle,
-                    speed: speed,
-                    range: range,
-                    width: width,
-                    pushDist: pushDist,
-                    dist: 0,
-                    lastSim: now,
-                    hit: new Set()
-                };
-                this.enemy.rotation = fireAngle + Math.PI / 2;
-
-                io.to(`zone_${this.enemy.zone}`).emit('serverEnemyAction', {
-                    id: this.enemy.id,
-                    action: "wind_fire",
-                    type: "wind_wall",
-                    wallId: mId,
-                    x: sx,
-                    y: sy,
-                    angle: fireAngle,
-                    speed: speed,
-                    range: range,
-                    width: width,
-                    launchOffset: startOffset
-                });
-                this.enemy.mechState[mId] = state;
-                return true;
-            }
-
-            // FASE 3: SIMULACIÓN DE LA PARED EN MOVIMIENTO
-            if (state.activeWindWall) {
-                const ww = state.activeWindWall;
-                let dt = (now - (ww.lastSim || now)) / 1000;
-                if (dt <= 0) dt = 0.033;
-                if (dt > 0.1) dt = 0.1;
-                ww.lastSim = now;
-
-                const prevX = ww.x;
-                const prevY = ww.y;
-                ww.dist += ww.speed * dt;
-                if (ww.dist >= ww.range) ww.dist = ww.range;
-                ww.x = ww.startX + Math.cos(ww.angle) * ww.dist;
-                ww.y = ww.startY + Math.sin(ww.angle) * ww.dist;
-
-                if (!ww.hit) ww.hit = new Set();
-
-                zonePlayers().forEach(p => {
-                    if (ww.hit.has(p.socketId)) return;
-                    const d = this._distPointToSegment(p.x, p.y, prevX, prevY, ww.x, ww.y);
-                    if (d > (ww.width / 2)) return;
-                    ww.hit.add(p.socketId);
-                    hitPlayer(p, ww);
-                });
-
-                if (ww.dist >= ww.range) {
-                    state.activeWindWall = null;
-                    state.isActive = false;
-                    state.nextShotTime = now + cooldown;
-                    this.enemy.mechState[mId] = state;
-                    return false;
-                }
-                this.enemy.mechState[mId] = state;
-                return true;
-            }
-
-            this.enemy.mechState[mId] = state;
-            return false;
+            return specialAttackMechanics.handleWindWall.call(this, mech, mId, state, target, dist, angle, now, io, players, enemyFireRange);
         }
-
-        // 🪓 Mecánica Melee - Hachazo Corto Alcance (melee_slash) — 7 = C (arco frontal o giro 360° configurable)
-        // Pega directo en el área (no carga un área): solo anticipación visual y golpe instantáneo.
-        // Stun/Parálisis se gestiona vía debuffsList (no hay campo stunDuration separado).
         if (mech.type === "melee_slash") {
-            const cooldown = mech.cooldown !== undefined ? Number(mech.cooldown) : 2500;
-            const startDelay = mech.startDelay !== undefined ? Number(mech.startDelay) : 600;
-            const castTimeMs = mech.castTimeMs !== undefined ? Number(mech.castTimeMs) : 350;
-            const fireRange = mech.fireRange !== undefined ? Number(mech.fireRange) : 140;
-            const arcAngle = mech.arcAngle !== undefined ? Number(mech.arcAngle) : 120;
-            const fullCircle = !!mech.fullCircle;
-            const bulletDamage = Number(mech.bulletDamage !== undefined ? mech.bulletDamage : (mech.damage || 0)) * (this.damageMult || 1);
-            const pushForce = mech.pushForce !== undefined ? Number(mech.pushForce) : 0;
-            // Compat: si queda arcRadius viejo en config, ignorarlo y usar fireRange como radio de impacto
-            const impactRadius = fireRange;
-
-            if (state.nextShotTime === undefined || state.nextShotTime === 0) {
-                state.nextShotTime = now + startDelay;
-            }
-
-            // FASE 1: Iniciar anticipación si hay target en alcance
-            if (!state.isCharging && now >= state.nextShotTime && target && dist <= fireRange) {
-                state.isCharging = true;
-                state.chargeEndTime = now + castTimeMs;
-                state.chargeAngle = angle;
-
-                if (castTimeMs > 0) {
-                    this.enemy._castFreezeCount = (this.enemy._castFreezeCount || 0) + 1;
-                    io.to(`zone_${this.enemy.zone}`).emit('enemyCastStart', {
-                        id: this.enemy.id,
-                        mId: mId,
-                        type: mech.type,
-                        castTimeMs: castTimeMs,
-                        x: this.enemy.x,
-                        y: this.enemy.y
-                    });
-                }
-
-                io.to(`zone_${this.enemy.zone}`).emit('serverEnemyAction', {
-                    id: this.enemy.id,
-                    action: "melee_charging",
-                    type: "melee_slash",
-                    mId: mId,
-                    castTimeMs: castTimeMs,
-                    arcAngle: fullCircle ? 360 : arcAngle,
-                    arcRadius: impactRadius,
-                    fireRange: fireRange,
-                    fullCircle: fullCircle,
-                    x: this.enemy.x,
-                    y: this.enemy.y,
-                    angle: angle,
-                    targetId: target.socketId || target.id || ""
-                });
-                this.enemy.mechState[mId] = state;
-                return true;
-            }
-
-            // FASE 2: Anticipación terminada → golpe instantáneo en el área
-            if (state.isCharging && now >= state.chargeEndTime) {
-                state.isCharging = false;
-
-                if (castTimeMs > 0) {
-                    this.enemy._castFreezeCount = Math.max(0, (this.enemy._castFreezeCount || 1) - 1);
-                    io.to(`zone_${this.enemy.zone}`).emit('enemyCastEnd', {
-                        id: this.enemy.id,
-                        mId: mId,
-                        type: mech.type
-                    });
-                }
-                const slashAngle = state.chargeAngle !== undefined ? state.chargeAngle : angle;
-                const halfAngleRad = fullCircle ? Math.PI : ((arcAngle * Math.PI / 180) / 2);
-
-                io.to(`zone_${this.enemy.zone}`).emit('serverEnemyAction', {
-                    id: this.enemy.id,
-                    action: "melee_slash",
-                    type: "melee_slash",
-                    mId: mId,
-                    arcAngle: fullCircle ? 360 : arcAngle,
-                    arcRadius: impactRadius,
-                    fireRange: fireRange,
-                    fullCircle: fullCircle,
-                    x: this.enemy.x,
-                    y: this.enemy.y,
-                    angle: slashAngle,
-                    damage: bulletDamage
-                });
-
-                // Daño instantáneo a jugadores dentro del arco/círculo
-                const zonePlayers = Object.values(players || {}).filter(p => String(p.zone) === String(this.enemy.zone) && !p.isDead && !p.isInvisible && !p.isInvulnerable && !p.inStrangeDimension);
-                zonePlayers.forEach(p => {
-                    if (p.isInvulnerable || p.inStrangeDimension) return;
-                    const d = Math.hypot(p.x - this.enemy.x, p.y - this.enemy.y);
-                    if (d > impactRadius) return;
-                    if (!fullCircle) {
-                        let diff = Math.atan2(p.y - this.enemy.y, p.x - this.enemy.x) - slashAngle;
-                        while (diff < -Math.PI) diff += Math.PI * 2;
-                        while (diff > Math.PI) diff -= Math.PI * 2;
-                        if (Math.abs(diff) > halfAngleRad) return;
-                    }
-                    if (p.isInvulnerable) return;
-                    p.lastCombatTime = Date.now();
-                    this._recordRecapHit(p, bulletDamage, 'ice_storm', 'Tormenta Helada');
-                    if (p.shield >= bulletDamage) {
-                        p.shield -= bulletDamage;
-                    } else {
-                        p.hp -= (bulletDamage - p.shield);
-                        p.shield = 0;
-                    }
-                    if (p.hp < 0) p.hp = 0;
-                    if (p.hp <= 0) this._killPlayer(p, io);
-                    if (p.reflectActive && !p.isInvulnerable) {
-                        const reflectedDmg = Math.round(bulletDamage * 0.8);
-                        if (reflectedDmg > 0) {
-                            if (this.enemy.shield >= reflectedDmg) this.enemy.shield -= reflectedDmg;
-                            else { this.enemy.hp -= (reflectedDmg - this.enemy.shield); this.enemy.shield = 0; }
-                            if (this.enemy.hp < 0) this.enemy.hp = 0;
-                            io.to(`zone_${this.enemy.zone}`).emit('enemyDamaged', { id: this.enemy.id, hp: Math.max(0, this.enemy.hp), shield: this.enemy.shield });
-                        }
-                    }
-                    if (pushForce > 0 && !p.isDead) {
-                        const pushAngle = Math.atan2(p.y - this.enemy.y, p.x - this.enemy.x);
-                        p.x += Math.cos(pushAngle) * pushForce;
-                        p.y += Math.sin(pushAngle) * pushForce;
-                        io.to(`zone_${p.zone}`).emit('windPush', { victimId: p.socketId, dirX: Math.cos(pushAngle), dirY: Math.sin(pushAngle), distance: pushForce });
-                    }
-                    // Stun/Parálisis ahora solo vía debuffsList (abajo)
-                    applyDebuffsList(p, mech.debuffsList, io, 'El hachazo');
-                    io.to(p.socketId).emit('environmentDamage', { damage: bulletDamage });
-                    io.to(`zone_${p.zone}`).emit('playerStatSync', { id: p.socketId, hp: Math.ceil(p.hp), shield: Math.ceil(p.shield), isDead: p.isDead });
-                });
-
-                // Daño al Altar si está dentro del alcance del golpe
-                const altarState = this.state.altarState;
-                if (altarState && altarState.hp > 0 && String(altarState.zone) === String(this.enemy.zone)) {
-                    const altarX = Number(altarState.x) || 5000;
-                    const altarY = Number(altarState.y) || 5000;
-                    const dAltar = Math.hypot(altarX - this.enemy.x, altarY - this.enemy.y);
-                    if (dAltar <= impactRadius) {
-                        let inArc = true;
-                        if (!fullCircle) {
-                            let diff = Math.atan2(altarY - this.enemy.y, altarX - this.enemy.x) - slashAngle;
-                            while (diff < -Math.PI) diff += Math.PI * 2;
-                            while (diff > Math.PI) diff -= Math.PI * 2;
-                            if (Math.abs(diff) > halfAngleRad) inArc = false;
-                        }
-                        if (inArc) {
-                            altarDefenseManager.applyDamageToAltar(bulletDamage, this.enemy.zone);
-                        }
-                    }
-                }
-
-                state.nextShotTime = now + cooldown;
-                this.enemy.mechState[mId] = state;
-                return true;
-            }
-
-            if (state.isCharging) {
-                this.enemy.rotation = (state.chargeAngle !== undefined ? state.chargeAngle : angle) + Math.PI / 2;
-                this.enemy.mechState[mId] = state;
-                return true;
-            }
-
-            this.enemy.mechState[mId] = state;
-            return false;
+            return specialAttackMechanics.handleMeleeSlash.call(this, mech, mId, state, target, dist, angle, now, io, players, enemyFireRange);
         }
-
-        // Mecánica de Zambullida Telúrica (burrow)
-        // El enemigo se hunde bajo el piso, viaja subterráneamente hacia un target
-        // (seleccionable por criterio) y emerge creando un círculo de daño con
-        // radio configurable (burst único o zona persistente) + debuffs configurables.
         if (mech.type === "burrow") {
-            const cooldown = mech.cooldown || 9000;
-            const diveTimeMs = mech.castTimeMs !== undefined ? Number(mech.castTimeMs) : 1500;
-            const travelSpeed = mech.burrowSpeed !== undefined ? Number(mech.burrowSpeed) : 600;
-            const targetRange = (mech.fireRange !== undefined && Number(mech.fireRange) > 0) ? Number(mech.fireRange) : enemyFireRange;
-            const radius = mech.radius !== undefined ? Number(mech.radius) : 250;
-            const dmg = Number(mech.bulletDamage !== undefined ? mech.bulletDamage : (mech.damage || 0)) * (this.damageMult || 1);
-            const burstMode = mech.burstMode || "burst";
-            const zoneDamage = (mech.zoneDamage !== undefined ? Number(mech.zoneDamage) : 25) * (this.damageMult || 1);
-            const zoneDuration = mech.zoneDuration !== undefined ? Number(mech.zoneDuration) : 4000;
-            const zoneTickMs = mech.zoneTickMs !== undefined ? Number(mech.zoneTickMs) : 1000;
-            const warnTimeMs = mech.warnTimeMs !== undefined ? Number(mech.warnTimeMs) : 1200;
-            const undergroundMs = mech.undergroundMs !== undefined ? Number(mech.undergroundMs) : 2500;
-            const targetMode = mech.targetMode || "highest_threat";
-            const zonePlayers = () => Object.values(players || {}).filter(p => String(p.zone) === String(this.enemy.zone) && !p.isDead && !p.isInvisible && !p.isInvulnerable && !p.inStrangeDimension);
-
-            const applyBurrowDebuffs = (p) => {
-                if (p.isInvulnerable || p.inStrangeDimension) return;
-                applyDebuffsList(p, mech.debuffsList, io, 'Las grietas del suelo');
-            };
-
-            const applyCircleDamage = (cx, cy, hitSet, dmgVal = dmg) => {
-                zonePlayers().forEach(p => {
-                    if (hitSet && hitSet.has(p.socketId)) return;
-                    const d = Math.hypot(p.x - cx, p.y - cy);
-                    if (d > radius) return;
-                    if (hitSet) hitSet.add(p.socketId);
-                    p.lastCombatTime = Date.now();
-                    const applied = dmgVal;
-                    this._recordRecapHit(p, applied, 'mega_laser', 'Mega Láser');
-                    if (p.shield >= applied) {
-                        p.shield -= applied;
-                    } else {
-                        p.hp -= (applied - p.shield);
-                        p.shield = 0;
-                    }
-                    if (p.hp < 0) p.hp = 0;
-                    if (p.hp <= 0) this._killPlayer(p, io);
-
-                    // v400.30: Reflejo autoritativo
-                    if (p.reflectActive && !p.isInvulnerable) {
-                        const reflectedDmg = Math.round(applied * 0.8);
-                        if (reflectedDmg > 0) {
-                            if (this.enemy.shield >= reflectedDmg) this.enemy.shield -= reflectedDmg;
-                            else { this.enemy.hp -= (reflectedDmg - this.enemy.shield); this.enemy.shield = 0; }
-                            if (this.enemy.hp < 0) this.enemy.hp = 0;
-                            io.to(`zone_${this.enemy.zone}`).emit('enemyDamaged', { id: this.enemy.id, hp: Math.max(0, this.enemy.hp), shield: this.enemy.shield });
-                        }
-                    }
-
-                    io.to(p.socketId).emit('environmentDamage', { damage: applied });
-                    applyBurrowDebuffs(p);
-                    io.to(`zone_${p.zone}`).emit('playerStatSync', {
-                        id: p.socketId,
-                        hp: Math.ceil(p.hp),
-                        shield: Math.ceil(p.shield),
-                        isDead: p.isDead,
-                        isInvulnerable: p.isInvulnerable,
-                        isInvisible: p.isInvisible,
-                        spheres: p.spheres || []
-                    });
-                });
-
-                // Daño al Altar si cae dentro del radio del impacto telúrico
-                const altarState = this.state.altarState;
-                if (altarState && altarState.hp > 0 && String(altarState.zone) === String(this.enemy.zone)) {
-                    const altarX = Number(altarState.x) || 5000;
-                    const altarY = Number(altarState.y) || 5000;
-                    const dAltar = Math.hypot(altarX - cx, altarY - cy);
-                    if (dAltar <= radius) {
-                        altarDefenseManager.applyDamageToAltar(dmgVal, this.enemy.zone);
-                    }
-                }
-            };
-
-            // v410.6: Selección unificada de objetivos (proximidad, aleatorio, vida,
-            // daño, curación, MÁS ESFERAS o color de esfera)
-            const selectBurrowTarget = () => {
-                const sel = this._selectTargets(players, targetRange, 1, targetMode, mech);
-                return sel.length > 0 ? sel[0] : null;
-            };
-
-            // FASE 0: INICIO DE LA ZAMBILLIDA (elegir target y hundirse)
-            if (!state.isDiving && !state.isTraveling && !state.isActive && now > state.nextShotTime) {
-                const chosen = selectBurrowTarget();
-                if (!chosen) {
-                    this.enemy.mechState[mId] = state;
-                    return false;
-                }
-                state.isDiving = true;
-                state.isActive = true;
-                state.diveEndTime = now + diveTimeMs;
-                state.targetId = chosen.socketId;
-                state.targetX = chosen.x;
-                state.targetY = chosen.y;
-                state.hitPlayers = new Set();
-
-                // v400.600: Al comenzar el hundimiento el enemigo bloquea el resto de mecánicas
-                // ofensivas y cancela en el instante las canalizaciones en curso.
-                // OJO: usamos _lockActions (no isBurrowed) para no interrumpir la
-                // animación visual de hundirse: el AOI/egameLoop siguen con isBurrowed=false
-                // hasta que el viaje comienza, y recién ahí el cliente oculta el modelo.
-                this.enemy._lockActions = true;
-                this._interruptActiveMechanics(now, io, mId);
-
-                io.to(`zone_${this.enemy.zone}`).emit('serverEnemyAction', {
-                    id: this.enemy.id,
-                    action: "burrow_dive",
-                    type: "burrow",
-                    duration: diveTimeMs,
-                    targetX: state.targetX,
-                    targetY: state.targetY,
-                    radius: radius,
-                    targetMode: targetMode,
-                    targetId: state.targetId
-                });
-                this.enemy.mechState[mId] = state;
-                return true;
-            }
-
-            // FASE 1: TERMINÓ DE HUNDIRSE -> COMIENZA EL VIAJE SUBTERRÁNEO
-            if (state.isDiving && now >= state.diveEndTime) {
-                state.isDiving = false;
-                state.isTraveling = true;
-                state.startX = this.enemy.x;
-                state.startY = this.enemy.y;
-                state.lastSim = now;
-
-                // v400.600: El viaje comienza bajo tierra: aquí sí marcamos isBurrowed para
-                // que el cliente oculte el modelo (el hundimiento ya terminó).
-                this.enemy.isBurrowed = true;
-
-                io.to(`zone_${this.enemy.zone}`).emit('serverEnemyAction', {
-                    id: this.enemy.id,
-                    action: "burrow_travel",
-                    type: "burrow",
-                    startX: state.startX,
-                    startY: state.startY,
-                    targetX: state.targetX,
-                    targetY: state.targetY,
-                    speed: travelSpeed
-                });
-                this.enemy.mechState[mId] = state;
-                return true;
-            }
-
-            // FASE 2: VIAJE SUBTERRÁNEO (simulación con delta real)
-            if (state.isTraveling) {
-                let dt = (now - (state.lastSim || now)) / 1000;
-                if (dt <= 0) dt = 0.033;
-                if (dt > 0.1) dt = 0.1;
-                state.lastSim = now;
-
-                // v400.500: Re-localización en vivo del objetivo mientras viaja.
-                // La mecánica siempre persigue al jugador seleccionado: si sigue vivo y en rango,
-                // se actualiza el destino a su posición actual (nunca aparece "en cualquier lado").
-                // Si el objetivo ya no es válido o se alejó demasiado, se cancela la emboscada.
-                let targetP = state.targetId ? (players[state.targetId] || null) : null;
-                const targetValid = targetP && !targetP.isDead && !targetP.isInvisible && String(targetP.zone) === String(this.enemy.zone)
-                    && Math.hypot(targetP.x - this.enemy.x, targetP.y - this.enemy.y) <= targetRange * 1.75
-                    && Math.hypot(targetP.x - state.startX, targetP.y - state.startY) <= targetRange * 2.5;
-                if (!targetValid) {
-                    state.isTraveling = false;
-                    state.isActive = false;
-                    state.nextShotTime = now + cooldown * 0.5;
-                    this.enemy.isBurrowed = false;
-                    this.enemy._lockActions = false;
-                    this.enemy.mechState[mId] = state;
-                    return false;
-                }
-                state.targetX = targetP.x;
-                state.targetY = targetP.y;
-
-                const dx = state.targetX - this.enemy.x;
-                const dy = state.targetY - this.enemy.y;
-                const dd = Math.hypot(dx, dy);
-                const step = travelSpeed * dt;
-                if (dd <= Math.max(step, 1)) {
-                    this.enemy.x = state.targetX;
-                    this.enemy.y = state.targetY;
-                    this.enemy.rotation = Math.atan2(dy, dx) + Math.PI / 2;
-                    state.isTraveling = false;
-                    state.isWarning = true;
-                    // Tiempo total bajo tierra en el destino; el círculo de aviso aparece
-                    // en el último tramo antes de salir (warnTimeMs)
-                    state.warnEndTime = now + undergroundMs;
-                    state.warnStartTime = now + Math.max(0, undergroundMs - warnTimeMs);
-                    state.warnSent = false;
-                } else {
-                    this.enemy.x += (dx / dd) * step;
-                    this.enemy.y += (dy / dd) * step;
-                    this.enemy.rotation = Math.atan2(dy, dx) + Math.PI / 2;
-                }
-                this.enemy.mechState[mId] = state;
-                return true;
-            }
-
-            // FASE 3: WARNING (primer llega el enemigo oculto; al acercarse el momento de salir
-            // se dibuja el círculo de peligro y en warnEndTime emerge rompiendo el suelo)
-            if (state.isWarning) {
-                if (!state.warnSent && now >= state.warnStartTime) {
-                    state.warnSent = true;
-                    // El enemigo sigue Oculto bajo tierra; solo se dibuja el círculo de peligro en el piso
-                    io.to(`zone_${this.enemy.zone}`).emit('serverEnemyAction', {
-                        id: this.enemy.id,
-                        action: "burrow_warn",
-                        type: "burrow",
-                        x: this.enemy.x,
-                        y: this.enemy.y,
-                        radius: radius,
-                        warns: state.warnEndTime - now
-                    });
-                }
-                if (now >= state.warnEndTime) {
-                    state.isWarning = false;
-                    state.isEmerging = true;
-                    state.emergeEndTime = now + 600;
-                    state.zoneEndTime = now + zoneDuration;
-                    state.lastTick = now;
-                    this.enemy.isBurrowed = false;
-                    this.enemy._lockActions = false;
-
-                    io.to(`zone_${this.enemy.zone}`).emit('serverEnemyAction', {
-                        id: this.enemy.id,
-                        action: "burrow_emerge",
-                        type: "burrow",
-                        x: this.enemy.x,
-                        y: this.enemy.y,
-                        radius: radius,
-                        damage: dmg,
-                        burstMode: burstMode,
-                        zoneDamage: zoneDamage,
-                        zoneDuration: zoneDuration,
-                        zoneTickMs: zoneTickMs
-                    });
-
-                    // Daño de SALIDA: siempre se aplica al emerger (otrá cantidad para burst/zone)
-                    applyCircleDamage(this.enemy.x, this.enemy.y, state.hitPlayers, dmg);
-                }
-                this.enemy.mechState[mId] = state;
-                return true;
-            }
-
-            // FASE 4: ZONA PERSISTENTE (tick de daño con zoneDamage mientras dure)
-            if (state.isEmerging) {
-                if (burstMode === "burst") {
-                    // Burst ya se aplicó al emerger: la mecánica termina aquí
-                    state.isEmerging = false;
-                    state.isActive = false;
-                    state.nextShotTime = now + cooldown;
-                    this.enemy.mechState[mId] = state;
-                    return false;
-                }
-                if (now < state.zoneEndTime) {
-                    if (now - state.lastTick >= zoneTickMs) {
-                        state.lastTick = now;
-                        // En zona, cada tick vuelve a afectar a quien entra (sin hitSet permanente), con zoneDamage
-                        applyCircleDamage(this.enemy.x, this.enemy.y, null, zoneDamage);
-                    }
-                } else if (now >= state.zoneEndTime) {
-                    io.to(`zone_${this.enemy.zone}`).emit('serverEnemyAction', {
-                        id: this.enemy.id,
-                        action: "burrow_zone_end",
-                        type: "burrow",
-                        x: this.enemy.x,
-                        y: this.enemy.y
-                    });
-                    state.isEmerging = false;
-                    state.isActive = false;
-                    state.nextShotTime = now + cooldown;
-                    this.enemy.mechState[mId] = state;
-                    return false;
-                }
-                this.enemy.mechState[mId] = state;
-                return true;
-            }
-
-            this.enemy.mechState[mId] = state;
-            return false;
+            return specialAttackMechanics.handleBurrow.call(this, mech, mId, state, target, dist, angle, now, io, players, enemyFireRange);
         }
 
         // Polymorph: resetear triggeredHPs si HP sube por encima de umbrales, y manejar startDelay
@@ -3645,186 +2668,6 @@ module.exports = class BaseAI {
         return offensiveMechanics._handleAscensionLogic.call(this, mech, mId, target, dist, angle, now, io, players);
     }
 
-    // v410.6: Selección UNIFICADA de objetivos para cualquier mecánica ofensiva.
-    // Soporta todos los criterios existentes + el nuevo de esferas:
-    //   sphere_color    -> SOLO jugadores con esferas del color configurado (targetSphereColor),
-    //                      ordenados por el que tenga MÁS esferas de ese color
-    // El color (targetSphereColor) SOLO se aplica cuando el modo es "sphere_color".
-    _selectTargets(players, fireRange, count, mode, mech) {
-        const mechCfg = mech || {};
-        // v416.0: Por defecto la autoridad de mecánicas apunta al player con Más Agro ("highest_threat")
-        const selMode = mode || "highest_threat";
-        const selCount = Math.max(1, parseInt(count, 10) || 1);
-        const enemyFireRange = Number(this.config?.fireRange || this.enemy?.fireRange || 800);
-        const effFireRange = (fireRange !== undefined && Number(fireRange) > 0) ? Number(fireRange) : enemyFireRange;
-
-        let pool = Object.values(players || {}).filter(p => String(p.zone) === String(this.enemy.zone) && !p.isDead && !p.isInvisible && !p.inStrangeDimension && !p.isInvulnerable);
-        pool = pool.filter(p => Math.hypot(p.x - this.enemy.x, p.y - this.enemy.y) <= effFireRange);
-        if (pool.length === 0) return [];
-
-        // Helper autoritativo para consultar el nivel de agro/amenaza del jugador frente a este enemigo
-        const getThreat = (p) => {
-            if (!p || !p.socketId) return 0;
-            const tt = this.threatTable || (this.enemy && this.enemy.threatTable);
-            if (!tt) return 0;
-            // Si el jugador provocó con Taunt activo, su prioridad de agro es máxima absoluta
-            if (tt.tauntTargetId && p.socketId === tt.tauntTargetId && Date.now() < (tt.tauntEndTime || 0)) {
-                return Infinity;
-            }
-            if (typeof tt.getThreat === 'function') {
-                return tt.getThreat(p.socketId);
-            }
-            const entry = tt.entries && tt.entries.get(p.socketId);
-            return (entry && typeof entry.threat === 'number') ? entry.threat : 0;
-        };
-
-        // v410.6: Modo "Por Color de Esfera": solo jugadores con esferas del color elegido,
-        // priorizando al que tenga MÁS esferas de ese color (ej: el que más esferas verdes tiene)
-        if (selMode === "sphere_color") {
-            const sphereColor = sphereUtils.normalizeSphereColor(mechCfg.targetSphereColor);
-            if (sphereColor) {
-                pool = pool.filter(p => this._playerSphereColorCount(p, sphereColor) > 0);
-                if (pool.length === 0) return [];
-                pool.sort((a, b) => this._playerSphereColorCount(b, sphereColor) - this._playerSphereColorCount(a, sphereColor));
-                return pool.slice(0, Math.min(selCount, pool.length));
-            }
-            // Sin color configurado -> cae a Más Agro (fallback)
-        }
-
-        if (selMode === "highest_threat" || selMode === "more_aggro") {
-            // Más Agro: mayor amenaza acumulada; desempate por proximidad
-            pool.sort((a, b) => {
-                const diff = getThreat(b) - getThreat(a);
-                if (diff !== 0) return diff;
-                return Math.hypot(a.x - this.enemy.x, a.y - this.enemy.y) - Math.hypot(b.x - this.enemy.x, b.y - this.enemy.y);
-            });
-        } else if (selMode === "lowest_threat" || selMode === "less_aggro") {
-            // Menos Agro: menor amenaza acumulada; desempate por proximidad
-            pool.sort((a, b) => {
-                const diff = getThreat(a) - getThreat(b);
-                if (diff !== 0) return diff;
-                return Math.hypot(a.x - this.enemy.x, a.y - this.enemy.y) - Math.hypot(b.x - this.enemy.x, b.y - this.enemy.y);
-            });
-        } else if (selMode === "proximity" || selMode === "nearest") {
-            pool.sort((a, b) => Math.hypot(a.x - this.enemy.x, a.y - this.enemy.y) - Math.hypot(b.x - this.enemy.x, b.y - this.enemy.y));
-        } else if (selMode === "random") {
-            for (let i = pool.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [pool[i], pool[j]] = [pool[j], pool[i]];
-            }
-        } else if (selMode === "farthest") {
-            pool.sort((a, b) => Math.hypot(b.x - this.enemy.x, b.y - this.enemy.y) - Math.hypot(a.x - this.enemy.x, a.y - this.enemy.y));
-        } else if (selMode === "lowest_hp") {
-            pool.sort((a, b) => (a.hp / Math.max(1, a.maxHp)) - (b.hp / Math.max(1, b.maxHp)));
-        } else if (selMode === "highest_hp") {
-            pool.sort((a, b) => (b.hp / Math.max(1, b.maxHp)) - (a.hp / Math.max(1, a.maxHp)));
-        } else if (selMode === "max_hp") {
-            pool.sort((a, b) => (b.maxHp || 0) - (a.maxHp || 0));
-        } else if (selMode === "missing_hp") {
-            pool.sort((a, b) => ((b.maxHp || 0) - (b.hp || 0)) - ((a.maxHp || 0) - (a.hp || 0)));
-        } else if (selMode === "highest_damage") {
-            const dmgMap = this.enemy.playerDamage || {};
-            pool.sort((a, b) => (dmgMap[b.socketId] || 0) - (dmgMap[a.socketId] || 0));
-        } else if (selMode === "highest_heal") {
-            pool.sort((a, b) => (b.healingDoneTotal || 0) - (a.healingDoneTotal || 0));
-        } else if (selMode === "highest_shield") {
-            pool.sort((a, b) => (b.shield || 0) - (a.shield || 0));
-        } else { 
-            // Fallback por defecto: Si nunca se configuró nada, SIEMPRE al player con Más Agro
-            pool.sort((a, b) => {
-                const diff = getThreat(b) - getThreat(a);
-                if (diff !== 0) return diff;
-                return Math.hypot(a.x - this.enemy.x, a.y - this.enemy.y) - Math.hypot(b.x - this.enemy.x, b.y - this.enemy.y);
-            });
-        }
-        return pool.slice(0, Math.min(selCount, pool.length));
-    }
-
-    // Cantidad de esferas de UN color específico que tiene el jugador
-    _playerSphereColorCount(p, color) {
-        if (!p || !Array.isArray(p.spheres)) return 0;
-        let count = 0;
-        for (const s of p.spheres) {
-            if (!s || typeof s !== 'object') continue;
-            const c = sphereUtils.getSphereColor(s);
-            if (c && c === color) count++;
-        }
-        return count;
-    }
-
-    // ¿El jugador tiene al menos una esfera del color indicado (roja/azul/verde/amarilla)?
-    _playerHasSphereColor(p, color) {
-        return this._playerSphereColorCount(p, color) > 0;
-    }
-
-    // Selecciona N objetivos para la lluvia de meteoritos según el criterio configurado
-    _selectMeteorTargets(players, fireRange, count, mode, mech) {
-        const configVision = this.config ? Number(this.config.visionRange) : 0;
-        const enemyVisionRange = this.ambienceBoost ? 50000 : (configVision > 0 ? configVision : (this.enemy?.isHorde ? 10000 : (this.enemy?.visionRange ? Number(this.enemy.visionRange) : 800)));
-        const effRange = (fireRange !== undefined && Number(fireRange) > 0) ? Number(fireRange) : enemyVisionRange;
-        return this._selectTargets(players, effRange, count, mode, mech || {});
-    }
-
-    // Aplica debuffs configurables (Modularizado en mechanics/BossMeteorMechanics.js)
-    _applyMeteorDebuffs(p, mech, io) {
-        return meteorMechanics._applyMeteorDebuffs.call(this, p, mech, io);
-    }
-
-    // v500.0: Evaluador de Condiciones de Fases Dinámicas
-    // Determina qué fase del movementPhases[] debería estar activa según condiciones.
-    // Retorna el índice de la primera fase cuyas condiciones se cumplen, priorizando las condicionales sobre las de por defecto.
-    _evaluatePhaseConditions(phases, now, hpPercent, shieldPercent) {
-        let fallbackIndex = 0;
-        // Encontrar la primera fase sin condiciones como fallback (por defecto la 0)
-        for (let i = 0; i < phases.length; i++) {
-            if (!phases[i].conditions) {
-                fallbackIndex = i;
-                break;
-            }
-        }
-
-        // Buscar primero alguna fase con condiciones que se cumpla
-        for (let i = 0; i < phases.length; i++) {
-            const p = phases[i];
-            if (!p.conditions) continue; // Evaluar primero las que tienen condiciones
-
-            const c = p.conditions;
-            let matches = true;
-
-            // engagement check: idle / combat / returning (evaluado contra combate con jugadores)
-            if (c.engagement) {
-                if (c.engagement === 'idle' && this._inPlayerCombat) matches = false;
-                if (c.engagement === 'combat' && !this._inPlayerCombat) matches = false;
-                if (c.engagement === 'returning' && !this.enemy.returningToSpawn) matches = false;
-            }
-            if (!matches) continue;
-
-            // HP check
-            if (c.hpPercentBelow !== undefined && c.hpPercentBelow !== null) {
-                if (hpPercent > c.hpPercentBelow) continue;
-            }
-
-            // Shield check
-            if (c.shieldPercentBelow !== undefined && c.shieldPercentBelow !== null) {
-                if (shieldPercent > c.shieldPercentBelow) continue;
-            }
-
-            // Tiempo en combate check
-            if (c.timeInCombatMs !== undefined && c.timeInCombatMs !== null) {
-                const combatTime = now - (this.enemy.chaseStartTime || now);
-                if (combatTime < c.timeInCombatMs) continue;
-            }
-
-            // Tiempo desde spawn check
-            if (c.timeSinceSpawnMs !== undefined && c.timeSinceSpawnMs !== null) {
-                const spawnElapsed = now - (this.enemy.spawnTime || now);
-                if (spawnElapsed < c.timeSinceSpawnMs) continue;
-            }
-
-            return i; // La primera fase con condiciones que se cumpla gana
-        }
-        return fallbackIndex; // Fallback si no se cumple ninguna con condiciones
-    }
 
     getSpeed() {
         const speedMult = this.ambienceBoost ? (this.ambienceBoost.speedMult || 1) : 1;
@@ -3870,251 +2713,6 @@ module.exports = class BaseAI {
         }
         
         this.enemy.rotation = angle + Math.PI / 2;
-    }
-
-    _handleOrbitalStrikeLogic(mech, state, mId, now, io) {
-        const orbitDuration = mech.orbitDuration || 3000;
-        const staticTime = mech.staticTime || 1000;
-        const fireRate = mech.fireRate || 5000;
-        const radius = mech.orbitRadius || 180;
-        const speed = mech.orbitSpeed || 2.0;
-        const count = mech.circleCount || 4;
-
-        if (!state.isActive) {
-            // FASE 1: INICIO
-            state.isActive = true;
-            state.isOrbiting = true;
-            state.orbitStartTime = now;
-            state.orbitEndTime = now + orbitDuration;
-            
-            const strikeId = Date.now().toString();
-            state.strikeId = strikeId;
-
-            for (let i = 0; i < count; i++) {
-                const angleOffset = (i * Math.PI * 2 / count);
-                io.to(`zone_${this.enemy.zone}`).emit('serverEnemyFire', {
-                    enemyId: this.enemy.id, 
-                    enemyType: this.enemy.type,
-                    x: this.enemy.x, y: this.enemy.y, 
-                    angle: angleOffset,
-                    bulletSpeed: mech.bulletSpeed || 1200, 
-                    bulletType: "orbital_mine",
-                    strikeId: strikeId, 
-                    damage: Number(mech.bulletDamage !== undefined ? mech.bulletDamage : (mech.damage || 0)) * (this.damageMult || 1), 
-                    range: mech.fireRange || 1000,
-                    isOrbiting: true,
-                    orbitRadius: radius,
-                    orbitSpeed: speed,
-                    orbitAngleOffset: angleOffset
-                });
-            }
-
-            io.to(`zone_${this.enemy.zone}`).emit('serverEnemyAction', {
-                id: this.enemy.id, action: "orbital_strike_start", strikeId: strikeId
-            });
-        } else {
-            // PROCESAR FASES EXISTENTES
-            if (state.isOrbiting && now > state.orbitEndTime) {
-                state.isOrbiting = false;
-                state.isStatic = true;
-                state.staticEndTime = now + staticTime;
-                
-                io.to(`zone_${this.enemy.zone}`).emit('serverEnemyAction', {
-                    id: this.enemy.id, action: "orbital_strike_static", duration: staticTime
-                });
-            } else if (state.isStatic && now > state.staticEndTime) {
-                state.isStatic = false;
-                state.isFiring = true;
-                state.fireEndTime = now + 500; 
-                state.nextShotTime = now + fireRate;
-
-                io.to(`zone_${this.enemy.zone}`).emit('serverEnemyAction', {
-                    id: this.enemy.id, action: "orbital_strike_fire"
-                });
-            } else if (state.isFiring && now > state.fireEndTime) {
-                state.isFiring = false;
-                state.isActive = false; // FIN DEL CICLO
-            }
-        }
-    }
-
-    // v269.180: Lógica de Invulnerabilidad (NPC/Boss)
-    _handleInvulnerabilityLogic(mech, mId, now, io) {
-        if (!this.enemy.defState) this.enemy.defState = {};
-        const state = this.enemy.defState[mId] || { 
-            nextReadyTime: now + this._getEffectiveInterval(mech), 
-            isActive: false, 
-            endTime: 0,
-            combatStartTime: null
-        };
-        this.enemy.defState[mId] = state;
-
-        const hpPercent = (this.enemy.hp / this.enemy.maxHp) * 100;
-
-        // Resetear si salimos de combate
-        if (!this._inCombat) {
-            state.isActive = false;
-            this._isDefenseSkillActive = false;
-            this.enemy.isInvulnerable = false;
-            state.combatStartTime = null;
-            state.nextReadyTime = now + this._getEffectiveInterval(mech);
-        } else if (!state.combatStartTime) {
-            state.combatStartTime = now;
-            if (mech.activationMode === "time") {
-                state.nextReadyTime = now + this._getEffectiveInterval(mech);
-            }
-        }
-
-        // Desactivar si expiró la duración
-        if (state.isActive) {
-            if (now > state.endTime) {
-                state.isActive = false;
-                this._isDefenseSkillActive = false;
-                this.enemy.isInvulnerable = false;
-
-                state.nextReadyTime = now + (mech.cooldown || 10000);
-
-                io.to(`zone_${this.enemy.zone}`).emit("vfx_invulnerable", { 
-                    id: this.enemy.id, 
-                    active: false 
-                });
-            }
-            return;
-        }
-
-        if (now < state.nextReadyTime) return;
-
-        let shouldActivate = false;
-
-        if (mech.activationMode === "time") {
-            shouldActivate = true;
-            state.nextReadyTime = now + this._getEffectiveInterval(mech);
-        } else {
-            const thresholds = (mech.activationHPs && mech.activationHPs.length > 0)
-                ? mech.activationHPs
-                : [mech.activationHP || 70];
-            for (const hpVal of thresholds) {
-                if (hpPercent <= Number(hpVal)) {
-                    shouldActivate = true;
-                    break;
-                }
-            }
-        }
-
-        if (shouldActivate) {
-            state.isActive = true;
-            this._isDefenseSkillActive = true;
-            this.enemy.isInvulnerable = true;
-            state.endTime = now + (mech.duration || 3000);
-
-            io.to(`zone_${this.enemy.zone}`).emit("vfx_invulnerable", { 
-                id: this.enemy.id, 
-                active: true, 
-                duration: mech.duration || 3000 
-            });
-        }
-    }
-
-    _handleInvisibilityLogic(mech, mId, now, io) {
-        if (!this.enemy.defState) this.enemy.defState = {};
-        const state = this.enemy.defState[mId] || { 
-            nextReadyTime: now + this._getEffectiveInterval(mech), 
-            isActive: false, 
-            endTime: 0,
-            triggeredHPs: {},
-            combatStartTime: null
-        };
-        this.enemy.defState[mId] = state;
-
-        const hpPercent = (this.enemy.hp / this.enemy.maxHp) * 100;
-
-        // Resetear triggers y timers si salimos de combate
-        if (!this._inCombat) {
-            state.triggeredHPs = {};
-            state.combatStartTime = null;
-            state.nextReadyTime = now + this._getEffectiveInterval(mech);
-            state.isActive = false;
-        } else if (this._inCombat && !state.combatStartTime) {
-            state.combatStartTime = now;
-            if (mech.activationMode === "time") {
-                state.nextReadyTime = now + this._getEffectiveInterval(mech);
-            }
-        }
-
-        // 1. Terminar si ya pasó el tiempo de la invisibilidad
-        if (state.isActive && now >= state.endTime) {
-            state.isActive = false;
-            this.enemy.isInvisible = false;
-            this.enemy.isCamouflaged = false;
-            this.enemy.isInvisSpeedModifierActive = false;
-            
-            state.nextReadyTime = now + (mech.cooldown || 10000);
-
-            io.to(`zone_${this.enemy.zone}`).emit("serverEnemyInvis", { 
-                id: this.enemy.id, 
-                active: false 
-            });
-        }
-
-        // 2. Activar si cumple condiciones
-        let shouldActivate = false;
-        if (!state.isActive && now >= state.nextReadyTime && this._inCombat) {
-            if (mech.activationMode === "time") {
-                shouldActivate = true;
-            } else {
-                // Modo HP (por defecto)
-                let thresholds = [];
-                if (Array.isArray(mech.activationHPs)) {
-                    thresholds = mech.activationHPs.map(Number).filter(v => !isNaN(v));
-                } else if (mech.activationHP !== undefined) {
-                    thresholds = [Number(mech.activationHP)];
-                } else {
-                    thresholds = [50];
-                }
-
-                if (!state.triggeredHPs) {
-                    state.triggeredHPs = {};
-                }
-
-                for (const hpVal of thresholds) {
-                    if (hpPercent <= hpVal) {
-                        shouldActivate = true;
-                        state.triggeredHPs[hpVal] = true;
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (shouldActivate) {
-            state.isActive = true;
-            state.endTime = now + (mech.duration || 5000);
-            
-            const isCamo = mech.invisType === "camouflage";
-            if (isCamo) {
-                this.enemy.isCamouflaged = true;
-                this.enemy.isInvisible = false;
-            } else {
-                this.enemy.isInvisible = true;
-                this.enemy.isCamouflaged = false;
-            }
-
-            if (mech.changeSpeed) {
-                this.enemy.isInvisSpeedModifierActive = true;
-                this.enemy.invisSpeedMultiplier = mech.invisSpeedMultiplier !== undefined ? Number(mech.invisSpeedMultiplier) : 1.0;
-            } else {
-                this.enemy.isInvisSpeedModifierActive = false;
-            }
-
-            this.enemy.keepAttackingWhenInvis = mech.keepAttacking !== false;
-
-            io.to(`zone_${this.enemy.zone}`).emit("serverEnemyInvis", { 
-                id: this.enemy.id, 
-                active: true,
-                invisType: mech.invisType || "invisibility",
-                duration: mech.duration || 5000 
-            });
-        }
     }
 
     // v415.0: LATIGO DOMINANTE (Modularizado en mechanics/WhipSummonMechanics.js)
@@ -4179,389 +2777,14 @@ module.exports = class BaseAI {
         return stealMechanics.findLifeStealMech.call(this);
     }
 
-    // v500.4: Despachador de movimiento dinámico basado en la fase activa del ciclo
-    executeActiveMovementLogic(target, dist, angle, now, io) {
-        if (this.enemy.isHooking) return;
-
-        // Bloquear movimiento si estamos canalizando
-        const hasCastingMech = this.enemy.mechState && Object.values(this.enemy.mechState).some(m => m.isCharging);
-        if (hasCastingMech) {
-            this.enemy.isMoving = false;
-            return;
-        }
-
-        const phases = this.config.movementPhases || [];
-        const currentPhase = phases[this.enemy._currentPhaseIndex || 0];
-        const activeType = currentPhase ? currentPhase.type : (this.config.movementAI || 'chase');
-
-        switch (activeType) {
-            case 'chase':
-                this._applyChaseMovement(target, dist, angle, now);
-                break;
-            case 'sniper':
-            case 'kiting':
-            case 'kite':
-                this._applySniperMovement(target, dist, angle, now);
-                break;
-            case 'orbit':
-                this._applyOrbitMovement(target, dist, angle, now);
-                break;
-            case 'charger':
-                this._applyChargerMovement(target, dist, angle, now);
-                break;
-            case 'zigzag':
-                this._applyZigZagMovement(target, dist, angle, now);
-                break;
-            case 'prowler':
-                this._applyProwlerMovement(target, dist, angle, now);
-                break;
-            case 'kamikaze':
-                this._applyKamikazeMovement(target, dist, angle, now);
-                break;
-            case 'aura_speed':
-                this._applyChaseMovement(target, dist, angle, now);
-                break;
-            case 'altar_rush':
-                this._applyAltarRushMovement(target, dist, angle, now);
-                break;
-            case 'nearest_target':
-                this._applyNearestTargetMovement(target, dist, angle, now);
-                break;
-            case 'boss':
-                if (typeof this.applyMovementLogic === 'function') {
-                    this.applyMovementLogic(target, dist, angle, now, io);
-                } else {
-                    this._applyChaseMovement(target, dist, angle, now);
-                }
-                break;
-            default:
-                if (typeof this.applyMovementLogic === 'function') {
-                    this.applyMovementLogic(target, dist, angle, now, io);
-                } else {
-                    this._applyChaseMovement(target, dist, angle, now);
-                }
-                break;
-        }
-    }
-
-    _applyChaseMovement(target, dist, angle, now) {
-        const speed = this.getSpeed();
-        const baseStopDist = this.config.stopDist || 80;
-        
-        if (target && target.id === 'altar') {
-            const altarTarget = this._getAltarTarget() || target;
-            const altarRadius = Number(altarTarget.radius) || 160;
-            const stopDist = Math.max(altarRadius + 30, baseStopDist > 0 ? (altarRadius + baseStopDist) : (altarRadius + 30));
-            const dx = this.enemy.x - target.x;
-            const dy = this.enemy.y - target.y;
-            const distToAltar = Math.hypot(dx, dy);
-
-            if (distToAltar > stopDist) {
-                this.enemy.x += Math.cos(angle) * speed;
-                this.enemy.y += Math.sin(angle) * speed;
-            } else if (distToAltar < stopDist - 20) {
-                this.enemy.x -= Math.cos(angle) * (speed * 0.4);
-                this.enemy.y -= Math.sin(angle) * (speed * 0.4);
-            }
-            this.enemy.rotation = angle + Math.PI / 2;
-            return;
-        }
-
-        const stopDist = baseStopDist;
-        if (dist > stopDist) {
-            this.enemy.x += Math.cos(angle) * speed;
-            this.enemy.y += Math.sin(angle) * speed;
-        } else if (dist < stopDist - 20) {
-            this.enemy.x -= Math.cos(angle) * (speed * 0.4);
-            this.enemy.y -= Math.sin(angle) * (speed * 0.4);
-        }
-        this.enemy.rotation = angle + Math.PI / 2;
-
-        if (this.enemy.hp < this.enemy.maxHp * 0.15 && now - (this.enemy.lastDash || 0) > 8000) {
-            const dashAngle = angle + (Math.PI / 2 + (Math.random() - 0.5));
-            this.enemy.x += Math.cos(dashAngle) * 250;
-            this.enemy.y += Math.sin(dashAngle) * 250;
-            this.enemy.lastDash = now;
-        }
-    }
-
-    _applySniperMovement(target, dist, angle, now) {
-        const speed = this.getSpeed();
-        const idealDist = this.config.idealDist || 450;
-        
-        if (dist > idealDist + 50) {
-            this.enemy.x += Math.cos(angle) * speed;
-            this.enemy.y += Math.sin(angle) * speed;
-        } else if (dist < idealDist - 50) {
-            this.enemy.x -= Math.cos(angle) * (speed * 1.2);
-            this.enemy.y -= Math.sin(angle) * (speed * 1.2);
-        } else {
-            const orbitAngle = angle + Math.PI / 2;
-            this.enemy.x += Math.cos(orbitAngle) * (speed * 0.5);
-            this.enemy.y += Math.sin(orbitAngle) * (speed * 0.5);
-        }
-        this.enemy.rotation = angle + Math.PI / 2;
-    }
-
-    _applyOrbitMovement(target, dist, angle, now) {
-        const orbitRadius = this.config.orbitRadius || 250;
-        if (this._orbitDir === undefined) {
-            this._orbitDir = Math.random() > 0.5 ? 1 : -1;
-        }
-        const speed = this.getSpeed();
-
-        if (dist > orbitRadius + 50) {
-            this.enemy.x += Math.cos(angle) * speed;
-            this.enemy.y += Math.sin(angle) * speed;
-        } else if (dist < orbitRadius - 50) {
-            this.enemy.x -= Math.cos(angle) * speed;
-            this.enemy.y -= Math.sin(angle) * speed;
-        }
-
-        const orbitAngle = angle + (Math.PI / 2 * this._orbitDir);
-        this.enemy.x += Math.cos(orbitAngle) * speed * 0.8;
-        this.enemy.y += Math.sin(orbitAngle) * speed * 0.8;
-
-        this.enemy.rotation = angle + Math.PI / 2;
-
-        if (this.enemy.hp < this.enemy.maxHp * 0.25 && now - (this.enemy.lastDash || 0) > 10000) {
-            const dashAngle = angle + (Math.PI / 2 + (Math.random() - 0.5));
-            this.enemy.x += Math.cos(dashAngle) * 200;
-            this.enemy.y += Math.sin(dashAngle) * 200;
-            this.enemy.lastDash = now;
-        }
-    }
-
-    _applyChargerMovement(target, dist, angle, now) {
-        const speed = this.getSpeed();
-        const chargeCooldown = (this.config.chargeCooldown || 4000) + Math.random() * 2000;
-
-        if (this._chargerIsCharging) {
-            const chargeDuration = 600;
-            if (now - this._chargerStartTime < chargeDuration) {
-                this.enemy.x += Math.cos(this._chargerDirection) * (speed * 4);
-                this.enemy.y += Math.sin(this._chargerDirection) * (speed * 4);
-                return;
-            } else {
-                this._chargerIsCharging = false;
-                this._chargerLastChargeTime = now;
-            }
-        }
-
-        if (!this._chargerIsCharging && dist < 500 && now - (this._chargerLastChargeTime || 0) > chargeCooldown) {
-            this._chargerIsCharging = true;
-            this._chargerStartTime = now;
-            this._chargerDirection = angle;
-            return;
-        }
-
-        if (dist > 30) {
-            this.enemy.x += Math.cos(angle) * speed;
-            this.enemy.y += Math.sin(angle) * speed;
-        }
-        this.enemy.rotation = angle + Math.PI / 2;
-    }
-
-    _applyZigZagMovement(target, dist, angle, now) {
-        const speed = this.getSpeed();
-        const stopDist = this.config.stopDist || 150;
-        const amplitude = this.config.amplitude !== undefined ? this.config.amplitude : 100;
-        const frequency = this.config.frequency !== undefined ? this.config.frequency : 1.5;
-
-        if (dist > stopDist) {
-            const dirX = Math.cos(angle);
-            const dirY = Math.sin(angle);
-            const perpX = -dirY;
-            const perpY = dirX;
-
-            const timeSec = now / 1000;
-            const phase = 2 * Math.PI * frequency * timeSec;
-            const lateralSpeedMult = Math.cos(phase);
-
-            const stepForwardX = dirX * speed;
-            const stepForwardY = dirY * speed;
-
-            const stepLateralX = perpX * (amplitude * 2 * Math.PI * frequency) * lateralSpeedMult * 0.033;
-            const stepLateralY = perpY * (amplitude * 2 * Math.PI * frequency) * lateralSpeedMult * 0.033;
-
-            this.enemy.x += stepForwardX + stepLateralX;
-            this.enemy.y += stepForwardY + stepLateralY;
-        } else if (dist < stopDist - 20) {
-            this.enemy.x -= Math.cos(angle) * (speed * 0.4);
-            this.enemy.y -= Math.sin(angle) * (speed * 0.4);
-        }
-
-        this.enemy.rotation = angle + Math.PI / 2;
-
-        if (this.enemy.hp < this.enemy.maxHp * 0.15 && now - (this.enemy.lastDash || 0) > 8000) {
-            const dashAngle = angle + (Math.PI / 2 + (Math.random() - 0.5));
-            this.enemy.x += Math.cos(dashAngle) * 250;
-            this.enemy.y += Math.sin(dashAngle) * 250;
-            this.enemy.lastDash = now;
-        }
-    }
-
-    _applyProwlerMovement(target, dist, angle, now) {
-        if (target && target.id !== "altar") {
-            this._applyChaseMovement(target, dist, angle, now);
-            return;
-        }
-
-        const speed = this.getSpeed();
-        const patrolRange = this.config.patrolRange !== undefined ? Number(this.config.patrolRange) : 300;
-        const changeTrigger = (this.config.changeTrigger === 'time' || this.config.changeTrigger === 'distance') ? this.config.changeTrigger : 'time';
-        const changeType = (this.config.changeType === 'random' || this.config.changeType === 'reverse' || this.config.changeType === 'orthogonal') ? this.config.changeType : 'random';
-        const changeInterval = this.config.changeInterval !== undefined ? Number(this.config.changeInterval) : 4000;
-
-        if (this._prowlerAngle === undefined) {
-            this._prowlerAngle = Math.random() * Math.PI * 2;
-            this._prowlerLastChangeTime = now;
-            this._prowlerLastChangeX = this.enemy.x;
-            this._prowlerLastChangeY = this.enemy.y;
-        }
-
-        let shouldChange = false;
-        if (changeTrigger === 'time') {
-            if (now - this._prowlerLastChangeTime >= changeInterval) {
-                shouldChange = true;
-            }
-        } else if (changeTrigger === 'distance') {
-            const traveled = Math.hypot(this.enemy.x - this._prowlerLastChangeX, this.enemy.y - this._prowlerLastChangeY);
-            if (traveled >= changeInterval) {
-                shouldChange = true;
-            }
-        }
-
-        const distFromSpawn = Math.hypot(this.enemy.x - this.enemy.startX, this.enemy.y - this.enemy.startY);
-        const outOfBounds = distFromSpawn > patrolRange;
-
-        if (shouldChange || outOfBounds) {
-            if (outOfBounds) {
-                this._prowlerAngle = Math.atan2(this.enemy.startY - this.enemy.y, this.enemy.startX - this.enemy.x);
-            } else {
-                if (changeType === 'random') {
-                    this._prowlerAngle = Math.random() * Math.PI * 2;
-                } else if (changeType === 'reverse') {
-                    this._prowlerAngle = this._prowlerAngle + Math.PI;
-                } else if (changeType === 'orthogonal') {
-                    this._prowlerAngle = this._prowlerAngle + (Math.random() > 0.5 ? Math.PI / 2 : -Math.PI / 2);
-                } else {
-                    this._prowlerAngle = Math.random() * Math.PI * 2;
-                }
-            }
-
-            while (this._prowlerAngle < -Math.PI) this._prowlerAngle += Math.PI * 2;
-            while (this._prowlerAngle > Math.PI) this._prowlerAngle -= Math.PI * 2;
-
-            this._prowlerLastChangeTime = now;
-            this._prowlerLastChangeX = this.enemy.x;
-            this._prowlerLastChangeY = this.enemy.y;
-        }
-
-        const maps = (this.state && this.state.SERVER_CONFIG && this.state.SERVER_CONFIG.mapsConfig) ? this.state.SERVER_CONFIG.mapsConfig : {};
-        const mapCfg = maps[this.enemy.zone] || {};
-        const minX = (mapCfg.minX !== undefined) ? Number(mapCfg.minX) : 0;
-        const minY = (mapCfg.minY !== undefined) ? Number(mapCfg.minY) : 0;
-        const mapWidth = Number(mapCfg.width) || 4000;
-        const mapHeight = Number(mapCfg.height) || 4000;
-        const margin = 80;
-        let hitBorder = false;
-
-        let nextX = this.enemy.x + Math.cos(this._prowlerAngle) * speed;
-        let nextY = this.enemy.y + Math.sin(this._prowlerAngle) * speed;
-
-        if (nextX <= minX + margin) {
-            nextX = minX + margin;
-            hitBorder = true;
-        } else if (nextX >= minX + mapWidth - margin) {
-            nextX = minX + mapWidth - margin;
-            hitBorder = true;
-        }
-
-        if (nextY <= minY + margin) {
-            nextY = minY + margin;
-            hitBorder = true;
-        } else if (nextY >= minY + mapHeight - margin) {
-            nextY = minY + mapHeight - margin;
-            hitBorder = true;
-        }
-
-        if (hitBorder) {
-            const centerX = minX + mapWidth / 2;
-            const centerY = minY + mapHeight / 2;
-            this._prowlerAngle = Math.atan2(centerY - this.enemy.y, centerX - this.enemy.x);
-            while (this._prowlerAngle < -Math.PI) this._prowlerAngle += Math.PI * 2;
-            while (this._prowlerAngle > Math.PI) this._prowlerAngle -= Math.PI * 2;
-
-            this._prowlerLastChangeTime = now;
-            this._prowlerLastChangeX = this.enemy.x;
-            this._prowlerLastChangeY = this.enemy.y;
-        }
-
-        this.enemy.x = nextX;
-        this.enemy.y = nextY;
-        this.enemy.rotation = this._prowlerAngle + Math.PI / 2;
-    }
-
-    _applyKamikazeMovement(target, dist, angle, now) {
-        this._applyChaseMovement(target, dist, angle, now);
-    }
-
-    _applyAltarRushMovement(target, dist, angle, now) {
-        let destX = (target && target.id === 'altar') ? target.x : null;
-        let destY = (target && target.id === 'altar') ? target.y : null;
-
-        // Si el target no es el altar directamente, buscar las coordenadas del altar
-        if (destX === null || destY === null) {
-            const altarTarget = this._getAltarTarget();
-            if (altarTarget) {
-                destX = altarTarget.x;
-                destY = altarTarget.y;
-            }
-        }
-
-        if (destX === null || destY === null) {
-            if (target) {
-                this._applyChaseMovement(target, dist, angle, now);
-            }
-            return;
-        }
-
-        const dx = destX - this.enemy.x;
-        const dy = destY - this.enemy.y;
-        const distToAltar = Math.hypot(dx, dy);
-        const moveAngle = Math.atan2(dy, dx);
-        const speed = this.getSpeed();
-
-        const altarTarget = (target && target.id === 'altar') ? target : this._getAltarTarget();
-        const altarRadius = Number(altarTarget?.radius) || 160;
-        const configuredStopDist = this.config.stopDist !== undefined ? Number(this.config.stopDist) : 0;
-        const stopDist = Math.max(altarRadius + 30, configuredStopDist > 0 ? (altarRadius + configuredStopDist) : (altarRadius + 30));
-
-        if (distToAltar > stopDist) {
-            this.enemy.x += Math.cos(moveAngle) * speed;
-            this.enemy.y += Math.sin(moveAngle) * speed;
-        }
-        this.enemy.rotation = moveAngle + Math.PI / 2;
-    }
-
-    _applyNearestTargetMovement(target, dist, angle, now) {
-        if (!target) {
-            // Sin objetivo visible en el rango configurado: detenerse
-            this.enemy.isMoving = false;
-            return;
-        }
-
-        const speed = this.getSpeed();
-        const stopDist = this.config.stopDist !== undefined ? Number(this.config.stopDist) : 80;
-
-        if (dist > stopDist) {
-            this.enemy.x += Math.cos(angle) * speed;
-            this.enemy.y += Math.sin(angle) * speed;
-        } else if (dist < Math.max(0, stopDist - 20)) {
-            this.enemy.x -= Math.cos(angle) * (speed * 0.4);
-            this.enemy.y -= Math.sin(angle) * (speed * 0.4);
-        }
-        this.enemy.rotation = angle + Math.PI / 2;
-    }
 };
+
+// Componer prototipo con submódulos extraídos (preserva herencia y super() en subclases como CloneAI)
+Object.assign(
+    BaseAI.prototype,
+    movementBehaviors,
+    targetingAndPhases,
+    defensiveAuraMechanics
+);
+
+module.exports = BaseAI;

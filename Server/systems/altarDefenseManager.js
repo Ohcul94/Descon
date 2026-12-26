@@ -92,7 +92,14 @@ class AltarDefenseManager {
             altarSpawners = adConfig.spawners;
         }
 
-        // Inicializar el Altar State con coordenadas autoritativas del Editor 3D
+        // Si había una partida previa sin cerrar, limpiarla ordenadamente antes de iniciar la nueva
+        if (this.activeMatch) {
+            this._clearMatchTimers(this.activeMatch);
+            this.purgeEnemiesInZone(this.activeMatch.zoneId);
+            this.activeMatch = null;
+        }
+
+        // Inicializar el Altar State con coordenadas autoritativas del Editor 3D (sin mutar SERVER_CONFIG en RAM)
         this.state.altarState = {
             hp: Number(adConfig.altarHp) || 10000,
             maxHp: Number(adConfig.altarHp) || 10000,
@@ -102,7 +109,6 @@ class AltarDefenseManager {
             x: altarPos.x,
             y: altarPos.y
         };
-        adConfig.altarPos = { x: altarPos.x, y: altarPos.y };
 
         this.activeMatch = {
             zoneId: zoneId,
@@ -112,7 +118,11 @@ class AltarDefenseManager {
             waveInterval: waveInterval,
             spawnLockTime: spawnLockTime,
             
-            status: 'spawn_lock', // 'spawn_lock', 'wave_active', 'waiting_next_wave', 'finished'
+            status: 'spawn_lock', // 'spawn_lock', 'wave_active', 'waiting_next_wave', 'ending', 'finished'
+            altarDestroyed: false,
+            startedAt: Date.now(),
+            emptySince: 0,
+            timers: new Set(),
             statusEndTime: Date.now() + spawnLockTime,
             exitPortals: exitPortals,
             altarPos: altarPos,
@@ -122,24 +132,57 @@ class AltarDefenseManager {
             waveExpectedCount: 0,
             waveStartTime: 0
         };
-        // Mantener adConfig.spawners sincronizado para inspección / compatibilidad retro
-        if (altarSpawners.length > 0) adConfig.spawners = altarSpawners;
-
 
         Logger.info('ALTAR', `Partida de Defensa al Altar iniciada en zona ${zoneId}. altarPos=[${altarPos.x},${altarPos.y}], portales=${exitPortals.length}, oleadas=${(adConfig.waves||[]).length}, spawnLock=${spawnLockTime}ms.`);
         
         // Emitir los estados iniciales
-        setTimeout(() => {
+        this._scheduleMatchTimer(this.activeMatch, () => {
             this.emitAltarState();
             this.emitPortals([]); // Sin portales al inicio
         }, 800);
     }
 
+    _scheduleMatchTimer(match, fn, ms) {
+        if (!match) return null;
+        const t = setTimeout(() => {
+            if (match.timers) match.timers.delete(t);
+            if (this.activeMatch !== match) return;
+            try { fn(); } catch (e) { Logger.error('ALTAR', `Error en timer de partida: ${e.message}`); }
+        }, ms);
+        if (match.timers) match.timers.add(t);
+        return t;
+    }
+
+    _clearMatchTimers(match) {
+        if (!match || !match.timers) return;
+        for (const t of match.timers) {
+            try { clearTimeout(t); } catch {}
+        }
+        match.timers.clear();
+    }
+
     update() {
-        if (!this.activeMatch || this.activeMatch.status === 'finished') return;
+        if (!this.activeMatch || this.activeMatch.status === 'finished' || this.activeMatch.status === 'ending') return;
 
         const match = this.activeMatch;
         const now = Date.now();
+
+        // Finalizar partida si no quedan jugadores vivos conectados en la zona durante más de 8s (evita partidas huérfanas infinitas)
+        if ((now - (match.startedAt || 0)) > 8000) {
+            const alivePlayersInZone = Object.values(this.state.players || {}).filter(
+                pl => pl && Number(pl.zone) === Number(match.zoneId) && !pl.isDead && (pl.hp || 0) > 0
+            );
+            if (alivePlayersInZone.length === 0) {
+                if (!match.emptySince) match.emptySince = now;
+                else if (now - match.emptySince >= 5000) {
+                    Logger.info('ALTAR', `Todos los defensores cayeron o abandonaron zona ${match.zoneId}. Cerrando partida.`);
+                    this.endMatch(false);
+                    return;
+                }
+            } else {
+                match.emptySince = 0;
+            }
+        }
 
         // Contar enemigos vivos de Defensa al Altar en la zona
         const currentEnemies = Object.values(this.state.enemies).filter(e => Number(e.zone) === Number(match.zoneId) && e.hp > 0);
@@ -261,9 +304,9 @@ class AltarDefenseManager {
             phasesToRun.forEach(phase => {
                 const startDelay = phase.startDelayMs !== undefined ? parseInt(phase.startDelayMs) : 0;
                 
-                setTimeout(() => {
+                this._scheduleMatchTimer(match, () => {
                     // Si el estado de la partida cambió o se canceló, salir
-                    if (!this.activeMatch || this.activeMatch.currentWaveIndex !== waveIdx || this.activeMatch.status !== 'wave_active') return;
+                    if (!this.activeMatch || this.activeMatch !== match || this.activeMatch.currentWaveIndex !== waveIdx || this.activeMatch.status !== 'wave_active') return;
 
                     // v770.6: Preservar sufijo de variante (5-B, 6-C, 10-A etc) - no usar parseInt
                     const type = (phase.enemyId !== undefined && phase.enemyId !== null && String(phase.enemyId).trim() !== "") ? String(phase.enemyId).trim() : String(phase.type || "1").trim();
@@ -382,17 +425,24 @@ class AltarDefenseManager {
 
                     if (spawnType === 'staggered' && staggerDelayMs > 0) {
                         spawnQueue.forEach((spId, i) => {
-                            setTimeout(() => {
+                            this._scheduleMatchTimer(match, () => {
                                 const en = spawnOne(spId);
                                 if (en) match.waveSpawnedCount++;
-                                else Logger.warn('ALTAR', `Spawn falló fase "${phase.name}" idx ${spId} en zona ${match.zoneId}`);
+                                else {
+                                    // Ajustar waveExpectedCount para evitar bloqueo infinito si falla un spawn
+                                    match.waveExpectedCount = Math.max(match.waveSpawnedCount, match.waveExpectedCount - 1);
+                                    Logger.warn('ALTAR', `Spawn falló fase "${phase.name}" idx ${spId} en zona ${match.zoneId}`);
+                                }
                             }, i * staggerDelayMs);
                         });
                     } else {
                         spawnQueue.forEach(spId => {
                             const en = spawnOne(spId);
                             if (en) match.waveSpawnedCount++;
-                            else Logger.warn('ALTAR', `Spawn falló fase "${phase.name}" idx ${spId} en zona ${match.zoneId}`);
+                            else {
+                                match.waveExpectedCount = Math.max(match.waveSpawnedCount, match.waveExpectedCount - 1);
+                                Logger.warn('ALTAR', `Spawn falló fase "${phase.name}" idx ${spId} en zona ${match.zoneId}`);
+                            }
                         });
                     }
                 }, startDelay);
@@ -412,14 +462,14 @@ class AltarDefenseManager {
         // 2. Verificar si era la última oleada
         if (match.currentWaveIndex >= match.waves.length - 1) {
             // ¡Victoria Total!
-            match.status = 'finished';
+            match.status = 'ending';
             this.io.to(`zone_${match.zoneId}`).emit('gameNotification', {
                 msg: "🏆 ¡TODAS LAS OLEADAS COMPLETADAS! EL ALTAR HA SIDO PROTEGIDO. 🏆",
                 type: 'success'
             });
             
             // Devolver a todos al lobby tras 5 segundos
-            setTimeout(() => this.endMatch(true), 5000);
+            this._scheduleMatchTimer(match, () => this.endMatch(true), 5000);
         } else {
             // Esperar el intervalo para la siguiente oleada
             match.status = 'waiting_next_wave';
@@ -436,13 +486,16 @@ class AltarDefenseManager {
         if (!this.activeMatch) return;
         const match = this.activeMatch;
         match.status = 'finished';
+        this._clearMatchTimers(match);
+
+        const { getCleanPlayerData } = require('../utils/entitySanitizer');
 
         // Warpear de vuelta a todos los jugadores en la zona al Lobby (Zona 1)
         const targetZoneId = 1;
         const zonePlayers = Object.values(this.state.players).filter(pl => Number(pl.zone) === Number(match.zoneId));
         
-        zonePlayers.forEach(async pl => {
-            const plSocket = [...this.io.sockets.sockets.values()].find(s => s.id === pl.socketId);
+        zonePlayers.forEach(pl => {
+            const plSocket = this.io.sockets.sockets.get(pl.socketId);
             if (plSocket) {
                 plSocket.leave(`zone_${pl.zone}`);
                 plSocket.join(`zone_${targetZoneId}`);
@@ -450,6 +503,9 @@ class AltarDefenseManager {
                 // Update playersByZone index
                 if (this.state.playersByZone[pl.zone] && this.state.playersByZone[pl.zone][pl.socketId]) {
                     delete this.state.playersByZone[pl.zone][pl.socketId];
+                    if (Object.keys(this.state.playersByZone[pl.zone]).length === 0) {
+                        delete this.state.playersByZone[pl.zone];
+                    }
                 }
                 if (!this.state.playersByZone[targetZoneId]) {
                     this.state.playersByZone[targetZoneId] = {};
@@ -462,19 +518,10 @@ class AltarDefenseManager {
                 pl.authorizedTeleport = { x: 2000, y: 2000, zone: targetZoneId, timestamp: Date.now() };
                 pl.lastMoveTime = Date.now();
                 plSocket.emit('changeZoneDone', { zoneId: targetZoneId, x: 2000, y: 2000 });
-                plSocket.to(`zone_${targetZoneId}`).emit('newPlayer', {
-                    id: plSocket.id,
-                    user: pl.user,
-                    x: pl.x,
-                    y: pl.y,
-                    hp: pl.hp,
-                    maxHp: pl.maxHp,
-                    sh: pl.sh || pl.shield,
-                    maxSh: pl.maxSh || pl.maxShield,
-                    zone: pl.zone,
-                    spheres: pl.spheres || [],
-                    clanTag: pl.clanTag || ""
-                });
+                const cleanPl = getCleanPlayerData(pl, plSocket.id);
+                if (cleanPl) {
+                    plSocket.to(`zone_${targetZoneId}`).emit('newPlayer', cleanPl);
+                }
             }
         });
 
@@ -489,7 +536,11 @@ class AltarDefenseManager {
     purgeEnemiesInZone(zoneId) {
         let count = 0;
         Object.keys(this.state.enemies).forEach(enemyId => {
-            if (Number(this.state.enemies[enemyId].zone) === Number(zoneId)) {
+            const en = this.state.enemies[enemyId];
+            if (en && Number(en.zone) === Number(zoneId)) {
+                if (en.ai && typeof en.ai.cleanUp === 'function') en.ai.cleanUp(this.io);
+                if (this.state.grid) this.state.grid.remove(en, 'enemy');
+                this.io.to(`zone_${zoneId}`).emit('enemyDead', { id: enemyId });
                 this.io.to(`zone_${zoneId}`).emit('enemyDeath', { id: enemyId });
                 delete this.state.enemies[enemyId];
                 count++;
@@ -516,10 +567,13 @@ class AltarDefenseManager {
 
     applyDamageToAltar(damage, zoneId = null) {
         let dmg = parseFloat(damage) || 0;
-        if (dmg <= 0) return;
+        if (!Number.isFinite(dmg) || dmg <= 0) return;
 
         const altar = this.state.altarState;
-        if (!altar) return;
+        if (!altar || altar.hp <= 0) return;
+        if (this.activeMatch && (this.activeMatch.altarDestroyed || this.activeMatch.status === 'ending' || this.activeMatch.status === 'finished')) {
+            return;
+        }
 
         const targetZone = zoneId !== null ? zoneId : (this.activeMatch ? this.activeMatch.zoneId : altar.zone);
 
@@ -533,15 +587,21 @@ class AltarDefenseManager {
 
         if (altar.hp <= 0) {
             altar.hp = 0;
+            if (this.activeMatch) {
+                this.activeMatch.altarDestroyed = true;
+                this.activeMatch.status = 'ending';
+            }
             if (this.io) {
                 this.io.to(`zone_${targetZone}`).emit('gameNotification', { 
                     msg: "🚨 ¡EL ALTAR HA SIDO DESTRUIDO! MISIÓN FALLIDA. 🚨", 
                     type: 'error' 
                 });
             }
-            setTimeout(() => {
-                this.endMatch(false);
-            }, 3000);
+            if (this.activeMatch) {
+                this._scheduleMatchTimer(this.activeMatch, () => this.endMatch(false), 3000);
+            } else {
+                setTimeout(() => this.endMatch(false), 3000);
+            }
         }
 
         if (this.io) {

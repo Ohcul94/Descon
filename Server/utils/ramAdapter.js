@@ -69,6 +69,12 @@ function getPlayerRAMAdapter(p) {
             get skillTree() { return p.skillTree || {}; },
             set skillTree(v) { p.skillTree = v; },
 
+            get equippedUltimate() { return p.equippedUltimate || ''; },
+            set equippedUltimate(v) { p.equippedUltimate = v || ''; },
+
+            get basicAttack() { return p.basicAttack || { styleId: 'melee_sable', passiveId: '', modifierId: '' }; },
+            set basicAttack(v) { p.basicAttack = v; },
+
             get zone() { return p.zone || 1; },
             set zone(v) { p.zone = v; },
 
@@ -117,6 +123,12 @@ function getPlayerRAMAdapter(p) {
             get marketMailbox() { return p.marketMailbox || []; },
             set marketMailbox(v) { p.marketMailbox = v; },
 
+            get supportMailbox() { return p.supportMailbox || []; },
+            set supportMailbox(v) { p.supportMailbox = v; },
+
+            get tutorial() { return p.tutorial || { completed: false, skipped: false, lastStepIndex: 0, completedAt: null }; },
+            set tutorial(v) { p.tutorial = v; },
+
             get exploredMaps() { return p.exploredMaps || {}; },
             set exploredMaps(v) { p.exploredMaps = v; },
 
@@ -128,43 +140,72 @@ function getPlayerRAMAdapter(p) {
             // No requiere acción del mapper de Mongoose.
         },
         save: async function() {
-            // Guardado atómico no bloqueante en background (sin await)
-            User.updateOne(
-                { _id: p.id },
-                {
-                    $set: {
-                        "gameData.inventory": p.inventory,
-                        "gameData.vaultItems": p.vaultItems,
-                        "gameData.vaultUnlockedTabs": p.vaultUnlockedTabs,
-                        "gameData.inventoryMaxSlots": p.inventoryMaxSlots,
-                        "gameData.ownedShips": p.ownedShips,
-                        "gameData.currentShipId": p.currentShipId || 1,
-                        "gameData.extraSlots": p.extraSlots || { w: 0, s: 0, e: 0 },
-                        "gameData.equippedByShip": p.equippedByShip,
-                        "gameData.equipped": p.equipped,
-                        "gameData.ammo": p.ammo,
-                        "gameData.selectedAmmo": p.selectedAmmo,
-                        "gameData.hubs": p.hubs,
-                        "gameData.ohcu": p.ohcu,
-                        "gameData.level": p.level,
-                        "gameData.exp": p.exp,
-                        "gameData.skillPoints": p.skillPoints,
-                        "gameData.skillTree": p.skillTree,
-                        "gameData.equippedUltimate": p.equippedUltimate || "",
-                        "gameData.spheres": p.spheres,
-                        "gameData.quests": p.quests,
-                        "gameData.unlocks": p.unlocks || [],
-                        "gameData.battlePass": p.battlePass,
-                        "gameData.rankingData": p.rankingData,
-                        "gameData.housing": p.housing || { unlocked: false, placedObjects: [] },
-                        "gameData.marketMailbox": p.marketMailbox || [],
-                        "gameData.exploredMaps": p.exploredMaps || {},
-                        "gameData.exploredAt": p.exploredAt || {}
-                    }
+            // Regla de congelación: durante Extracción no se sobrescribe MongoDB hasta éxito o muerte
+            if (p.isExtracting || !p.id) return this;
+
+            const safeZone = (typeof p.zone === 'string')
+                ? (p.zone.startsWith('arena_') || p.zone.startsWith('extract_') || p.zone.startsWith('dungeon')
+                    ? 1
+                    : (isNaN(parseInt(p.zone, 10)) ? 1 : parseInt(p.zone, 10)))
+                : (p.zone !== undefined ? p.zone : 1);
+
+            const payload = {
+                "gameData.inventory": p.inventory,
+                "gameData.vaultItems": p.vaultItems,
+                "gameData.vaultUnlockedTabs": p.vaultUnlockedTabs,
+                "gameData.inventoryMaxSlots": p.inventoryMaxSlots,
+                "gameData.ownedShips": p.ownedShips,
+                "gameData.currentShipId": p.currentShipId || 1,
+                "gameData.extraSlots": p.extraSlots || { w: 0, s: 0, e: 0 },
+                "gameData.equippedByShip": p.equippedByShip,
+                "gameData.equipped": p.equipped,
+                "gameData.ammo": p.ammo,
+                "gameData.selectedAmmo": p.selectedAmmo,
+                "gameData.hubs": p.hubs,
+                "gameData.ohcu": p.ohcu,
+                "gameData.level": p.level,
+                "gameData.exp": p.exp,
+                "gameData.skillPoints": p.skillPoints,
+                "gameData.skillTree": p.skillTree,
+                "gameData.equippedUltimate": p.equippedUltimate || "",
+                "gameData.basicAttack": p.basicAttack || { styleId: "melee_sable", passiveId: "", modifierId: "" },
+                "gameData.spheres": p.spheres,
+                "gameData.pvpEnabled": !!p.pvpEnabled,
+                "gameData.zone": safeZone,
+                "gameData.lastPos": {
+                    x: Math.floor(Number.isFinite(Number(p.x)) ? Number(p.x) : (p.lastPos?.x || 2000)),
+                    y: Math.floor(Number.isFinite(Number(p.y)) ? Number(p.y) : (p.lastPos?.y || 2000))
+                },
+                "gameData.hp": Math.max(1, Math.ceil(p.hp !== undefined ? p.hp : 1)),
+                "gameData.shield": Math.max(0, Math.ceil(p.shield !== undefined ? p.shield : 0)),
+                "gameData.hudConfig": p.hudConfig || {},
+                "gameData.hudPositions": p.hudPositions || {},
+                "gameData.hudLayouts": p.hudLayouts || [],
+                "gameData.clanId": p.clanId || null,
+                "gameData.quests": p.quests,
+                "gameData.unlocks": p.unlocks || [],
+                "gameData.battlePass": p.battlePass,
+                "gameData.rankingData": p.rankingData,
+                "gameData.housing": p.housing || { unlocked: false, placedObjects: [] },
+                "gameData.marketMailbox": p.marketMailbox || [],
+                "gameData.supportMailbox": p.supportMailbox || [],
+                "gameData.tutorial": p.tutorial || { completed: false, skipped: false, lastStepIndex: 0, completedAt: null },
+                "gameData.exploredMaps": p.exploredMaps || {},
+                "gameData.exploredAt": p.exploredAt || {}
+            };
+
+            // Serializar escrituras por jugador en cola FIFO para impedir sobrescrituras fuera de orden en MongoDB
+            const prevChain = p._saveChain || Promise.resolve();
+            const nextOp = prevChain.catch(() => {}).then(async () => {
+                if (p.isExtracting) return;
+                try {
+                    await User.updateOne({ _id: p.id }, { $set: payload });
+                } catch (err) {
+                    console.error(`[RAM-ADAPTER-SAVE-ERR] Error al persistir para ${p.user}:`, err.message);
                 }
-            ).catch(err => {
-                console.error(`[RAM-ADAPTER-SAVE-ERR] Error al persistir en background para ${p.user}:`, err.message);
             });
+            p._saveChain = nextOp;
+            await nextOp;
             return this;
         },
         toObject: function() {

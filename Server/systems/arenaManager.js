@@ -1,5 +1,6 @@
 const Logger = require('../utils/logger');
 const User = require('../models/User');
+const { getCleanPlayerData } = require('../utils/entitySanitizer');
 
 class ArenaManager {
     constructor() {
@@ -110,6 +111,21 @@ class ArenaManager {
             return { success: true };
         }
         return { success: false, error: 'No estabas en la cola.' };
+    }
+
+    handlePlayerDisconnect(socketId) {
+        this.leaveQueue(socketId);
+        for (const [matchId, match] of this.matches.entries()) {
+            const before = match.players.length;
+            match.players = match.players.filter(pl => pl.socketId !== socketId);
+            if (match.players.length !== before) {
+                Logger.info('ARENA', `Piloto ${socketId} removido de partida ${matchId} por desconexión.`);
+                if (match.players.length === 0) {
+                    this.matches.delete(matchId);
+                    Logger.debug('ARENA', `Partida ${matchId} eliminada al quedar vacía.`);
+                }
+            }
+        }
     }
 
     broadcastQueueCount() {
@@ -583,17 +599,27 @@ class ArenaManager {
         // Transportar de vuelta al lobby (Zona 1) después de 5 segundos
         setTimeout(() => {
             const targetZoneId = 1;
-            match.players.forEach(async (pl) => {
+            match.players.forEach((pl) => {
                 const targetSocket = this.io.sockets.sockets.get(pl.socketId);
                 const playerObj = this.state.players[pl.socketId];
                 if (targetSocket && playerObj) {
                     playerObj.isFrozen = false; // Descongelar por seguridad
+                    // Restaurar estado seguro de Lobby: revivir muertos y desactivar PvP
+                    playerObj.pvpEnabled = false;
+                    if (playerObj.isDead || (playerObj.hp || 0) <= 0) {
+                        playerObj.isDead = false;
+                        playerObj.hp = playerObj.maxHp || 1000;
+                        playerObj.shield = playerObj.maxShield || 500;
+                    }
 
                     targetSocket.leave(`zone_${matchId}`);
                     targetSocket.join(`zone_${targetZoneId}`);
 
                     if (this.state.playersByZone[matchId] && this.state.playersByZone[matchId][pl.socketId]) {
                         delete this.state.playersByZone[matchId][pl.socketId];
+                        if (Object.keys(this.state.playersByZone[matchId]).length === 0) {
+                            delete this.state.playersByZone[matchId];
+                        }
                     }
                     if (!this.state.playersByZone[targetZoneId]) {
                         this.state.playersByZone[targetZoneId] = {};
@@ -608,20 +634,31 @@ class ArenaManager {
                     playerObj.team = null; 
 
                     targetSocket.emit('changeZoneDone', { zoneId: targetZoneId, x: 2000, y: 2000 });
-                    
-                    targetSocket.to(`zone_${targetZoneId}`).emit('newPlayer', {
+                    targetSocket.emit('playerStatSync', {
                         id: targetSocket.id,
-                        user: playerObj.user,
-                        x: playerObj.x,
-                        y: playerObj.y,
-                        hp: playerObj.hp,
+                        hp: Math.ceil(playerObj.hp),
+                        shield: Math.ceil(playerObj.shield),
                         maxHp: playerObj.maxHp,
-                        sh: playerObj.sh || playerObj.shield,
-                        maxSh: playerObj.maxSh || playerObj.maxShield,
-                        zone: playerObj.zone,
-                        spheres: playerObj.spheres || [],
-                        clanTag: playerObj.clanTag || ""
+                        maxShield: playerObj.maxShield,
+                        isDead: false,
+                        pvpEnabled: false
                     });
+
+                    // Enviar jugadores actuales del Lobby al jugador que regresa
+                    const lobbyPlayers = {};
+                    const lobbyMap = this.state.playersByZone[targetZoneId] || {};
+                    for (const sid in lobbyMap) {
+                        if (sid !== targetSocket.id) {
+                            const cleanOther = getCleanPlayerData(lobbyMap[sid], sid);
+                            if (cleanOther) lobbyPlayers[sid] = cleanOther;
+                        }
+                    }
+                    targetSocket.emit('currentPlayers', lobbyPlayers);
+
+                    const cleanSelf = getCleanPlayerData(playerObj, targetSocket.id);
+                    if (cleanSelf) {
+                        targetSocket.to(`zone_${targetZoneId}`).emit('newPlayer', cleanSelf);
+                    }
                 }
             });
 

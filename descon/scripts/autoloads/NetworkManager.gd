@@ -180,14 +180,14 @@ func connect_to_server(ip: String, port: int, p_name: String, p_token: String = 
 		print("[NET] Socket activo detectado. Cerrando para nueva conexión...")
 		socket.close()
 		socket = WebSocketPeer.new()
-		socket.inbound_buffer_size = 16 * 1024 * 1024
-		socket.outbound_buffer_size = 16 * 1024 * 1024
+		socket.inbound_buffer_size = 4 * 1024 * 1024
+		socket.outbound_buffer_size = 8 * 1024 * 1024
 		socket.max_queued_packets = 2048
 		network_connected = false
 		
-	# Asegurar que el socket inicial también tenga el buffer configurado
-	socket.inbound_buffer_size = 16 * 1024 * 1024
-	socket.outbound_buffer_size = 16 * 1024 * 1024
+	# Asegurar que el socket inicial también tenga el buffer configurado (12 MB total vs 32 MB en WASM/móvil)
+	socket.inbound_buffer_size = 4 * 1024 * 1024
+	socket.outbound_buffer_size = 8 * 1024 * 1024
 	socket.max_queued_packets = 2048
 
 	login_name = p_name
@@ -208,13 +208,21 @@ func connect_to_server(ip: String, port: int, p_name: String, p_token: String = 
 
 func logout():
 	print("[NET] Cerrando sesión y limpiando estado...")
+	_ping_loop_seq += 1
 	was_manual_logout = true
 	is_logged_in = false
 	auth_token = ""
 	login_name = ""
+	my_socket_id = ""
+	time_synced = false
 	server_config = {}
 	current_user_data = {}
 	quests_state_loaded = false
+	completed_quests_cache = []
+	active_quests_cache = []
+	unlocks_cache = []
+	support_mailbox = []
+	current_arena_data = {}
 	last_death_recap = {}
 	socket.close()
 	socket = WebSocketPeer.new()
@@ -485,7 +493,6 @@ func _dispatch_event(e_name: String, e_data: Variant):
 					_dispatch_single_player(e_data, "player_stat_sync")
 				else:
 					player_stat_sync.emit(e_data)
-		"rewardReceived": reward_received.emit(e_data)
 		"playerDisconnected":
 			player_disconnected.emit(str(e_data))
 		"clanData": clan_data.emit(e_data)
@@ -799,9 +806,13 @@ func show_pvp_warning(target_zone_id: Variant, pvp_mode: String):
 	)
 	hb.add_child(bx)
 
+var _ping_loop_seq: int = 0
+
 func _start_ping_loop():
-	await get_tree().create_timer(1.0).timeout 
-	while network_connected:
+	_ping_loop_seq += 1
+	var my_seq = _ping_loop_seq
+	await get_tree().create_timer(1.0).timeout
+	while network_connected and my_seq == _ping_loop_seq:
 		ping_start_time = Time.get_ticks_msec()
 		send_event("ping_custom", {})
 		await get_tree().create_timer(3.0).timeout
@@ -820,358 +831,22 @@ func get_secure_server_time_ms() -> int:
 	return server_time_at_sync + elapsed
 
 # ============================================================
-# v400.0: REQUISITOS DE EQUIPAMIENTO (Validación local UX)
+# v400.0: REQUISITOS DE EQUIPAMIENTO (Delegado a RequirementsValidator.gd)
 # El servidor es la fuente autoritativa; esto solo evita UI y da feedback.
-# Uso:
-#   check_equip_requirements(item_id = "las2")
-#   check_equip_requirements(skill_name = "AUTO-REPARACIÓN")
-#   check_equip_requirements(ammo_type = "laser", ammo_tier = 3)
-# Devuelve { ok: bool, msg: String }
 # ============================================================
+const _ReqValidator = preload("res://scripts/systems/RequirementsValidator.gd")
+
 func check_equip_requirements(item_id: String = "", skill_name: String = "", ammo_type: String = "", ammo_tier: int = -1) -> Dictionary:
-	var reqs: Array = []
-	if ammo_type != "":
-		reqs = _get_ammo_requirements(ammo_type, max(0, ammo_tier))
-	elif skill_name != "":
-		reqs = _get_skill_requirements(skill_name)
-	elif item_id != "":
-		reqs = _get_item_requirements(item_id)
-	return _run_requirements_check(reqs)
+	return _ReqValidator.check_equip_requirements(server_config, completed_quests_cache, unlocks_cache, get_tree(), item_id, skill_name, ammo_type, ammo_tier)
 
 func check_requirements_local(reqs: Array) -> Dictionary:
-	return _run_requirements_check(reqs)
+	return _ReqValidator.run_requirements_check(reqs, server_config, completed_quests_cache, unlocks_cache, get_tree())
 
-# v680.0: Desbloqueo de slots de esferas por requisitos (validación local UX)
-# El servidor es la fuente autoritativa; esto solo evita UI y da feedback.
 func check_sphere_slot_requirements(sphere_slot: int) -> Dictionary:
-	var reqs: Array = []
-	var pilot_cfg: Dictionary = server_config.get("pilotConfig", {}) if server_config.has("pilotConfig") else {}
-	var slots: Array = pilot_cfg.get("sphereSlotRequirements", []) if typeof(pilot_cfg) == TYPE_DICTIONARY else []
-	if typeof(slots) == TYPE_ARRAY and slots.size() > sphere_slot:
-		var slot_entry: Variant = slots[sphere_slot]
-		if typeof(slot_entry) == TYPE_DICTIONARY:
-			var s_reqs: Variant = slot_entry.get("requirements", [])
-			if typeof(s_reqs) == TYPE_ARRAY:
-				reqs = s_reqs
-	return _run_requirements_check(reqs)
+	return _ReqValidator.check_sphere_slot_requirements(server_config, completed_quests_cache, unlocks_cache, get_tree(), sphere_slot)
 
-func _run_requirements_check(reqs: Array) -> Dictionary:
-	if reqs.is_empty():
-		return {"ok": true, "msg": ""}
-	
-	var level: int = 1
-	var player_node = get_tree().get_first_node_in_group("player")
-	if is_instance_valid(player_node) and "level" in player_node:
-		level = int(player_node.level)
-	
-	for req in reqs:
-		if typeof(req) != TYPE_DICTIONARY:
-			continue
-		var type_str: String = str(req.get("type", "")).to_lower()
-		if type_str == "level":
-			var min_lvl: int = int(req.get("min", 0))
-			if level < min_lvl:
-				return {"ok": false, "msg": "REQUIERE NIVEL " + str(min_lvl)}
-		elif type_str == "quest_completed":
-			var qid: String = str(req.get("questId", ""))
-			if qid == "":
-				continue
-			if not completed_quests_cache.has(qid):
-				var qname: String = qid
-				var quests = server_config.get("questsConfig", []) if server_config.has("questsConfig") else []
-				for q in quests:
-					if typeof(q) == TYPE_DICTIONARY and str(q.get("id", "")) == qid:
-						qname = str(q.get("name", qid))
-						break
-				return {"ok": false, "msg": "REQUIERE MISIÓN COMPLETADA: " + qname}
-		elif type_str == "unlock":
-			# v600.0: Desbloqueo otorgado por misión (key ej: "item:w_laser_1", "skill:X", "map:2", "talent:combat:0")
-			var unlock_key: String = str(req.get("key", ""))
-			if unlock_key == "":
-				continue
-			if not unlocks_cache.has(unlock_key):
-				var ulabel: String = str(req.get("label", unlock_key))
-				return {"ok": false, "msg": "REQUIERE DESBLOQUEO: " + ulabel}
-		elif type_str == "spheres":
-			# v650.0: Esferas de colores (ej: 2 verdes y 1 azul, mezcla dinámica de 1 a 4 esferas)
-			var needed: Array = req.get("esferas", [])
-			if typeof(needed) != TYPE_ARRAY or needed.is_empty():
-				continue
-			var counts: Dictionary = _count_player_sphere_colors()
-			
-			# Agrupar y sumar requisitos por color para evitar bypass cuando se pide el mismo color varias veces
-			var summed_needed := {}
-			for n in needed:
-				if typeof(n) != TYPE_DICTIONARY:
-					continue
-				var sph_color: String = _normalize_sphere_color(str(n.get("color", "")))
-				var sph_count: int = int(n.get("count", 0))
-				if sph_color == "" or sph_count <= 0:
-					continue
-				summed_needed[sph_color] = int(summed_needed.get(sph_color, 0)) + sph_count
-
-			var any_real := false
-			for sph_color in summed_needed:
-				any_real = true
-				var sph_count: int = summed_needed[sph_color]
-				if int(counts.get(sph_color, 0)) < sph_count:
-					return {"ok": false, "msg": "REQUIERE " + _sphere_requirement_text(needed)}
-			if not any_real:
-				continue
-		elif type_str == "talent":
-			var talent_id: String = str(req.get("talentId", ""))
-			if talent_id == "":
-				continue
-			var min_lvl: int = max(1, int(req.get("minLevel", 1)))
-			var tc: Dictionary = server_config.get("talentsConfig", {}) if server_config.has("talentsConfig") else {}
-			var all_talents: Array = tc.get("talents", []) if typeof(tc) == TYPE_DICTIONARY else []
-			var target_cat: String = ""
-			var target_name: String = talent_id
-			var cat_idx: int = -1
-			var cat_counter: Dictionary = {}
-			for t in all_talents:
-				if typeof(t) != TYPE_DICTIONARY: continue
-				var c_id: String = str(t.get("category", ""))
-				var idx_in_cat: int = int(cat_counter.get(c_id, 0))
-				cat_counter[c_id] = idx_in_cat + 1
-				if str(t.get("id", "")) == talent_id:
-					target_cat = c_id
-					target_name = str(t.get("name", talent_id))
-					cat_idx = idx_in_cat
-					break
-			if cat_idx >= 0:
-				var ts = get_tree().get_first_node_in_group("talent_system")
-				if not is_instance_valid(ts) and is_instance_valid(player_node):
-					ts = player_node.get_node_or_null("TalentSystem")
-				var tree_data: Dictionary = ts.get("skill_tree") if is_instance_valid(ts) and ts.get("skill_tree") != null else {}
-				var branch: Array = tree_data.get(target_cat, []) if typeof(tree_data.get(target_cat)) == TYPE_ARRAY else []
-				var cur_lvl: int = int(branch[cat_idx]) if cat_idx < branch.size() else 0
-				if cur_lvl < min_lvl:
-					return {"ok": false, "msg": "REQUIERE TALENTO: " + target_name + " (Nv. " + str(min_lvl) + ")"}
-	return {"ok": true, "msg": ""}
-
-# v600.3: ¿Este portal físico (zona + etiqueta) está sellado por una misión que lo desbloquea?
-# El portal permanece SELLADO mientras exista una misión configurada que lo desbloquee,
-# sin importar si la misión está aceptada o en curso. Solo se abre al COMPLETAR la misión.
-# Retorna el nombre de la misión que lo sella, o "" si está libre.
 func get_portal_seal_quest(source_zone: Variant, portal_label: String) -> String:
-	if portal_label == "":
-		return ""
-	var quests_cfg: Array = server_config.get("questsConfig", []) if server_config.has("questsConfig") else []
-	for q_def in quests_cfg:
-		if typeof(q_def) != TYPE_DICTIONARY:
-			continue
-		var pg_raw: String = str(q_def.get("portalGate", ""))
-		if pg_raw == "" or not pg_raw.contains("|"):
-			continue
-		var parts: PackedStringArray = pg_raw.split("|")
-		if str(parts[0]) != str(source_zone) or "|".join(parts.slice(1)) != portal_label:
-			continue
-		# Misión completada → el portal que sella queda desbloqueado
-		if completed_quests_cache.has(str(q_def.get("id", ""))):
-			continue
-		# Si el objetivo de la misión es explorar el destino de este portal, no se auto-bloquea
-		var maps_a: Dictionary = server_config.get("mapsConfig", {}) if server_config.has("mapsConfig") else {}
-		var zone_cfg_a: Dictionary = maps_a.get(str(source_zone), {})
-		var objs_a: Array = zone_cfg_a.get("objects", []) if typeof(zone_cfg_a) == TYPE_DICTIONARY else []
-		var portal_dest: String = ""
-		for o in objs_a:
-			if typeof(o) == TYPE_DICTIONARY and o.get("type", "") == "door" and str(o.get("label", "")) == portal_label:
-				portal_dest = str(o.get("targetZoneId", ""))
-				break
-		if q_def.get("targetType", "") == "explore" and portal_dest != "" and str(q_def.get("targetId", "")) == portal_dest:
-			continue
-		return str(q_def.get("name", q_def.get("id", "")))
-	return ""
+	return _ReqValidator.get_portal_seal_quest(server_config, completed_quests_cache, source_zone, portal_label)
 
-# v600.3: ¿El sector destino está sellado por una misión (portalGate "zona|etiqueta" cuyo portal apunta aquí, o "zona" legacy)?
-# Retorna el nombre de la misión que lo sella, o "" si está libre.
 func get_sector_seal_quest(dest_zone: Variant) -> String:
-	var quests_cfg: Array = server_config.get("questsConfig", []) if server_config.has("questsConfig") else []
-	for q_def in quests_cfg:
-		if typeof(q_def) != TYPE_DICTIONARY:
-			continue
-		var pg_raw: String = str(q_def.get("portalGate", ""))
-		if pg_raw == "":
-			continue
-		# Misión completada → el sector que sella queda desbloqueado
-		if completed_quests_cache.has(str(q_def.get("id", ""))):
-			continue
-		if not pg_raw.contains("|"):
-			# Legacy: sella todo el acceso al sector (si el objetivo es explorar este sector, no se auto-bloquea)
-			if q_def.get("targetType", "") == "explore" and str(q_def.get("targetId", "")) == str(dest_zone):
-				continue
-			if str(pg_raw) == str(dest_zone):
-				return str(q_def.get("name", q_def.get("id", "")))
-			continue
-		var parts: PackedStringArray = pg_raw.split("|")
-		var gate_zone: String = parts[0]
-		var gate_label: String = "|".join(parts.slice(1))
-		# Si no hay etiqueta ("zona|" o "zona") → sella todo el acceso al sector
-		if gate_label == "":
-			if q_def.get("targetType", "") == "explore" and str(q_def.get("targetId", "")) == str(dest_zone):
-				continue
-			if str(gate_zone) == str(dest_zone):
-				return str(q_def.get("name", q_def.get("id", "")))
-			continue
-		# Resolver el destino del portal sellado y comparar
-		var maps: Dictionary = server_config.get("mapsConfig", {}) if server_config.has("mapsConfig") else {}
-		var zone_cfg: Dictionary = maps.get(str(gate_zone), {})
-		var objs: Array = zone_cfg.get("objects", []) if typeof(zone_cfg) == TYPE_DICTIONARY else []
-		for o in objs:
-			if typeof(o) == TYPE_DICTIONARY and o.get("type", "") == "door" and str(o.get("label", "")) == gate_label:
-				if str(o.get("targetZoneId", "")) == str(dest_zone):
-					# Si el objetivo de la misión es explorar este sector, no se auto-bloquea
-					if q_def.get("targetType", "") == "explore" and str(q_def.get("targetId", "")) == str(dest_zone):
-						continue
-					return str(q_def.get("name", q_def.get("id", "")))
-	return ""
-
-func _get_ammo_requirements(ammo_type: String, ammo_tier: int = 0) -> Array:
-	var shop: Dictionary = server_config.get("shopItems", {}) if server_config.has("shopItems") else {}
-	var ammo = shop.get("ammo", {})
-	if typeof(ammo) != TYPE_DICTIONARY or not ammo.has(ammo_type):
-		return []
-	var list = ammo[ammo_type]
-	if typeof(list) != TYPE_ARRAY or list.is_empty():
-		return []
-	var idx = clamp(ammo_tier, 0, list.size() - 1)
-	var entry = list[idx]
-	if typeof(entry) == TYPE_DICTIONARY:
-		return entry.get("requirements", [])
-	return []
-
-func _get_item_requirements(item_id: String) -> Array:
-	var lower_id: String = item_id.to_lower()
-	if lower_id.begins_with("am_"):
-		var shop: Dictionary = server_config.get("shopItems", {}) if server_config.has("shopItems") else {}
-		var ammo: Dictionary = shop.get("ammo", {})
-		for sub in ammo.keys():
-			var list = ammo[sub]
-			if typeof(list) != TYPE_ARRAY:
-				continue
-			for a in list:
-				if typeof(a) == TYPE_DICTIONARY and str(a.get("id", "")).to_lower() == lower_id:
-					return a.get("requirements", [])
-		return []
-	var shop_items: Dictionary = server_config.get("shopItems", {}) if server_config.has("shopItems") else {}
-	var cats: Array = ["weapons", "shields", "engines", "extras", "extra", "resources"]
-	for cat in cats:
-		var list = shop_items.get(cat, [])
-		if typeof(list) != TYPE_ARRAY:
-			continue
-		for it in list:
-			if typeof(it) == TYPE_DICTIONARY and str(it.get("id", "")).to_lower() == lower_id:
-				return it.get("requirements", [])
-	return []
-
-func _get_skill_requirements(skill_name: String) -> Array:
-	var skills: Dictionary = server_config.get("skillsData", {}) if server_config.has("skillsData") else {}
-	var needle: String = _normalize_skill_key(skill_name)
-	for key in skills.keys():
-		if _normalize_skill_key(str(key)) == needle:
-			var entry = skills[key]
-			if typeof(entry) == TYPE_DICTIONARY:
-				return entry.get("requirements", [])
-	return []
-
-func _normalize_skill_key(p_name: String) -> String:
-	var n: String = p_name.to_upper().strip_edges()
-	n = n.replace("Ó", "O").replace("É", "E").replace("Í", "I").replace("Á", "A").replace("Ú", "U").replace("Ü", "U")
-	return n
-
-# ============================================================
-# v650.0: Esferas de colores (requisito de equipamiento de habilidades)
-# El color de cada esfera se deriva del tipo de habilidad equipada:
-#   Ataque → Roja | Defensa → Azul | Curación → Verde | Utilidad/Movimiento → Amarilla
-# ============================================================
-func _normalize_sphere_color(p_raw: String) -> String:
-	var n: String = p_raw.to_lower().strip_edges()
-	n = n.replace("ó", "o").replace("é", "e").replace("í", "i").replace("á", "a").replace("ú", "u").replace("ü", "u")
-	match n:
-		"roja", "rojo", "red": return "roja"
-		"azul", "blue": return "azul"
-		"verde", "green": return "verde"
-		"amarilla", "amarillo", "yellow": return "amarilla"
-	return ""
-
-func _sphere_color_from_skill_type(p_type: String) -> String:
-	var t: String = p_type.to_lower()
-	t = t.replace("ó", "o").replace("é", "e").replace("í", "i").replace("á", "a").replace("ú", "u").replace("ü", "u")
-	if t == "ataque": return "roja"
-	if t == "defensa": return "azul"
-	if t == "curacion": return "verde"
-	return "amarilla"
-
-func _sphere_color_of(p_sphere) -> String:
-	if typeof(p_sphere) != TYPE_DICTIONARY: return ""
-	# v760.0: La esfera FÍSICA instalada en el slot define el color (fuente de verdad)
-	var installed = p_sphere.get("sphere")
-	if typeof(installed) == TYPE_DICTIONARY and not installed.is_empty():
-		var c: String = _normalize_sphere_color(str(installed.get("type", installed.get("sphereColor", ""))))
-		if c != "": return c
-	var explicit: String = _normalize_sphere_color(str(p_sphere.get("type", "")))
-	if explicit != "": return explicit
-	var equipped = p_sphere.get("equipped")
-	if equipped == null: return ""
-	var eq_type: String = ""
-	if typeof(equipped) == TYPE_DICTIONARY:
-		eq_type = str(equipped.get("type", ""))
-	elif "type" in equipped:
-		# v690.1: SphereSkill y derivados exponen .type como propiedad (no usan .get())
-		eq_type = str(equipped.type)
-	return _sphere_color_from_skill_type(eq_type)
-
-func _count_player_sphere_colors() -> Dictionary:
-	var counts := {}
-	var player_node = get_tree().get_first_node_in_group("player")
-	if not is_instance_valid(player_node):
-		return counts
-	var sm = player_node.get_node_or_null("SpheresManager")
-	if not is_instance_valid(sm):
-		return counts
-	for s in sm.spheres_data:
-		var c: String = _sphere_color_of(s)
-		if c != "":
-			counts[c] = int(counts.get(c, 0)) + 1
-	return counts
-
-func _sphere_color_label(p_color: String, p_count: int) -> String:
-	var single: Dictionary = {"roja": "ROJA", "azul": "AZUL", "verde": "VERDE", "amarilla": "AMARILLA"}
-	var plural: Dictionary = {"roja": "ROJAS", "azul": "AZULES", "verde": "VERDES", "amarilla": "AMARILLAS"}
-	var word: String = str(single.get(p_color, p_color.to_upper()))
-	if p_count > 1:
-		word = str(plural.get(p_color, word + "S"))
-	return "%d ESFERA%s %s" % [p_count, "S" if p_count > 1 else "", word]
-
-func _sphere_requirement_text(p_needed: Array) -> String:
-	# Agrupar y sumar primero
-	var summed := {}
-	var order := []
-	for n in p_needed:
-		if typeof(n) != TYPE_DICTIONARY:
-			continue
-		var c: String = _normalize_sphere_color(str(n.get("color", "")))
-		var cnt: int = int(n.get("count", 0))
-		if c == "" or cnt <= 0:
-			continue
-		if not summed.has(c):
-			summed[c] = 0
-			order.append(c)
-		summed[c] += cnt
-
-	var parts: Array = []
-	for c in order:
-		var cnt: int = summed[c]
-		parts.append(_sphere_color_label(c, cnt))
-
-	if parts.is_empty():
-		return "ESFERAS DE COLORES"
-	if parts.size() == 1:
-		return str(parts[0])
-	var txt: String = ""
-	for i in range(parts.size() - 1):
-		txt += str(parts[i])
-		if i < parts.size() - 2:
-			txt += ", "
-	return txt + " Y " + str(parts[parts.size() - 1])
+	return _ReqValidator.get_sector_seal_quest(server_config, completed_quests_cache, dest_zone)

@@ -28,15 +28,28 @@ class GridManager {
     // Reutiliza los objetos de celda y arrays para mitigar la recolección de basura (GC Pressure).
     // Si la grilla crece demasiado, se vacía por completo para evitar acumulación de claves viejas.
     clear() {
-        if (this.grid.size > 2000) {
+        if (this.grid.size > 500) {
             this.grid.clear();
         } else {
-            for (const cell of this.grid.values()) {
-                cell.players.length = 0;
-                cell.enemies.length = 0;
-                cell.areas.length = 0;
+            for (const [key, cell] of this.grid.entries()) {
+                if (cell.players.length === 0 && cell.enemies.length === 0 && cell.areas.length === 0) {
+                    this.grid.delete(key);
+                } else {
+                    cell.players.length = 0;
+                    cell.enemies.length = 0;
+                    cell.areas.length = 0;
+                }
             }
         }
+    }
+
+    // Inserción O(1) sin búsqueda lineal .includes() (ideal para reconstrucción por tick tras clear())
+    insertFast(entity, type) {
+        const key = this._getKey(entity.x, entity.y, entity.zone);
+        const cell = this._getOrCreateCell(key);
+        if (type === 'player') cell.players.push(entity);
+        else if (type === 'enemy') cell.enemies.push(entity);
+        else if (type === 'area') cell.areas.push(entity);
     }
 
     insert(entity, type) {

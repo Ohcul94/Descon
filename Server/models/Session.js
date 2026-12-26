@@ -13,5 +13,7 @@ const sessionSchema = new mongoose.Schema({
 
 // Índice para búsquedas rápidas por usuario
 sessionSchema.index({ username: 1, loginAt: -1 });
+// TTL index: expirar automáticamente sesiones históricas mayores a 90 días
+sessionSchema.index({ loginAt: 1 }, { expireAfterSeconds: 90 * 24 * 60 * 60 });
 
 module.exports = mongoose.model('Session', sessionSchema);

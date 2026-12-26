@@ -1875,11 +1875,18 @@ func _update_world_cursor():
 		cursor_3d.visible = false
 
 
+var _cached_settings_mgr: Node = null
+var _cached_sky_dome: Node3D = null
+var _last_fov_vsize: Vector2 = Vector2.ZERO
+var _doors_prox_timer: float = 0.0
+
 func _process(_delta):
 
 		
-	# Sincronizar toggle de edición de cámara móvil desde SettingsManager
-	var sm = get_node_or_null("/root/SettingsManager")
+	# Sincronizar toggle de edición de cámara móvil desde SettingsManager (cacheado)
+	if not is_instance_valid(_cached_settings_mgr):
+		_cached_settings_mgr = get_node_or_null("/root/SettingsManager")
+	var sm = _cached_settings_mgr
 	if sm and sm.mobile_mode and "mobile_camera_edit_enabled" in sm:
 		if sm.mobile_camera_edit_enabled != _was_mobile_camera_edit:
 			_on_mobile_camera_edit_toggled(sm.mobile_camera_edit_enabled)
@@ -1888,12 +1895,13 @@ func _process(_delta):
 	if str(zone_id) == "100":
 		return
 		
-	# Cúpula estelar sigue a la cámara (sin paralaje, orientación fija en espacio mundo)
+	# Cúpula estelar sigue a la cámara (sin paralaje, orientación fija en espacio mundo, cacheada)
 	if is_instance_valid(sub_viewport) and is_instance_valid(camera_3d):
-		var dome = sub_viewport.get_node_or_null("SkyDome")
-		if is_instance_valid(dome):
-			dome.global_position = camera_3d.global_position
-			_process_sky_atmosphere_cycle(_delta, dome)
+		if not is_instance_valid(_cached_sky_dome):
+			_cached_sky_dome = sub_viewport.get_node_or_null("SkyDome")
+		if is_instance_valid(_cached_sky_dome):
+			_cached_sky_dome.global_position = camera_3d.global_position
+			_process_sky_atmosphere_cycle(_delta, _cached_sky_dome)
 		
 	# --- LOCALIZAR NAVE DEL JUGADOR ---
 	if not is_instance_valid(player_node):
@@ -1919,16 +1927,18 @@ func _process(_delta):
 	# Ninguna pantalla (celular 20:9, monitor ultrawide 21:9 o pantalla completa)
 	# puede ver más mapa hacia los costados que un jugador estándar de PC.
 	if is_instance_valid(camera_3d):
-		camera_3d.projection = Camera3D.PROJECTION_PERSPECTIVE
 		var cur_vsize = get_viewport().get_visible_rect().size
-		var cur_aspect = cur_vsize.x / maxf(1.0, cur_vsize.y)
-		const REF_ASPECT = 16.0 / 9.0 # Estándar competitivo (1.777778)
-		const BASE_FOV = 55.0
-		if cur_aspect > REF_ASPECT:
-			var tan_half_h = tan(deg_to_rad(BASE_FOV / 2.0)) * REF_ASPECT
-			camera_3d.fov = 2.0 * rad_to_deg(atan(tan_half_h / cur_aspect))
-		else:
-			camera_3d.fov = BASE_FOV
+		if cur_vsize != _last_fov_vsize or camera_3d.projection != Camera3D.PROJECTION_PERSPECTIVE:
+			_last_fov_vsize = cur_vsize
+			camera_3d.projection = Camera3D.PROJECTION_PERSPECTIVE
+			var cur_aspect = cur_vsize.x / maxf(1.0, cur_vsize.y)
+			const REF_ASPECT = 16.0 / 9.0 # Estándar competitivo (1.777778)
+			const BASE_FOV = 55.0
+			if cur_aspect > REF_ASPECT:
+				var tan_half_h = tan(deg_to_rad(BASE_FOV / 2.0)) * REF_ASPECT
+				camera_3d.fov = 2.0 * rad_to_deg(atan(tan_half_h / cur_aspect))
+			else:
+				camera_3d.fov = BASE_FOV
 
 	# Salvaguarda anti-atasco: nunca mantener arrastre de cámara si el botón físico no está presionado
 	# o si el modo/control ya no permite arrastrar cámara en BaseMap.
@@ -1943,8 +1953,10 @@ func _process(_delta):
 	if has_meta("social_camera_override") and get_meta("social_camera_override"):
 		pass # Control de cámara cedido exclusivamente a SocialMediaCamera
 	elif free_cam_active and is_instance_valid(camera_3d):
-		# WASD para paneo en free mode (no orbit)
-		if not free_orbit_mode:
+		# WASD para paneo en free mode (no orbit) — ignorar si el usuario está escribiendo en chat/inputs
+		var focus_ctrl = get_viewport().gui_get_focus_owner()
+		var is_typing_cam = (focus_ctrl is LineEdit or focus_ctrl is TextEdit)
+		if not free_orbit_mode and not is_typing_cam:
 			var dt = get_process_delta_time()
 			var rad_h = deg_to_rad(free_cam_h)
 			var fwd = Vector3(sin(rad_h), 0, cos(rad_h)).normalized()
@@ -2056,8 +2068,11 @@ func _process(_delta):
 	
 	_update_world_cursor()
  
-	# Chequear cercanía a puertas interactivas del mapa
-	_check_doors_proximity()
+	# Chequear cercanía a puertas interactivas del mapa con throttle (evita 60 Hz sobre questsConfig/InputMap)
+	_doors_prox_timer += _delta
+	if _doors_prox_timer >= 0.15:
+		_doors_prox_timer = 0.0
+		_check_doors_proximity()
 	_update_interact_visibility()
 	
 	# Rotación procedimental continua de puertas 3D estilo Extracción
@@ -4324,3 +4339,8 @@ func _exit_tree() -> void:
 	var tree := get_tree()
 	if tree and is_instance_valid(tree.get_root()) and tree.get_root().size_changed.is_connected(_on_root_viewport_size_changed):
 		tree.get_root().size_changed.disconnect(_on_root_viewport_size_changed)
+	if NetworkManager:
+		if NetworkManager.config_updated.is_connected(_on_network_config_updated):
+			NetworkManager.config_updated.disconnect(_on_network_config_updated)
+		if NetworkManager.admin_config_updated.is_connected(_on_network_config_updated):
+			NetworkManager.admin_config_updated.disconnect(_on_network_config_updated)

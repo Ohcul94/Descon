@@ -44,11 +44,18 @@ var save_timer = 0.0
 const SAVE_INTERVAL = 10.0
 var respawn_timer = 0.0
 
-# v268.30: Variables para Interferencia
+# v268.30: Variables para Interferencia y control de secuencia de corrutinas/carga
 var _was_logged_in = false
 var _shake_strength = 0.0
 var _is_interference_active = false
 var _blind_tween: Tween = null
+var _freeze_seq: int = 0
+var _interference_seq: int = 0
+var _blindness_seq: int = 0
+var _map_load_seq: int = 0
+var _cached_map_canvas_layers: Array = []
+var _cached_blindness_overlay: Control = null
+var _cached_death_modal: Node = null
 
 # Transición Asíncrona de Zona (Warp Overlay)
 var _warp_canvas: CanvasLayer = null
@@ -132,6 +139,22 @@ func _ready():
 			print("[WORLD] PaseBatalla inyectado desde preload.")
 
 
+func _exit_tree():
+	if NetworkManager:
+		var sig_map = {
+			"login_success": _on_login_success,
+			"config_updated": _on_admin_config_received,
+			"arena_match_started": _on_arena_match_started_world,
+			"clear_zone_entities": _update_hud_map_name,
+			"blindness_event": _on_blindness_event,
+			"interference_event": _on_interference_event,
+			"freeze_event": _on_freeze_event
+		}
+		for s_name in sig_map:
+			var cb: Callable = sig_map[s_name]
+			if NetworkManager.has_signal(s_name) and NetworkManager.is_connected(s_name, cb):
+				NetworkManager.disconnect(s_name, cb)
+
 func _inject_entity_manager():
 	entity_manager = Node.new()
 	entity_manager.name = "EntityManager"
@@ -202,9 +225,11 @@ func _setup_freeze_overlay():
 	canvas.add_child(overlay)
 
 func _on_freeze_event(data):
+	_freeze_seq += 1
+	var my_seq = _freeze_seq
 	var duration = data.get("duration", 6000.0) / 1000.0
 	var overlay = get_node_or_null("FreezeLayer/Frost")
-	if overlay:
+	if is_instance_valid(overlay):
 		overlay.visible = true
 		var tw = create_tween()
 		overlay.modulate.a = 0.0
@@ -215,10 +240,14 @@ func _on_freeze_event(data):
 			local_player.apply_freeze_slow(data)
 			
 		await get_tree().create_timer(duration).timeout
+		if my_seq != _freeze_seq or not is_instance_valid(overlay):
+			return
 		
 		var tw_out = create_tween()
 		tw_out.tween_property(overlay, "modulate:a", 0.0, 1.0)
 		await tw_out.finished
+		if my_seq != _freeze_seq or not is_instance_valid(overlay):
+			return
 		overlay.visible = false
 
 # ==============================================================================
@@ -436,12 +465,14 @@ void fragment() {
 	overlay.material = mat
 
 func _on_interference_event(data):
+	_interference_seq += 1
+	var my_seq = _interference_seq
 	var duration = data.get("duration", 4000.0) / 1000.0
 	_shake_strength = data.get("shakeIntensity", 10.0)
 	var static_str = data.get("staticIntensity", 0.4)
 	
 	var overlay = get_node_or_null("InterferenceLayer/Static")
-	if overlay:
+	if is_instance_valid(overlay):
 		overlay.visible = true
 		overlay.material.set_shader_parameter("strength", static_str)
 		_is_interference_active = true
@@ -452,21 +483,27 @@ func _on_interference_event(data):
 			if local_player.has_method("apply_shake"): local_player.apply_shake(1.0) # Shake inicial fuerte
 		
 		await get_tree().create_timer(duration).timeout
+		if my_seq != _interference_seq:
+			return
 		
 		_is_interference_active = false
 		_shake_strength = 0.0
-		overlay.visible = false
+		if is_instance_valid(overlay):
+			overlay.visible = false
 		if is_instance_valid(local_player):
 			local_player.set_meta("skills_blocked", false)
 		var cam = get_viewport().get_camera_2d()
-		if cam: cam.offset = Vector2.ZERO
+		if is_instance_valid(cam): cam.offset = Vector2.ZERO
 
 func _on_blindness_event(data):
+	_blindness_seq += 1
+	var my_seq = _blindness_seq
 	var duration = data.get("duration", 5000.0) / 1000.0
 	var radius_px = data.get("radius", 150.0)
 	
 	var overlay = get_node_or_null("BlindnessLayer/Darkness")
-	if overlay:
+	if is_instance_valid(overlay):
+		_cached_blindness_overlay = overlay
 		overlay.size = get_viewport().get_visible_rect().size
 		overlay.visible = true
 		
@@ -483,7 +520,7 @@ func _on_blindness_event(data):
 		# 2. Esperar la duración exacta del evento establecida por el servidor
 		await get_tree().create_timer(duration).timeout
 		
-		if not is_instance_valid(overlay) or not overlay.visible:
+		if my_seq != _blindness_seq or not is_instance_valid(overlay) or not overlay.visible:
 			return
 		
 		# 3. Animación de salida progresiva (1.5s)
@@ -492,7 +529,7 @@ func _on_blindness_event(data):
 		_blind_tween.tween_method(func(val: float): overlay.set_meta("radius_px", val), radius_px, 2000.0, 1.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		
 		_blind_tween.finished.connect(func():
-			if is_instance_valid(overlay):
+			if my_seq == _blindness_seq and is_instance_valid(overlay):
 				overlay.visible = false
 		)
 
@@ -558,33 +595,6 @@ func _enhance_star_particles():
 		p.randomness = 0.2
 		p.fixed_fps = 0
 		p.visibility_rect = Rect2(-2000, -2000, 4000, 4000)
-
-func _generate_stellar_data():
-	var layers = [
-		{"count": 400, "radius": 1, "alpha": 0.2, "parallax": 0.1},
-		{"count": 200, "radius": 2, "alpha": 0.4, "parallax": 0.3},
-		{"count": 50, "radius": 3, "alpha": 0.8, "parallax": 0.6}
-	]
-	var tex_size = int(WORLD_DRAW_SIZE)
-	for layer in layers:
-		var img = Image.create(tex_size, tex_size, false, Image.FORMAT_RGBA8)
-		img.fill(Color(0, 0, 0, 0))
-		var r = layer.radius
-		var c = Color(1, 1, 1, layer.alpha)
-		for i in range(layer.count):
-			var sx = randi_range(r, tex_size - r - 1)
-			var sy = randi_range(r, tex_size - r - 1)
-			for dx in range(-r, r + 1):
-				for dy in range(-r, r + 1):
-					if dx*dx + dy*dy <= r*r:
-						img.set_pixel(sx + dx, sy + dy, c)
-		var spr = Sprite2D.new()
-		spr.texture = ImageTexture.create_from_image(img)
-		spr.centered = false
-		spr.z_index = -10
-		spr.set_meta("parallax_factor", layer.parallax)
-		add_child(spr)
-		_star_sprites.append(spr)
 
 func _process(delta):
 	# Controlar visibilidad del juego real según el estado de login en caliente
@@ -688,8 +698,9 @@ func _process(delta):
 		if is_instance_valid(current_map_node) and is_logged:
 			if current_map_node.visible != is_logged:
 				current_map_node.visible = is_logged
-			for child in current_map_node.find_children("*", "CanvasLayer", true, false):
-				if child.visible != is_logged:
+			# Optimización: usar lista cacheada de CanvasLayers del mapa (evita find_children recursivo cada frame)
+			for child in _cached_map_canvas_layers:
+				if is_instance_valid(child) and child.visible != is_logged:
 					child.visible = is_logged
 
 	# Parallax de estrellas
@@ -705,9 +716,11 @@ func _process(delta):
 		if cam:
 			cam.offset = Vector2(randf_range(-_shake_strength, _shake_strength), randf_range(-_shake_strength, _shake_strength))
 	
-	# Agujero de Visión en Ceguera
-	var overlay = get_node_or_null("BlindnessLayer/Darkness")
-	if overlay and overlay.visible and is_instance_valid(local_player):
+	# Agujero de Visión en Ceguera (cacheado)
+	if not is_instance_valid(_cached_blindness_overlay):
+		_cached_blindness_overlay = get_node_or_null("BlindnessLayer/Darkness")
+	var overlay = _cached_blindness_overlay
+	if is_instance_valid(overlay) and overlay.visible and is_instance_valid(local_player):
 		var canvas_transform = get_viewport().get_canvas_transform()
 		var view_top_left = -canvas_transform.get_origin() / canvas_transform.get_scale()
 		var view_size = get_viewport().get_visible_rect().size / canvas_transform.get_scale()
@@ -719,9 +732,11 @@ func _process(delta):
 	
 	save_timer += delta; if save_timer >= SAVE_INTERVAL: save_timer = 0.0; _save_game_progress()
 	if is_instance_valid(local_player):
-		var death_modal = get_node_or_null("HUD/DeathModalUI")
+		if not is_instance_valid(_cached_death_modal):
+			_cached_death_modal = get_node_or_null("HUD/DeathModalUI")
+		var death_modal = _cached_death_modal
 		if local_player.is_dead:
-			if death_modal and not death_modal.is_open:
+			if is_instance_valid(death_modal) and not death_modal.is_open:
 				death_modal.open_modal()
 			# v_fix_inv_drop: Cerrar el inventario al morir para evitar que muestre
 			# ítems viejos mientras el servidor procesa el drop de muerte (async).
@@ -730,7 +745,7 @@ func _process(delta):
 			if is_instance_valid(ui_player_inventory) and ui_player_inventory.is_open:
 				ui_player_inventory.toggle()
 		else:
-			if death_modal and death_modal.is_open:
+			if is_instance_valid(death_modal) and death_modal.is_open:
 				death_modal.close_modal()
 
 func _input(event):
@@ -739,8 +754,8 @@ func _input(event):
 	
 	if not NetworkManager or not NetworkManager.is_logged_in: return
 	
-	# Atajo para Dungeon Instanciada
-	if event is InputEventKey and event.pressed and event.keycode == KEY_0:
+	# Atajo de desarrollo para Dungeon Instanciada (protegido solo para debug build)
+	if OS.is_debug_build() and event is InputEventKey and event.pressed and event.keycode == KEY_0:
 		print("[DUNGEON] Solicitando ingreso a Dungeon Instanciada...")
 		NetworkManager.send_event("enterDungeon", {})
 
@@ -909,7 +924,9 @@ func _update_background(zone_id, auto_hide_warp: bool = true, force_reload: bool
 		print("[WORLD] Mapa ya cargado y activo para zona: ", zone_id, ". Omitiendo recarga redundante.")
 		return
 
-	# Guardar zone_id para el safety-net de arena
+	# Guard de reentrancia por secuencia: si llega otra carga durante los await, la anterior aborta sin instanciar mapas huérfanos
+	_map_load_seq += 1
+	var my_load_seq = _map_load_seq
 	_last_zone_id = zone_id
 	
 	var zid = int(zone_id) if typeof(zone_id) != TYPE_STRING else 0
@@ -967,6 +984,8 @@ func _update_background(zone_id, auto_hide_warp: bool = true, force_reload: bool
 	var is_in_game_transition = NetworkManager.is_logged_in and is_instance_valid(local_player)
 	if is_in_game_transition and (not is_instance_valid(_warp_overlay) or not _warp_overlay.visible):
 		await _show_warp_transition("SALTANDO A " + z_display_name.to_upper() + "...")
+		if my_load_seq != _map_load_seq:
+			return
 	elif is_instance_valid(_warp_label_title):
 		_warp_label_title.text = "SALTANDO A " + z_display_name.to_upper() + "..."
 		
@@ -977,6 +996,7 @@ func _update_background(zone_id, auto_hide_warp: bool = true, force_reload: bool
 			spr.visible = not hide_stars
 		
 	# 3. Destruir mapa anterior y purgar su caché de zona de la memoria RAM/VRAM
+	_cached_map_canvas_layers.clear()
 	if is_instance_valid(current_map_node):
 		current_map_node.remove_from_group("map")
 		current_map_node.queue_free()
@@ -990,6 +1010,8 @@ func _update_background(zone_id, auto_hide_warp: bool = true, force_reload: bool
 		WorldMapDialog.precache_zone_texture(str(zone_id), get_tree())
 		# Esperar UN frame para que el destructor de Terrain3D (C++ nativo) y la VRAM se liberen completamente
 		await get_tree().process_frame
+		if my_load_seq != _map_load_seq:
+			return
 		
 	# 4. Carga multihilo asíncrona en segundo plano (Zero Frame Drops)
 	var map_scene: PackedScene = null
@@ -997,6 +1019,8 @@ func _update_background(zone_id, auto_hide_warp: bool = true, force_reload: bool
 		var req_err = ResourceLoader.load_threaded_request(scene_path, "PackedScene")
 		if req_err == OK:
 			while true:
+				if my_load_seq != _map_load_seq:
+					return
 				var progress_arr = []
 				var load_status = ResourceLoader.load_threaded_get_status(scene_path, progress_arr)
 				if load_status == ResourceLoader.THREAD_LOAD_LOADED:
@@ -1011,7 +1035,13 @@ func _update_background(zone_id, auto_hide_warp: bool = true, force_reload: bool
 			map_scene = load(scene_path)
 	else:
 		push_error("[WORLD] No existe el mapa en: %s" % scene_path)
+	if my_load_seq != _map_load_seq:
+		return
 	if map_scene:
+		if is_instance_valid(current_map_node):
+			current_map_node.remove_from_group("map")
+			current_map_node.queue_free()
+			current_map_node = null
 		current_map_node = map_scene.instantiate()
 		if "zone_id" in current_map_node:
 			current_map_node.zone_id = zone_id
@@ -1050,6 +1080,8 @@ func _update_background(zone_id, auto_hide_warp: bool = true, force_reload: bool
 		
 		if current_map_node.has_method("setup_map"):
 			current_map_node.setup_map()
+		# Cachear CanvasLayers del mapa una sola vez al cargar (evita find_children cada frame)
+		_cached_map_canvas_layers = current_map_node.find_children("*", "CanvasLayer", true, false)
 			
 		# v400.1: Se eliminó el baúl hardcodeado de escena. Ahora se carga dinámicamente desde Cartografía en config.json
 		
@@ -1060,6 +1092,8 @@ func _update_background(zone_id, auto_hide_warp: bool = true, force_reload: bool
 		
 		# Esperar un frame para que los shaders 3D y la iluminación se rendericen limpios fuera de la vista
 		await get_tree().process_frame
+		if my_load_seq != _map_load_seq:
+			return
 
 	# 6. Retirar suavemente el telón de transición solo si auto_hide_warp es true
 	if auto_hide_warp and is_in_game_transition:

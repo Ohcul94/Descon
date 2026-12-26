@@ -150,6 +150,8 @@ const warpY = baseY + selectedPos.dy;
             const e = enemies[id];
             if (normalizeZone(e.zone) === normalizeZone(newZone)) {
                 if (e.hp <= 0 || e.isDead || !e.ai) {
+                    if (e.ai && typeof e.ai.cleanUp === 'function') e.ai.cleanUp(io);
+                    if (state.grid) state.grid.remove(e, 'enemy');
                     delete enemies[id];
                     purgeCount++;
                 } else {

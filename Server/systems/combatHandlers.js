@@ -963,6 +963,7 @@ socket.on('playerFire', (fireData) => {
 
     // SISTEMA DE HABILIDADES DE ESFERAS (Soporte Polimórfico v262.10)
     socket.on('playerSphereSkill', async (data) => {
+        if (!data || typeof data !== 'object' || typeof data.skillName !== 'string' || !data.skillName.trim()) return;
         const p = state.players[socket.id];
         if (!p || p.isDead || !state.SERVER_CONFIG) return;
 
@@ -1224,10 +1225,12 @@ socket.on('playerFire', (fireData) => {
 
     // IMPACTO EN ENEMIGO
     socket.on('enemyHit', async (data) => {
+        if (!data || typeof data !== 'object') return;
         const { enemyId, bulletId, damage } = data;
         const enemy = state.enemies[enemyId];
         const p = state.players[socket.id];
         if (!enemy || !p || !state.SERVER_CONFIG || p.isDead || p.inStrangeDimension) return;
+        if (!isSameZone(p.zone, enemy.zone)) return;
 
         // v314.0: Rate Limiting de Impactos (Anti-Cheat Damager)
         const now = Date.now();
@@ -1241,8 +1244,18 @@ socket.on('playerFire', (fireData) => {
 
         if (isSafeZone(p.zone, state.SERVER_CONFIG)) return;
 
-        // HOOKSHOT: El proyectil hook impactó al enemigo
+        // HOOKSHOT: El proyectil hook impactó al enemigo (requiere casteo activo autorizado)
         if (data.bulletType === "hook") {
+            const hookWindow = p._hookshotActive;
+            const maxHookRange = Math.max(1000, Number(hookWindow?.range || 1400)) + 250;
+            const hookDist = Math.hypot((enemy.x || 0) - (p.x || 0), (enemy.y || 0) - (p.y || 0));
+            if (!p.isAdmin) {
+                if (!hookWindow || now > hookWindow.expiresAt || !isSameZone(hookWindow.zone, enemy.zone) || hookDist > maxHookRange) {
+                    Logger.warn('SECURITY', `Hookshot no autorizado bloqueado para [${p.user}] (dist=${Math.round(hookDist)}px).`);
+                    return;
+                }
+            }
+            p._hookshotActive = null;
             let hookDmg = p._hookshotDamage || 0;
             if (hookDmg > 0 && enemy.vulnerabilityUntil && Date.now() < Number(enemy.vulnerabilityUntil)) {
                 const hVulnMult = Math.max(1, Number(enemy.vulnerabilityMult) || 1);
@@ -1671,6 +1684,7 @@ socket.on('playerFire', (fireData) => {
 
     // DAÑO POR ENEMIGO
     socket.on('playerHitByEnemy', (data) => {
+        if (!data || typeof data !== 'object') return;
         const p = state.players[socket.id];
         if (p && !p.isDead && state.SERVER_CONFIG) {
             if (p.isInvulnerable || p.inStrangeDimension) return;
@@ -1678,6 +1692,11 @@ socket.on('playerFire', (fireData) => {
 
             const attackerType = data.attackerType || 'enemy';
             if (attackerType === 'remote' || attackerType === 'player') return;
+
+            const attackerIdCheck = data.attackerId || data.enemyId || data.senderId;
+            if (attackerIdCheck && state.enemies[attackerIdCheck] && !isSameZone(p.zone, state.enemies[attackerIdCheck].zone)) {
+                return;
+            }
             
             // v371.1: Resolución autoritativa del tipo de enemigo en el servidor para evitar desincronización por anti-cheat
             const attackerId = data.attackerId || data.enemyId || data.senderId;
@@ -2153,10 +2172,12 @@ socket.on('playerFire', (fireData) => {
 
     // PVP: DAÑO ENTRE JUGADORES
     socket.on('playerHitByPlayer', (data) => {
+        if (!data || typeof data !== 'object') return;
         const victim = state.players[data.victimId];
         const attacker = state.players[socket.id];
         
         if (victim && attacker && !victim.isDead && !attacker.isDead) {
+            if (!isSameZone(attacker.zone, victim.zone)) return;
             if (isSafeZone(attacker.zone, state.SERVER_CONFIG) || isSafeZone(victim.zone, state.SERVER_CONFIG)) return;
 
             console.log(`[PVP-HIT-IN] ${attacker.user} (pvpEnabled: ${attacker.pvpEnabled}) atacó a ${victim.user} (pvpEnabled: ${victim.pvpEnabled}, isInvulnerable: ${victim.isInvulnerable}) | Daño: ${data.damage}`);
@@ -2287,7 +2308,8 @@ socket.on('playerFire', (fireData) => {
                     Logger.warn('SECURITY', `Bypass isReflect bloqueado en playerHitByPlayer para [${attacker.user}] (sin REFLECT-OMEGA activo).`);
                 }
                 const rawPvpDmg = parseFloat(data.damage);
-                let dmg = Number.isFinite(rawPvpDmg) ? rawPvpDmg : 50;
+                if (!Number.isFinite(rawPvpDmg) || rawPvpDmg <= 0) return;
+                let dmg = rawPvpDmg;
                 const effectiveMaxPvpDmg = isReflect ? (maxAllowedDmg * 2.5) : maxAllowedDmg;
                 if (dmg > effectiveMaxPvpDmg && !attacker.isAdmin) {
                     Logger.warn('SECURITY', `Daño PvP excedido de [${attacker.user}] a [${victim.user}]: reportado ${dmg}, máx permitido ${Math.round(effectiveMaxPvpDmg)} (reflect: ${isReflect})`);

@@ -953,10 +953,7 @@ func _physics_process(p_delta):
 	
 	# ==== CASTEO LOCAL: congelar y bloquear input/movimiento ====
 	if is_casting:
-		var chat_c = get_tree().get_first_node_in_group("chat_ui")
-		var focus_node_c = get_viewport().gui_get_focus_owner()
-		var is_typing_c = (chat_c and chat_c.has_method("is_typing") and chat_c.is_typing()) or (focus_node_c is LineEdit or focus_node_c is TextEdit)
-		if not is_typing_c:
+		if not _is_player_typing():
 			_handle_input()
 		if _update_cast(p_delta):
 			_update_shake(p_delta)
@@ -978,7 +975,9 @@ func _physics_process(p_delta):
 			if not _has_any_status_color():
 				modulate = Color.WHITE
 			set_debuff_timer("stun", 0.0)
-		return # Bloquear TODO el proceso si está stuneado
+		_update_shake(p_delta)
+		_sync_with_server(p_delta)
+		return # Bloquear movimiento/acciones pero mantener sync de red y shake
 
 	# v410: Polimorfia - Bloquear movimiento/habilidades según checks configurables
 	if is_polymorphed:
@@ -996,15 +995,12 @@ func _physics_process(p_delta):
 		else:
 			_poly_authoritative = true
 			status_effects["polymorphed"] = true
-			# Si no puede moverse, bloquear el proceso (como stun),
-			# pero si puede usar habilidades, procesarlas igual antes de salir
+			# Si no puede moverse, bloquear desplazamiento, pero mantener sync de red y shake
 			if not poly_can_move:
-				if poly_can_use_skills:
-					var chat_node = get_tree().get_first_node_in_group("chat_ui")
-					var focus_node_p = get_viewport().gui_get_focus_owner()
-					var is_typing_p = (chat_node and chat_node.has_method("is_typing") and chat_node.is_typing()) or (focus_node_p is LineEdit or focus_node_p is TextEdit)
-					if not is_typing_p:
-						_handle_input()
+				if poly_can_use_skills and not _is_player_typing():
+					_handle_input()
+				_update_shake(p_delta)
+				_sync_with_server(p_delta)
 				return
 
 	# Raíces (enraizada): bloquea SOLO el movimiento. Los casteos y skills siguen
@@ -1014,10 +1010,7 @@ func _physics_process(p_delta):
 		if root_timer <= 0.0:
 			_clear_root()
 		else:
-			var chat_r = get_tree().get_first_node_in_group("chat_ui")
-			var focus_node_r = get_viewport().gui_get_focus_owner()
-			var is_typing_r = (chat_r and chat_r.has_method("is_typing") and chat_r.is_typing()) or (focus_node_r is LineEdit or focus_node_r is TextEdit)
-			if not is_typing_r:
+			if not _is_player_typing():
 				_handle_input()
 			velocity = Vector2.ZERO
 			target_position = global_position
@@ -1025,15 +1018,20 @@ func _physics_process(p_delta):
 			_sync_with_server(p_delta)
 			return
 	
-	var chat = get_tree().get_first_node_in_group("chat_ui")
-	var focus_node = get_viewport().gui_get_focus_owner()
-	var is_typing = (chat and chat.has_method("is_typing") and chat.is_typing()) or (focus_node is LineEdit or focus_node is TextEdit)
-	if not is_typing:
+	if not _is_player_typing():
 		_handle_input()
 		
 	_apply_movement()
 	_update_shake(p_delta)
 	_sync_with_server(p_delta)
+
+var _cached_chat_ui: Node = null
+
+func _is_player_typing() -> bool:
+	if not is_instance_valid(_cached_chat_ui):
+		_cached_chat_ui = get_tree().get_first_node_in_group("chat_ui")
+	var focus_node = get_viewport().gui_get_focus_owner()
+	return (is_instance_valid(_cached_chat_ui) and _cached_chat_ui.has_method("is_typing") and _cached_chat_ui.is_typing()) or (focus_node is LineEdit or focus_node is TextEdit)
 
 enum Skill_Type { DIRECTIONAL, POINT_CLICK, AREA, INSTANT }
 
@@ -1918,14 +1916,16 @@ func _recalculate_stats():
 			max_shield += round(converted * 1.5)
 		speed = round(base_speed_val * maxf(0.3, 1.0 + float(bonuses.get("speed_pct", 0.0))) * speed_mod_mult)
 		base_laser_damage = (base_laser_damage * (1.0 + float(bonuses.get("dmg_pct", 0.0)) + float(bonuses.get("laser_dmg_pct", 0.0)) + weapon_talent_bonus + sphere_dmg_pct + ult_passive_dmg_pct) * dmg_mod_mult) + dmg_mod_flat
-		# Bonuses adicionales de talentos
-		hp_regen *= (1.0 + float(bonuses.get("hp_regen", 0.0)))
-		sh_regen *= (1.0 + float(bonuses.get("shield_regen", 0.0)))
+		# Bonuses adicionales de talentos (desde valores base para evitar crecimiento exponencial)
+		hp_regen = 5.0 * (1.0 + float(bonuses.get("hp_regen", 0.0)))
+		sh_regen = 15.0 * (1.0 + float(bonuses.get("shield_regen", 0.0)))
 	else:
 		max_hp = round(base_hp_val * hp_mod_mult)
 		max_shield = round(base_sh_val * shield_mod_mult)
 		speed = round(base_speed_val * speed_mod_mult)
 		base_laser_damage = (base_laser_damage * (1.0 + sphere_dmg_pct + ult_passive_dmg_pct) * dmg_mod_mult) + dmg_mod_flat
+		hp_regen = 5.0
+		sh_regen = 15.0
 	
 	if electron_speed_buff_timer > 0.0:
 		speed = round(speed * (1.0 + (electron_speed_buff_pct * electron_speed_buff_stacks) / 100.0))
@@ -2732,7 +2732,7 @@ func update_stats(data):
 			if data.has("polyDuration"):
 				poly_timer = float(data.polyDuration) / 1000.0
 			elif data.has("polyEndTime"):
-				var now_unix_ms = Time.get_unix_time_from_system() * 1000.0
+				var now_unix_ms = NetworkManager.get_secure_server_time_ms() if (NetworkManager and NetworkManager.has_method("get_secure_server_time_ms")) else (Time.get_unix_time_from_system() * 1000.0)
 				poly_timer = max(0.0, (float(data.polyEndTime) - now_unix_ms) / 1000.0)
 			elif poly_timer <= 0.0:
 				poly_timer = 0.0  # v410.2: No reiniciar timer a 4.0; esperar a statusEffectsSync
@@ -3095,12 +3095,35 @@ func _on_combo_triggered(data):
 func _exit_tree():
 	_clear_cast_visual()
 	if NetworkManager:
-		if NetworkManager.has_signal("basic_attack_updated") and NetworkManager.basic_attack_updated.is_connected(_on_basic_attack_updated):
-			NetworkManager.basic_attack_updated.disconnect(_on_basic_attack_updated)
-		if NetworkManager.has_signal("basic_attack_performed") and NetworkManager.basic_attack_performed.is_connected(_on_basic_attack_performed):
-			NetworkManager.basic_attack_performed.disconnect(_on_basic_attack_performed)
-		if NetworkManager.has_signal("basic_attack_hit") and NetworkManager.basic_attack_hit.is_connected(_on_basic_attack_hit):
-			NetworkManager.basic_attack_hit.disconnect(_on_basic_attack_hit)
+		var sig_map = {
+			"login_success": _on_login_success,
+			"cast_started": _on_remote_cast_started,
+			"cast_cancelled": _on_remote_cast_cancelled,
+			"inventory_data": _on_inventory_received,
+			"slow_state": _on_slow_state,
+			"stun_state": _on_stun_state,
+			"root_state": _on_root_state,
+			"silence_state": _on_silence_state,
+			"environment_damaged": _on_environment_damaged,
+			"status_effects_sync": _on_status_effects_sync,
+			"config_updated": _on_config_updated_recalc,
+			"connection_lost": _on_connection_lost_player,
+			"ultimate_updated": _on_ultimate_updated,
+			"ultimate_triggered": _on_ultimate_triggered,
+			"ultimate_cd_refund": _on_ultimate_cd_refund,
+			"combo_triggered": _on_combo_triggered,
+			"combo_ready": _on_combo_ready,
+			"combo_charges_sync": _on_combo_charges_sync,
+			"combo_cooldown_refund": _on_combo_cooldown_refund,
+			"basic_attack_updated": _on_basic_attack_updated,
+			"basic_attack_performed": _on_basic_attack_performed,
+			"basic_attack_hit": _on_basic_attack_hit
+		}
+		for s_name in sig_map:
+			var cb: Callable = sig_map[s_name]
+			if NetworkManager.has_signal(s_name) and NetworkManager.is_connected(s_name, cb):
+				NetworkManager.disconnect(s_name, cb)
+	super._exit_tree()
 
 func get_basic_attacks_config() -> Dictionary:
 	if GameConstants and typeof(GameConstants.BASIC_ATTACKS_CONFIG) == TYPE_DICTIONARY and not GameConstants.BASIC_ATTACKS_CONFIG.is_empty():

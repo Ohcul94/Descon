@@ -28,7 +28,6 @@ const {
     isAdmin,
     isAdminSocket,
     issueAdminHttpToken,
-    validateAdminHttpToken,
     revokeAdminHttpToken,
     getClientIp,
     checkLoginLock,
@@ -43,18 +42,12 @@ const bugReports = require('./systems/bugReportManager'); // v1.0: Reportes de B
 
 const { normalizeZone, isSameZone, isSafeZone } = require('./utils/zoneUtils');
 const { normalizeShipConfig, resolveShipModel, getBaseShip } = require('./utils/shipUtils');
-const { getChatConfig, checkChatAntiSpam } = require('./utils/chatUtils');
-
-// v1.0: Filtrar mensajes de soporte expirados de más de 72 horas
-const cleanExpiredSupportMail = (mailbox) => {
-    if (!Array.isArray(mailbox)) return [];
-    const now = Date.now();
-    const LIMIT = 72 * 60 * 60 * 1000; // 72 horas en ms
-    return mailbox.filter(m => {
-        const repliedTime = new Date(m.repliedAt).getTime();
-        return (now - repliedTime) < LIMIT;
-    });
-};
+const { getDefaultTutorialConfig } = require('./config/defaultTutorial');
+const { registerAssetRoutes } = require('./routes/assetRoutes');
+const { registerAdminHandlers } = require('./handlers/adminHandlers');
+const { registerChatHandler } = require('./handlers/chatHandler');
+const { cleanExpiredSupportMail, registerBugReportHandlers } = require('./handlers/bugReportHandlers');
+const { registerProcessLifecycle } = require('./utils/lifecycle');
 
 
 
@@ -182,11 +175,11 @@ const { registerBasicAttackHandlers } = require('./systems/basicAttackHandler');
 const { getBasicAttacksConfig, sanitizeBasicAttackSelection } = require('./systems/basicAttackConfig');
 const { registerInventoryHandlers, sendInventoryData, checkCombatLock } = require('./systems/inventoryHandlers');
 const { applyZoneRules } = require('./systems/deathDropHelper');
-const { registerTradeHandlers, sendTradeInvite, cancelPlayerTrade } = require('./systems/tradeHandlers');
+const { registerTradeHandlers, cancelPlayerTrade } = require('./systems/tradeHandlers');
 const { registerZoneHandlers } = require('./handlers/zoneHandler');
 const { registerMovementHandlers } = require('./handlers/movementHandler');
 const { registerVaultHandlers } = require('./systems/vaultHandlers');
-const { registerPartyHandlers, registerPartyInvite } = require('./handlers/partyHandlers');
+const { registerPartyHandlers } = require('./handlers/partyHandlers');
 const { registerSkillHandlers, sanitizeSkillTree } = require('./handlers/skillHandlers');
 const { registerHousingHandlers } = require('./systems/housingHandlers');
 const { registerBattlePassHandlers } = require('./systems/battlePassHandlers');
@@ -242,335 +235,6 @@ const CLIENT_CONFIG_KEYS = [
     'tutorialConfig'
 ];
 
-const DEFAULT_TUTORIAL_STEPS = [
-    {
-        id: 'welcome',
-        title: 'Bienvenida al Sector',
-        hidden: false,
-        trigger: 'on_login',
-        dialogue: '¡Hola, piloto! Soy K.O.B.I., tu asistente orbital. Te voy a explicar paso a paso todos los sistemas de tu nave para que domines la galaxia.',
-        emotion: 'happy',
-        actionLabel: 'Listo para despegar',
-        highlightHud: ''
-    },
-    {
-        id: 'life_and_death',
-        title: 'Vida, Escudo y Muerte',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: 'Lo primero que tenés que saber: arriba de tu nave y de tus rivales vas a ver dos barras. La barra azul es el Escudo (absorbe daño primero y se regenera fuera de combate) y la barra verde es la Vida. Si tu barra de Vida llega a 0, morís. De la misma forma, si bajás a 0 la Vida de un enemigo, Jefe o rival, lo derrotás y obtenés recompensas.',
-        emotion: 'explain',
-        actionLabel: 'Entendido',
-        highlightHud: ''
-    },
-    {
-        id: 'camera_modes',
-        title: 'Tipos de Cámaras (O)',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: 'Antes de despegar, elegí la vista que más te guste presionando la tecla O para alternar entre 3 modos de cámara: Cámara Fija (centrada en tu nave), Cámara Libre (podés desplazarla por el mapa) y Cámara 3D + Seguimiento. Además podés rotar la vista arrastrando con click izquierdo y hacer zoom con la rueda.',
-        emotion: 'explain',
-        actionLabel: 'Entendido',
-        highlightHud: ''
-    },
-    {
-        id: 'movement',
-        title: 'Propulsores y Navegación',
-        hidden: false,
-        trigger: 'player_move',
-        dialogue: 'Hacé click derecho en cualquier punto del mapa (o usá el joystick táctil en móvil) para pilotar tu nave. Si querés frenar en seco, presioná la tecla S. ¡Completá ambos objetivos!',
-        emotion: 'explain',
-        actionLabel: 'Mové tu nave',
-        highlightHud: '',
-        objectives: [
-            { trigger: 'player_move', label: 'Mové tu nave (Click derecho en el mapa o joystick)' },
-            { trigger: 'player_stop', label: 'Frená en seco presionando la tecla S' }
-        ]
-    },
-    {
-        id: 'hud_panels_eye',
-        title: 'Mini Íconos y Ojito de Paneles',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: 'En la barra de mini íconos podés abrir tus menús rápido, colapsarla con el botón de flecha para ganar espacio y usar el botón del Ojito (👁️) para activar o desactivar paneles del HUD como el Minimapa, Chat, Escuadrón, Métricas de Combate, FPS/MS y Marco de Objetivo.',
-        emotion: 'explain',
-        actionLabel: 'Siguiente',
-        highlightHud: 'ControlBar'
-    },
-    {
-        id: 'chat_system',
-        title: 'Chat y Canales (ENTER)',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: 'Para comunicarte con otros pilotos, presioná ENTER para abrir o enviar mensajes en la ventana de Chat. Podés elegir el canal (LOCAL, GLOBAL, EQUIPO o CLAN) desde el selector, y enviar susurros privados escribiendo /w NombreJugador mensaje.',
-        emotion: 'explain',
-        actionLabel: 'Siguiente',
-        highlightHud: 'ChatUI'
-    },
-    {
-        id: 'minimap_sector',
-        title: 'Minimapa y Mapa del Sector (TAB)',
-        hidden: false,
-        trigger: 'open_sector_map',
-        dialogue: 'Abajo a la derecha tenés el Minimapa: podés hacer click derecho directo ahí para viajar en autopiloto. Con la tecla TAB abrís el mapa completo del sector actual, donde ves portales, recursos y tu posición. ¡Presioná TAB para verlo!',
-        emotion: 'explain',
-        actionLabel: 'Abrí el Mapa (TAB)',
-        highlightHud: 'RadarWindow'
-    },
-    {
-        id: 'vision_fog',
-        title: 'Visión y Niebla de Guerra',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: 'Las zonas oscuras del mapa están cubiertas por Niebla de Guerra. Tu nave tiene un radio de Visión (que podés ampliar con equipamiento, esferas y talentos): todo lo que entra en tu alcance o el de tus aliados despeja la niebla, revela enemigos y queda guardado en tu cuenta.',
-        emotion: 'explain',
-        actionLabel: 'Siguiente',
-        highlightHud: 'RadarWindow'
-    },
-    {
-        id: 'galaxy_warp',
-        title: 'Navegación Galáctica (M) y Tipos de Zonas',
-        hidden: false,
-        trigger: 'open_map',
-        dialogue: 'Con la tecla M abrís Navegación Galáctica para ver sectores, nivel recomendado y hacer salto espacial (o cruzar portales con ESPACIO). Tipos de zona:\n• Zona Segura: sin combate, con Crafteo, Baúl y Mercado.\n• Zona Tranquila (PvP Opcional): activás/desactivás combate con Z y NO perdés tus ítems al morir.\n• PvP Obligatorio: combate siempre activo.\n• Pérdida Parcial: al morir perdés el botín de tu Inventario (cae en un cofre), pero conservás tu equipo puesto.\n• Pérdida Total: perdés botín + equipo puesto.\n• INFIERNO: perdés todo y tu nave es destruida.\n¡Abrí el mapa con M!',
-        emotion: 'alert',
-        actionLabel: 'Abrí Navegación (M)',
-        highlightHud: ''
-    },
-    {
-        id: 'ambience',
-        title: 'Peligros y Mecánicas de Ambiente',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: '¡Mantenete alerta al explorar sectores avanzados! Algunos mapas tienen mecánicas de ambiente activas como Radiación (daño continuo), Nebulosa (ralentiza tu nave), Gravedad Alta, Vórtices que succionan, Ceguera, Interferencia o Congelación. Revisá siempre las alertas al entrar.',
-        emotion: 'alert',
-        actionLabel: 'Entendido',
-        highlightHud: ''
-    },
-    {
-        id: 'combat',
-        title: 'Combate y Municiones',
-        hidden: false,
-        trigger: 'player_fire',
-        dialogue: 'Hacé click izquierdo sobre un enemigo para fijarlo como objetivo. Usá A para tu ataque básico, Q / W / E para disparar tus municiones (Láser, Misiles, Minas) o tocá los botones de la barra inferior. ¡Realizá un disparo ahora!',
-        emotion: 'alert',
-        actionLabel: 'Realizá un disparo',
-        highlightHud: 'Skills'
-    },
-    {
-        id: 'skills_passives',
-        title: 'Habilidades, Esferas y Pasivas',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: 'En los slots E / R / D / F equipás Esferas de ataque, defensa, utilidad o curación, y en la tecla 1 tu habilidad Definitiva. Además, en Logística (F1) podés cambiar el estilo de tu ataque básico y equipar una Pasiva Única que potencia tu combate.',
-        emotion: 'explain',
-        actionLabel: 'Siguiente',
-        highlightHud: 'Skills'
-    },
-    {
-        id: 'skill_tooltips',
-        title: 'Info Rápida de Ataques y Skills',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: '¿No recordás qué hace una habilidad o munición? Dejá el cursor (la manito) durante 2 segundos arriba de cualquier cuadrito de la barra inferior —Ataque Básico (A), Municiones (Q / W), Definitiva (1) o Esferas (E / R / D / F)— y vas a ver un resumen breve con su daño, alcance, enfriamiento y si tu ataque básico tiene una Pasiva equipada.',
-        emotion: 'explain',
-        actionLabel: 'Siguiente',
-        highlightHud: 'Skills'
-    },
-    {
-        id: 'combos',
-        title: 'Combos y Sinergias (K)',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: 'Al usar tus habilidades en combate acumulás cargas especiales que activan Combos y Sinergias con daño o efectos extra. Presioná la tecla K cuando quieras ver qué combos tenés disponibles y cómo cargarlos.',
-        emotion: 'explain',
-        actionLabel: 'Siguiente',
-        highlightHud: ''
-    },
-    {
-        id: 'status_effects',
-        title: 'Estados Alterados (Debuffs y Buffs)',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: 'En combate podés recibir o aplicar estados alterados (visibles en Estados Activos):\n• Slow: reduce tu velocidad.\n• Congelación (Freeze): frena drásticamente tu movilidad.\n• Enraizado (Root): no podés moverte, pero sí disparar y usar skills.\n• Aturdimiento (Stun): te incapacita por completo.\n• Silencio: bloquea disparos y habilidades.\n• Sangrado y Veneno: daño continuo por segundo.\n• Miedo (Fear): huís sin control.\n• Provocación: te obliga a atacar al provocador.\n• Polimorfia: transforma tu nave.\n• Vulnerable: recibís más daño.\nTambién existen Buffs positivos como Curación, Turbo, Reflejo, Sigilo e Invulnerabilidad.',
-        emotion: 'alert',
-        actionLabel: 'Entendido',
-        highlightHud: ''
-    },
-    {
-        id: 'equipment_logistics',
-        title: 'Equipamiento (V) y Logística (F1)',
-        hidden: false,
-        trigger: 'open_inventory',
-        dialogue: 'Presioná V para abrir Equipamiento: ahí equipás Armas, Escudos, Motores, Extras, Expansores de Slots y cambiás de Nave. Con F1 abrís Logística para usar la Tienda, Crafteo y Esferas. ¡Abrí ambas ventanas para continuar!',
-        emotion: 'explain',
-        actionLabel: 'Abrí Equipamiento (V)',
-        highlightHud: 'ControlBar',
-        objectives: [
-            { trigger: 'open_inventory', label: 'Abrí tu Equipamiento (tecla V)' },
-            { trigger: 'open_logistics', label: 'Abrí Logística / Tienda / Crafteo (tecla F1)' }
-        ]
-    },
-    {
-        id: 'loot_chests',
-        title: 'Cofres de Botín y Probabilidades',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: 'Al derrotar enemigos o Jefes pueden soltar un Cofre de Botín según su probabilidad de drop y el multiplicador del sector. ¿Querés ver esa probabilidad? Fijá un enemigo con click izquierdo y presioná la tecla Y para ver su % de Drop de Cofre y recompensas. Para recogerlo, acercate al cofre, presioná ESPACIO (o clic) y reclamá los ítems antes de que expire el cofre y siempre que tengas espacio en el inventario.',
-        emotion: 'happy',
-        actionLabel: 'Siguiente',
-        highlightHud: ''
-    },
-    {
-        id: 'resource_gathering',
-        title: 'Sistema de Recolección',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: 'En los mapas vas a encontrar nodos de recursos especiales. Acercate al nodo y presioná ESPACIO (o el botón de acción) para iniciar la canalización de recolección: quedate cerca sin interrumpir el proceso hasta completarlo. Los materiales obtenidos van directo a tu Inventario y sirven para Crafteo y Misiones.',
-        emotion: 'explain',
-        actionLabel: 'Siguiente',
-        highlightHud: ''
-    },
-    {
-        id: 'crafting',
-        title: 'Sistema de Crafteo (F1)',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: 'Dentro de Logística (tecla F1), en la pestaña Crafteo (habilitada en Zona Segura), podés fabricar armas, escudos, motores, expansores de slots y nuevas naves. Recolectá materiales en los mapas o derrotando enemigos y Jefes para completar tus recetas.',
-        emotion: 'explain',
-        actionLabel: 'Siguiente',
-        highlightHud: ''
-    },
-    {
-        id: 'vault_and_slots',
-        title: 'Baúl Seguro y Slots (Inventario/Baúl)',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: 'En Zona Segura (Lobby), acercate al Baúl y presioná ESPACIO para abrir tu almacenamiento personal: todo lo guardado en el Baúl queda 100% protegido aunque mueras en zonas con pérdida de botín. Tu Inventario inicia con 30 slots y el Baúl en pestañas de 30 slots; desde el Baúl podés ampliar tu espacio con [+] AÑADIR SLOT (Inventario) o [+] DESBLOQUEAR PESTAÑA (Baúl).',
-        emotion: 'explain',
-        actionLabel: 'Siguiente',
-        highlightHud: ''
-    },
-    {
-        id: 'marketplace',
-        title: 'Mercado Galáctico (Subastas)',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: 'En Zona Segura (Lobby), acercate al Mercado y presioná ESPACIO para abrir la Casa de Subastas Galáctica. Podés buscar por categoría y comprar equipo, recursos o munición a otros jugadores usando HUBS u OHCU, o publicar tus propios ítems eligiendo cantidad, moneda y precio (con tasa de publicación e impuesto de venta). Retirá compras y ganancias desde el Buzón del Mercado.',
-        emotion: 'explain',
-        actionLabel: 'Siguiente',
-        highlightHud: ''
-    },
-    {
-        id: 'direct_trade',
-        title: 'Comercio Directo entre Pilotos',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: '¿Querés intercambiar ítems cara a cara con otro jugador? Acercate a su nave en el mismo sector (a menos de 500 px) y usá cualquiera de estas dos formas:\n1) Presioná ESC → INVITAR A COMERCIAR (CLIC) y hacé click izquierdo sobre el piloto iluminado (o click derecho para cancelar).\n2) O escribí /trade NombrePiloto en el chat.\nCuando acepte, ambos ponen ítems en la mesa y el intercambio solo se completa cuando los dos presionan Confirmar.',
-        emotion: 'happy',
-        actionLabel: 'Siguiente',
-        highlightHud: ''
-    },
-    {
-        id: 'stats_character',
-        title: 'Estadísticas del Piloto (C)',
-        hidden: false,
-        trigger: 'open_stats',
-        dialogue: 'Presionando la tecla C abrís Estadísticas del Piloto: ahí podés revisar en vivo tu Vida, Escudo, Regeneración, Daño, Probabilidad y Daño Crítico, Velocidad, Visión y todas las mejoras sumadas de tu equipo y talentos. ¡Abrilo con C!',
-        emotion: 'explain',
-        actionLabel: 'Abrí Estadísticas (C)',
-        highlightHud: ''
-    },
-    {
-        id: 'progression',
-        title: 'Formas de Progresión',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: '¿Cómo te hacés más fuerte en Descon? Tenés varias vías de progresión:\n1. Experiencia y Niveles: matá enemigos/Jefes y completá misiones para subir de nivel.\n2. Equipamiento (V) y Crafteo (F1): mejorá Armas, Escudos, Motores, Expansores de Slots y conseguí mejores Naves.\n3. Esferas, Definitiva y Pasiva Única (F1).\n4. Árbol de Talentos (T): mejoras permanentes.\n5. Misiones (L) y Pase de Batalla (F4): ganá HUBS, OHCU, ítems y desbloqueos.',
-        emotion: 'happy',
-        actionLabel: 'Siguiente',
-        highlightHud: ''
-    },
-    {
-        id: 'currencies',
-        title: 'Monedas del Universo: HUBS y OHCU',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: 'En Descon existen dos monedas principales (si pasás el cursor sobre su ícono ves cuál es):\n• 🟡 HUBS: moneda base para munición, compras iniciales en Tienda (F1), crafteo, saltos espaciales (M) y comercio.\n• 💎 OHCU: moneda avanzada para naves, equipamiento superior, esferas, expansores y subastas.\n¿Cómo conseguirlas? Derrotando enemigos y Jefes, completando Misiones (L), avanzando en el Pase de Batalla (F4), participando en Eventos/Modos (Extracción, Altar, Arenas, Rankings) o vendiendo ítems en el Mercado.',
-        emotion: 'explain',
-        actionLabel: 'Siguiente',
-        highlightHud: ''
-    },
-    {
-        id: 'talents_quests',
-        title: 'Talentos (T) y Misiones (L)',
-        hidden: false,
-        trigger: 'open_talents',
-        dialogue: 'Cada vez que subís de nivel ganás puntos para el Árbol de Talentos (tecla T), dividido en Ingeniería, Combate y Ciencia (vida, daño, velocidad, visión y más). Y con la tecla L abrís tus Misiones para ganar recompensas y desbloqueos.',
-        emotion: 'explain',
-        actionLabel: 'Abrí Talentos y Misiones',
-        highlightHud: '',
-        objectives: [
-            { trigger: 'open_talents', label: 'Abrí el Árbol de Talentos (tecla T)' },
-            { trigger: 'open_quests', label: 'Abrí tu Diario de Misiones (tecla L)' }
-        ]
-    },
-    {
-        id: 'inspect',
-        title: 'Inspeccionar Objetivos (Y)',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: '¿Querés conocer los datos de otro piloto, un enemigo o un Jefe? Fijalo haciendo click izquierdo encima y presioná la tecla Y para abrir Inspeccionar: ahí podés ver su vida, escudo, equipamiento, habilidades, ataque básico y su pasiva activa.',
-        emotion: 'explain',
-        actionLabel: 'Siguiente',
-        highlightHud: ''
-    },
-    {
-        id: 'party',
-        title: 'Escuadrón / Party (P)',
-        hidden: false,
-        trigger: 'open_party',
-        dialogue: 'Volar en Escuadrón te permite cazar en grupo. Presioná la tecla P para abrir el menú de Escuadrón (o escribí /party NombrePiloto en el chat): podés crear un grupo, invitar pilotos cercanos, ver su estado en vivo en el HUD y coordinar objetivos. ¡Abrí Escuadrón con P!',
-        emotion: 'happy',
-        actionLabel: 'Abrí Escuadrón (P)',
-        highlightHud: 'PartyHUD'
-    },
-    {
-        id: 'clan',
-        title: 'Clan y Flota (G)',
-        hidden: false,
-        trigger: 'open_clan',
-        dialogue: 'Si buscás una comunidad estable, presioná la tecla G para abrir el panel de Clan: podés fundar tu propio Clan o solicitar ingreso a uno existente, gestionar rangos de flota, ver miembros conectados y usar el chat de Clan. ¡Abrí Clan con G!',
-        emotion: 'happy',
-        actionLabel: 'Abrí Clan (G)',
-        highlightHud: ''
-    },
-    {
-        id: 'settings_and_performance',
-        title: 'Configuraciones, Bindeo y Rendimiento',
-        hidden: false,
-        trigger: 'manual_next',
-        dialogue: '¡Último paso! Presionando ESC → Configuraciones podés personalizar TODO: bindear/reasignar todas las teclas a tu gusto (y botones del mouse), ajustar la Calidad Gráfica (Baja/Media/Alta, Escala 3D, FPS, estrellas, efectos del cielo, nombres/barras y HUD) y la Calidad Sonora (volumen independiente de Música y SFX).{PLATFORM_SETTINGS_GUIDE}\n\nPodés repasar esta guía cuando quieras desde ESC → Guía / Tutorial. ¡Buen vuelo, piloto!',
-        emotion: 'celebrate',
-        actionLabel: 'Finalizar Guía',
-        highlightHud: ''
-    }
-];
-
-const getDefaultTutorialConfig = () => ({
-    enabled: true,
-    companionName: 'K.O.B.I.',
-    companionTitle: 'Asistente Táctico Orbital',
-    companionGlb: '',
-    companionScale: 1.0,
-    companionRotY: 0,
-    companionOffsetY: 0.0,
-    skipDelaySeconds: 2.0,
-    showOnFirstLogin: true,
-    allowReplayFromMenu: true,
-    steps: JSON.parse(JSON.stringify(DEFAULT_TUTORIAL_STEPS))
-});
-
 const buildClientConfig = (config) => {
     if (!config || typeof config !== 'object') return config;
     const clientConfig = {};
@@ -624,6 +288,22 @@ const broadcastConfigUpdate = (io, config) => {
     });
 };
 
+let configWriteQueue = Promise.resolve();
+let lastSelfConfigWriteAt = 0;
+
+// Escritura atómica y serializada de config.json (tmp + rename) para evitar corrupción por corte o escrituras simultáneas
+const writeConfigAtomic = (cfgObj) => {
+    if (!cfgObj || typeof cfgObj !== 'object') return Promise.resolve();
+    configWriteQueue = configWriteQueue.catch(() => {}).then(async () => {
+        const tmpFile = `${CONFIG_FILE}.tmp.${process.pid}.${Date.now()}`;
+        lastSelfConfigWriteAt = Date.now();
+        await fs.writeJson(tmpFile, cfgObj, { spaces: 4 });
+        await fs.move(tmpFile, CONFIG_FILE, { overwrite: true });
+        lastSelfConfigWriteAt = Date.now();
+    });
+    return configWriteQueue;
+};
+
 let isWatchingConfig = false;
 const watchConfigFile = () => {
     if (isWatchingConfig) return;
@@ -631,12 +311,16 @@ const watchConfigFile = () => {
     let watchTimeout;
     // Usar fs.watch para detectar cuando se guardan cambios en el archivo config.json
     fs.watch(CONFIG_FILE, (eventType) => {
-        if (eventType === 'change') {
+        if (eventType === 'change' || eventType === 'rename') {
+            // Ignorar disparos provocados por nuestra propia escritura atómica reciente
+            if (Date.now() - lastSelfConfigWriteAt < 600) return;
             clearTimeout(watchTimeout);
             watchTimeout = setTimeout(async () => {
+                if (Date.now() - lastSelfConfigWriteAt < 600) return;
                 try {
                     const newConfig = await fs.readJson(CONFIG_FILE);
-                    if (newConfig) normalizeShipConfig(newConfig);
+                    if (!newConfig || typeof newConfig !== 'object') return;
+                    normalizeShipConfig(newConfig);
                     // Comparar si realmente cambió el JSON para evitar loops
                     if (JSON.stringify(newConfig) !== JSON.stringify(state.SERVER_CONFIG)) {
                         console.log("[SERVER-WATCHER] 🔄 Cambios detectados en config.json. Recargando en caliente...");
@@ -647,7 +331,7 @@ const watchConfigFile = () => {
                 } catch (e) {
                     console.error("[SERVER-WATCHER] ❌ Error al recargar config.json:", e.message);
                 }
-            }, 150); // 150ms debounce
+            }, 250); // 250ms debounce
         }
     });
 };
@@ -669,8 +353,8 @@ mongoose.connect(process.env.MONGODB_URI, {
         console.log('Asegurate de que MongoDB esté corriendo o que el URI en .env sea correcto.');
     });
 
-// Asegurar que archivos existan
-if (!fs.existsSync(CONFIG_FILE)) fs.writeJsonSync(CONFIG_FILE, null);
+// Asegurar que archivos existan (nunca escribir literal null)
+if (!fs.existsSync(CONFIG_FILE)) fs.writeJsonSync(CONFIG_FILE, {});
 
 // Middleware para que Godot Web funcione (SharedArrayBuffer support) v1.0
 app.use((req, res, next) => {
@@ -695,138 +379,8 @@ app.use(express.static(path.join(__dirname, 'public'), {
         }
     }
 }));
-// Assets del juego: permitir embeber desde AdminDash/file:// y el juego (COEP)
-app.use('/assets', (req, res, next) => {
-    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    next();
-}, express.static(path.join(__dirname, '../descon/assets')));
-app.use('/sonido', (req, res, next) => {
-    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    next();
-}, express.static(path.join(__dirname, '../descon/Sonido')));
-app.use('/mapas', (req, res, next) => {
-    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    next();
-}, express.static(path.join(__dirname, '../descon/Mapas')));
-
-// Middleware de autenticación y rate-limit para endpoints HTTP administrativos
-const requireAdminHttpAuth = (req, res, next) => {
-    const ip = getClientIp(req);
-    const rl = checkRateLimit('admin_http', ip, 60, 60 * 1000);
-    if (!rl.allowed) {
-        return res.status(429).json({ error: `Demasiadas solicitudes. Reintentá en ${rl.retryAfterSec}s.` });
-    }
-    const token = req.headers['x-admin-token'];
-    const adminInfo = validateAdminHttpToken(token);
-    if (!adminInfo) {
-        Logger.warn('SECURITY', `Acceso HTTP admin denegado a ${req.method} ${req.path} desde ${ip}`);
-        return res.status(401).json({ error: 'No autorizado. Se requiere sesión administrativa válida.' });
-    }
-    req.adminUser = adminInfo.username;
-    next();
-};
-
-app.post('/api/upload-asset', requireAdminHttpAuth, express.json({ limit: '20mb' }), async (req, res) => {
-    try {
-        const { fileName, fileData, folder } = req.body || {};
-        if (typeof fileName !== 'string' || typeof fileData !== 'string' || !fileName.trim() || !fileData) {
-            return res.status(400).json({ error: 'Faltan parámetros fileName o fileData válidos' });
-        }
-        
-        // SEGURIDAD: Prevenir Path Traversal extrayendo solo el nombre base del archivo
-        const safeFileName = path.basename(fileName).replace(/[^a-zA-Z0-9._ -]/g, '_');
-        if (!safeFileName || safeFileName.startsWith('.')) {
-            return res.status(400).json({ error: 'Nombre de archivo inválido' });
-        }
-        
-        // SEGURIDAD: Validar extensión contra lista blanca de assets seguros (SIN .svg para evitar Stored XSS)
-        const ext = path.extname(safeFileName).toLowerCase();
-        const allowedExtensions = ['.glb', '.png', '.jpg', '.jpeg', '.webp', '.import', '.json', '.ogg', '.mp3', '.wav', '.flac'];
-        if (!allowedExtensions.includes(ext)) {
-            return res.status(400).json({ error: 'Extensión de archivo no permitida por seguridad' });
-        }
-
-        // SEGURIDAD: Whitelist de carpetas de destino permitidas
-        const allowedFolders = ['Crafteo', 'Tutorial'];
-        const targetFolder = allowedFolders.includes(folder) ? folder : 'Crafteo';
-        
-        const targetDir = path.resolve(__dirname, '../descon/assets', targetFolder);
-        await fs.ensureDir(targetDir);
-        const filePath = path.resolve(targetDir, safeFileName);
-        if (!filePath.startsWith(targetDir + path.sep)) {
-            return res.status(400).json({ error: 'Ruta de destino inválida' });
-        }
-        const buffer = Buffer.from(fileData, 'base64');
-        await fs.writeFile(filePath, buffer);
-        const godotPath = `res://assets/${targetFolder}/${safeFileName}`;
-        console.log(`[ASSET UPLOAD] Admin ${req.adminUser} guardó asset en ${filePath}`);
-        return res.json({ success: true, path: godotPath });
-    } catch (err) {
-        console.error('[ASSET UPLOAD ERROR]', err);
-        return res.status(500).json({ error: 'Error interno al guardar el asset' });
-    }
-});
-
-// v1.0: Endpoint para resolver la ruta res:// de un asset existente sin copiarlo
-// Busca recursivamente en la carpeta de assets del proyecto y devuelve la ruta Godot
-app.get('/api/find-asset', requireAdminHttpAuth, async (req, res) => {
-    const { fileName } = req.query || {};
-    if (typeof fileName !== 'string' || !fileName.trim()) {
-        return res.status(400).json({ error: 'Parámetro fileName requerido' });
-    }
-
-    // SEGURIDAD: Sanitizar nombre base
-    const safeFileName = path.basename(fileName);
-
-    const searchDirs = [
-        path.join(__dirname, '../descon/assets'),
-        path.join(__dirname, '../descon/Sonido'),
-        path.join(__dirname, '../descon/Mapas'),
-        path.join(__dirname, '../descon/VFX')
-    ];
-    const projectRoot = path.join(__dirname, '../descon');
-
-    const findFileRecursive = async (dir, name) => {
-        let entries;
-        try {
-            entries = await fs.readdir(dir, { withFileTypes: true });
-        } catch (e) {
-            return null;
-        }
-        for (const entry of entries) {
-            const fullPath = path.join(dir, entry.name);
-            if (entry.isDirectory()) {
-                const found = await findFileRecursive(fullPath, name);
-                if (found) return found;
-            } else if (entry.name === name) {
-                return fullPath;
-            }
-        }
-        return null;
-    };
-
-    try {
-        let found = null;
-        for (const sDir of searchDirs) {
-            found = await findFileRecursive(sDir, safeFileName);
-            if (found) break;
-        }
-        if (!found) {
-            return res.json({ success: false, error: `"${safeFileName}" no encontrado en los assets del proyecto. Asegurate de que el archivo esté dentro de descon/assets, descon/Sonido, descon/Mapas o descon/VFX.` });
-        }
-        // Convertir la ruta absoluta a ruta res:// de Godot
-        const relative = path.relative(projectRoot, found).replace(/\\/g, '/');
-        const godotPath = `res://${relative}`;
-        console.log(`[FIND ASSET] Resuelto: ${safeFileName} → ${godotPath}`);
-        return res.json({ success: true, path: godotPath });
-    } catch (err) {
-        console.error('[FIND ASSET ERROR]', err);
-        return res.status(500).json({ error: 'Error interno al buscar el asset' });
-    }
-});
+// Rutas HTTP de assets estáticos (/assets, /sonido, /mapas) y endpoints admin (/api/upload-asset, /api/find-asset)
+registerAssetRoutes(app, express);
 
 const state = require('./state');
 const { players, activeSessions, enemies, activeAreas, parties, playerParty } = state;
@@ -1295,9 +849,13 @@ const handleUserLogin = async (socket, user, username) => {
         state.playersByZone[loginZone] = {};
     }
     state.playersByZone[loginZone][socket.id] = p_ref;
+    if (state.playersByDbId) state.playersByDbId[dbId] = p_ref;
 
-    let adminConfig = null;
-    try { adminConfig = await fs.readJson(CONFIG_FILE); } catch (e) { }
+    // Usar SERVER_CONFIG ya cargado en RAM (evita parsear 727 KB desde disco en cada login)
+    let adminConfig = state.SERVER_CONFIG;
+    if (!adminConfig) {
+        try { adminConfig = await fs.readJson(CONFIG_FILE); } catch (e) { }
+    }
 
 
 
@@ -1359,6 +917,8 @@ const handleUserLogin = async (socket, user, username) => {
         socket.join(`clan_${user.gameData.clanId}`);
         getClanDataPayload(user.gameData.clanId, state).then(clanData => {
             if (clanData) socket.emit('clanData', clanData);
+        }).catch(err => {
+            Logger.error('CLAN', `Error cargando clan en login para ${username}: ${err.message}`);
         });
         io.to(`clan_${user.gameData.clanId}`).emit('clanMemberStatus', { user: username, online: true });
     }
@@ -1461,7 +1021,11 @@ const handleUserLogin = async (socket, user, username) => {
 global.enemies = enemies;
 global.serverDespawnClones = (zone) => {
     for (const eid in enemies) {
-        if (enemies[eid] && enemies[eid].zone === zone && enemies[eid].name.toUpperCase().includes("CLONE")) {
+        const e = enemies[eid];
+        if (e && e.zone === zone && e.name && e.name.toUpperCase().includes("CLONE")) {
+            if (e.ai && typeof e.ai.cleanUp === 'function') e.ai.cleanUp(io);
+            if (state.grid) state.grid.remove(e, 'enemy');
+            io.to(`zone_${zone}`).emit('enemyDead', { id: eid });
             io.to(`zone_${zone}`).emit('enemyDeath', eid);
             delete enemies[eid];
         }
@@ -1472,10 +1036,11 @@ global.serverClearProjectiles = (zone, bossId) => {
     io.to(`zone_${zone}`).emit('clearEnemyProjectiles', { bossId });
 };
 
-// Cargar configuraci├│n inicial
-fs.readJson(CONFIG_FILE).then(config => {
-    state.SERVER_CONFIG = config || {};
+// Cargar configuración inicial (consolida migraciones en una única escritura atómica)
+fs.readJson(CONFIG_FILE).then(async (config) => {
+    state.SERVER_CONFIG = (config && typeof config === 'object') ? config : {};
     normalizeShipConfig(state.SERVER_CONFIG);
+    let configDirty = false;
     
     // Migración: asegurar que talentsConfig.categories exista
     if (!state.SERVER_CONFIG.talentsConfig) state.SERVER_CONFIG.talentsConfig = {};
@@ -1485,10 +1050,8 @@ fs.readJson(CONFIG_FILE).then(config => {
             { id: 'combat', name: 'Combate', color: '#ff3131', emoji: '⚔️' },
             { id: 'science', name: 'Ciencia', color: '#be31ff', emoji: '🔬' }
         ];
-        fs.writeJson(CONFIG_FILE, state.SERVER_CONFIG, { spaces: 4 }).catch(err => {
-            console.error("[SERVER] Error al guardar migración categories:", err);
-        });
-        console.log('[SERVER] Migración: talentsConfig.categories inyectado y guardado');
+        configDirty = true;
+        console.log('[SERVER] Migración: talentsConfig.categories inyectado');
     }
     
     // Inyectar Configuración del Modo Arenas (PvP) por defecto si falta
@@ -1517,10 +1080,7 @@ fs.readJson(CONFIG_FILE).then(config => {
                 }
             }
         };
-        // Guardar configuración para persistir la inyección inicial de arenas
-        fs.writeJson(CONFIG_FILE, state.SERVER_CONFIG, { spaces: 4 }).catch(err => {
-            console.error("[SERVER] Error al guardar inyección de arenas en config.json:", err);
-        });
+        configDirty = true;
     }
 
     // Inyectar Configuración del Modo Defensa del Altar por defecto si falta
@@ -1610,10 +1170,7 @@ fs.readJson(CONFIG_FILE).then(config => {
             ]
         };
         console.log("[SERVER] gameModes.altar_defense inicializado por defecto (altar en " + defaultAltarPos.x + "," + defaultAltarPos.y + ")");
-        // Persistir
-        fs.writeJson(CONFIG_FILE, state.SERVER_CONFIG, { spaces: 4 }).catch(err => {
-            console.error("[SERVER] Error al guardar inyección de altar_defense en config.json:", err);
-        });
+        configDirty = true;
     }
 
     // Battle Pass default config
@@ -1639,9 +1196,7 @@ fs.readJson(CONFIG_FILE).then(config => {
                 vipReward: lv % 5 === 0 ? { itemName: "Cofre VIP", itemAmount: 1 } : { ohcu: 10 + lv * 2 }
             });
         }
-        fs.writeJson(CONFIG_FILE, state.SERVER_CONFIG, { spaces: 4 }).catch(err => {
-            console.error("[SERVER] Error al guardar inyección de battlePassConfig en config.json:", err);
-        });
+        configDirty = true;
     }
 
     // v500.0: Configuración del Mercado / Casa de Subastas
@@ -1663,9 +1218,7 @@ fs.readJson(CONFIG_FILE).then(config => {
             blockedItemIds: [],
             allowSelfBuy: false
         };
-        fs.writeJson(CONFIG_FILE, state.SERVER_CONFIG, { spaces: 4 }).catch(err => {
-            console.error("[SERVER] Error al guardar inyección de marketConfig en config.json:", err);
-        });
+        configDirty = true;
     }
 
     // v8.0: Inyección de Habilidades Nativas (Asegurar persistencia tras reinicio)
@@ -1799,6 +1352,12 @@ fs.readJson(CONFIG_FILE).then(config => {
             "desc": "Dispara un gancho que viaja hacia el enemigo, dañándolo y arrastrándote hasta él.",
             "icon": ""
         };
+    }
+
+    if (configDirty) {
+        await writeConfigAtomic(state.SERVER_CONFIG).catch(err => {
+            console.error('[SERVER] Error al persistir migraciones iniciales en config.json:', err);
+        });
     }
 
     console.log('\x1b[35m[SERVER]\x1b[0m Configuración maestro cargada y habilidades inyectadas.');
@@ -2061,12 +1620,12 @@ io.on('connection', (socket) => {
 
             // v266.210: Gestión de Login Administrativo (Sin spawn de nave)
             if (data.isAdmin) {
-                socket.dbUser = user;
                 Logger.debug('AUTH', `Verificando Admin: ${user.username} (Input: ${username})`);
                 if (!isAdmin(user.username)) {
                     Logger.warn('SECURITY', `Denegado: ${user.username.toLowerCase()} no está en la lista de administradores.`);
                     return socket.emit('authError', 'No tienes permisos de Gran Maestro.');
                 }
+                socket.dbUser = user;
                 const adminConfig = await fs.readJson(CONFIG_FILE);
                 if (socket.adminHttpToken) revokeAdminHttpToken(socket.adminHttpToken);
                 const adminHttpToken = issueAdminHttpToken(user.username);
@@ -2187,6 +1746,7 @@ io.on('connection', (socket) => {
 
     // GUARDAR PROGRESO (Sincronía Autoritativa con Cooldown de 30s)
     socket.on('saveProgress', async () => {
+        if (!players[socket.id]) return;
         const now = Date.now();
         if (socket.lastSaveTime && (now - socket.lastSaveTime < 30000)) {
             return; // Evita spam de escrituras en la base de datos
@@ -2228,326 +1788,21 @@ io.on('connection', (socket) => {
     // v800.0: Niebla de Guerra persistente (God of War - niebla gris)
     registerFogHandlers(socket, io, state);
 
-    // SISTEMA ADMIN: GUARDAR CONFIGURACIÓN GLOBAL (PROTEGIDO)
-    socket.on('saveAdminConfig', async (config) => {
-        if (!socket.dbUser || !isAdmin(socket.dbUser.username)) {
-            console.warn(`[SECURITY-ALERT] Intento de guardado de config no autorizado de: ${socket.id}`);
-            return socket.emit('gameNotification', { msg: 'ACCESO DENEGADO: No tienes permisos de Gran Maestro.', type: 'error' });
-        }
-        
-        console.log(`[ADMIN-SAVE] Recibida nueva configuración de: ${socket.dbUser.username}`);
-        try {
-            // Preservar scale/rotY de los objetos de mapa: el editor 3D (MapEditor3D) es la única
-            // fuente de verdad para rotación/escala. El admin dash solo controla posición.
-            // Se lee el archivo config.json EN DISCO porque el editor 3D escribe ahí directamente;
-            // state.SERVER_CONFIG puede estar desactualizado (RAM vieja).
-            let diskConfig = null;
-            try { diskConfig = await fs.readJson(CONFIG_FILE); }
-            catch (e) { diskConfig = state.SERVER_CONFIG || null; }
-            if (config.mapsConfig && diskConfig && diskConfig.mapsConfig) {
-                for (const zoneId in config.mapsConfig) {
-                    const incoming = config.mapsConfig[zoneId];
-                    const current = diskConfig.mapsConfig[zoneId];
-                    if (!incoming || !current || !Array.isArray(incoming.objects) || !Array.isArray(current.objects)) continue;
-                    for (let i = 0; i < incoming.objects.length; i++) {
-                        const o = incoming.objects[i];
-                        const c = current.objects[i];
-                        if (!o || !c || typeof o !== 'object' || typeof c !== 'object') continue;
-                        if (o.type === c.type) {
-                            if (c.scale !== undefined) o.scale = c.scale;
-                            if (c.rotY !== undefined) o.rotY = c.rotY;
-                        }
-                    }
-                }
-            }
-            normalizeShipConfig(config);
-            await fs.writeJson(CONFIG_FILE, config, { spaces: 4 });
-            console.log(`[ADMIN-SAVE] Archivo ${CONFIG_FILE} guardado con éxito.`);
-            
-            // v245.10: Sincronizar configuración de hordas con el gestor
-            if (config.hordeConfig) hordeManager.updateConfig(config.hordeConfig);
-            
-            // v3.9: Sincronía en Caliente (Update global memory)
-            state.SERVER_CONFIG = config;
-            
-            // v3.9: Broadcast inmediato a todos los clientes conectados
-            broadcastConfigUpdate(io, config);
-            
-            // v266.145: Sincronizar en caliente los ítems de todos los jugadores conectados
-            Object.keys(players).forEach(async (socketId) => {
-                const p = players[socketId];
-                if (p) {
-                    syncPlayerItems(p, config);
-                    calculateFinalStats(p, config);
-                    io.to(`zone_${p.zone}`).emit('playerStatSync', { 
-                        id: socketId, 
-                        hp: p.hp, shield: p.shield, 
-                        maxHp: p.maxHp, maxShield: p.maxShield 
-                    });
-                    
-                    const clientSocket = io.sockets.sockets.get(socketId);
-                    if (clientSocket && clientSocket.dbUser) {
-                        const userMod = syncPlayerItems(clientSocket.dbUser, config);
-                        if (userMod) {
-                            clientSocket.dbUser.markModified('gameData.inventory');
-                            clientSocket.dbUser.markModified('gameData.equippedByShip');
-                            clientSocket.dbUser.markModified('gameData.equipped');
-                            try {
-                                await clientSocket.dbUser.save();
-                            } catch (err) {
-                                console.error(`[ADMIN-SAVE] Error guardando usuario ${clientSocket.dbUser.username}:`, err);
-                            }
-                        }
-                        sendInventoryData(clientSocket, clientSocket.dbUser);
-                    }
-                }
-            });
-            
-            console.log(`\x1b[35m[ADMIN]\x1b[0m Configuración guardada en disco y RAM, e ítems/stats de jugadores sincronizados.`);
-            
-            // v226.30: PURGA DE ENTIDADES PARA EVITAR FANTASMAS (Sincronía Limpia)
-            // Notificar la config sin simular un cambio de zona: el cliente trata
-            // changeZoneDone como teletransporte real y puede desincronizar usuarios.
-            broadcastConfigUpdate(io, config);
-            
-            // Vaciar enemigos en RAM para que el respawn los recree con nuevos datos
-            const oldEnemyCount = Object.keys(enemies).length;
-            Object.keys(enemies).forEach(id => {
-                const e = enemies[id];
-                if (state.grid) state.grid.remove(e, 'enemy');
-                io.to(`zone_${e.zone}`).emit('enemyDead', { id: id });
-                delete enemies[id];
-            });
-            console.log(`[ADMIN] Purgados ${oldEnemyCount} enemigos antiguos para re-sincronización.`);
-            
-            // Sincronizar en caliente los nodos de recursos en todas las zonas activas
-            if (resourceNodeManager) {
-                const zonesToSync = new Set([
-                    ...Object.keys(state.resourceNodes || {}),
-                    ...Object.keys((config && config.mapsConfig) || {})
-                ]);
-                zonesToSync.forEach(z => {
-                    resourceNodeManager.ensureZoneNodes(z);
-                    const zNodes = Object.values((state.resourceNodes && state.resourceNodes[z]) || {}).map(n => resourceNodeManager.serialize(n));
-                    io.to(`zone_${z}`).emit('resourceNodes', { zone: Number(z), nodes: zNodes });
-                });
-            }
-            
-        } catch (e) { console.error("Error guardando config:", e); }
-    });
-    
-    // v266.999: Purga Administrativa de Enemigos (Botón de Pánico)
-    socket.on('adminPurgeEnemies', () => {
-        if (!socket.dbUser || !isAdmin(socket.dbUser.username)) return;
-        const count = Object.keys(enemies).length;
-        Object.keys(enemies).forEach(id => {
-            const e = enemies[id];
-            if (state.grid) state.grid.remove(e, 'enemy');
-            io.to(`zone_${e.zone}`).emit('enemyDead', { id: id });
-            delete enemies[id];
-        });
-        console.log(`[ADMIN] Purga manual ejecutada por ${socket.dbUser.username}. ${count} enemigos eliminados.`);
-        io.emit('gameNotification', { msg: `PURGA COMPLETADA: ${count} enemigos eliminados.`, type: 'success' });
-    });
-
-    // v370.2: Listado de assets en tiempo real para simplificar configuración
-    socket.on('getAssetFiles', async () => {
-        if (!socket.dbUser || !isAdmin(socket.dbUser.username)) {
-            return socket.emit('assetFilesList', { error: 'Unauthorized' });
-        }
-        try {
-            const projectRoot = path.join(__dirname, '../descon');
-            const scanRoots = ['assets', 'Sonido', 'Mapas', 'VFX'];
-            const fileList = [];
-            const walk = async (dir) => {
-                const files = await fs.readdir(dir);
-                for (const file of files) {
-                    const fullPath = path.join(dir, file);
-                    const stat = await fs.stat(fullPath);
-                    if (stat.isDirectory()) {
-                        await walk(fullPath);
-                    } else {
-                        const ext = path.extname(file).toLowerCase();
-                        if (['.png', '.jpg', '.jpeg', '.svg', '.tga', '.glb', '.gltf', '.ogg', '.mp3', '.wav', '.flac', '.tscn'].includes(ext)) {
-                            const rel = path.relative(projectRoot, fullPath).replace(/\\/g, '/');
-                            fileList.push('res://' + rel);
-                        }
-                    }
-                }
-            };
-            for (const sub of scanRoots) {
-                const subDir = path.join(projectRoot, sub);
-                if (await fs.pathExists(subDir)) {
-                    await walk(subDir);
-                }
-            }
-            socket.emit('assetFilesList', fileList);
-        } catch (e) {
-            console.error("Error scanning asset files:", e);
-            socket.emit('assetFilesList', { error: e.message });
-        }
-    });
-
-    // v304.0: Auditoría Agrupada por Piloto (Bitácora Maestra)
-    socket.on('getSessions', async (data) => {
-        if (!socket.dbUser || !isAdmin(socket.dbUser.username)) return;
-        try {
-            const page = data && data.page ? parseInt(data.page) : 0;
-            const limit = 50;
-
-            // Pipeline para agrupar por usuario y obtener su última sesión
-            const agg = [
-                { $sort: { loginAt: -1 } },
-                { $group: {
-                    _id: "$username",
-                    lastSession: { $first: "$$ROOT" },
-                    totalSessions: { $sum: 1 },
-                    avgDuration: { $avg: "$durationMinutes" }
-                }},
-                { $sort: { "lastSession.loginAt": -1 } },
-                { $skip: page * limit },
-                { $limit: limit }
-            ];
-
-            const groupedSessions = await Session.aggregate(agg);
-            const totalCountArr = await Session.aggregate([{ $group: { _id: "$username" } }, { $count: "count" }]);
-            const total = totalCountArr[0] ? totalCountArr[0].count : 0;
-
-            socket.emit('sessionsHistory', { sessions: groupedSessions, total, page });
-        } catch (e) {
-            console.error("[ADMIN-SESSIONS] Error en agregación:", e);
-        }
-    });
-
-    // v304.1: Historial Detallado de un Piloto Específico (para Modal)
-    socket.on('getPlayerSessions', async (data) => {
-        if (!socket.dbUser || !isAdmin(socket.dbUser.username)) return;
-        if (!data || typeof data.username !== 'string' || !data.username.trim()) return;
-        try {
-            const safeUsername = data.username.trim();
-            const page = Math.max(0, parseInt(data.page, 10) || 0);
-            const limit = 30;
-            const sessions = await Session.find({ username: safeUsername })
-                .sort({ loginAt: -1 })
-                .skip(page * limit)
-                .limit(limit);
-            
-            const total = await Session.countDocuments({ username: safeUsername });
-            socket.emit('playerSessionsDetail', { username: safeUsername, sessions, total, page });
-        } catch (e) {
-            console.error("[ADMIN-PLAYER-SESSIONS] Error:", e);
-        }
-    });
-
-    // v303.2: Monitor de Jugadores Online en Tiempo Real
-    socket.on('getOnlinePlayers', () => {
-        if (!socket.dbUser || !isAdmin(socket.dbUser.username)) return;
-        const onlineList = Object.keys(players).map(id => {
-            const p = players[id];
-            const s = io.sockets.sockets.get(id);
-            return {
-                socketId: id,
-                username: p.user,
-                ip: s ? s.handshake.address : "0.0.0.0",
-                zone: p.zone,
-                level: p.level,
-                latency: p.latency || 0,
-                loginAt: s ? (s.loginAt || Date.now()) : Date.now()
-            };
-        });
-        socket.emit('onlinePlayersList', onlineList);
-    });
-
-    // v306.0: Telemetría de Rendimiento de Instancia y Consumo por Jugador
-    socket.on('getServerPerformance', () => {
-        if (!socket.dbUser || !isAdmin(socket.dbUser.username)) return;
-        
-        const now = Date.now();
-        const playerStats = Object.keys(players).map(id => {
-            const p = players[id];
-            const s = io.sockets.sockets.get(id);
-            if (!s) return null;
-            
-            const durationMs   = now - (s.connectTime || now);
-            const durationHours = Math.max(durationMs / (1000 * 60 * 60), 1 / 3600); // Mínimo 1s para evitar /0
-            
-            const sent     = s.bytesSent     || 0;
-            const received = s.bytesReceived || 0;
-            const total    = sent + received;
-            
-            return {
-                socketId:        id,
-                username:        p.user || 'Desconocido',
-                ip:              s.handshake.address || '0.0.0.0',
-                zone:            p.zone || 0,
-                connectTime:     s.connectTime || now,
-                durationMs,
-                bytesSent:       sent,
-                bytesReceived:   received,
-                totalBytes:      total,
-                sentPerHour:     sent     / durationHours,
-                receivedPerHour: received / durationHours,
-                totalPerHour:    total    / durationHours,
-                pktSent:         s.pktSent     || 0,
-                pktReceived:     s.pktReceived || 0,
-                latency:         p.latency || 0
-            };
-        }).filter(Boolean);
-        
-        // Clonar performance omitiendo acumuladores internos (no útiles en el cliente)
-        const perfSnapshot = Object.assign({}, state.performance);
-        delete perfSnapshot._pktIn;
-        delete perfSnapshot._pktOut;
-        delete perfSnapshot._bytesOutAcc;
-        delete perfSnapshot._bytesInAcc;
-        
-        socket.emit('serverPerformanceData', {
-            performance:  perfSnapshot,
-            playersCount: Object.keys(players).length,
-            enemiesCount: Object.keys(enemies).length,
-            // v2.4: Áreas activas reales = Zonas que tienen al menos 1 jugador
-            activeAreas:  Object.keys(state.playersByZone || {}).filter(z => Object.keys(state.playersByZone[z]).length > 0).length,
-            uptimeMs:     process.uptime() * 1000,
-            playerStats
-        });
-    });
-
-    // v305.2: Gestión de Pilotos Registrados
-    socket.on('getRegisteredUsers', async () => {
-        if (!socket.dbUser || !isAdmin(socket.dbUser.username)) return;
-        try {
-            const users = await User.find({}, 'username lastLogin gameData.level gameData.ohcu gameData.hubs gameData.isPremium gameData.zone')
-                .sort({ lastLogin: -1 });
-            
-            const list = users.map(u => ({
-                username: u.username,
-                lastLogin: u.lastLogin,
-                level: u.gameData.level || 1,
-                ohcu: u.gameData.ohcu || 0,
-                hubs: u.gameData.hubs || 0,
-                zone: u.gameData.zone || 1,
-                isPremium: !!u.gameData.isPremium
-            }));
-            
-            socket.emit('registeredUsersList', list);
-        } catch (e) {
-            console.error("[ADMIN-USERS] Error al obtener lista:", e);
-        }
+    // Handlers de Administración (config, purga, assets, sesiones, performance, usuarios, hordas, broadcast)
+    registerAdminHandlers(socket, io, state, {
+        CONFIG_FILE,
+        writeConfigAtomic,
+        broadcastConfigUpdate,
+        syncPlayerItems,
+        sendInventoryData,
+        calculateFinalStats,
+        normalizeShipConfig,
+        hordeManager,
+        resourceNodeManager
     });
 
     // Registro de Manejadores de Zonas (changeZone, warpToZone)
     registerZoneHandlers(socket, io, state);
-
-    // v245.20: LISTENERS DE EVENTOS DE HORDAS
-    socket.on('startHordeEvent', () => {
-        if (!players[socket.id] || !players[socket.id].isAdmin) return;
-        if (state.SERVER_CONFIG && state.SERVER_CONFIG.hordeConfig) {
-            state.SERVER_CONFIG.hordeConfig.active = true;
-            hordeManager.updateConfig(state.SERVER_CONFIG.hordeConfig);
-            console.log("[ADMIN] Evento de Hordas iniciado manualmente.");
-            socket.emit('gameNotification', { msg: 'EVENTO DE HORDAS INICIADO', type: 'success' });
-        }
-    });
 
     // ==========================================
     // SISTEMA DE EXTRACCIÓN (NUEVO)
@@ -2604,470 +1859,13 @@ io.on('connection', (socket) => {
         }
     });
 
-    socket.on('stopHordeEvent', () => {
-        if (!players[socket.id] || !players[socket.id].isAdmin) return;
-        hordeManager.stopEvent();
-        if (state.SERVER_CONFIG && state.SERVER_CONFIG.hordeConfig) state.SERVER_CONFIG.hordeConfig.active = false;
-        socket.emit('gameNotification', { msg: 'EVENTO DETENIDO Y ZONA LIMPIADA', type: 'warning' });
-    });
-
     socket.on('ping_custom', () => {
         socket.emit('pong_custom', { serverTime: Date.now() });
     });
 
-    const isLocalServer = () => {
-        if (process.platform === 'win32') return true;
-        return !__dirname.includes('/home/ubuntu');
-    };
-
-    const isChatGlobalActive = () => {
-        if (isLocalServer()) return true;
-        const adminOnline = Object.values(state.players).some(p => p.user && isAdmin(p.user));
-        const enabledInConfig = state.SERVER_CONFIG?.chatConfig?.globalChatEnabled ?? false;
-        return enabledInConfig || adminOnline;
-    };
-
-    // SISTEMA DE CHAT v60.0 + Anti-Spam & Límite Dinámico
-    socket.on('chatMessage', (data) => {
-        const p = players[socket.id];
-        if (!p) return;
-        const sender = p.user;
-        const channel = data?.channel || 'global';
-        const chatCfg = getChatConfig(state.SERVER_CONFIG);
-        const rawIncomingMsg = String(data?.msg || '');
-        const msg = rawIncomingMsg.substring(0, chatCfg.maxMessageLength);
-        if (!rawIncomingMsg.trim()) return;
-
-        const rawTrimmed = rawIncomingMsg.trim();
-        const lowerTrimmed = rawTrimmed.toLowerCase();
-
-        // v300.080: COMANDOS DE CHAT (se procesan antes de canal global, pero con anti-spam)
-        if (lowerTrimmed === '/trade' || lowerTrimmed.startsWith('/trade ')) {
-            const cmdSpam = checkChatAntiSpam(p, 'normal', isAdmin(sender), state.SERVER_CONFIG);
-            if (!cmdSpam.allowed) return socket.emit('chatMessage', { sender: 'SYSTEM', msg: cmdSpam.msg, channel });
-            const targetName = rawTrimmed.substring(6).trim().toLowerCase();
-            if (!targetName) {
-                return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'Uso: /trade <Jugador>', channel });
-            }
-            const targetP = Object.values(state.players).find(pl => pl.user && pl.user.toLowerCase() === targetName);
-            if (targetP) {
-                const targetId = targetP.socketId || Object.keys(state.players).find(k => state.players[k] === targetP);
-                sendTradeInvite(socket, io, state, targetId);
-                return;
-            }
-            return socket.emit('chatMessage', { sender: 'SYSTEM', msg: `ERROR: Piloto '${targetName}' no encontrado o desconectado.`, channel });
-        }
-
-        if (lowerTrimmed === '/party' || lowerTrimmed.startsWith('/party ')) {
-            const cmdSpam = checkChatAntiSpam(p, 'normal', isAdmin(sender), state.SERVER_CONFIG);
-            if (!cmdSpam.allowed) return socket.emit('chatMessage', { sender: 'SYSTEM', msg: cmdSpam.msg, channel });
-            const targetName = rawTrimmed.substring(6).trim().toLowerCase();
-            if (!targetName) {
-                return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'Uso: /party <Jugador>', channel });
-            }
-            const targetPlayer = Object.values(state.players).find(pl => pl.user && pl.user.toLowerCase() === targetName);
-            if (targetPlayer) {
-                const targetSocket = io.sockets.sockets.get(targetPlayer.socketId);
-                if (targetSocket) {
-                    if (targetSocket.id === socket.id) {
-                        return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'ERROR: No puedes invitarte a ti mismo.', channel });
-                    }
-                    registerPartyInvite(socket.id, targetSocket.id);
-                    targetSocket.emit('partyInvitation', {
-                        from: players[socket.id].user || 'Desconocido',
-                        fromId: socket.id
-                    });
-                    socket.emit('gameNotification', { msg: `INVITACIÓN DE GRUPO ENVIADA A ${targetPlayer.user.toUpperCase()}`, type: 'info' });
-                    return;
-                }
-            }
-            return socket.emit('chatMessage', { sender: 'SYSTEM', msg: `ERROR: Piloto '${targetName}' no encontrado o fuera de línea.`, channel });
-        }
-
-        if (channel === 'global') {
-            if (!isChatGlobalActive()) {
-                return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'El Chat Global está desactivado temporalmente.', channel: 'global' });
-            }
-        }
-
-        // Susurro privado (/w Jugador mensaje)
-        if (channel === 'whisper' || lowerTrimmed.startsWith('/w ') || lowerTrimmed === '/w') {
-            const whisperSpam = checkChatAntiSpam(p, 'whisper', isAdmin(sender), state.SERVER_CONFIG);
-            if (!whisperSpam.allowed) {
-                return socket.emit('chatMessage', { sender: 'SYSTEM', msg: whisperSpam.msg, channel: 'whisper' });
-            }
-            const payload = rawTrimmed.toLowerCase().startsWith('/w ') ? rawTrimmed.substring(3).trim() : (rawTrimmed.toLowerCase() === '/w' ? '' : rawTrimmed);
-            const spaceIdx = payload.indexOf(' ');
-            if (!payload || spaceIdx === -1) {
-                return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'Uso: /w <Jugador> <mensaje>', channel: 'whisper' });
-            }
-            const targetName = payload.substring(0, spaceIdx).trim().substring(0, 40);
-            const whisperText = payload.substring(spaceIdx + 1).trim().substring(0, chatCfg.maxMessageLength);
-            if (!targetName || !whisperText) {
-                return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'Uso: /w <Jugador> <mensaje>', channel: 'whisper' });
-            }
-
-            const targetId = Object.keys(players).find(id => players[id]?.user && players[id].user.toLowerCase() === targetName.toLowerCase());
-            if (!targetId || !players[targetId]) {
-                return socket.emit('chatMessage', { sender: 'SYSTEM', msg: `El piloto '${targetName}' no está en línea.`, channel: 'whisper' });
-            }
-
-            const targetP = players[targetId];
-            io.to(targetId).emit('chatMessage', {
-                sender: sender,
-                senderId: '',
-                msg: whisperText,
-                channel: 'whisper',
-                whisperDirection: 'in'
-            });
-            if (targetId !== socket.id) {
-                socket.emit('chatMessage', {
-                    sender: targetP.user,
-                    senderId: '',
-                    msg: whisperText,
-                    channel: 'whisper',
-                    whisperDirection: 'out'
-                });
-            }
-            return;
-        }
-
-        const spamCheck = checkChatAntiSpam(p, channel, isAdmin(sender), state.SERVER_CONFIG);
-        if (!spamCheck.allowed) {
-            return socket.emit('chatMessage', { sender: 'SYSTEM', msg: spamCheck.msg, channel });
-        }
-
-
-
-        const responseData = {
-            sender: sender,
-            senderId: socket.id,
-            msg: msg,
-            channel: channel
-        };
-
-        if (channel === 'global') {
-            io.emit('chatMessage', responseData);
-        } else if (channel === 'region') {
-            // Region is current zone
-            const zone = p.zone || 1;
-            Object.keys(players).forEach(id => {
-                if (players[id].zone === zone) {
-                    io.to(id).emit('chatMessage', responseData);
-                }
-            });
-        } else if (channel === 'team') {
-            const myUid = p.dbId ? String(p.dbId) : null;
-            const partyId = myUid ? playerParty[myUid] : null;
-            const party = (partyId && parties[partyId]) ? parties[partyId] : null;
-            const memberSet = new Set((party && Array.isArray(party.members) ? party.members : []).map(m => String(m)));
-            const targetSids = Object.keys(players).filter(id => players[id] && players[id].dbId && memberSet.has(String(players[id].dbId)));
-
-            if (targetSids.length > 1) {
-                targetSids.forEach(id => io.to(id).emit('chatMessage', responseData));
-            } else {
-                socket.emit('chatMessage', { ...responseData, msg: `${msg} (Sin compañeros activos)` });
-            }
-        } else if (channel === 'clan') {
-            const myClanId = p.clanId ? String(p.clanId) : '';
-            if (!myClanId) {
-                return socket.emit('chatMessage', { sender: 'SYSTEM', msg: 'No perteneces a ningún Clan.', channel: 'clan' });
-            }
-            Object.keys(players).forEach(id => {
-                const targetP = players[id];
-                if (targetP && targetP.clanId && String(targetP.clanId) === myClanId) {
-                    io.to(id).emit('chatMessage', responseData);
-                }
-            });
-        }
-    });
-    // TRANSMISIÓN ADMINISTRATIVA DESDE EL PANEL DE CONTROL
-    socket.on('adminGlobalMessage', (data) => {
-        if (!socket.dbUser || !isAdmin(socket.dbUser.username)) return;
-        const maxAdminLen = Math.max(100, getChatConfig(state.SERVER_CONFIG).maxMessageLength);
-        const msg = String(data?.msg || '').substring(0, maxAdminLen);
-        
-        io.emit('chatMessage', {
-            sender: socket.dbUser.username,
-            senderId: socket.id,
-            msg: msg,
-            channel: 'global'
-        });
-        
-        io.emit('gameNotification', {
-            msg: `${socket.dbUser.username}: ${msg}`,
-            type: 'admin_notification'
-        });
-    });
-
-    // v1.0: REPORTE DE BUGS (Desde el menú ESC del juego)
-    socket.on('reportBug', (data) => {
-        try {
-            if (typeof data === 'string') {
-                try {
-                    data = JSON.parse(data);
-                } catch(e) {
-                    console.error("[BUG-DEBUG] Error parseando data:", e);
-                }
-            }
-            console.log("[BUG-DEBUG] Datos recibidos:", data);
-            const p = players[socket.id];
-            if (!p) return;
-
-            // Anti-spam: máximo 1 reporte cada 30 segundos por jugador
-            if (bugReports.isRateLimited(p.user || socket.id)) {
-                return socket.emit('gameNotification', { msg: 'REPORTE RECHAZADO: ESPERÁ 30 SEGUNDOS ENTRE REPORTES.', type: 'warn' });
-            }
-
-            const email = bugReports.sanitizeText(data && data.email, 200);
-            const phone = bugReports.sanitizeText(data && data.phone, 40);
-            const description = bugReports.sanitizeText(data && data.description, 1000);
-
-            if (!bugReports.isValidEmail(email)) {
-                return socket.emit('gameNotification', { msg: 'REPORTE RECHAZADO: EMAIL INVÁLIDO.', type: 'warn' });
-            }
-            if (!description) {
-                return socket.emit('gameNotification', { msg: 'REPORTE RECHAZADO: LA DESCRIPCIÓN ES OBLIGATORIA.', type: 'warn' });
-            }
-            const imgCheck = bugReports.validateImages(data && data.images);
-            if (!imgCheck.ok) {
-                return socket.emit('gameNotification', { msg: imgCheck.error, type: 'warn' });
-            }
-
-            const report = bugReports.addReport({
-                nick: p.user || 'Desconocido',
-                email,
-                phone,
-                description,
-                images: imgCheck.images,
-                zone: p.zone || 1,
-                level: p.level || 1,
-                ip: (socket.handshake && socket.handshake.address) || ''
-            });
-
-            Logger.success('BUG-REPORT', `Reporte #${report.id} recibido de ${report.nick}: ${description.substring(0, 60)}...`);
-            socket.emit('gameNotification', { msg: 'REPORTE ENVIADO. ¡GRACIAS POR AYUDAR A MEJORAR LA GALAXIA!', type: 'success' });
-
-            // Notificar a los Command Centers conectados
-            io.sockets.sockets.forEach(s => {
-                if (isAdminSocket(s)) s.emit('bugReportReceived', report);
-            });
-        } catch (e) {
-            console.error('[BUG-REPORT] Error procesando reporte:', e);
-            socket.emit('gameNotification', { msg: 'ERROR AL ENVIAR EL REPORTE. INTENTÁ DE NUEVO.', type: 'warn' });
-        }
-    });
-
-    // v1.0: Responder a un reporte de bug (Admin o Jugador creador)
-    socket.on('replyToBugReport', async (data) => {
-        try {
-            const { id, replyText } = data;
-            if (!id || !replyText) return;
-
-            const report = bugReports.getById(id);
-            if (!report) {
-                return socket.emit('gameNotification', { msg: 'REPORTE NO ENCONTRADO.', type: 'warn' });
-            }
-
-            const p = players[socket.id];
-            const isAdmin = isAdminSocket(socket);
-
-            // Validar pertenencia e inmutabilidad + rate limit
-            if (!isAdmin) {
-                if (!p || report.nick.toLowerCase() !== p.user.toLowerCase()) {
-                    return socket.emit('gameNotification', { msg: 'NO TIENES PERMISOS PARA RESPONDER A ESTE REPORTE.', type: 'warn' });
-                }
-                const replyRl = checkRateLimit('bug_reply', p.user.toLowerCase(), 3, 60 * 1000);
-                if (!replyRl.allowed) {
-                    return socket.emit('gameNotification', { msg: `DEMASIADAS RESPUESTAS SEGUIDAS. ESPERÁ ${replyRl.retryAfterSec}s.`, type: 'warn' });
-                }
-                if (report.status === 'closed') {
-                    return socket.emit('gameNotification', { msg: 'EL REPORTE YA HA SIDO FINALIZADO Y CERRADO.', type: 'warn' });
-                }
-            }
-
-            // Registrar la respuesta en el sistema de reportes
-            const senderRole = isAdmin ? 'admin' : 'user';
-            const updatedReport = bugReports.addReply(id, senderRole, replyText);
-            if (!updatedReport) {
-                return socket.emit('gameNotification', { msg: 'ERROR AL GUARDAR LA RESPUESTA.', type: 'warn' });
-            }
-
-            // Cambiar estado a resolved si responde el admin
-            if (isAdmin) {
-                bugReports.setStatus(id, 'resolved');
-                updatedReport.status = 'resolved';
-            }
-
-            // Buscar al usuario afectado en MongoDB para actualizar su buzón
-            const User = require('./models/User');
-            const targetUser = await User.findOne({ username: report.nick.toLowerCase() });
-            if (targetUser) {
-                if (!targetUser.gameData.supportMailbox) {
-                    targetUser.gameData.supportMailbox = [];
-                }
-                
-                // Buscar si ya tiene una celda para este bug en su buzón
-                const existingIdx = targetUser.gameData.supportMailbox.findIndex(m => Number(m.bugId) === Number(id));
-                if (existingIdx >= 0) {
-                    // Actualizar el hilo existente
-                    targetUser.gameData.supportMailbox[existingIdx].status = updatedReport.status;
-                    targetUser.gameData.supportMailbox[existingIdx].replies = updatedReport.replies;
-                    targetUser.gameData.supportMailbox[existingIdx].repliedAt = new Date().toISOString();
-                    targetUser.gameData.supportMailbox[existingIdx].read = isAdmin ? false : true;
-                } else {
-                    // Crear nueva celda de buzón
-                    const mailEntry = {
-                        id: Date.now() + Math.random().toString(36).substr(2, 5),
-                        bugId: updatedReport.id,
-                        bugDescription: updatedReport.description,
-                        status: updatedReport.status,
-                        replies: updatedReport.replies,
-                        repliedAt: new Date().toISOString(),
-                        read: isAdmin ? false : true
-                    };
-                    targetUser.gameData.supportMailbox.unshift(mailEntry);
-                }
-                
-                targetUser.gameData.supportMailbox = cleanExpiredSupportMail(targetUser.gameData.supportMailbox);
-                targetUser.markModified('gameData.supportMailbox');
-                await targetUser.save();
-                
-                // Actualizar en memoria si el usuario afectado está online
-                const targetSocketId = Object.keys(players).find(sid => players[sid].user.toLowerCase() === report.nick.toLowerCase());
-                if (targetSocketId) {
-                    players[targetSocketId].supportMailbox = targetUser.gameData.supportMailbox;
-                    io.to(targetSocketId).emit('supportMailboxUpdated', targetUser.gameData.supportMailbox);
-                    if (isAdmin) {
-                        io.to(targetSocketId).emit('gameNotification', { msg: '📩 NUEVA RESPUESTA DE SOPORTE PARA TU REPORTE DE BUG.', type: 'success' });
-                    }
-                }
-                
-                socket.emit('gameNotification', { msg: 'RESPUESTA REGISTRADA CON ÉXITO.', type: 'success' });
-                
-                // Notificar a todos los administradores en el dashboard web
-                io.sockets.sockets.forEach(s => {
-                    if (isAdminSocket(s)) s.emit('bugReportReceived', updatedReport);
-                });
-            } else {
-                socket.emit('gameNotification', { msg: 'EL USUARIO DEL REPORTE YA NO EXISTE.', type: 'warn' });
-            }
-        } catch (e) {
-            console.error('[BUG-REPLY] Error al responder reporte:', e);
-            socket.emit('gameNotification', { msg: 'ERROR AL PROCESAR LA RESPUESTA.', type: 'warn' });
-        }
-    });
-
-    // v1.0: ADMIN - Finalizar/Cerrar un reporte de bug
-    socket.on('closeBugReport', async (data) => {
-        try {
-            if (!isAdminSocket(socket)) return;
-            const { id } = data;
-            if (!id) return;
-
-            const report = bugReports.getById(id);
-            if (!report) {
-                return socket.emit('gameNotification', { msg: 'REPORTE NO ENCONTRADO.', type: 'warn' });
-            }
-
-            // Marcar como cerrado
-            bugReports.setStatus(id, 'closed');
-            report.status = 'closed';
-
-            // Buscar al usuario afectado en MongoDB
-            const User = require('./models/User');
-            const targetUser = await User.findOne({ username: report.nick.toLowerCase() });
-            if (targetUser && targetUser.gameData.supportMailbox) {
-                const mailIdx = targetUser.gameData.supportMailbox.findIndex(m => Number(m.bugId) === Number(id));
-                if (mailIdx >= 0) {
-                    targetUser.gameData.supportMailbox[mailIdx].status = 'closed';
-                    targetUser.gameData.supportMailbox[mailIdx].replies = report.replies || [];
-                    targetUser.gameData.supportMailbox[mailIdx].repliedAt = new Date().toISOString();
-                } else {
-                    const mailEntry = {
-                        id: Date.now() + Math.random().toString(36).substr(2, 5),
-                        bugId: report.id,
-                        bugDescription: report.description,
-                        status: 'closed',
-                        replies: report.replies || [],
-                        repliedAt: new Date().toISOString(),
-                        read: false
-                    };
-                    targetUser.gameData.supportMailbox.unshift(mailEntry);
-                }
-                targetUser.gameData.supportMailbox = cleanExpiredSupportMail(targetUser.gameData.supportMailbox);
-                targetUser.markModified('gameData.supportMailbox');
-                await targetUser.save();
-
-                // Actualizar en memoria si está online
-                const targetSocketId = Object.keys(players).find(sid => players[sid].user.toLowerCase() === report.nick.toLowerCase());
-                if (targetSocketId) {
-                    players[targetSocketId].supportMailbox = targetUser.gameData.supportMailbox;
-                    io.to(targetSocketId).emit('supportMailboxUpdated', targetUser.gameData.supportMailbox);
-                    io.to(targetSocketId).emit('gameNotification', { msg: '🏁 TU REPORTE DE BUG HA SIDO FINALIZADO POR EL SOPORTE.', type: 'info' });
-                }
-            }
-
-            socket.emit('gameNotification', { msg: `REPORTE #${id} FINALIZADO CON ÉXITO.`, type: 'success' });
-
-            // Refrescar lista de reportes para todos los admins
-            io.sockets.sockets.forEach(s => {
-                if (isAdminSocket(s)) s.emit('bugReportReceived', report);
-            });
-        } catch (e) {
-            console.error('[BUG-CLOSE] Error al cerrar reporte:', e);
-            socket.emit('gameNotification', { msg: 'ERROR AL FINALIZAR EL REPORTE.', type: 'warn' });
-        }
-    });
-
-    // v1.0: Jugador - Eliminar mensaje de su buzón de soporte
-    socket.on('deleteSupportMail', async (data) => {
-        try {
-            const p = players[socket.id];
-            if (!p) return;
-            const { mailId } = data;
-            if (!mailId) return;
-
-            const User = require('./models/User');
-            const user = await User.findById(p.dbId);
-            if (user && user.gameData.supportMailbox) {
-                user.gameData.supportMailbox = user.gameData.supportMailbox.filter(m => m.id !== mailId);
-                user.gameData.supportMailbox = cleanExpiredSupportMail(user.gameData.supportMailbox);
-                user.markModified('gameData.supportMailbox');
-                await user.save();
-                
-                p.supportMailbox = user.gameData.supportMailbox;
-                socket.emit('supportMailboxUpdated', user.gameData.supportMailbox);
-            }
-        } catch (e) {
-            console.error('[SUPPORT-MAIL] Error eliminando mensaje:', e);
-        }
-    });
-
-    // v1.0: ADMIN - Obtener todos los reportes de bugs
-    socket.on('getBugReports', () => {
-        if (!isAdminSocket(socket)) return;
-        socket.emit('bugReportsList', bugReports.getAll());
-    });
-
-    // v1.0: ADMIN - Eliminar un reporte de bug
-    socket.on('deleteBugReport', (data) => {
-        if (!isAdminSocket(socket)) return;
-        bugReports.removeReport(data && data.id);
-        io.sockets.sockets.forEach(s => {
-            if (isAdminSocket(s)) s.emit('bugReportsList', bugReports.getAll());
-        });
-    });
-
-    // v1.0: ADMIN - Cambiar estado de un reporte de bug (open/resolved)
-    socket.on('setBugReportStatus', (data) => {
-        if (!isAdminSocket(socket)) return;
-        if (!data || !data.id) return;
-        bugReports.setStatus(data.id, data.status);
-        io.sockets.sockets.forEach(s => {
-            if (isAdminSocket(s)) s.emit('bugReportsList', bugReports.getAll());
-        });
-    });
+    // Handlers de Chat y Reportes de Bugs / Buzón de Soporte
+    registerChatHandler(socket, io, state);
+    registerBugReportHandlers(socket, io, state);
 
     // v1.2: SISTEMA DE COMBATE Y HABILIDADES - Modularizado en systems/combatHandlers.js
     registerCombatHandlers(socket, io, state);
@@ -3108,13 +1906,17 @@ io.on('connection', (socket) => {
         }
     });
 
-    // ENVIAR CONFIG AL CONECTAR
-    fs.readJson(CONFIG_FILE).then(config => {
-        if (config) {
-            normalizeShipConfig(config);
-            emitConfigForSocket(socket, 'adminConfigLoaded', config);
-        }
-    }).catch(e => { /* Config por defecto en cliente */ });
+    // ENVIAR CONFIG AL CONECTAR (desde RAM para evitar leer 727 KB del disco en cada conexión)
+    if (state.SERVER_CONFIG && Object.keys(state.SERVER_CONFIG).length > 0) {
+        emitConfigForSocket(socket, 'adminConfigLoaded', state.SERVER_CONFIG);
+    } else {
+        fs.readJson(CONFIG_FILE).then(config => {
+            if (config) {
+                normalizeShipConfig(config);
+                emitConfigForSocket(socket, 'adminConfigLoaded', config);
+            }
+        }).catch(() => { /* Config por defecto en cliente */ });
+    }
 
     // v1.3: SISTEMA DE INVENTARIO Y ECONOMÍA - Modularizado en systems/inventoryHandlers.js
     registerInventoryHandlers(socket, io, state);
@@ -3341,8 +2143,17 @@ io.on('connection', (socket) => {
         if (typeof cancelPlayerTrade === 'function') {
             cancelPlayerTrade(socket.id, io, state, 'EL OTRO PILOTO SE DESCONECTÓ');
         }
-        // v2.2: Salir de la cola de extracción si estaba en ella
-        extractionManager.leaveQueue(socket.id);
+        // Limpiar colas y partidas activas en Arena y Extracción
+        if (typeof arenaManager.handlePlayerDisconnect === 'function') {
+            arenaManager.handlePlayerDisconnect(socket.id);
+        } else {
+            arenaManager.leaveQueue(socket.id);
+        }
+        if (typeof extractionManager.handlePlayerDisconnect === 'function') {
+            extractionManager.handlePlayerDisconnect(socket.id);
+        } else {
+            extractionManager.leaveQueue(socket.id);
+        }
 
         const p = players[socket.id];
         if (p) {
@@ -3378,11 +2189,34 @@ io.on('connection', (socket) => {
                 io.to(`clan_${p.clanId}`).emit('clanMemberStatus', { user: p.user, online: false });
             }
             
+            // Cancelar invitaciones pendientes de Defensa del Altar que involucren a este piloto
+            if (p.id && altarDefenseInvites.size > 0) {
+                for (const [partyId, invite] of altarDefenseInvites.entries()) {
+                    if (invite && Array.isArray(invite.membersList) && invite.membersList.includes(p.id)) {
+                        cancelAltarDefenseInvite(partyId, `Inscripción cancelada: ${(p.user || 'Un piloto').toUpperCase()} se desconectó.`);
+                    }
+                }
+            }
+
+            // Limpiar timers colgados del jugador para evitar memory leaks / callbacks huérfanos
+            if (p.pendingCastTimeout) { try { clearTimeout(p.pendingCastTimeout); } catch {} p.pendingCastTimeout = null; }
+            if (p._hookPullTimer) { try { clearTimeout(p._hookPullTimer); } catch {} p._hookPullTimer = null; }
+            if (p._reflectTimeout) { try { clearTimeout(p._reflectTimeout); } catch {} p._reflectTimeout = null; }
+            if (p._stealthTimeout) { try { clearTimeout(p._stealthTimeout); } catch {} p._stealthTimeout = null; }
+
             if (state.playersByZone[p.zone] && state.playersByZone[p.zone][socket.id]) {
                 delete state.playersByZone[p.zone][socket.id];
+                // Eliminar clave vacía de zonas dinámicas para evitar crecimiento infinito
+                if (Object.keys(state.playersByZone[p.zone]).length === 0) {
+                    delete state.playersByZone[p.zone];
+                }
             }
+            if (state.grid) state.grid.remove(p, 'player');
             await savePlayerToDB(socket.id);
             socket.broadcast.emit('playerDisconnected', socket.id);
+            if (p.dbId && state.playersByDbId && state.playersByDbId[p.dbId] === p) {
+                delete state.playersByDbId[p.dbId];
+            }
             delete players[socket.id];
             
             // Anti-multilogin race fix: solo borrar activeSessions si este socket sigue siendo el dueño actual
@@ -3900,5 +2734,16 @@ function startServer() {
         Logger.system(`+----------------------------------------------+`);
     });
 }
+
+// ==========================================
+// MANEJO GLOBAL DE ERRORES Y APAGADO LIMPIO
+// ==========================================
+registerProcessLifecycle({
+    io,
+    mongoose,
+    players,
+    savePlayerToDB,
+    getConfigWriteQueue: () => configWriteQueue
+});
 // v904.1: Nodemon Watcher Trigger Line - Fix startDelay=0 and activationMode.
 

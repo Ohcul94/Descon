@@ -43,13 +43,33 @@ function init() {
     }
 }
 
-function save() {
-    try {
-        fs.ensureDirSync(DATA_DIR);
-        fs.writeJsonSync(REPORTS_FILE, reports, { spaces: 2 });
-    } catch (e) {
-        console.error('[BUG-REPORT] Error guardando reportes:', e.message);
+let saveInFlight = false;
+let saveQueued = false;
+
+async function flushSaveAsync() {
+    if (saveInFlight) {
+        saveQueued = true;
+        return;
     }
+    saveInFlight = true;
+    try {
+        do {
+            saveQueued = false;
+            await fs.ensureDir(DATA_DIR);
+            const tmpPath = `${REPORTS_FILE}.tmp.${process.pid}.${Date.now()}`;
+            await fs.writeJson(tmpPath, reports, { spaces: 2 });
+            await fs.move(tmpPath, REPORTS_FILE, { overwrite: true });
+        } while (saveQueued);
+    } catch (e) {
+        console.error('[BUG-REPORT] Error guardando reportes de forma asíncrona:', e.message);
+    } finally {
+        saveInFlight = false;
+    }
+}
+
+function save() {
+    // Escritura asíncrona atómica en cola (evita congelar el Event Loop con imágenes Base64 grandes)
+    flushSaveAsync();
 }
 
 function sanitizeText(raw, maxLen = 1000) {

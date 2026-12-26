@@ -299,8 +299,9 @@ function _resolveTankJudgment(ai, mech, mId, state, now, io, players) {
         ai.enemy.vulnerabilityMult = Math.max(Number(ai.enemy.vulnerabilityMult) || 1, vulnMult);
         vulnerabilityApplied = true;
 
-        // Limpieza defensiva: si nadie refresca la ventana, se apaga sola.
-        setTimeout(() => {
+        // Limpieza defensiva cancelable vía BaseAI._scheduleTimeout
+        const schedule = (typeof ai._scheduleTimeout === 'function') ? ai._scheduleTimeout.bind(ai) : setTimeout;
+        schedule(() => {
             const e = ai.enemy;
             if (!e) return;
             if (!e.vulnerabilityUntil || Date.now() >= e.vulnerabilityUntil) {

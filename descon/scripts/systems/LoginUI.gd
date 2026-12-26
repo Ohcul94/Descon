@@ -35,9 +35,11 @@ func _ready():
 	_setup_ui_polish()
 	
 	if NetworkManager:
-		NetworkManager.auth_success.connect(_on_auth_success)
-		NetworkManager.auth_error.connect(_on_login_auth_error)
-		NetworkManager.login_success.connect(_on_auth_success)
+		# Conectar solo a login_success (evita doble ejecución en el mismo frame junto con auth_success)
+		if not NetworkManager.login_success.is_connected(_on_auth_success):
+			NetworkManager.login_success.connect(_on_auth_success)
+		if not NetworkManager.auth_error.is_connected(_on_login_auth_error):
+			NetworkManager.auth_error.connect(_on_login_auth_error)
 		if not NetworkManager.connection_lost.is_connected(_on_connection_lost):
 			NetworkManager.connection_lost.connect(_on_connection_lost)
 		

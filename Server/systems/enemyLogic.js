@@ -222,6 +222,12 @@ async function handleEnemyDeath(enemyId, io, state, killerSocketId = null) {
         state.spawnerCooldowns[slotKey] = Date.now() + actualInterval;
     }
 
+    if (enemy.ai && typeof enemy.ai.cleanUp === 'function') {
+        enemy.ai.cleanUp(io);
+    }
+    if (state.grid) {
+        state.grid.remove(enemy, 'enemy');
+    }
     delete state.enemies[enemyId];
     if (enemy.type === 4) state.lastTitanDeath = Date.now();
 }

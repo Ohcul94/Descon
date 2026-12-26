@@ -211,7 +211,8 @@ func _download_pck(package_info: Dictionary):
 	# Usar HTTPRequest configurado para descargar directamente a disco temporal
 	http_request.download_file = PCK_TEMP_PATH
 	
-	http_request.request_completed.connect(_on_pck_download_completed.bind(package_info))
+	_pck_completed_cb = _on_pck_download_completed.bind(package_info)
+	http_request.request_completed.connect(_pck_completed_cb)
 	
 	var err = http_request.request(url)
 	if err != OK:
@@ -227,9 +228,13 @@ func _process(_delta):
 			progress_bar.value = pct
 			status_lbl.text = "Descargando recursos (%.1f%%)..." % pct
 
+var _pck_completed_cb: Callable = Callable()
+
 func _on_pck_download_completed(_result, response_code, _headers, _body, package_info: Dictionary):
 	is_downloading = false
-	http_request.request_completed.disconnect(_on_pck_download_completed)
+	if _pck_completed_cb.is_valid() and http_request.request_completed.is_connected(_pck_completed_cb):
+		http_request.request_completed.disconnect(_pck_completed_cb)
+	_pck_completed_cb = Callable()
 	
 	if response_code != 200:
 		print("[Bootloader-ERR] Error en descarga de PCK. Respuesta: ", response_code)

@@ -202,6 +202,15 @@ class AIManager {
     runGuardians() {
         // v266.400: Ecosistema Dinámico Basado en Cartografía
         if (this.state.SERVER_CONFIG && this.state.SERVER_CONFIG.mapsConfig) {
+            // Índice O(E) de slots vivos para evitar escaneo O(S * E) cada segundo
+            const aliveSlots = new Set();
+            for (const eid in this.state.enemies) {
+                const e = this.state.enemies[eid];
+                if (e && e.hp > 0 && e.spawnerId && e.spawnerSlot !== undefined) {
+                    aliveSlots.add(`${e.zone}|${e.spawnerId}|${e.spawnerSlot}`);
+                }
+            }
+
             const maps = this.state.SERVER_CONFIG.mapsConfig;
             Object.keys(maps).forEach(mapId => {
                 // v2.9.2: Ignorar mapas de eventos (10 para extracción, 9 para pvp arena, 11 para defensa del altar) del respawn genérico
@@ -221,9 +230,7 @@ class AIManager {
 
                         const count = s.count || 1;
                         for (let slot = 0; slot < count; slot++) {
-                            const isAlive = Object.values(this.state.enemies).some(
-                                e => e.zone == mapId && e.spawnerId === s.id && e.spawnerSlot === slot && e.hp > 0
-                            );
+                            const isAlive = aliveSlots.has(`${mapId}|${s.id}|${slot}`);
 
                             if (!isAlive) {
                                 const slotKey = `${s.id}_slot_${slot}`;

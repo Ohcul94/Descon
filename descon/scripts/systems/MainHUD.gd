@@ -276,8 +276,8 @@ func _input(event: InputEvent):
 		get_viewport().set_input_as_handled()
 		return
 
-	# v302.99: SIMULADOR DE MÓVIL PARA PC (Atajo F10)
-	if event is InputEventKey and event.pressed and event.keycode == KEY_F10:
+	# v302.99: SIMULADOR DE MÓVIL PARA PC (Atajo F10 — solo en Debug Build)
+	if OS.is_debug_build() and event is InputEventKey and event.pressed and event.keycode == KEY_F10:
 		if SettingsManager:
 			SettingsManager.mobile_mode = !SettingsManager.mobile_mode
 			SettingsManager.save_settings()
@@ -289,8 +289,8 @@ func _input(event: InputEvent):
 			get_tree().reload_current_scene()
 			return
 
-	# Social Media Camera UI Toggle (F7)
-	if event is InputEventKey and event.pressed and event.keycode == KEY_F7:
+	# Social Media Camera UI Toggle (F7 — solo en Debug Build)
+	if OS.is_debug_build() and event is InputEventKey and event.pressed and event.keycode == KEY_F7:
 		toggle_social_media_camera_ui()
 		get_viewport().set_input_as_handled()
 		return
@@ -730,6 +730,9 @@ func _on_viewport_resize():
 		var screen_s = get_viewport_rect().size
 		cam_pad.position = Vector2(screen_s.x - 210, (screen_s.y / 2.0) - 115)
 
+var _cached_hud_player: Node = null
+var _hud_stats_throttle: float = 0.5
+
 func _process(_delta):
 	_update_combat_timer_badge(_delta)
 	# Trade Highlight visual feedback
@@ -744,33 +747,38 @@ func _process(_delta):
 					p.modulate = Color.WHITE
 					p.scale = p.scale.lerp(Vector2.ONE, 0.1)
 
-	var p_node = get_tree().get_first_node_in_group("player")
+	if not is_instance_valid(_cached_hud_player):
+		_cached_hud_player = get_tree().get_first_node_in_group("player")
+	var p_node = _cached_hud_player
 	if not is_instance_valid(p_node) or p_node.get("is_dead") or p_node.get("entity_id") == "" or not NetworkManager.is_logged_in:
 		visible = false
 		return
 	else:
 		visible = true
 	
-
-
-	if fps_label: fps_label.text = "FPS: " + str(Engine.get_frames_per_second())
 	if OS.is_debug_build(): _update_perf_diag(_delta)
-	if ms_label: ms_label.text = "MS: " + str(NetworkManager.current_ms)
-	if is_instance_valid(online_label):
-		online_label.text = "ONLINE: " + str(NetworkManager.online_count)
 
-	# Actualizar Reloj del Servidor (Horario de Argentina UTC-3)
-	if is_instance_valid(server_time_label) or is_instance_valid(server_date_label):
-		var server_time_ms = NetworkManager.get_secure_server_time_ms()
-		var argentina_time_sec = int((server_time_ms - 3 * 3600 * 1000) / 1000.0)
-		var datetime = Time.get_datetime_dict_from_unix_time(argentina_time_sec)
-		
-		if is_instance_valid(server_time_label):
-			server_time_label.text = "%02d:%02d" % [datetime["hour"], datetime["minute"]]
+	# Throttle de labels de telemetría/reloj (cada 0.5s en vez de 60 veces/seg)
+	_hud_stats_throttle += _delta
+	if _hud_stats_throttle >= 0.5:
+		_hud_stats_throttle = 0.0
+		if fps_label: fps_label.text = "FPS: " + str(Engine.get_frames_per_second())
+		if ms_label: ms_label.text = "MS: " + str(NetworkManager.current_ms)
+		if is_instance_valid(online_label):
+			online_label.text = "ONLINE: " + str(NetworkManager.online_count)
+
+		# Actualizar Reloj del Servidor (Horario de Argentina UTC-3)
+		if is_instance_valid(server_time_label) or is_instance_valid(server_date_label):
+			var server_time_ms = NetworkManager.get_secure_server_time_ms()
+			var argentina_time_sec = int((server_time_ms - 3 * 3600 * 1000) / 1000.0)
+			var datetime = Time.get_datetime_dict_from_unix_time(argentina_time_sec)
 			
-		if is_instance_valid(server_date_label):
-			var short_year = datetime["year"] % 100
-			server_date_label.text = "%02d/%02d/%02d" % [datetime["day"], datetime["month"], short_year]
+			if is_instance_valid(server_time_label):
+				server_time_label.text = "%02d:%02d" % [datetime["hour"], datetime["minute"]]
+				
+			if is_instance_valid(server_date_label):
+				var short_year = datetime["year"] % 100
+				server_date_label.text = "%02d/%02d/%02d" % [datetime["day"], datetime["month"], short_year]
 
 	# v266.360: Actualizar UI de estados activos
 	_update_status_effects_ui()
@@ -4462,12 +4470,29 @@ func _update_combat_timer_badge(delta: float) -> void:
 		_combat_timer_bar.anchor_right = clampf(_combat_remaining_sec / _combat_total_sec, 0.0, 1.0)
 
 func _exit_tree() -> void:
+	var vp = get_viewport()
+	if is_instance_valid(vp) and vp.size_changed.is_connected(_on_viewport_resize):
+		vp.size_changed.disconnect(_on_viewport_resize)
 	if NetworkManager:
-		if NetworkManager.auth_error.is_connected(_on_auth_error_notify):
-			NetworkManager.auth_error.disconnect(_on_auth_error_notify)
-		if NetworkManager.has_signal("combat_state_sync") and NetworkManager.combat_state_sync.is_connected(_on_combat_state_sync):
-			NetworkManager.combat_state_sync.disconnect(_on_combat_state_sync)
-		if NetworkManager.has_signal("clear_zone_entities") and NetworkManager.clear_zone_entities.is_connected(_on_combat_timer_clear):
-			NetworkManager.clear_zone_entities.disconnect(_on_combat_timer_clear)
-		if NetworkManager.connection_lost.is_connected(_on_combat_timer_clear):
-			NetworkManager.connection_lost.disconnect(_on_combat_timer_clear)
+		var sig_list = [
+			["connection_lost", close_all_hud_modals],
+			["auth_success", _on_server_data_received],
+			["player_updated", _on_server_player_updated],
+			["enemy_kill_session", _on_enemy_kill_reward],
+			["auth_error", _on_auth_error_notify],
+			["game_notification", _on_game_notification],
+			["blind_state", _on_blind_state],
+			["combat_state_sync", _on_combat_state_sync],
+			["clear_zone_entities", _on_combat_timer_clear],
+			["connection_lost", _on_combat_timer_clear],
+			["trade_invitation_received", _on_trade_invitation_received],
+			["trade_started", _on_trade_started],
+			["altar_defense_invitation", _on_altar_defense_invitation],
+			["altar_defense_cancelled", _on_altar_defense_cancelled],
+			["altar_defense_success", _on_altar_defense_success]
+		]
+		for pair in sig_list:
+			var s_name: String = pair[0]
+			var cb: Callable = pair[1]
+			if NetworkManager.has_signal(s_name) and NetworkManager.is_connected(s_name, cb):
+				NetworkManager.disconnect(s_name, cb)

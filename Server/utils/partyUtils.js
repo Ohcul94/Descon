@@ -116,14 +116,17 @@ function updatePartyCombatLoop(state, now) {
             const party = state.parties[partyId];
             if (!party || !party.members || party.members.length <= 1) continue;
 
-            // Obtener miembros conectados y vivos
+            // Obtener miembros conectados y vivos en O(1) usando state.playersByDbId
             const onlineMembers = [];
             for (const mUid of party.members) {
                 if (!mUid) continue;
                 const mUidStr = String(mUid);
-                const pl = Object.values(state.players).find(p => 
-                    p && String(p.dbId || (p.dbUser && p.dbUser._id) || p.id || '') === mUidStr
-                );
+                let pl = state.playersByDbId ? state.playersByDbId[mUidStr] : null;
+                if (!pl && !state.playersByDbId) {
+                    pl = Object.values(state.players).find(p =>
+                        p && String(p.dbId || (p.dbUser && p.dbUser._id) || p.id || '') === mUidStr
+                    );
+                }
                 if (pl && !pl.isDead && pl.zone !== undefined && pl.x !== undefined && pl.y !== undefined) {
                     onlineMembers.push(pl);
                 }

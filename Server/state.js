@@ -4,6 +4,7 @@ module.exports = {
     grid: new GridManager(500),
     players: {},
     playersByZone: {},
+    playersByDbId: {},
     activeSessions: new Map(),
     enemies: {},
     activeAreas: {},

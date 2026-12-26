@@ -99,7 +99,9 @@ class ExtractionManager {
         }
 
 
-        const duration = extConfig ? (extConfig.countdownTime || 600000) : 600000;
+        // Separar duración total de la Raid vs tiempo de canalización del portal de extracción
+        const rawMatchDur = extConfig ? (Number(extConfig.matchDuration || extConfig.durationMs) || (Number(extConfig.countdownTime) >= 60000 ? Number(extConfig.countdownTime) : 600000)) : 600000;
+        const duration = Math.max(60000, rawMatchDur);
 
         const matchData = {
             id: matchId,
@@ -374,7 +376,6 @@ class ExtractionManager {
         // Guardar estado original de PvP y forzar modo Combate (PvP)
         p.originalPvpEnabled = !!p.pvpEnabled;
         p.pvpEnabled = true;
-        this.io.emit('playerUpdated', { id: socketId, pvpEnabled: true });
 
         // Configurar estado de extracción en RAM
         p.zone = matchId;
@@ -389,6 +390,8 @@ class ExtractionManager {
 
         match.players.push(socketId);
         socket.join(`zone_${matchId}`);
+        const cleanJoinP = getCleanPlayerData(p, socketId);
+        if (cleanJoinP) this.io.to(`zone_${matchId}`).emit('playerUpdated', cleanJoinP);
 
         // Notificar cambio de zona al cliente con coordenadas personalizadas de spawn
         socket.emit('changeZoneDone', {
@@ -460,7 +463,8 @@ class ExtractionManager {
                 return;
             }
 
-            // 2. Procesar jugadores en la instancia
+            // 2. Purgar sockets desconectados y procesar jugadores activos en la instancia
+            match.players = match.players.filter(sid => !!this.state.players[sid]);
             match.players.forEach(socketId => {
                 const p = this.state.players[socketId];
                 if (!p) return;
@@ -482,11 +486,14 @@ class ExtractionManager {
                     if (distSq < ep.radius * ep.radius) {
                         inAnyPoint = true;
                         
-                        // Si es el primer segundo o cambió de punto, resetear/notificar
+                        // Tiempo de canalización del portal (separado de la duración total de la Raid)
                         const extConfig = (this.state.SERVER_CONFIG && this.state.SERVER_CONFIG.gameModes) 
                             ? this.state.SERVER_CONFIG.gameModes.extraction 
                             : null;
-                        const targetTime = extConfig ? (extConfig.countdownTime || 10000) : 10000; // MS
+                        const rawChannel = extConfig
+                            ? Number(extConfig.extractChannelMs || extConfig.portalCountdownTime || (Number(extConfig.countdownTime) > 0 && Number(extConfig.countdownTime) < 60000 ? extConfig.countdownTime : 10000))
+                            : 10000;
+                        const targetTime = Math.max(1000, Number.isFinite(rawChannel) ? rawChannel : 10000);
 
                         if (p.inExtractionPoint !== ep.id) {
                             p.inExtractionPoint = ep.id;
@@ -519,9 +526,12 @@ class ExtractionManager {
                 this.matches.delete(matchId);
                 Logger.debug('EXTRACT', `Instancia ${matchId} eliminada por inactividad.`);
                 
-                // v2.7: Eliminar enemigos de esta instancia
+                // v2.7: Eliminar enemigos de esta instancia limpiando IA y grilla
                 for (const eid in this.state.enemies) {
-                    if (this.state.enemies[eid].zone === matchId) {
+                    const en = this.state.enemies[eid];
+                    if (en && en.zone === matchId) {
+                        if (en.ai && typeof en.ai.cleanUp === 'function') en.ai.cleanUp(this.io);
+                        if (this.state.grid) this.state.grid.remove(en, 'enemy');
                         delete this.state.enemies[eid];
                     }
                 }
@@ -597,12 +607,12 @@ class ExtractionManager {
         Logger.warn('EXTRACT', `¡Piloto Derribado! [${p.user}] perdió sus items de Raid.`);
 
         try {
-            // MongoDB Atlas persistencia hardcore
+            // MongoDB Atlas persistencia hardcore (manteniendo invariante hp mínimo 1 en DB)
             await User.updateOne(
                 { _id: p.id },
                 { 
                     $set: { 
-                        "gameData.hp": 0, 
+                        "gameData.hp": 1, 
                         "gameData.zone": 1,
                         "gameData.lastPos": { x: 2000, y: 2000 }
                     } 
@@ -664,9 +674,8 @@ class ExtractionManager {
             p.tempInventory = [];
             p.extractionTimer = 0;
 
-            // Restaurar PvP original
+            // Restaurar PvP original (notificando solo a la zona destino con payload completo)
             p.pvpEnabled = p.originalPvpEnabled !== undefined ? p.originalPvpEnabled : false;
-            this.io.emit('playerUpdated', { id: socketId, pvpEnabled: p.pvpEnabled });
 
             socket.join(`zone_${newZone}`);
             socket.emit('changeZoneDone', newZone);
@@ -675,28 +684,15 @@ class ExtractionManager {
             const currentPlayersInZone = {};
             Object.keys(this.state.players).forEach(id => {
                 if (Number(this.state.players[id].zone) === newZone && id !== socketId) {
-                    currentPlayersInZone[id] = {
-                        id: id,
-                        dbId: this.state.players[id].id,
-                        user: this.state.players[id].user,
-                        x: this.state.players[id].x,
-                        y: this.state.players[id].y,
-                        zone: this.state.players[id].zone,
-                        hp: this.state.players[id].hp,
-                        maxHp: this.state.players[id].maxHp,
-                        shield: this.state.players[id].shield,
-                        maxShield: this.state.players[id].maxShield,
-                        shipType: this.state.players[id].shipType,
-                        spheres: this.state.players[id].spheres,
-                        pvpEnabled: this.state.players[id].pvpEnabled
-                    };
+                    const cleanOther = getCleanPlayerData(this.state.players[id], id);
+                    if (cleanOther) currentPlayersInZone[id] = cleanOther;
                 }
             });
             socket.emit('currentPlayers', currentPlayersInZone);
 
             const zoneEnemies = {};
             Object.keys(this.state.enemies).forEach(id => {
-                if (Number(this.state.enemies[id].zone) === 1 && !this.state.enemies[id].isDead) {
+                if (Number(this.state.enemies[id].zone) === newZone && !this.state.enemies[id].isDead) {
                     const cleanData = getCleanEnemyData(this.state.enemies[id], id);
                     if (cleanData) zoneEnemies[id] = cleanData;
                 }
@@ -707,7 +703,35 @@ class ExtractionManager {
             calculateFinalStats(p, this.state.SERVER_CONFIG);
             
             const cleanP = getCleanPlayerData(p, socketId);
-            if (cleanP) this.io.to(`zone_1`).emit('newPlayer', cleanP);
+            if (cleanP) {
+                this.io.to(`zone_${newZone}`).emit('newPlayer', cleanP);
+                this.io.to(`zone_${newZone}`).emit('playerUpdated', cleanP);
+            }
+        }
+    }
+
+    /**
+     * Limpieza cuando un jugador se desconecta (cola + raid activa).
+     */
+    handlePlayerDisconnect(socketId) {
+        this.leaveQueue(socketId);
+        for (const [matchId, match] of this.matches.entries()) {
+            if (match.players.includes(socketId)) {
+                match.players = match.players.filter(id => id !== socketId);
+                Logger.info('EXTRACT', `Piloto ${socketId} removido de Raid ${matchId} por desconexión.`);
+                if (match.players.length === 0) {
+                    this.matches.delete(matchId);
+                    for (const eid in this.state.enemies) {
+                        const en = this.state.enemies[eid];
+                        if (en && en.zone === matchId) {
+                            if (en.ai && typeof en.ai.cleanUp === 'function') en.ai.cleanUp(this.io);
+                            if (this.state.grid) this.state.grid.remove(en, 'enemy');
+                            delete this.state.enemies[eid];
+                        }
+                    }
+                    Logger.debug('EXTRACT', `Instancia ${matchId} liberada al quedar vacía por desconexión.`);
+                }
+            }
         }
     }
 

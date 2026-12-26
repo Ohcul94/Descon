@@ -10,7 +10,6 @@ var enemy_pool = []
 var active_areas = {} # Cache de zonas de efecto (Humo, etc)
 var healer_totem_targets = {} # Targets targeteables del Oráculo
 var frost_last_pos = {} # Ultimo punto del camino de escarcha por caster {ownerId: {p: Vector2, t: int}}
-var _frost_flake_tex: Texture2D = null # Copo de nieve procedural, generado una sola vez
 var loot_drops = {} # Cache de botines activos en el mapa
 var resource_nodes = {} # Cache de nodos de recursos recolectables {node_id: ResourceNode}
 var _pending_resource_nodes: Array = [] # Nodos recibidos antes de que el mundo esté listo
@@ -72,39 +71,12 @@ static var _is_fog_mesh: SphereMesh = null
 static var _is_fog_mat: StandardMaterial3D = null
 static var _is_fog_ppm_template: ParticleProcessMaterial = null
 
-# --- Flyweight Static Cache para Shockwave 3D de Definitivas (Zero Shader Hitch) ---
-static var _ult_disc_mesh: CylinderMesh = null
-static var _ult_ring_mesh: TorusMesh = null
-static var _ult_disc_mat_template: StandardMaterial3D = null
-static var _ult_ring_mat_template: StandardMaterial3D = null
+const _TerrainMesh = preload("res://scripts/systems/helpers/TerrainConformingMesh.gd")
+const _FireBurst = preload("res://scripts/systems/helpers/FireBurstBuilder.gd")
+const _AreaVFX = preload("res://scripts/systems/helpers/AreaVFXBuilder.gd")
 
 static func _ensure_ult_shockwave_static_cache() -> void:
-	if _ult_disc_mesh != null:
-		return
-	_ult_disc_mesh = CylinderMesh.new()
-	_ult_disc_mesh.top_radius = 1.0
-	_ult_disc_mesh.bottom_radius = 1.0
-	_ult_disc_mesh.height = 0.015
-
-	_ult_ring_mesh = TorusMesh.new()
-	_ult_ring_mesh.outer_radius = 1.0
-	_ult_ring_mesh.inner_radius = 0.95
-
-	_ult_disc_mat_template = StandardMaterial3D.new()
-	_ult_disc_mat_template.albedo_color = Color(1.0, 0.35, 0.15, 0.28)
-	_ult_disc_mat_template.emission_enabled = true
-	_ult_disc_mat_template.emission = Color(1.0, 0.35, 0.15)
-	_ult_disc_mat_template.emission_energy_multiplier = 1.6
-	_ult_disc_mat_template.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_ult_disc_mat_template.cull_mode = BaseMaterial3D.CULL_DISABLED
-
-	_ult_ring_mat_template = StandardMaterial3D.new()
-	_ult_ring_mat_template.albedo_color = Color(1.0, 0.35, 0.15, 0.85)
-	_ult_ring_mat_template.emission_enabled = true
-	_ult_ring_mat_template.emission = Color(1.0, 0.35, 0.15)
-	_ult_ring_mat_template.emission_energy_multiplier = 3.0
-	_ult_ring_mat_template.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_ult_ring_mat_template.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_AreaVFX.ensure_ult_shockwave_static_cache()
 
 static func _ensure_ice_storm_static_cache() -> void:
 	if _is_ground_mat != null:
@@ -228,315 +200,16 @@ func _find_remote_player_by_id(target_id: String) -> Node2D:
 
 # Explosión en 2 fases: 1) llamas se acumulan alrededor del centro/enemigo, 2) estallan hacia los costados hasta el rango
 func _make_circle_fire_burst(r3d: float, has_terrain: bool) -> Node3D:
-	var root = Node3D.new()
-	root.name = "CircleBurstRoot"
-	var y_base = 0.1 if not has_terrain else 0.06
+	return _FireBurst.make_circle_fire_burst(r3d, has_terrain)
 
-	# --- FASE 1: acumulación alrededor del enemigo/centro (rápida, compacta) ---
-	var gather = CPUParticles3D.new()
-	gather.name = "CircleGather"
-	gather.amount = 160
-	gather.lifetime = 0.55
-	gather.explosiveness = 0.08
-	gather.randomness = 0.7
-	gather.one_shot = true
-	gather.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	gather.emission_sphere_radius = maxf(r3d * 0.1, 0.05)
-	gather.direction = Vector3(0, 0.25, 0)
-	gather.spread = 88.0
-	gather.gravity = Vector3(0, 0.4, 0)
-	gather.initial_velocity_min = 0.3
-	gather.initial_velocity_max = 1.2
-	gather.scale_amount_min = 0.8
-	gather.scale_amount_max = 1.7
-	var ga_curve = Curve.new()
-	ga_curve.add_point(Vector2(0.0, 0.25))
-	ga_curve.add_point(Vector2(0.2, 1.0))
-	ga_curve.add_point(Vector2(0.75, 0.9))
-	ga_curve.add_point(Vector2(1.0, 0.15))
-	gather.scale_amount_curve = ga_curve
-	var ga_grad = Gradient.new()
-	ga_grad.set_color(0, Color(1.7, 1.15, 0.4, 1.0))
-	ga_grad.add_point(0.35, Color(1.4, 0.6, 0.1, 0.95))
-	ga_grad.set_color(1, Color(0.8, 0.2, 0.02, 0.4))
-	gather.color_ramp = ga_grad
-	var ga_mesh = QuadMesh.new()
-	ga_mesh.size = Vector2(1.1, 1.4)
-	gather.mesh = ga_mesh
-	var ga_mat = StandardMaterial3D.new()
-	ga_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ga_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	ga_mat.vertex_color_use_as_albedo = true
-	ga_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ga_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	ga_mat.albedo_texture = CONE_FIRE_TEX
-	ga_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	gather.material_override = ga_mat
-	gather.position.y = y_base
-	gather.emitting = false
-	root.add_child(gather)
-
-	# --- FASE 2: estallido radial hasta el borde del rango (tras la acumulación) ---
-	var burst = CPUParticles3D.new()
-	burst.name = "CircleFireBurst"
-	burst.amount = 220
-	burst.lifetime = 0.95
-	burst.explosiveness = 1.0
-	burst.randomness = 0.45
-	burst.one_shot = true
-	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	burst.emission_sphere_radius = maxf(r3d * 0.12, 0.05)
-	burst.direction = Vector3(0, 0.18, 0)
-	burst.spread = 88.0
-	burst.gravity = Vector3(0, 0.15, 0)
-	burst.initial_velocity_min = r3d * 1.25
-	burst.initial_velocity_max = r3d * 1.9
-	burst.scale_amount_min = 0.9
-	burst.scale_amount_max = 1.9
-	var g_curve = Curve.new()
-	g_curve.add_point(Vector2(0.0, 0.55))
-	g_curve.add_point(Vector2(0.12, 1.0))
-	g_curve.add_point(Vector2(0.7, 0.85))
-	g_curve.add_point(Vector2(1.0, 0.0))
-	burst.scale_amount_curve = g_curve
-	var g_grad = Gradient.new()
-	g_grad.set_color(0, Color(1.7, 1.15, 0.4, 1.0))
-	g_grad.add_point(0.22, Color(1.4, 0.6, 0.1, 0.95))
-	g_grad.add_point(0.6, Color(0.95, 0.28, 0.04, 0.75))
-	g_grad.set_color(1, Color(0.35, 0.05, 0.0, 0.0))
-	burst.color_ramp = g_grad
-	var g_mesh = QuadMesh.new()
-	g_mesh.size = Vector2(1.2, 1.55)
-	burst.mesh = g_mesh
-	var g_mat = StandardMaterial3D.new()
-	g_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	g_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	g_mat.vertex_color_use_as_albedo = true
-	g_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	g_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	g_mat.albedo_texture = CONE_FIRE_TEX
-	g_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	burst.material_override = g_mat
-	burst.position.y = y_base
-	burst.emitting = false
-	root.add_child(burst)
-
-	# --- Chispas/brasas desde el centro hacia el borde (más de lado que arriba) ---
-	var sparks = CPUParticles3D.new()
-	sparks.name = "CircleSparkBurst"
-	sparks.amount = 120
-	sparks.lifetime = 1.05
-	sparks.explosiveness = 1.0
-	sparks.one_shot = true
-	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	sparks.emission_sphere_radius = maxf(r3d * 0.1, 0.04)
-	sparks.direction = Vector3(0, 0.15, 0)
-	sparks.spread = 88.0
-	sparks.gravity = Vector3(0, -0.35, 0)
-	sparks.initial_velocity_min = r3d * 1.4
-	sparks.initial_velocity_max = r3d * 2.15
-	sparks.scale_amount_min = 0.28
-	sparks.scale_amount_max = 0.6
-	var s_grad = Gradient.new()
-	s_grad.set_color(0, Color(2.5, 1.7, 0.6, 1.0))
-	s_grad.add_point(0.45, Color(1.5, 0.6, 0.12, 0.9))
-	s_grad.set_color(1, Color(0.5, 0.1, 0.0, 0.0))
-	sparks.color_ramp = s_grad
-	var s_mesh = QuadMesh.new()
-	s_mesh.size = Vector2(0.36, 0.36)
-	sparks.mesh = s_mesh
-	var s_mat = StandardMaterial3D.new()
-	s_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	s_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	s_mat.vertex_color_use_as_albedo = true
-	s_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	s_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	s_mat.albedo_texture = CONE_SPARK_TEX
-	s_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	sparks.material_override = s_mat
-	sparks.position.y = y_base
-	sparks.emitting = false
-	root.add_child(sparks)
-
-	# Timeline: fase1 acumula cerca del enemigo → fase2 estalla hacia los costados
-	var tw = root.create_tween()
-	tw.tween_interval(0.01)
-	tw.tween_callback(func():
-		if is_instance_valid(gather):
-			gather.restart()
-			gather.emitting = true
-	)
-	tw.tween_interval(0.22)
-	tw.tween_callback(func():
-		if is_instance_valid(burst):
-			burst.restart()
-			burst.emitting = true
-		if is_instance_valid(sparks):
-			sparks.restart()
-			sparks.emitting = true
-	)
-	return root
-
-# Crea un GPUParticles3D equivalente a un sistema de CPUParticles3D de la explosión
-# circular, con colisión de partículas activada (COLLISION_RIGID) para que rebote y
-# resbale sobre el campo de fuerza del Domo de Supervivencia en vez de atravesarlo.
 func _make_gpu_burst_particles(cfg: Dictionary) -> GPUParticles3D:
-	var p = GPUParticles3D.new()
-	p.name = str(cfg.get("name", "BurstParticles"))
-	p.amount = int(cfg.get("amount", 100))
-	p.lifetime = float(cfg.get("lifetime", 1.0))
-	p.one_shot = true
-	p.explosiveness = float(cfg.get("explosiveness", 1.0))
-	p.randomness = float(cfg.get("randomness", 0.4))
-	p.fixed_fps = 60
-	p.interpolate = true
-	p.local_coords = false
-	p.visibility_aabb = cfg.get("vis_aabb", AABB(Vector3(-12, -6, -12), Vector3(24, 12, 24)))
-	p.position.y = float(cfg.get("y", 0.0))
+	return _FireBurst.make_gpu_burst_particles(cfg)
 
-	var pm = ParticleProcessMaterial.new()
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	pm.emission_sphere_radius = float(cfg.get("emission_radius", 0.1))
-	pm.direction = cfg.get("direction", Vector3.UP)
-	pm.spread = float(cfg.get("spread", 88.0))
-	pm.gravity = cfg.get("gravity", Vector3.ZERO)
-	pm.initial_velocity_min = float(cfg.get("vel_min", 1.0))
-	pm.initial_velocity_max = float(cfg.get("vel_max", 2.0))
-	pm.scale_min = float(cfg.get("scale_min", 1.0))
-	pm.scale_max = float(cfg.get("scale_max", 1.0))
-	if cfg.get("curve") is Curve:
-		pm.scale_curve = cfg.get("curve") as Curve
-	if cfg.get("gradient") is Gradient:
-		pm.color_ramp = cfg.get("gradient") as Gradient
-	# Colisión contra el domo (los GPUParticlesCollisionSphere3D se crean aparte)
-	pm.collision_mode = ParticleProcessMaterial.COLLISION_RIGID
-	pm.collision_bounce = float(cfg.get("bounce", 0.3))
-	pm.collision_friction = float(cfg.get("friction", 0.7))
-	p.process_material = pm
-
-	var quad = QuadMesh.new()
-	quad.size = cfg.get("quad", Vector2(1.2, 1.55))
-	var mat = StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	if cfg.get("texture") is Texture2D:
-		mat.albedo_texture = cfg.get("texture") as Texture2D
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	quad.material = mat
-	p.draw_pass_1 = quad
-	p.emitting = false
-	return p
-
-# Explosión circular protegida por el campo de fuerza del Domo de Supervivencia.
-# Réplica de _make_circle_fire_burst (mismas cantidades, velocidades, texturas,
-# gradientes y timeline) pero en GPU con colisión → las brasas chocan contra el domo.
 func _make_circle_fire_burst_shielded(r3d: float, has_terrain: bool) -> Node3D:
-	var root = Node3D.new()
-	root.name = "CircleBurstRoot"
-	var y_base = 0.1 if not has_terrain else 0.06
+	return _FireBurst.make_circle_fire_burst_shielded(r3d, has_terrain)
 
-	# Las colisiones solo ocurren dentro de visibility_aabb → cubrir todo el recorrido
-	var travel = r3d * 2.6 + 4.0
-	var vis = AABB(Vector3(-travel, -travel * 0.6, -travel), Vector3(travel * 2.0, travel * 1.6, travel * 2.0))
-
-	# --- FASE 1: acumulación alrededor del centro/enemigo (rápida, compacta) ---
-	var ga_curve = Curve.new()
-	ga_curve.add_point(Vector2(0.0, 0.25))
-	ga_curve.add_point(Vector2(0.2, 1.0))
-	ga_curve.add_point(Vector2(0.75, 0.9))
-	ga_curve.add_point(Vector2(1.0, 0.15))
-	var ga_grad = Gradient.new()
-	ga_grad.set_color(0, Color(1.7, 1.15, 0.4, 1.0))
-	ga_grad.add_point(0.35, Color(1.4, 0.6, 0.1, 0.95))
-	ga_grad.set_color(1, Color(0.8, 0.2, 0.02, 0.4))
-	var gather = _make_gpu_burst_particles({
-		"name": "CircleGather", "amount": 160, "lifetime": 0.55, "explosiveness": 0.08,
-		"randomness": 0.7, "emission_radius": maxf(r3d * 0.1, 0.05),
-		"direction": Vector3(0, 0.25, 0), "spread": 88.0, "gravity": Vector3(0, 0.4, 0),
-		"vel_min": 0.3, "vel_max": 1.2, "scale_min": 0.8, "scale_max": 1.7,
-		"curve": ga_curve, "gradient": ga_grad, "quad": Vector2(1.1, 1.4),
-		"texture": CONE_FIRE_TEX, "y": y_base, "vis_aabb": vis
-	})
-	root.add_child(gather)
-
-	# --- FASE 2: estallido radial hasta el borde del rango (tras la acumulación) ---
-	var g_curve = Curve.new()
-	g_curve.add_point(Vector2(0.0, 0.55))
-	g_curve.add_point(Vector2(0.12, 1.0))
-	g_curve.add_point(Vector2(0.7, 0.85))
-	g_curve.add_point(Vector2(1.0, 0.0))
-	var g_grad = Gradient.new()
-	g_grad.set_color(0, Color(1.7, 1.15, 0.4, 1.0))
-	g_grad.add_point(0.22, Color(1.4, 0.6, 0.1, 0.95))
-	g_grad.add_point(0.6, Color(0.95, 0.28, 0.04, 0.75))
-	g_grad.set_color(1, Color(0.35, 0.05, 0.0, 0.0))
-	var burst = _make_gpu_burst_particles({
-		"name": "CircleFireBurst", "amount": 220, "lifetime": 0.95, "explosiveness": 1.0,
-		"randomness": 0.45, "emission_radius": maxf(r3d * 0.12, 0.05),
-		"direction": Vector3(0, 0.18, 0), "spread": 88.0, "gravity": Vector3(0, 0.15, 0),
-		"vel_min": r3d * 1.25, "vel_max": r3d * 1.9,
-		"scale_min": 0.9, "scale_max": 1.9,
-		"curve": g_curve, "gradient": g_grad, "quad": Vector2(1.2, 1.55),
-		"texture": CONE_FIRE_TEX, "y": y_base, "vis_aabb": vis,
-		"bounce": 0.35, "friction": 0.65
-	})
-	root.add_child(burst)
-
-	# --- Chispas/brasas desde el centro hacia el borde (más de lado que arriba) ---
-	var s_grad = Gradient.new()
-	s_grad.set_color(0, Color(2.5, 1.7, 0.6, 1.0))
-	s_grad.add_point(0.45, Color(1.5, 0.6, 0.12, 0.9))
-	s_grad.set_color(1, Color(0.5, 0.1, 0.0, 0.0))
-	var sparks = _make_gpu_burst_particles({
-		"name": "CircleSparkBurst", "amount": 120, "lifetime": 1.05, "explosiveness": 1.0,
-		"emission_radius": maxf(r3d * 0.1, 0.04),
-		"direction": Vector3(0, 0.15, 0), "spread": 88.0, "gravity": Vector3(0, -0.35, 0),
-		"vel_min": r3d * 1.4, "vel_max": r3d * 2.15,
-		"scale_min": 0.28, "scale_max": 0.6,
-		"gradient": s_grad, "quad": Vector2(0.36, 0.36),
-		"texture": CONE_SPARK_TEX, "y": y_base, "vis_aabb": vis,
-		"bounce": 0.5, "friction": 0.5
-	})
-	root.add_child(sparks)
-
-	# Timeline: fase1 acumula cerca del enemigo → fase2 estalla hacia los costados
-	var tw = root.create_tween()
-	tw.tween_interval(0.01)
-	tw.tween_callback(func():
-		if is_instance_valid(gather):
-			gather.restart()
-			gather.emitting = true
-	)
-	tw.tween_interval(0.22)
-	tw.tween_callback(func():
-		if is_instance_valid(burst):
-			burst.restart()
-			burst.emitting = true
-		if is_instance_valid(sparks):
-			sparks.restart()
-			sparks.emitting = true
-	)
-	return root
-
-# Colisiones de partículas con la huella del Domo de Supervivencia.
-# El domo se dibuja estirado en Z (correction_z) para verse circular en 2D, así que se
-# usan 3 esferas encadenadas en Z: su unión cubre la elipse sin dejar pasar ninguna braza.
 func _create_dome_particle_colliders(parent: Node, center_world: Vector3, r3d: float) -> Node3D:
-	var root = Node3D.new()
-	root.name = "DomeParticleColliders"
-	if is_instance_valid(parent):
-		parent.add_child(root)
-	root.position = center_world
-	var radius = maxf(r3d, 0.15)
-	for z_off in [-0.5, 0.0, 0.5]:
-		var col = GPUParticlesCollisionSphere3D.new()
-		col.name = "DomeCollider_%d" % int(round((z_off + 0.5) * 2.0))
-		col.radius = radius
-		col.position = Vector3(0.0, 0.0, z_off * radius)
-		root.add_child(col)
-	return root
+	return _FireBurst.create_dome_particle_colliders(parent, center_world, r3d)
 
 func setup(world_ref):
 	world = world_ref
@@ -3894,207 +3567,22 @@ func _spawn_heal_zone_vfx(id, pos, radius, data = {}):
 		tw_rot.tween_property(item_sprite, "rotation_degrees", 360.0, 4.0)
 
 func _spawn_resurreccion_vfx(id, pos, radius, data = {}):
-	if active_areas.has(id): return
-	var current_map = get_tree().get_first_node_in_group("map")
-	if not is_instance_valid(current_map) or not current_map.get("sub_viewport"):
-		return
-	var sub_vp = current_map.sub_viewport
-	var s_factor = current_map.scale_factor if "scale_factor" in current_map else 0.02
-	var correction_z = current_map.correction_z if "correction_z" in current_map else 1.41421356
-
-	if _vfx_resurrection_beam_scene == null:
-		_vfx_resurrection_beam_scene = load("res://VFX/scenes/VFX_Resurrection_Beam.tscn") as PackedScene
-	var beam = VFXSystem.get_vfx_from_pool(_vfx_resurrection_beam_scene)
-	if not is_instance_valid(beam):
-		return
-
-	var h_g: float = 0.0
-	if is_instance_valid(current_map.get("terrain_node")):
-		h_g = _sample_terrain_height(pos, current_map)
-
-	beam.name = id
-	beam.visible = true
-	beam.scale = Vector3.ONE
-	beam.position = Vector3(pos.x * s_factor, h_g + 0.05, pos.y * s_factor * correction_z)
-	sub_vp.add_child(beam)
-	active_areas[id] = beam
-
-	var rad_px: float = maxf(float(data.get("radius", radius)), 60.0)
-	if beam.has_method("set_radius_px"):
-		beam.set_radius_px(rad_px, s_factor, correction_z)
-	if beam.has_method("play_beam"):
-		beam.play_beam()
-
-	# Respaldo de limpieza automática por si no llegase removeArea del servidor
-	var tw: Tween = beam.create_tween()
-	tw.tween_interval(3.2)
-	tw.tween_callback(func():
-		if active_areas.has(id) and active_areas[id] == beam:
-			active_areas.erase(id)
-			if is_instance_valid(beam):
-				if beam.has_meta("pool_scene_path"):
-					VFXSystem.recycle_vfx_to_pool(beam)
-				else:
-					beam.queue_free()
-	)
+	_AreaVFX.spawn_resurreccion_vfx(self, id, pos, radius, data)
 
 func _spawn_vortex_vfx(id, pos, radius, data):
-	if active_areas.has(id): return
-	
-	var container = Node2D.new()
-	container.name = id
-	container.z_index = 5
-	if is_instance_valid(world) and is_instance_valid(world.entities_node):
-		world.entities_node.add_child(container)
-	
-	var proj_pos = _get_projected_position(pos)
-	container.global_position = proj_pos
-	active_areas[id] = container
-	
-	container.set_meta("radius", radius)
-	container.set_meta("pull_force", data.get("pullForce", 8.0)) 
-	container.set_meta("type", "vortex")
-	container.set_meta("time", 0.0) 
-	container.set_meta("logical_position", pos)
-	
-	var poly = Polygon2D.new()
-	var pts = []
-	for i in range(33):
-		var ang = (i / 32.0) * TAU
-		pts.append(Vector2(cos(ang), sin(ang)) * radius)
-	
-	poly.polygon = PackedVector2Array(pts)
-	poly.color = Color(0.1, 0.0, 0.2, 0.6) 
-	poly.name = "Visual"
-	
-	var line = Line2D.new()
-	line.points = poly.polygon
-	line.width = 3.0
-	line.default_color = Color(0.8, 0.0, 1.0, 0.9)
-	
-	container.add_child(poly)
-	container.add_child(line)
+	_AreaVFX.spawn_vortex_vfx(self, id, pos, radius, data)
 
 func _frost_speed_palette(speed: float) -> Dictionary:
-	# El camino siempre es de hielo: la velocidad solo regula intensidad/propulsion.
-	# A futuro se agrega un `scheme` (ej: "fire") y se tine desde aca sin tocar el VFX.
-	var mist := Color(0.55, 0.82, 1.0)
-	var core := Color(0.9, 0.97, 1.0)
-	var ground := Color(0.5, 0.78, 1.0)
-	var glint := Color(0.85, 0.96, 1.0)
-	if speed > 450.0:
-		return {
-			"mist": mist,
-			"core": core,
-			"ground": ground,
-			"glint": glint,
-			"propulsion": true,
-			"mist_vel": 55.0,
-			"glint_amount": 16,
-			"special": true
-		}
-	elif speed > 400.0:
-		return {
-			"mist": mist,
-			"core": core,
-			"ground": ground,
-			"glint": glint,
-			"propulsion": true,
-			"mist_vel": 45.0,
-			"glint_amount": 10,
-			"special": false
-		}
-	elif speed > 350.0:
-		return {
-			"mist": mist,
-			"core": core,
-			"ground": ground,
-			"glint": glint,
-			"propulsion": true,
-			"mist_vel": 35.0,
-			"glint_amount": 8,
-			"special": false
-		}
-	elif speed > 300.0:
-		return {
-			"mist": mist,
-			"core": core,
-			"ground": ground,
-			"glint": glint,
-			"propulsion": false,
-			"mist_vel": 12.0,
-			"glint_amount": 7,
-			"special": false
-		}
-	else:
-		return {
-			"mist": mist,
-			"core": core,
-			"ground": ground,
-			"glint": glint,
-			"propulsion": false,
-			"mist_vel": 10.0,
-			"glint_amount": 6,
-			"special": false
-		}
+	return _AreaVFX.frost_speed_palette(speed)
 
 func _ice_std_mat(albedo: Color, tex: Texture2D, additive: bool, unshaded: bool) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	if additive:
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	else:
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
-	if unshaded:
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	if tex != null:
-		m.albedo_texture = tex
-	m.albedo_color = albedo
-	m.vertex_color_use_as_albedo = true
-	return m
+	return _AreaVFX.ice_std_mat(albedo, tex, additive, unshaded)
 
-# Copo de nieve procedural (alfa real, forma circular de 6 puntas).
-# Evita el cuadrado negro de la textura opaca en blend MIX y se genera solo 1 vez.
 func _frost_flake_texture() -> Texture2D:
-	if _frost_flake_tex != null:
-		return _frost_flake_tex
-	var n := 64
-	var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
-	var cc := float(n - 1) * 0.5
-	var arm_step := TAU / 6.0
-	var arm_w := arm_step * 0.24
-	for py in range(n):
-		for px in range(n):
-			var dx := (float(px) - cc) / cc
-			var dy := (float(py) - cc) / cc
-			var rr := sqrt(dx * dx + dy * dy)
-			var a := 0.0
-			if rr < 1.0:
-				var disc := pow(clampf(1.0 - rr * 1.7, 0.0, 1.0), 1.6)
-				var arm := 0.0
-				var arm_d := absf(fmod(atan2(dy, dx), arm_step))
-				if arm_d < arm_w:
-					arm = pow(1.0 - arm_d / arm_w, 2.0) * pow(clampf(1.0 - rr, 0.0, 1.0), 0.65)
-				var hub := 0.0
-				if rr < 0.22:
-					hub = 1.0 - rr / 0.22
-				a = maxf(maxf(disc, arm), hub * 0.95)
-			img.set_pixel(px, py, Color(1.0, 1.0, 1.0, clampf(a, 0.0, 1.0)))
-	img.generate_mipmaps()
-	_frost_flake_tex = ImageTexture.create_from_image(img)
-	return _frost_flake_tex
+	return _AreaVFX.frost_flake_texture()
 
 func _fade_ice_mats(node: Node, v: float) -> void:
-	if not is_instance_valid(node):
-		return
-	if not node.has_meta("mats"):
-		return
-	for pair in node.get_meta("mats"):
-		var m: StandardMaterial3D = pair[0]
-		if is_instance_valid(m):
-			var c := m.albedo_color
-			c.a = float(pair[1]) * v
-			m.albedo_color = c
+	_AreaVFX.fade_ice_mats(node, v)
 
 func _spawn_ice_trail(id, pos, radius, data = {}):
 	if active_areas.has(id):
@@ -4501,51 +3989,10 @@ func _recycle_children_recursive(node: Node):
 			_recycle_children_recursive(child)
 
 func _spawn_alpha_regen_vfx(id, pos, _radius, _data):
-	if active_areas.has(id): return
-	var current_map = get_tree().get_first_node_in_group("map")
-	if not is_instance_valid(current_map) or not current_map.get("sub_viewport"):
-		return
-	var sub_vp = current_map.sub_viewport
-	var s_factor = current_map.scale_factor if "scale_factor" in current_map else 0.02
-	var correction_z = current_map.correction_z if "correction_z" in current_map else 1.41421356
-	
-	var vfx = VFXSystem.get_vfx_from_pool(VFX_SHIELD_GREEN_SCENE)
-	if not is_instance_valid(vfx): return
-	vfx.name = id
-	vfx.visible = true
-	vfx.position = Vector3(pos.x * s_factor, 1.5, pos.y * s_factor * correction_z)
-	
-	# Mitad de tamaño (0.325 es la mitad de la escala 0.65 que se usa en el jugador)
-	vfx.scale = Vector3(0.325, 0.325, 0.325)
-	
-	sub_vp.add_child(vfx)
-	active_areas[id] = vfx
-	
-	var anim = vfx.get_node_or_null("AnimationPlayer")
-	if anim and anim.has_animation("start_animation"):
-		anim.stop()
-		anim.play("start_animation")
+	_AreaVFX.spawn_alpha_regen_vfx(self, id, pos, _radius, _data)
 
 func _spawn_heal_beacon_vfx(id, pos, _radius, _data = {}):
-	if active_areas.has(id): return
-	var current_map = get_tree().get_first_node_in_group("map")
-	if not is_instance_valid(current_map) or not current_map.get("sub_viewport"):
-		return
-	var s_factor = current_map.scale_factor if "scale_factor" in current_map else 0.02
-	var correction_z = current_map.correction_z if "correction_z" in current_map else 1.41421356
-	var sub_vp = current_map.sub_viewport
-	var h_b = 0.0
-	if is_instance_valid(current_map.get("terrain_node")):
-		h_b = _sample_terrain_height(pos, current_map)
-	var beacon = BEACON_3D_SCRIPT.new()
-	beacon.name = id
-	beacon._scale_factor = s_factor
-	beacon._z_correction = correction_z
-	beacon._heal_radius_2d = float(_data.get("radius", 200.0))
-	beacon.range_px = beacon._heal_radius_2d
-	beacon.position = Vector3(pos.x * s_factor, h_b + 0.05, pos.y * s_factor * correction_z)
-	sub_vp.add_child(beacon)
-	active_areas[id] = beacon
+	_AreaVFX.spawn_heal_beacon_vfx(self, id, pos, _radius, _data)
 
 func _on_beacon_pulse(data: Dictionary):
 	var id = data.get("id", "")
@@ -4556,35 +4003,7 @@ func _on_beacon_pulse(data: Dictionary):
 			beacon.pulse(pulse_radius)
 
 func _spawn_smoke_cloud(id, pos, radius, _data = {}):
-	if active_areas.has(id): return
-	var current_map = get_tree().get_first_node_in_group("map")
-	if not is_instance_valid(current_map) or not current_map.get("sub_viewport"):
-		return
-	var s_factor = current_map.scale_factor if "scale_factor" in current_map else 0.02
-	var correction_z = current_map.correction_z if "correction_z" in current_map else 1.41421356
-	var sub_vp = current_map.sub_viewport
-
-	if _vfx_smoke_storm_scene == null:
-		_vfx_smoke_storm_scene = load("res://VFX/scenes/VFX_Smoke_Storm.tscn") as PackedScene
-	var smoke = VFXSystem.get_vfx_from_pool(_vfx_smoke_storm_scene)
-	if not is_instance_valid(smoke):
-		return
-	var h_g: float = 0.0
-	if is_instance_valid(current_map.get("terrain_node")):
-		h_g = _sample_terrain_height(pos, current_map)
-	smoke.name = id
-	smoke.visible = true
-	smoke.position = Vector3(pos.x * s_factor, h_g + 0.05, pos.y * s_factor * correction_z)
-	sub_vp.add_child(smoke)
-	active_areas[id] = smoke
-
-	var rad_px: float = maxf(float(radius), 60.0)
-	if smoke.has_method("set_radius_px"):
-		smoke.set_radius_px(rad_px, s_factor, correction_z)
-
-	smoke.scale = Vector3(0.08, 0.08, 0.08)
-	var tw = create_tween().set_parallel(true)
-	tw.tween_property(smoke, "scale", Vector3.ONE, 0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_AreaVFX.spawn_smoke_cloud(self, id, pos, radius, _data)
 
 func _on_remote_stat_sync(data: Dictionary):
 	if typeof(data) != TYPE_DICTIONARY: return
@@ -4755,127 +4174,7 @@ func _on_remote_skill_used(data):
 			target_node.play_skill_vfx(skill_name, float(data.get("powerValue", 0.0)), sp)
 
 func _spawn_ultimate_shockwave_3d(emisor_node, range_px: float, ult_effect: String):
-	if not is_instance_valid(emisor_node):
-		return
-	var current_map = get_tree().get_first_node_in_group("map")
-	var sub_vp = current_map.get("sub_viewport") if is_instance_valid(current_map) else null
-	var parent_3d: Node = sub_vp if is_instance_valid(sub_vp) else emisor_node.get("world_root_3d")
-	if not is_instance_valid(parent_3d):
-		return
-	var s_factor: float = current_map.scale_factor if is_instance_valid(current_map) and "scale_factor" in current_map else 0.02
-	var correction_z: float = current_map.correction_z if is_instance_valid(current_map) and "correction_z" in current_map else 1.41421356
-	var target_r3d: float = maxf(range_px, 140.0) * s_factor
-	var base_y: float = _attack_vfx_base_y() + 0.05
-	var emisor_2d: Vector2 = emisor_node.global_position
-
-	if ult_effect == "temporal_overclock":
-		return
-
-	if ult_effect == "phantom_surge":
-		if range_px > 0.0:
-			if _vfx_ult_phantom_scene == null:
-				_vfx_ult_phantom_scene = load("res://VFX/scenes/VFX_Ult_PhantomSurge.tscn") as PackedScene
-			var ph_aura = VFXSystem.get_vfx_from_pool(_vfx_ult_phantom_scene)
-			if is_instance_valid(ph_aura):
-				var ship_y_ph: float = base_y
-				if is_instance_valid(emisor_node.get("world_root_3d")):
-					ship_y_ph = emisor_node.world_root_3d.position.y
-				parent_3d.add_child(ph_aura)
-				ph_aura.scale = Vector3.ONE
-				if parent_3d == sub_vp:
-					ph_aura.position = Vector3(emisor_2d.x * s_factor, ship_y_ph, emisor_2d.y * s_factor * correction_z)
-				else:
-					ph_aura.position = Vector3.ZERO
-				if ph_aura.has_method("start_area_burst"):
-					ph_aura.start_area_burst(range_px, s_factor, correction_z)
-				var tw_ph: Tween = ph_aura.create_tween()
-				tw_ph.tween_interval(1.15)
-				tw_ph.tween_callback(func():
-					if is_instance_valid(ph_aura):
-						VFXSystem.recycle_vfx_to_pool(ph_aura)
-				)
-		return
-
-	if ult_effect == "vital_bloom" or ult_effect == "purify_sanctuary" or ult_effect == "disruptor_pulse" or ult_effect == "fortress_pulse":
-		var aura_scene: PackedScene = null
-		if ult_effect == "vital_bloom":
-			if _vfx_ult_bloom_scene == null:
-				_vfx_ult_bloom_scene = load("res://VFX/scenes/VFX_UltAura_VitalBloom.tscn") as PackedScene
-			aura_scene = _vfx_ult_bloom_scene
-		elif ult_effect == "purify_sanctuary":
-			if _vfx_ult_sanctuary_scene == null:
-				_vfx_ult_sanctuary_scene = load("res://VFX/scenes/VFX_UltAura_PurifySanctuary.tscn") as PackedScene
-			aura_scene = _vfx_ult_sanctuary_scene
-		elif ult_effect == "fortress_pulse":
-			if _vfx_ult_fortress_scene == null:
-				_vfx_ult_fortress_scene = load("res://VFX/scenes/VFX_UltAura_FortressPulse.tscn") as PackedScene
-			aura_scene = _vfx_ult_fortress_scene
-		else:
-			if _vfx_ult_disruptor_scene == null:
-				_vfx_ult_disruptor_scene = load("res://VFX/scenes/VFX_UltAura_DisruptorPulse.tscn") as PackedScene
-			aura_scene = _vfx_ult_disruptor_scene
-		var aura_vfx = VFXSystem.get_vfx_from_pool(aura_scene)
-		if is_instance_valid(aura_vfx):
-			var ship_y: float = base_y
-			if is_instance_valid(emisor_node.get("world_root_3d")):
-				ship_y = emisor_node.world_root_3d.position.y
-			parent_3d.add_child(aura_vfx)
-			if parent_3d == sub_vp:
-				aura_vfx.position = Vector3(emisor_2d.x * s_factor, ship_y, emisor_2d.y * s_factor * correction_z)
-			else:
-				aura_vfx.position = Vector3.ZERO
-			if aura_vfx.has_method("set_range_px"):
-				aura_vfx.set_range_px(range_px, s_factor, correction_z)
-			if aura_vfx.has_method("play_aura"):
-				aura_vfx.play_aura()
-			var tw_aura := aura_vfx.create_tween()
-			tw_aura.tween_interval(1.25)
-			tw_aura.tween_callback(func():
-				if is_instance_valid(aura_vfx):
-					VFXSystem.recycle_vfx_to_pool(aura_vfx)
-			)
-		return
-
-	var col: Color = Color(1.0, 0.35, 0.15)
-	if ult_effect == "execution_strike":
-		col = Color(1.0, 0.12, 0.25)
-	elif ult_effect == "fortress_pulse":
-		col = Color(0.25, 0.75, 1.0)
-	elif ult_effect == "disruptor_pulse":
-		col = Color(0.2, 0.45, 1.0)
-	elif ult_effect == "phantom_surge":
-		col = Color(0.78, 0.45, 1.0)
-	elif ult_effect == "temporal_overclock":
-		col = Color(0.2, 0.95, 0.95)
-	elif ult_effect == "vital_bloom":
-		col = Color(0.3, 1.0, 0.5)
-	elif ult_effect == "purify_sanctuary":
-		col = Color(0.65, 1.0, 0.75)
-
-	_ensure_ult_shockwave_static_cache()
-
-	var wave_root: Node3D = Node3D.new()
-	wave_root.name = "UltShockwave3D"
-	wave_root.scale = Vector3(0.15, 1.0, 0.15 * correction_z)
-	parent_3d.add_child(wave_root)
-	if parent_3d == sub_vp:
-		wave_root.position = Vector3(emisor_2d.x * s_factor, base_y, emisor_2d.y * s_factor * correction_z)
-	else:
-		wave_root.position.y = base_y - emisor_node.world_root_3d.position.y
-
-	var ring: MeshInstance3D = MeshInstance3D.new()
-	ring.mesh = _ult_ring_mesh
-	ring.scale = Vector3(target_r3d, 1.0, target_r3d)
-	var r_mat: StandardMaterial3D = _ult_ring_mat_template.duplicate() as StandardMaterial3D
-	r_mat.albedo_color = Color(col.r, col.g, col.b, 0.9)
-	r_mat.emission = col
-	ring.material_override = r_mat
-	wave_root.add_child(ring)
-
-	var tw: Tween = wave_root.create_tween().set_parallel(true)
-	tw.tween_property(wave_root, "scale", Vector3(1.0, 1.0, correction_z), 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(r_mat, "albedo_color:a", 0.0, 0.60)
-	wave_root.create_tween().tween_callback(wave_root.queue_free).set_delay(0.65)
+	_AreaVFX.spawn_ultimate_shockwave_3d(self, emisor_node, range_px, ult_effect)
 
 func clear_all_entities():
 	for id in enemies:
@@ -4930,12 +4229,100 @@ func clear_all_entities():
 		for child in world.entities_node.get_children():
 			if is_instance_valid(child) and child.name.begins_with("Burrow_"):
 				child.queue_free()
+
+	# Limpieza exhaustiva de todas las áreas y VFX activos de la zona anterior (evita fugas de nodos/VRAM)
 	for key in active_areas.keys():
-		if str(key).begins_with("burrow_"):
-			active_areas.erase(key)
+		_free_vfx_entry(active_areas[key])
+	active_areas.clear()
+
+	for key in active_laser_tracking.keys():
+		_free_vfx_entry(active_laser_tracking[key])
+	active_laser_tracking.clear()
+
+	for key in active_meteors.keys():
+		_free_vfx_entry(active_meteors[key])
+	active_meteors.clear()
+
+	for key in active_meteor_zones.keys():
+		_free_vfx_entry(active_meteor_zones[key])
+	active_meteor_zones.clear()
+
+	for key in death_marks.keys():
+		_free_vfx_entry(death_marks[key])
+	death_marks.clear()
+
+	for key in active_ascensions.keys():
+		_free_vfx_entry(active_ascensions[key])
+	active_ascensions.clear()
+
+	for key in enemy_cast_visuals.keys():
+		_free_vfx_entry(enemy_cast_visuals[key])
+	enemy_cast_visuals.clear()
 	
 	if is_instance_valid(world) and is_instance_valid(world.combat_system) and world.combat_system.has_method("clear_all_bullets"):
 		world.combat_system.clear_all_bullets()
+
+func _free_vfx_entry(entry) -> void:
+	if entry == null:
+		return
+	if entry is Node:
+		if is_instance_valid(entry):
+			entry.queue_free()
+	elif entry is Tween:
+		if is_instance_valid(entry):
+			entry.kill()
+	elif typeof(entry) == TYPE_DICTIONARY:
+		for k in entry.keys():
+			if str(k) == "enemyNode":
+				continue # No liberar la entidad enemiga pooled al limpiar su cast bar
+			_free_vfx_entry(entry[k])
+	elif typeof(entry) == TYPE_ARRAY:
+		for item in entry:
+			_free_vfx_entry(item)
+
+func _exit_tree():
+	if NetworkManager:
+		var sig_map = {
+			"enemy_cast_started": _on_enemy_cast_started,
+			"enemy_cast_ended": _on_enemy_cast_ended,
+			"enemy_cast_cancelled": _on_enemy_cast_cancelled,
+			"player_updated": _on_player_updated,
+			"player_stat_sync": _on_remote_stat_sync,
+			"player_disconnected": _on_player_disconnected,
+			"enemy_updated": _on_enemy_updated,
+			"remove_entity": _on_remove_entity,
+			"player_fired": _on_player_fired,
+			"enemy_fired": _on_enemy_fired,
+			"enemy_dead": _on_enemy_dead,
+			"aoi_entities_exited": _on_aoi_entities_exited,
+			"enemy_damaged": _on_enemy_damaged,
+			"enemy_healed": _on_enemy_healed,
+			"enemy_action": _on_enemy_action,
+			"clear_zone_entities": _on_clear_zone_entities,
+			"clear_enemy_projectiles": _on_clear_enemy_projectiles,
+			"remote_skill_used": _on_remote_skill_used,
+			"spawn_area": _on_spawn_area,
+			"remove_area": _on_remove_area,
+			"beacon_pulse": _on_beacon_pulse,
+			"hook_pulled": _on_hook_pulled,
+			"wind_push": _on_wind_push,
+			"fireball_pull": _on_fireball_pull,
+			"taunt_event": _on_taunt_event,
+			"loot_spawned": _on_loot_spawned,
+			"loot_despawned": _on_loot_despawned,
+			"resource_nodes_received": _on_resource_nodes_received,
+			"resource_node_spawned": _on_resource_node_spawned,
+			"resource_node_updated": _on_resource_node_updated,
+			"resource_node_depleted": _on_resource_node_depleted,
+			"resource_collect_started": _on_resource_collect_started,
+			"resource_collect_cancelled": _on_resource_collect_cancelled,
+			"boss_colors_start": _on_boss_colors_start,
+			"boss_colors_end": _on_boss_colors_end
+		}
+		for s_name in sig_map:
+			var cb: Callable = sig_map[s_name]
+			if NetworkManager.has_signal(s_name) and NetworkManager.is_connected(s_name, cb):
+				NetworkManager.disconnect(s_name, cb)
 
 func _on_clear_zone_entities(payload):
 	var _zoneId = payload
@@ -5028,136 +4415,16 @@ func _on_clear_enemy_projectiles(data: Dictionary):
 		world.combat_system.clear_boss_bullets(boss_id)
 
 func _generate_lightning(from: Vector2, to: Vector2, segments: int, seed_val: int, jitter: float) -> PackedVector2Array:
-	var pts = PackedVector2Array()
-	var dir = (to - from).normalized()
-	var length = from.distance_to(to)
-	var perp = Vector2(-dir.y, dir.x)
-	var rng = RandomNumberGenerator.new()
-	rng.seed = seed_val
-	
-	pts.append(from)
-	var step_len = length / float(segments)
-	for i in range(1, segments):
-		var t = float(i) / float(segments)
-		var base = from + dir * (step_len * i)
-		var j = jitter * (1.0 - t * 0.7) * (rng.randf() * 2.0 - 1.0)
-		pts.append(base + perp * j)
-	pts.append(to)
-	return pts
+	return _TerrainMesh.generate_lightning(from, to, segments, seed_val, jitter)
 
 func _generate_lightning_branches(from: Vector2, to: Vector2, main_pts: PackedVector2Array, seed_val: int) -> PackedVector2Array:
-	if main_pts.size() < 3: return PackedVector2Array()
-	var pts = PackedVector2Array()
-	var rng = RandomNumberGenerator.new()
-	rng.seed = seed_val
-	var dir = (to - from).normalized()
-	var perp = Vector2(-dir.y, dir.x)
-	var count = rng.randi_range(2, 4)
-	for _b in range(count):
-		var idx = rng.randi_range(1, main_pts.size() - 2)
-		var origin = main_pts[idx]
-		var next_idx = min(idx + rng.randi_range(1, 3), main_pts.size() - 1)
-		var target_dir = (main_pts[next_idx] - origin).normalized()
-		var branch_len = rng.randf_range(20.0, 50.0)
-		var branch_angle = rng.randf_range(-0.8, 0.8)
-		var end_pt = origin + target_dir.rotated(branch_angle) * branch_len
-		var b_segments = rng.randi_range(2, 4)
-		var b_step = 1.0 / float(b_segments)
-		for i in range(b_segments + 1):
-			var t = i * b_step
-			var p = origin.lerp(end_pt, t)
-			var j = (1.0 - t * 0.5) * 8.0 * (rng.randf() * 2.0 - 1.0)
-			pts.append(p + perp * j)
-	return pts
+	return _TerrainMesh.generate_lightning_branches(from, to, main_pts, seed_val)
 
 func _spawn_vital_link_vfx(id: String, data: Dictionary):
-	if active_areas.has(id): return
-	
-	var container = Node2D.new()
-	container.name = id
-	if is_instance_valid(world) and is_instance_valid(world.entities_node):
-		world.entities_node.add_child(container)
-	active_areas[id] = container
-	
-	container.set_meta("type", "VITAL_LINK")
-	container.set_meta("ownerId", str(data.get("ownerId", "")))
-	container.set_meta("targetId", str(data.get("targetId", "")))
-	container.set_meta("pulse_timer", 0.0)
-	container.set_meta("bolt_timer", 0.0)
-	container.set_meta("bolt_seed", randi())
-	
-	var break_range = float(data.get("radius", 500.0))
-	container.set_meta("radius", break_range)
-	
-	# 1. Anillo/Límite celeste translúcido centrado en el emisor (Karma style)
-	var limit_ring = Line2D.new()
-	limit_ring.name = "LimitRing"
-	limit_ring.width = 1.5
-	limit_ring.default_color = Color(0.0, 0.7, 1.0, 0.28)
-	limit_ring.z_index = -1
-	
-	var ring_pts = []
-	var ring_segments = 64
-	for i in range(ring_segments + 1):
-		var ang = (i / float(ring_segments)) * TAU
-		ring_pts.append(Vector2(cos(ang), sin(ang)) * break_range)
-	limit_ring.points = ring_pts
-	container.add_child(limit_ring)
-	
-	# 2. Rayo mágico tipo lightning (3 capas: glow + main + branches)
-	for layer in ["Glow", "Main", "Branches"]:
-		var bolt = Line2D.new()
-		bolt.name = "Bolt" + layer
-		bolt.z_index = 3
-		bolt.set_as_top_level(true)
-		container.add_child(bolt)
-		match layer:
-			"Glow":
-				bolt.width = 12.0
-				bolt.default_color = Color(0.1, 0.9, 0.25, 0.2)
-			"Main":
-				bolt.width = 4.0
-				bolt.default_color = Color(0.2, 1.0, 0.3, 0.95)
-			"Branches":
-				bolt.width = 1.5
-				bolt.default_color = Color(0.3, 1.0, 0.4, 0.5)
+	_AreaVFX.spawn_vital_link_vfx(self, id, data)
 
 func _spawn_wind_barrier_vfx(id, pos, _radius, _data = {}):
-	if active_areas.has(id): return
-	var current_map = get_tree().get_first_node_in_group("map")
-	if not is_instance_valid(current_map) or not current_map.get("sub_viewport"):
-		return
-	var s_factor = current_map.scale_factor if "scale_factor" in current_map else 0.02
-	var correction_z = current_map.correction_z if "correction_z" in current_map else 1.41421356
-	var sub_vp = current_map.sub_viewport
-
-	var angle = float(_data.get("angle", 0.0))
-	var width = float(_data.get("radius", _data.get("width", 150)))
-
-	if _vfx_wind_barrier_scene == null:
-		_vfx_wind_barrier_scene = load("res://VFX/scenes/VFX_Wind_Barrier.tscn") as PackedScene
-	var barrier = VFXSystem.get_vfx_from_pool(_vfx_wind_barrier_scene)
-	if not is_instance_valid(barrier):
-		return
-
-	var barrier_y: float = _attack_vfx_base_y() + 0.3
-	if is_instance_valid(current_map.get("terrain_node")):
-		barrier_y = maxf(_attack_vfx_base_y() + 0.3, _sample_terrain_height(pos, current_map) + 1.85)
-
-	barrier.name = id
-	barrier.visible = true
-	barrier.scale = Vector3.ONE
-	barrier.position = Vector3(pos.x * s_factor, barrier_y, pos.y * s_factor * correction_z)
-	barrier.rotation = Vector3(0.0, -angle, 0.0)
-	barrier.set_meta("barrier_angle", angle)
-	barrier.set_meta("barrier_width", width)
-	barrier.set_meta("barrier_pos", pos)
-	barrier.set_meta("targetFilters", _data.get("targetFilters", {}))
-	sub_vp.add_child(barrier)
-	active_areas[id] = barrier
-
-	if barrier.has_method("set_width_px"):
-		barrier.set_width_px(width, s_factor)
+	_AreaVFX.spawn_wind_barrier_vfx(self, id, pos, _radius, _data)
 
 func _get_projected_position(pos: Vector2) -> Vector2:
 	var current_map = get_tree().get_first_node_in_group("map")
@@ -5399,48 +4666,10 @@ func _clear_resource_nodes():
 
 # --- v500.8+ Terrain-Conforming helpers (Decal híbrido) ---# Detecta si el renderer soporta Decal (Forward+ / Mobile). En gl_compatibility usamos malla conformante.
 func _render_supports_decal() -> bool:
-	var method = ProjectSettings.get_setting("renderer/rendering_method", "gl_compatibility")
-	# En editor mobile setting puede diferir
-	if method == "forward_plus" or method == "mobile":
-		return true
-	# fallback: leer renderer actual
-	var cur = ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility")
-	return cur == "forward_plus" or cur == "mobile"
+	return _TerrainMesh.render_supports_decal()
 
-var _sample_log_count: int = 0
 func _sample_terrain_height(p2d: Vector2, map_node) -> float:
-	if not is_instance_valid(map_node) or not map_node.has_method("get_terrain_height_at_pos"):
-		return 0.0
-	var tnode = map_node.get("terrain_node")
-	var h: float = 0.0
-	var used_data: bool = false
-	if is_instance_valid(tnode):
-		# Intentar vía data.get_height (API nueva) y vía get_height directo (compat)
-		var s = map_node.scale_factor if "scale_factor" in map_node else 0.02
-		var cz = map_node.correction_z if "correction_z" in map_node else 1.41421356
-		var pos3 = Vector3(p2d.x * s, 0.0, p2d.y * s * cz)
-		if tnode.has_method("get_height"):
-			h = tnode.get_height(pos3)
-			used_data = true
-		elif "data" in tnode and is_instance_valid(tnode.data) and tnode.data.has_method("get_height"):
-			h = tnode.data.get_height(pos3)
-			used_data = true
-		elif "data" in tnode and is_instance_valid(tnode.get("data")):
-			var d = tnode.get("data")
-			if d and d.has_method("get_height"):
-				h = d.get_height(pos3)
-				used_data = true
-		if used_data and not is_nan(h) and not is_inf(h):
-			if _sample_log_count < 6:
-				print("[TERRAIN_SAMPLE] p2d=", p2d, " pos3=", pos3, " h=", h, " terrain=", tnode.name)
-				_sample_log_count+=1
-			return h
-	# fallback al helper oficial (incluye throttle log)
-	var hf = map_node.get_terrain_height_at_pos(p2d)
-	if _sample_log_count < 6:
-		print("[TERRAIN_SAMPLE_FALLBACK] p2d=", p2d, " h_fallback=", hf, " tnode_valid=", is_instance_valid(tnode))
-		_sample_log_count+=1
-	return hf
+	return _TerrainMesh.sample_terrain_height(p2d, map_node)
 
 func _get_cast_progress(enemy_id: String, mId: String = "") -> float:
 	if not enemy_cast_visuals.has(enemy_id):
@@ -5470,516 +4699,52 @@ func _get_cast_progress(enemy_id: String, mId: String = "") -> float:
 	return best_prog
 
 func _make_cone_mesh_3d(range_3d: float, angle_deg: float) -> ArrayMesh:
-	var half_angle = deg_to_rad(angle_deg / 2.0)
-	var total_angle = deg_to_rad(angle_deg)
-	var segments = 24
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(segments):
-		var a1 = -half_angle + (float(i) / segments) * total_angle
-		var a2 = -half_angle + (float(i + 1) / segments) * total_angle
-		var p0 = Vector3(0, 0, 0)
-		var p1 = Vector3(sin(a1) * range_3d, 0, -cos(a1) * range_3d)
-		var p2 = Vector3(sin(a2) * range_3d, 0, -cos(a2) * range_3d)
-		var normal = Vector3.UP
-		st.set_normal(normal)
-		st.add_vertex(p0)
-		st.set_normal(normal)
-		st.add_vertex(p1)
-		st.set_normal(normal)
-		st.add_vertex(p2)
-	return st.commit()
+	return _TerrainMesh.make_cone_mesh_3d(range_3d, angle_deg)
 
-# Franja vertical en el arco exterior del cono (muro ígneo al llegar al rango)
 func _make_cone_edge_mesh(range_3d: float, angle_deg: float) -> ArrayMesh:
-	var half_angle = deg_to_rad(angle_deg / 2.0)
-	var total_angle = deg_to_rad(angle_deg)
-	var segments = 20
-	var h = maxf(range_3d * 0.12, 0.08)
-	var thickness = maxf(range_3d * 0.03, 0.03)
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(segments):
-		var a1 = -half_angle + (float(i) / segments) * total_angle
-		var a2 = -half_angle + (float(i + 1) / segments) * total_angle
-		var b1 = Vector3(sin(a1) * range_3d, 0, -cos(a1) * range_3d)
-		var b2 = Vector3(sin(a2) * range_3d, 0, -cos(a2) * range_3d)
-		var t1 = Vector3(sin(a1) * (range_3d - thickness), h, -cos(a1) * (range_3d - thickness))
-		var t2 = Vector3(sin(a2) * (range_3d - thickness), h, -cos(a2) * (range_3d - thickness))
-		var n = (b2 - b1).cross(Vector3.UP).normalized()
-		if n == Vector3.ZERO:
-			n = Vector3.UP
-		# pared vertical
-		st.set_normal(n); st.add_vertex(b1)
-		st.set_normal(n); st.add_vertex(t1)
-		st.set_normal(n); st.add_vertex(t2)
-		st.set_normal(n); st.add_vertex(b1)
-		st.set_normal(n); st.add_vertex(t2)
-		st.set_normal(n); st.add_vertex(b2)
-		# tapa superior
-		var i1 = Vector3(sin(a1) * range_3d, h, -cos(a1) * range_3d)
-		var i2 = Vector3(sin(a2) * range_3d, h, -cos(a2) * range_3d)
-		st.set_normal(Vector3.UP); st.add_vertex(i1)
-		st.set_normal(Vector3.UP); st.add_vertex(t1)
-		st.set_normal(Vector3.UP); st.add_vertex(t2)
-		st.set_normal(Vector3.UP); st.add_vertex(i1)
-		st.set_normal(Vector3.UP); st.add_vertex(t2)
-		st.set_normal(Vector3.UP); st.add_vertex(i2)
-	return st.commit()
+	return _TerrainMesh.make_cone_edge_mesh(range_3d, angle_deg)
 
-# Mismo criterio que _make_cone_mesh_conforming: alturas por vértice, offsets relativos al centro
 func _make_cone_edge_mesh_conforming(center_2d: Vector2, range_val_2d: float, angle_deg: float, enemy_rot: float, map_node) -> ArrayMesh:
-	var half_angle = deg_to_rad(angle_deg / 2.0)
-	var total_angle = deg_to_rad(angle_deg)
-	var segs_ang = 20
-	var s_factor = map_node.scale_factor if is_instance_valid(map_node) and "scale_factor" in map_node else 0.02
-	var cz = map_node.correction_z if is_instance_valid(map_node) and "correction_z" in map_node else 1.41421356
-	var h_center = _sample_terrain_height(center_2d, map_node)
-	var eps = 0.5
-	var h_wall = maxf(range_val_2d * s_factor * 0.1, 0.1)
-	var r_in = range_val_2d * 0.97
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for ai in range(segs_ang):
-		var a1 = -half_angle + (float(ai) / segs_ang) * total_angle
-		var a2 = -half_angle + (float(ai + 1) / segs_ang) * total_angle
-		var corners_a = [
-			[Vector2(sin(a1), -cos(a1)) * range_val_2d, true],
-			[Vector2(sin(a2), -cos(a2)) * range_val_2d, true],
-			[Vector2(sin(a2), -cos(a2)) * r_in, false],
-			[Vector2(sin(a1), -cos(a1)) * r_in, false]
-		]
-		var base: Array = []
-		var top: Array = []
-		for c in corners_a:
-			var off: Vector2 = (c[0] as Vector2).rotated(enemy_rot)
-			var w = center_2d + off
-			var hh = _sample_terrain_height(w, map_node)
-			base.append(Vector3(off.x * s_factor, (hh - h_center) + eps, off.y * s_factor * cz))
-			top.append(Vector3(off.x * s_factor, (hh - h_center) + eps + h_wall, off.y * s_factor * cz))
-		# tapa del anillo: solo top[0..3] (outer a1, outer a2, inner a2, inner a1)
-		st.set_normal(Vector3.UP); st.add_vertex(top[0])
-		st.set_normal(Vector3.UP); st.add_vertex(top[1])
-		st.set_normal(Vector3.UP); st.add_vertex(top[2])
-		st.set_normal(Vector3.UP); st.add_vertex(top[0])
-		st.set_normal(Vector3.UP); st.add_vertex(top[2])
-		st.set_normal(Vector3.UP); st.add_vertex(top[3])
-		# pared exterior vertical (0-1)
-		st.set_normal(Vector3.FORWARD); st.add_vertex(base[0])
-		st.set_normal(Vector3.FORWARD); st.add_vertex(top[0])
-		st.set_normal(Vector3.FORWARD); st.add_vertex(top[1])
-		st.set_normal(Vector3.FORWARD); st.add_vertex(base[0])
-		st.set_normal(Vector3.FORWARD); st.add_vertex(top[1])
-		st.set_normal(Vector3.FORWARD); st.add_vertex(base[1])
-		# pared interior (2-3, hacia el centro)
-		st.set_normal(-Vector3.FORWARD); st.add_vertex(base[2])
-		st.set_normal(-Vector3.FORWARD); st.add_vertex(top[2])
-		st.set_normal(-Vector3.FORWARD); st.add_vertex(top[3])
-		st.set_normal(-Vector3.FORWARD); st.add_vertex(base[2])
-		st.set_normal(-Vector3.FORWARD); st.add_vertex(top[3])
-		st.set_normal(-Vector3.FORWARD); st.add_vertex(base[3])
-	return st.commit()
+	return _TerrainMesh.make_cone_edge_mesh_conforming(center_2d, range_val_2d, angle_deg, enemy_rot, map_node)
 
-# Roca con varias puntas emergiendo del piso (base y=0, puntas hacia +y)
 func _make_spike_mesh(base_w: float, height: float, rng: RandomNumberGenerator) -> ArrayMesh:
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half = base_w * 0.5
-	var jitter = base_w * 0.28
-	var n_up = Vector3.UP
-	# Base irregular (bajo y ancho) — parece bloque de piedra saliendo del suelo
-	var base_pts: Array[Vector3] = []
-	var base_n = 7
-	for i in range(base_n):
-		var a = TAU * float(i) / float(base_n) + rng.randf_range(-0.12, 0.12)
-		var rr = half * rng.randf_range(0.78, 1.15)
-		base_pts.append(Vector3(cos(a) * rr, rng.randf_range(-0.04, 0.06), sin(a) * rr))
-	# Anillo medio (hombro de la roca)
-	var mid_pts: Array[Vector3] = []
-	var mid_y = height * rng.randf_range(0.28, 0.40)
-	var mid_r = half * rng.randf_range(0.42, 0.62)
-	for i in range(base_n):
-		var a = TAU * float(i) / float(base_n)
-		mid_pts.append(Vector3(
-			cos(a) * mid_r + rng.randf_range(-jitter * 0.4, jitter * 0.4),
-			mid_y + rng.randf_range(-height * 0.06, height * 0.08),
-			sin(a) * mid_r + rng.randf_range(-jitter * 0.4, jitter * 0.4)
-		))
-	# Tapa del hombro (cerrar el cuerpo de la roca)
-	var cap_c = Vector3(rng.randf_range(-jitter * 0.3, jitter * 0.3), mid_y + height * 0.06, rng.randf_range(-jitter * 0.3, jitter * 0.3))
-	# Caras base→hombro
-	for i in range(base_n):
-		var j = (i + 1) % base_n
-		var n = (base_pts[j] - base_pts[i]).cross(mid_pts[i] - base_pts[i]).normalized()
-		if n == Vector3.ZERO:
-			n = n_up
-		st.set_normal(n); st.add_vertex(base_pts[i])
-		st.set_normal(n); st.add_vertex(base_pts[j])
-		st.set_normal(n); st.add_vertex(mid_pts[i])
-		st.set_normal(n); st.add_vertex(base_pts[j])
-		st.set_normal(n); st.add_vertex(mid_pts[j])
-		st.set_normal(n); st.add_vertex(mid_pts[i])
-	# Tapa hombro→centro
-	for i in range(base_n):
-		var j = (i + 1) % base_n
-		var n = (mid_pts[j] - mid_pts[i]).cross(cap_c - mid_pts[i]).normalized()
-		if n == Vector3.ZERO:
-			n = n_up
-		st.set_normal(n); st.add_vertex(mid_pts[i])
-		st.set_normal(n); st.add_vertex(mid_pts[j])
-		st.set_normal(n); st.add_vertex(cap_c)
-	# Tapa inferior (hacia abajo, por si se ve desde ángulo bajo)
-	st.set_normal(-n_up); st.add_vertex(base_pts[0])
-	st.set_normal(-n_up); st.add_vertex(base_pts[3])
-	st.set_normal(-n_up); st.add_vertex(base_pts[1])
-	st.set_normal(-n_up); st.add_vertex(base_pts[0])
-	st.set_normal(-n_up); st.add_vertex(base_pts[5])
-	st.set_normal(-n_up); st.add_vertex(base_pts[3])
-	# Varias puntas sobre la roca (pinchos de distinta altura)
-	var tip_count = 3 + int(rng.randi() % 3) # 3–5 puntas
-	for t in range(tip_count):
-		var ta = TAU * float(t) / float(tip_count) + rng.randf_range(-0.35, 0.35)
-		var tip_r = mid_r * rng.randf_range(0.15, 0.72)
-		var tx = cos(ta) * tip_r + rng.randf_range(-jitter * 0.2, jitter * 0.2)
-		var tz = sin(ta) * tip_r + rng.randf_range(-jitter * 0.2, jitter * 0.2)
-		var th = height * rng.randf_range(0.55, 1.0)
-		if t == 0:
-			th = height # punta principal siempre completa
-			tx = rng.randf_range(-base_w * 0.08, base_w * 0.08)
-			tz = rng.randf_range(-base_w * 0.08, base_w * 0.08)
-		var tip = Vector3(tx, th, tz)
-		# Base de la punta en el hombro/cuerpo: anillo de 4 pts alrededor del pie
-		var pr = base_w * rng.randf_range(0.14, 0.24)
-		var ring: Array[Vector3] = []
-		for k in range(4):
-			var ka = TAU * float(k) / 4.0 + ta
-			ring.append(Vector3(
-				tx + cos(ka) * pr,
-				mid_y * rng.randf_range(0.7, 1.0),
-				tz + sin(ka) * pr
-			))
-		# Caras del anillo a la punta
-		for k in range(4):
-			var k2 = (k + 1) % 4
-			var n2 = (ring[k2] - ring[k]).cross(tip - ring[k]).normalized()
-			if n2 == Vector3.ZERO:
-				n2 = n_up
-			st.set_normal(n2); st.add_vertex(ring[k])
-			st.set_normal(n2); st.add_vertex(ring[k2])
-			st.set_normal(n2); st.add_vertex(tip)
-		# Cerrar base de la punta (tapón)
-		st.set_normal(-n_up); st.add_vertex(ring[0])
-		st.set_normal(-n_up); st.add_vertex(ring[2])
-		st.set_normal(-n_up); st.add_vertex(ring[1])
-		st.set_normal(-n_up); st.add_vertex(ring[0])
-		st.set_normal(-n_up); st.add_vertex(ring[3])
-		st.set_normal(-n_up); st.add_vertex(ring[2])
-	return st.commit()
+	return _TerrainMesh.make_spike_mesh(base_w, height, rng)
 
-# Puntos dentro del sector conico (para EMISSION_SHAPE_POINTS); mesh_rot aplica igual que la cuña
 func _cone_sample_points_3d(range_3d: float, angle_deg: float, count: int, mesh_rot: float = 0.0) -> PackedVector3Array:
-	var pts = PackedVector3Array()
-	var half = deg_to_rad(angle_deg / 2.0)
-	var rng = RandomNumberGenerator.new()
-	rng.randomize()
-	for i in count:
-		# sqrt para distribución más uniforme en área
-		var r = range_3d * sqrt(rng.randf()) * 0.98
-		var a = rng.randf_range(-half, half)
-		var local = Vector2(sin(a) * r, -cos(a) * r).rotated(mesh_rot)
-		pts.append(Vector3(local.x, 0.0, local.y))
-	return pts
+	return _TerrainMesh.cone_sample_points_3d(range_3d, angle_deg, count, mesh_rot)
 
-# Puntos en el arco exterior del cono (borde de impacto)
 func _cone_arc_points_3d(range_3d: float, angle_deg: float, count: int, mesh_rot: float = 0.0) -> PackedVector3Array:
-	var pts = PackedVector3Array()
-	var half = deg_to_rad(angle_deg / 2.0)
-	for i in count:
-		var t = float(i) / maxf(count - 1.0, 1.0)
-		var a = -half + t * half * 2.0
-		var local = Vector2(sin(a) * range_3d, -cos(a) * range_3d).rotated(mesh_rot)
-		pts.append(Vector3(local.x, 0.05, local.y))
-	return pts
+	return _TerrainMesh.cone_arc_points_3d(range_3d, angle_deg, count, mesh_rot)
 
-# Anillo 2D del cono (borde exterior) para el fallback plano
 func _get_cone_ring_points(inner_radius: float, outer_radius: float, angle_degrees: float) -> PackedVector2Array:
-	var points = PackedVector2Array()
-	var angle_rad = deg_to_rad(angle_degrees)
-	var half_angle = angle_rad / 2.0
-	var steps = 20
-	for i in range(steps + 1):
-		var ang = -half_angle + (float(i) / steps) * angle_rad
-		points.append(Vector2(cos(ang), sin(ang)) * outer_radius)
-	for i in range(steps, -1, -1):
-		var ang = -half_angle + (float(i) / steps) * angle_rad
-		points.append(Vector2(cos(ang), sin(ang)) * inner_radius)
-	return points
+	return _TerrainMesh.get_cone_ring_points(inner_radius, outer_radius, angle_degrees)
 
-# Malla de cono CONFORMANTE densa: subdivide radialmente para no atravesar lomas interiores
 func _make_cone_mesh_conforming(center_2d: Vector2, range_val_2d: float, angle_deg: float, enemy_rot: float, map_node) -> ArrayMesh:
-	var half_angle = deg_to_rad(angle_deg / 2.0)
-	var total_angle = deg_to_rad(angle_deg)
-	var segs_ang = 24
-	var segs_rad = 5 # anillos radiales (0 = apex)
-	var s_factor = map_node.scale_factor if is_instance_valid(map_node) and "scale_factor" in map_node else 0.02
-	var cz = map_node.correction_z if is_instance_valid(map_node) and "correction_z" in map_node else 1.41421356
-	var h_center = _sample_terrain_height(center_2d, map_node)
-	var eps = 0.45 # levantar bastante para que no se entierre en picos intermedios no muestreados
-	# Para lomas muy empinadas, añadir margen según variación máxima muestreada
-	var max_abs_delta: float = 0.0
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Pre-muestrear alturas en grilla para calcular variación y para reutilizar
-	for ri in range(segs_rad):
-		var r1 = range_val_2d * (float(ri) / segs_rad)
-		var r2 = range_val_2d * (float(ri+1) / segs_rad)
-		for ai in range(segs_ang):
-			var a1 = -half_angle + (float(ai) / segs_ang) * total_angle
-			var a2 = -half_angle + (float(ai+1) / segs_ang) * total_angle
-			var off_a1_r1 = Vector2(sin(a1) * r1, -cos(a1) * r1).rotated(enemy_rot)
-			var off_a2_r1 = Vector2(sin(a2) * r1, -cos(a2) * r1).rotated(enemy_rot)
-			var off_a1_r2 = Vector2(sin(a1) * r2, -cos(a1) * r2).rotated(enemy_rot)
-			var off_a2_r2 = Vector2(sin(a2) * r2, -cos(a2) * r2).rotated(enemy_rot)
-			var w_a1_r1 = center_2d + off_a1_r1
-			var w_a2_r1 = center_2d + off_a2_r1
-			var w_a1_r2 = center_2d + off_a1_r2
-			var w_a2_r2 = center_2d + off_a2_r2
-			var h_a1_r1 = _sample_terrain_height(w_a1_r1, map_node)
-			var h_a2_r1 = _sample_terrain_height(w_a2_r1, map_node)
-			var h_a1_r2 = _sample_terrain_height(w_a1_r2, map_node)
-			var h_a2_r2 = _sample_terrain_height(w_a2_r2, map_node)
-			max_abs_delta = max(max_abs_delta, abs(h_a1_r1 - h_center))
-			max_abs_delta = max(max_abs_delta, abs(h_a2_r1 - h_center))
-			max_abs_delta = max(max_abs_delta, abs(h_a1_r2 - h_center))
-			max_abs_delta = max(max_abs_delta, abs(h_a2_r2 - h_center))
-			var p_a1_r1 = Vector3(off_a1_r1.x * s_factor, (h_a1_r1 - h_center) + eps, off_a1_r1.y * s_factor * cz)
-			var p_a2_r1 = Vector3(off_a2_r1.x * s_factor, (h_a2_r1 - h_center) + eps, off_a2_r1.y * s_factor * cz)
-			var p_a1_r2 = Vector3(off_a1_r2.x * s_factor, (h_a1_r2 - h_center) + eps, off_a1_r2.y * s_factor * cz)
-			var p_a2_r2 = Vector3(off_a2_r2.x * s_factor, (h_a2_r2 - h_center) + eps, off_a2_r2.y * s_factor * cz)
-			if ri == 0:
-				# Fan desde apex (r1=0 => p_a1_r1 == p_a2_r1 == apex)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a1_r1) # apex
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a1_r2)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a2_r2)
-			else:
-				# Quad en dos triángulos
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a1_r1)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a2_r1)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a2_r2)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a1_r1)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a2_r2)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a1_r2)
-	if max_abs_delta > 4.0 and _sample_log_count < 4:
-		print("[CONE_CONFORM] center=", center_2d, " range=", range_val_2d, " maxDelta=", max_abs_delta, " h_center=", h_center)
-	return st.commit()
+	return _TerrainMesh.make_cone_mesh_conforming(center_2d, range_val_2d, angle_deg, enemy_rot, map_node)
 
 func _make_circle_disc_conforming(center_2d: Vector2, radius_2d: float, map_node) -> ArrayMesh:
-	var segs_ang = 32
-	var segs_rad = 6
-	var s_factor = map_node.scale_factor if is_instance_valid(map_node) and "scale_factor" in map_node else 0.02
-	var cz = map_node.correction_z if is_instance_valid(map_node) and "correction_z" in map_node else 1.41421356
-	var h_center = _sample_terrain_height(center_2d, map_node)
-	var eps = 0.45
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for ri in range(segs_rad):
-		var r1 = radius_2d * (float(ri) / segs_rad)
-		var r2 = radius_2d * (float(ri+1) / segs_rad)
-		for ai in range(segs_ang):
-			var ang1 = (float(ai) / segs_ang) * TAU
-			var ang2 = (float(ai+1) / segs_ang) * TAU
-			var off_a1_r1 = Vector2(cos(ang1), sin(ang1)) * r1
-			var off_a2_r1 = Vector2(cos(ang2), sin(ang2)) * r1
-			var off_a1_r2 = Vector2(cos(ang1), sin(ang1)) * r2
-			var off_a2_r2 = Vector2(cos(ang2), sin(ang2)) * r2
-			var h_a1_r1 = _sample_terrain_height(center_2d + off_a1_r1, map_node)
-			var h_a2_r1 = _sample_terrain_height(center_2d + off_a2_r1, map_node)
-			var h_a1_r2 = _sample_terrain_height(center_2d + off_a1_r2, map_node)
-			var h_a2_r2 = _sample_terrain_height(center_2d + off_a2_r2, map_node)
-			var p_a1_r1 = Vector3(off_a1_r1.x * s_factor, (h_a1_r1 - h_center) + eps, off_a1_r1.y * s_factor * cz)
-			var p_a2_r1 = Vector3(off_a2_r1.x * s_factor, (h_a2_r1 - h_center) + eps, off_a2_r1.y * s_factor * cz)
-			var p_a1_r2 = Vector3(off_a1_r2.x * s_factor, (h_a1_r2 - h_center) + eps, off_a1_r2.y * s_factor * cz)
-			var p_a2_r2 = Vector3(off_a2_r2.x * s_factor, (h_a2_r2 - h_center) + eps, off_a2_r2.y * s_factor * cz)
-			if ri == 0:
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a1_r1)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a1_r2)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a2_r2)
-			else:
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a1_r1)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a2_r1)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a2_r2)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a1_r1)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a2_r2)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p_a1_r2)
-	return st.commit()
+	return _TerrainMesh.make_circle_disc_conforming(center_2d, radius_2d, map_node)
 
 func _generate_decal_texture_circle(size: int = 256) -> ImageTexture:
-	var img = Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var center = Vector2(float(size) / 2.0, float(size) / 2.0)
-	var radius = size * 0.48
-	for y in size:
-		for x in size:
-			var d = Vector2(x, y).distance_to(center)
-			var a = 0.0
-			if d <= radius:
-				var rim = 1.0 - clamp((d - radius*0.88)/ (radius*0.12), 0.0, 1.0)
-				a = 0.65 * rim * (1.0 - pow(clamp(d/radius,0,1), 2.5))
-				# borde más marcado
-				if d > radius*0.92:
-					a = 0.85
-			img.set_pixel(x, y, Color(1,1,1, a))
-	var tex = ImageTexture.create_from_image(img)
-	return tex
+	return _TerrainMesh.generate_decal_texture_circle(size)
 
 func _generate_decal_texture_cone(size: int = 256, angle_deg: float = 60.0) -> ImageTexture:
-	var img = Image.create(size, size, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0,0,0,0))
-	var center = Vector2(float(size) / 2.0, float(size - 1)) # apex abajo centro
-	var half = deg_to_rad(angle_deg/2.0)
-	var max_r = size * 0.95
-	for y in size:
-		for x in size:
-			var p = Vector2(x,y) - center
-			var dist = p.length()
-			if dist < 1.0 or dist > max_r:
-				continue
-			var ang = atan2(p.x, -p.y) # 0 es arriba (-Y)
-			if abs(ang) <= half + 0.02:
-				var edge = abs(ang) - half
-				var alpha = 0.55
-				if edge > 0:
-					alpha *= clamp(1.0 - edge/0.25, 0.0, 1.0)
-				# fade por distancia cerca apex
-				var d_alpha = clamp((dist - 8.0)/ max_r, 0.0, 1.0)
-				alpha *= d_alpha
-				# borde exterior más brillante
-				if abs(ang) > half - 0.08 or dist > max_r*0.92:
-					alpha = 0.9
-				img.set_pixel(x, y, Color(1,1,1, alpha))
-	var tex = ImageTexture.create_from_image(img)
-	return tex
+	return _TerrainMesh.generate_decal_texture_cone(size, angle_deg)
 
 func _create_decal_node(pos_3d: Vector3, size_3d: Vector3, tex: Texture2D, col: Color, energy: float, fade: float = 0.3) -> Decal:
-	var d = Decal.new()
-	d.size = size_3d
-	d.texture_albedo = tex
-	d.texture_emission = tex
-	d.modulate = col
-	d.emission_energy = energy
-	d.upper_fade = fade
-	d.lower_fade = fade
-	d.normal_fade = 0.2
-	d.cull_mask = 1 # capa 0 / vis-layer
-	d.position = pos_3d
-	# Decal proyecta en -Y por defecto: no rotar (Y-up). Altura del AABB cubre relieve => Y grande
-	return d
+	return _TerrainMesh.create_decal_node(pos_3d, size_3d, tex, col, energy, fade)
 
-# Helper genérico: eleva Node3D al terreno y hace discos conformantes, anillos con no_depth_test
 func _conform_ground_node(root: Node3D, center_2d: Vector2, radius_2d: float):
-	var map_node = get_tree().get_first_node_in_group("map")
-	if not is_instance_valid(map_node) or not is_instance_valid(map_node.get("terrain_node")):
-		return
-	if not is_instance_valid(root):
-		return
-	var h = _sample_terrain_height(center_2d, map_node)
-	# Elevar root justo por encima del terreno (eps 0.05 base). Si root ya está en altura, ajustar.
-	# Detectar si root es hijo de sub_viewport (world pos) o de world_root (local offset)
-	var is_world = root.get_parent() and root.get_parent().name == "SubViewport" or root.get_parent() is SubViewport or (is_instance_valid(map_node.sub_viewport) and root.get_parent() == map_node.sub_viewport)
-	if is_world:
-		var s = map_node.scale_factor if "scale_factor" in map_node else 0.02
-		var cz = map_node.correction_z if "correction_z" in map_node else 1.41421356
-		root.position = Vector3(center_2d.x * s, h + 0.05, center_2d.y * s * cz)
-		# Si es mundo, reemplazar cilindros internos
-		for child in root.get_children():
-			if child is MeshInstance3D and child.mesh is CylinderMesh:
-				var cyl = child.mesh as CylinderMesh
-				# Reemplazar por disco conformante del mismo radio (usar radius_2d si provisto, sino derivar de cyl)
-				var rad = radius_2d if radius_2d > 0.01 else cyl.top_radius / (map_node.scale_factor if "scale_factor" in map_node else 0.02)
-				var disc = _make_circle_disc_conforming(center_2d, rad, map_node)
-				child.mesh = disc
-				if child.material_override is StandardMaterial3D:
-					child.material_override.no_depth_test = true
-					child.material_override.render_priority = 2
-					child.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			elif child is MeshInstance3D and child.material_override is StandardMaterial3D:
-				child.material_override.no_depth_test = true
-				child.material_override.render_priority = 2
-				child.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	else:
-		# Local a world_root (offset relativo)
-		# root.position.y debe ser delta respecto base_y
-		root.position.y = h - _attack_vfx_base_y() + 0.05
-		for child in root.get_children():
-			if child is MeshInstance3D and child.mesh is CylinderMesh:
-				var cyl = child.mesh as CylinderMesh
-				var rad = radius_2d if radius_2d > 0.01 else cyl.top_radius / (map_node.scale_factor if "scale_factor" in map_node else 0.02)
-				var disc = _make_circle_disc_conforming(center_2d, rad, map_node)
-				child.mesh = disc
-				if child.material_override is StandardMaterial3D:
-					child.material_override.no_depth_test = true
-					child.material_override.render_priority = 2
-					child.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			elif child is MeshInstance3D and child.material_override is StandardMaterial3D:
-				child.material_override.no_depth_test = true
-				child.material_override.render_priority = 2
-				child.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			# Recursivo para rings dentro de rings
-			for sub in child.get_children():
-				if sub is MeshInstance3D and sub.material_override is StandardMaterial3D:
-					sub.material_override.no_depth_test = true
-					sub.material_override.render_priority = 2
-					sub.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_TerrainMesh.conform_ground_node(self, root, center_2d, radius_2d)
 
 func _get_cone_points(radius: float, angle_degrees: float) -> PackedVector2Array:
-	var points = PackedVector2Array()
-	points.append(Vector2.ZERO)
-	var angle_rad = deg_to_rad(angle_degrees)
-	var half_angle = angle_rad / 2.0
-	var steps = 24
-	for i in range(steps + 1):
-		var ang = -half_angle + (float(i) / steps) * angle_rad
-		points.append(Vector2(cos(ang), sin(ang)) * radius)
-	points.append(Vector2.ZERO)
-	return points
+	return _TerrainMesh.get_cone_points(radius, angle_degrees)
 
 func _get_ring_points(inner_radius: float, outer_radius: float) -> PackedVector2Array:
-	var points = PackedVector2Array()
-	var steps = 32
-	# Bucle exterior (horario)
-	for i in range(steps + 1):
-		var ang = (float(i) / steps) * TAU
-		points.append(Vector2(cos(ang), sin(ang)) * outer_radius)
-	# Bucle interior (antihorario)
-	for i in range(steps + 1):
-		var ang = (1.0 - float(i) / steps) * TAU
-		points.append(Vector2(cos(ang), sin(ang)) * inner_radius)
-	return points
+	return _TerrainMesh.get_ring_points(inner_radius, outer_radius)
 
 func _get_circle_outline_points(radius: float) -> PackedVector2Array:
-	var points = PackedVector2Array()
-	var steps = 32
-	for i in range(steps + 1):
-		var ang = (float(i) / steps) * TAU
-		points.append(Vector2(cos(ang), sin(ang)) * radius)
-	return points
+	return _TerrainMesh.get_circle_outline_points(radius)
 
 func _on_boss_colors_start(data: Dictionary):
 	if typeof(data) != TYPE_DICTIONARY: return

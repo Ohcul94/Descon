@@ -136,4 +136,9 @@ const UserSchema = new mongoose.Schema({
     }
 });
 
+// Índices para consultas de Rankings (evitan full collection scan en MongoDB)
+UserSchema.index({ 'gameData.rankingData.monsters_killed': -1 });
+UserSchema.index({ 'gameData.rankingData.events_completed': -1 });
+UserSchema.index({ 'gameData.level': -1 });
+
 module.exports = mongoose.model('User', UserSchema);

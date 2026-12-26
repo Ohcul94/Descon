@@ -28,113 +28,15 @@ const PropProcMaterial = preload("res://VFX/materials/propulsion/propulsion_mate
 const PropMeshMaterial = preload("res://VFX/materials/propulsion/propulsion_mesh_material.tres")
 const PropSparkProcMaterial = preload("res://VFX/materials/propulsion/propulsion_spark_material.tres")
 
-static var _combat_icon_cache: Dictionary = {}
-const _COMBAT_AMMO_ICON_FALLBACKS: Dictionary = {
-	"laser": "res://assets/Municiones/Iconos/laser/Laser.png",
-	"missile": "res://assets/Municiones/Iconos/missile/Missile.png",
-	"mine": "res://assets/Municiones/Iconos/mine/Mine.png",
-	"siphon": "res://assets/Municiones/Iconos/siphon/Siphon.png",
-	"emp": "res://assets/Municiones/Iconos/emp/Emp.png",
-	"electron": "res://assets/Municiones/Iconos/electron/Electron.png",
-	"melee": "res://assets/Municiones/Iconos/melee/Melee.png",
-	"heal": "res://assets/Municiones/Iconos/heal/Heal.png",
-}
-const _COMBAT_SKILL_ICON_FALLBACKS: Dictionary = {
-	"blink": "res://assets/Skills/Iconos/Utilidad/Destello/Destello.png",
-	"teleport": "res://assets/Skills/Iconos/Utilidad/Destello/Destello.png",
-	"turbo impulso": "res://assets/Skills/Iconos/Utilidad/Turbo Impulso/Turbo Impulso.png",
-	"hyper dash": "res://assets/Skills/Iconos/Utilidad/HyperDash/HyperDash.png",
-	"dash": "res://assets/Skills/Iconos/Utilidad/HyperDash/HyperDash.png",
-	"invulnerabilidad": "res://assets/Skills/Iconos/Utilidad/Invulnerabilidad/Invulnerabilidad.png",
-	"invul": "res://assets/Skills/Iconos/Utilidad/Invulnerabilidad/Invulnerabilidad.png",
-	"stealth": "res://assets/Skills/Iconos/Utilidad/Invisibilidad/Invisibilidad.png",
-	"resurreccion": "res://assets/Skills/Iconos/Utilidad/Resurrecion/Resurrecion.png",
-	"reflect omega": "res://assets/Skills/Iconos/Ataque/Reflect/Reflect.png",
-	"reflect shield": "res://assets/Skills/Iconos/Ataque/Reflect/Reflect.png",
-	"esfera de terror": "res://assets/Skills/Iconos/Ataque/Miedo/Miedo.png",
-	"provocacion": "res://assets/Skills/Iconos/Ataque/Provocacion/Provocacion.png",
-	"hookshot": "res://assets/Skills/Iconos/Ataque/Hookshot/Hookshot.png",
-	"vinculo vital": "res://assets/Skills/Iconos/Cura/Vinculo Vital/Vinculo Vital.png",
-	"vital link": "res://assets/Skills/Iconos/Cura/Vinculo Vital/Vinculo Vital.png",
-	"regeneracion alfa": "res://assets/Skills/Iconos/Cura/Regeneracion Alfa/Regeneracion Alfa.png",
-	"alpha regen": "res://assets/Skills/Iconos/Cura/Regeneracion Alfa/Regeneracion Alfa.png",
-	"baliza de curacion": "res://assets/Skills/Iconos/Cura/Baliza Curativa/Baliza Curativa.png",
-	"auto reparacion": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
-	"nano regeneracion": "res://assets/Skills/Iconos/Cura/Nano Regeneracion/Nano Regeneracion.png",
-	"heal": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
-	"escudo celular": "res://assets/Skills/Iconos/Defensa/Escudo Celular/Escudo Celular.png",
-	"shield": "res://assets/Skills/Iconos/Defensa/Escudo Celular/Escudo Celular.png",
-	"smoke bomb": "res://assets/Skills/Iconos/Defensa/Bomba de Humo/Bomba de Humo.png",
-	"frost trail": "res://assets/Skills/Iconos/Defensa/Camino de Hielo/Camino de Hielo.png",
-	"barrera de viento": "res://assets/Skills/Iconos/Defensa/Barrera de Viento/Barrera de Viento.png",
-	"ult sobrecarga": "res://assets/Skills/Iconos/Definitivas/Sobrecarga Omega/Sobrecarga Omega.png",
-	"sobrecarga omega": "res://assets/Skills/Iconos/Definitivas/Sobrecarga Omega/Sobrecarga Omega.png",
-	"ult ejecucion": "res://assets/Skills/Iconos/Definitivas/Sentencia de Ejecucion/Sentencia de Ejecucion.png",
-	"sentencia de ejecucion": "res://assets/Skills/Iconos/Definitivas/Sentencia de Ejecucion/Sentencia de Ejecucion.png",
-	"ult bastion": "res://assets/Skills/Iconos/Definitivas/Bastion Colosal/Bastion Colosal.png",
-	"bastion colosal": "res://assets/Skills/Iconos/Definitivas/Bastion Colosal/Bastion Colosal.png",
-	"ult vortice": "res://assets/Skills/Iconos/Definitivas/Pulso Disruptor/Pulso Disruptor.png",
-	"pulso disruptor": "res://assets/Skills/Iconos/Definitivas/Pulso Disruptor/Pulso Disruptor.png",
-	"ult florecer": "res://assets/Skills/Iconos/Definitivas/Florecer Vital/Florecer Vital.png",
-	"florecer vital": "res://assets/Skills/Iconos/Definitivas/Florecer Vital/Florecer Vital.png",
-	"ult santuario": "res://assets/Skills/Iconos/Definitivas/Santuario Purificador/Santuario Purificador.png",
-	"santuario purificador": "res://assets/Skills/Iconos/Definitivas/Santuario Purificador/Santuario Purificador.png",
-	"ult fantasma": "res://assets/Skills/Iconos/Definitivas/Paso Fantasma/Paso Fantasma.png",
-	"paso fantasma": "res://assets/Skills/Iconos/Definitivas/Paso Fantasma/Paso Fantasma.png",
-	"ult overclock": "res://assets/Skills/Iconos/Definitivas/Overclock Temporal/Overclock Temporal.png",
-	"overclock temporal": "res://assets/Skills/Iconos/Definitivas/Overclock Temporal/Overclock Temporal.png",
-}
+const _EntityIconCache = preload("res://scripts/entities/helpers/EntityIconAndRampCache.gd")
+const _EntityMeshUtils = preload("res://scripts/entities/helpers/EntityMeshUtils.gd")
+const _EntityVFXBuilders = preload("res://scripts/entities/helpers/EntityVFXBuilders.gd")
 
 static func _norm_action_key(raw: String) -> String:
-	var s = raw.strip_edges().to_lower()
-	s = s.replace("á", "a").replace("é", "e").replace("í", "i").replace("ó", "o").replace("ú", "u")
-	s = s.replace("-", " ").replace("_", " ")
-	return s
+	return _EntityIconCache.norm_action_key(raw)
 
 static func get_action_icon_texture(action_key: String, prefer_ammo: bool = false) -> Texture2D:
-	var norm = _norm_action_key(action_key)
-	if norm == "":
-		return null
-	var cache_key = ("ammo:" if prefer_ammo else "skill:") + norm
-	if _combat_icon_cache.has(cache_key):
-		return _combat_icon_cache[cache_key]
-
-	var icon_path = ""
-	var ml = Engine.get_main_loop()
-	var nm = ml.root.get_node_or_null("NetworkManager") if (ml is SceneTree) else null
-	if nm and typeof(nm.get("server_config")) == TYPE_DICTIONARY:
-		var sc: Dictionary = nm.get("server_config")
-		if prefer_ammo:
-			var shop_ammo = sc.get("shopItems", {}).get("ammo", {})
-			if typeof(shop_ammo) == TYPE_DICTIONARY and shop_ammo.has(norm):
-				var arr = shop_ammo[norm]
-				if typeof(arr) == TYPE_ARRAY and not arr.is_empty() and typeof(arr[0]) == TYPE_DICTIONARY:
-					icon_path = str(arr[0].get("icon", ""))
-		if icon_path == "":
-			var skills_cfg = sc.get("skillsData", {})
-			if typeof(skills_cfg) == TYPE_DICTIONARY:
-				for sk_k in skills_cfg:
-					if _norm_action_key(str(sk_k)) == norm and typeof(skills_cfg[sk_k]) == TYPE_DICTIONARY:
-						icon_path = str(skills_cfg[sk_k].get("icon", ""))
-						break
-		if icon_path == "" and not prefer_ammo:
-			var shop_ammo2 = sc.get("shopItems", {}).get("ammo", {})
-			if typeof(shop_ammo2) == TYPE_DICTIONARY and shop_ammo2.has(norm):
-				var arr2 = shop_ammo2[norm]
-				if typeof(arr2) == TYPE_ARRAY and not arr2.is_empty() and typeof(arr2[0]) == TYPE_DICTIONARY:
-					icon_path = str(arr2[0].get("icon", ""))
-
-	if icon_path == "" or not ResourceLoader.exists(icon_path):
-		if prefer_ammo:
-			icon_path = str(_COMBAT_AMMO_ICON_FALLBACKS.get(norm, _COMBAT_SKILL_ICON_FALLBACKS.get(norm, "")))
-		else:
-			icon_path = str(_COMBAT_SKILL_ICON_FALLBACKS.get(norm, _COMBAT_AMMO_ICON_FALLBACKS.get(norm, "")))
-
-	var tex: Texture2D = null
-	if icon_path != "" and ResourceLoader.exists(icon_path):
-		tex = load(icon_path)
-	_combat_icon_cache[cache_key] = tex
-	return tex
+	return _EntityIconCache.get_action_icon_texture(action_key, prefer_ammo)
 
 signal debuffs_updated
 
@@ -200,7 +102,6 @@ const TEX_REFLECT_IMPACT = preload("res://VFX/textures/skills/Reflect (Rojo)/Ref
 static var _prop_proc_material: ParticleProcessMaterial = null
 static var _prop_material: StandardMaterial3D = null
 # Rampas de color por tier de velocidad (0 celeste → 4 dorada especial)
-static var _prop_tier_ramps: Array = []
 
 # --- Flyweight Static Cache para Habilidades y Efectos de Combate (Zero Allocation / Zero Shader Hitch) ---
 static var _turbo_mesh: QuadMesh = null
@@ -704,22 +605,41 @@ func _ready():
 	
 	_update_tags()
 	
-	# v235.36: Sincronía Visual de Habilidades
-	if NetworkManager.has_signal("remote_skill_used"):
-		NetworkManager.remote_skill_used.connect(_on_remote_skill_used)
-	
-	# v266.985: Suscripción a acciones especiales de enemigos
-	if NetworkManager.has_signal("enemy_action"):
-		NetworkManager.enemy_action.connect(_on_enemy_action)
-	
-	# v268.800: Sincronía visual de AURAS
-	if NetworkManager.has_signal("enemy_aura"):
-		NetworkManager.enemy_aura.connect(_on_enemy_aura)
-	if NetworkManager.has_signal("enemy_aura_tick"):
-		NetworkManager.enemy_aura_tick.connect(_on_enemy_aura_tick)
+	_connect_entity_network_signals()
 
+var _last_visual_mat_state: String = ""
 var active_auras: Dictionary = {} # v268.800: { mId: Sprite2D }
 var _active_survival_dome: Dictionary = {} # v268.825: Datos de la mecanica Survival Dome activa
+
+func _connect_entity_network_signals():
+	if not NetworkManager: return
+	if NetworkManager.has_signal("remote_skill_used") and not NetworkManager.remote_skill_used.is_connected(_on_remote_skill_used):
+		NetworkManager.remote_skill_used.connect(_on_remote_skill_used)
+	if NetworkManager.has_signal("enemy_action") and not NetworkManager.enemy_action.is_connected(_on_enemy_action):
+		NetworkManager.enemy_action.connect(_on_enemy_action)
+	if NetworkManager.has_signal("enemy_aura") and not NetworkManager.enemy_aura.is_connected(_on_enemy_aura):
+		NetworkManager.enemy_aura.connect(_on_enemy_aura)
+	if NetworkManager.has_signal("enemy_aura_tick") and not NetworkManager.enemy_aura_tick.is_connected(_on_enemy_aura_tick):
+		NetworkManager.enemy_aura_tick.connect(_on_enemy_aura_tick)
+
+func _disconnect_entity_network_signals():
+	if not NetworkManager: return
+	if NetworkManager.has_signal("remote_skill_used") and NetworkManager.remote_skill_used.is_connected(_on_remote_skill_used):
+		NetworkManager.remote_skill_used.disconnect(_on_remote_skill_used)
+	if NetworkManager.has_signal("enemy_action") and NetworkManager.enemy_action.is_connected(_on_enemy_action):
+		NetworkManager.enemy_action.disconnect(_on_enemy_action)
+	if NetworkManager.has_signal("enemy_aura") and NetworkManager.enemy_aura.is_connected(_on_enemy_aura):
+		NetworkManager.enemy_aura.disconnect(_on_enemy_aura)
+	if NetworkManager.has_signal("enemy_aura_tick") and NetworkManager.enemy_aura_tick.is_connected(_on_enemy_aura_tick):
+		NetworkManager.enemy_aura_tick.disconnect(_on_enemy_aura_tick)
+
+func _clear_active_survival_dome():
+	if _active_survival_dome.is_empty(): return
+	var old_d = _active_survival_dome.get("dome_3d")
+	if is_instance_valid(old_d): old_d.queue_free()
+	var old_dd = _active_survival_dome.get("danger_disc")
+	if is_instance_valid(old_dd): old_dd.queue_free()
+	_active_survival_dome.clear()
 
 
 var last_draw_hp: float = -1.0
@@ -1210,6 +1130,7 @@ func _process(delta):
 									child.visible = true
 					)
 				else:
+					_last_visual_mat_state = "poly"
 					poly_cube.visible = true
 					# Rotación táctica lenta del cubo en 3D
 					poly_cube.rotate_y(delta * 2.0)
@@ -1219,40 +1140,45 @@ func _process(delta):
 				# y restaurar la visual de la nave sin esperar al Tween.
 				if poly_cube:
 					poly_cube.queue_free()
-				
-				for child in _3d_model.get_children():
-					if child.name != "PolymorphCube":
-						child.visible = true
+					_last_visual_mat_state = ""
+					for child in _3d_model.get_children():
+						if child.name != "PolymorphCube":
+							child.visible = true
 				
 				if in_strange_dimension and not is_in_group("player"):
-					if not _strange_dimension_material:
-						_strange_dimension_material = StandardMaterial3D.new()
-						_strange_dimension_material.shading_mode = StandardMaterial3D.SHADING_MODE_UNSHADED
-						_strange_dimension_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-						_strange_dimension_material.albedo_color = Color(0.68, 0.2, 0.98, 0.28)
-						_strange_dimension_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-					_apply_material_recursive(_3d_model, _strange_dimension_material, false)
+					if _last_visual_mat_state != "strange":
+						_last_visual_mat_state = "strange"
+						if not _strange_dimension_material:
+							_strange_dimension_material = StandardMaterial3D.new()
+							_strange_dimension_material.shading_mode = StandardMaterial3D.SHADING_MODE_UNSHADED
+							_strange_dimension_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+							_strange_dimension_material.albedo_color = Color(0.68, 0.2, 0.98, 0.28)
+							_strange_dimension_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+						_apply_material_recursive(_3d_model, _strange_dimension_material, false)
+						_apply_material_recursive(_3d_model, null, true)
 					if is_instance_valid(name_tag): name_tag.visible = false
 					if is_instance_valid(_ui_wrapper): _ui_wrapper.visible = false
-					_apply_material_recursive(_3d_model, null, true)
 				elif _is_currently_invisible or _is_currently_camouflaged:
-					if not _stealth_material:
-						_stealth_material = StandardMaterial3D.new()
-						_stealth_material.shading_mode = StandardMaterial3D.SHADING_MODE_UNSHADED
-						_stealth_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-						_stealth_material.albedo_color = Color(0.15, 0.65, 0.95, 0.28)
-					_apply_material_recursive(_3d_model, _stealth_material, false)
-					if not is_selected and not is_hovered and _flash_timer <= 0.01:
-						_apply_material_recursive(_3d_model, null, true)
-					
-					# Si tiene aros equipados, ocultar también sus visuales de soporte
-					var manager = _get_spheres_manager()
-					if manager and "spheres_data" in manager:
-						pass
+					var stealth_key = "stealth_clean" if (not is_selected and not is_hovered and _flash_timer <= 0.01) else "stealth_hl"
+					if _last_visual_mat_state != stealth_key:
+						_last_visual_mat_state = stealth_key
+						if not _stealth_material:
+							_stealth_material = StandardMaterial3D.new()
+							_stealth_material.shading_mode = StandardMaterial3D.SHADING_MODE_UNSHADED
+							_stealth_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+							_stealth_material.albedo_color = Color(0.15, 0.65, 0.95, 0.28)
+						_apply_material_recursive(_3d_model, _stealth_material, false)
+						if stealth_key == "stealth_clean":
+							_apply_material_recursive(_3d_model, null, true)
 				else:
-					# Restaurar material original del modelo 3D (para no tapar texturas)
-					_apply_material_recursive(_3d_model, null, false)
-					_restore_default_overlay()
+					# Optimización crítica: solo restaurar materiales recursivamente cuando cambia desde otro estado (no cada frame)
+					if _last_visual_mat_state != "normal":
+						_last_visual_mat_state = "normal"
+						for child in _3d_model.get_children():
+							if child.name != "PolymorphCube":
+								child.visible = true
+						_apply_material_recursive(_3d_model, null, false)
+						_restore_default_overlay()
 	
 	if is_dead:
 		if _ui_wrapper: _ui_wrapper.visible = false
@@ -1502,10 +1428,10 @@ func _process(delta):
 				
 				s_node.visible = visible and not is_auth and is_equipped and show_spheres
 		
-		# --- MODO INSPECCIÓN (Rotación manual con Numpad) ---
+		# --- MODO INSPECCIÓN (Rotación manual con Numpad, solo en debug build) ---
 		# v220.71: Solo permitir rotación en jugador local y persistir en memoria RAM
 		var actual_model = _3d_model.get_child(0) if _3d_model.get_child_count() > 0 else null
-		if is_instance_valid(actual_model) and is_in_group("player"):
+		if OS.is_debug_build() and is_instance_valid(actual_model) and is_in_group("player"):
 			# Si no hay memoria para esta nave, tomar el valor actual como punto de partida
 			if not _ship_rot_mem.has(current_ship_id):
 				_ship_rot_mem[current_ship_id] = actual_model.rotation_degrees
@@ -2739,177 +2665,7 @@ func _make_particle_billboard_mat(p_tex: Texture2D) -> StandardMaterial3D:
 	return m
 
 func _trigger_reflect_visual(p_dest: Vector2):
-	# Anti-spam: bajo ráfagas continuas no sobrecargar instancias
-	var now_ms = Time.get_ticks_msec()
-	if now_ms - _last_reflect_vfx_ms < 65:
-		return
-	_last_reflect_vfx_ms = now_ms
-
-	var current_map = _get_map_node()
-	var is_single = get_meta("is_single_world", false)
-	var has_3d = is_single and is_instance_valid(current_map) and is_instance_valid(current_map.get("sub_viewport"))
-
-	# Vector 2D base
-	var dir_to_target = (p_dest - global_position).normalized()
-	if dir_to_target.length_squared() < 0.001:
-		dir_to_target = Vector2.UP
-
-	if has_3d:
-		var sub_vp: SubViewport = current_map.get("sub_viewport")
-		var sf: float = current_map.scale_factor if "scale_factor" in current_map else 0.02
-		var cz: float = current_map.correction_z if "correction_z" in current_map else 1.41421356
-
-		var y_pos: float = 0.5
-		if is_instance_valid(world_root_3d):
-			y_pos = maxf(world_root_3d.position.y, 0.3)
-		elif is_instance_valid(_3d_model):
-			y_pos = maxf(_3d_model.global_position.y, 0.3)
-
-		var my_pos_3d = Vector3(global_position.x * sf, y_pos, global_position.y * sf * cz)
-		var target_pos_3d = Vector3(p_dest.x * sf, y_pos, p_dest.y * sf * cz)
-
-		# Vector hacia el atacante en el plano de combate
-		var to_target = target_pos_3d - my_pos_3d
-		to_target.y = 0.0
-		var dist = to_target.length()
-		var dir3d = to_target.normalized() if dist > 0.05 else Vector3(dir_to_target.x, 0.0, dir_to_target.y * cz).normalized()
-
-		# Radio del domo del escudo
-		var shield_r = 0.75
-		if is_instance_valid(_active_shield_vfx):
-			shield_r = maxf(absf(_active_shield_vfx.global_transform.basis.get_scale().x), 0.5)
-
-		var impact_pos = my_pos_3d + dir3d * shield_r
-
-		# 1. Reacción elástica en el shader del escudo demoníaco activo
-		if is_instance_valid(_active_shield_vfx) and "sphere_size" in _active_shield_vfx:
-			var tw_shield = _active_shield_vfx.create_tween()
-			tw_shield.tween_property(_active_shield_vfx, "sphere_size", 0.16, 0.06).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-			tw_shield.tween_property(_active_shield_vfx, "sphere_size", 0.0, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-
-		# 2. Destello de impacto sobre la superficie del escudo con shader de Hit Demoníaco
-		if VFXHitDemonScene:
-			var hit_shield = VFXSystem.get_vfx_from_pool(VFXHitDemonScene)
-			if is_instance_valid(hit_shield):
-				sub_vp.add_child(hit_shield)
-				hit_shield.position = impact_pos
-				hit_shield.scale = Vector3(0.55, 0.55, 0.55)
-				if hit_shield is GPUParticles3D:
-					hit_shield.emitting = true
-				var tw_hs = hit_shield.create_tween()
-				tw_hs.tween_interval(0.5)
-				tw_hs.tween_callback(func():
-					if is_instance_valid(hit_shield):
-						VFXSystem.recycle_vfx_to_pool(hit_shield)
-				)
-
-		# 3. Luz dinámica de deflexión en la superficie del escudo
-		var defl_light = OmniLight3D.new()
-		defl_light.light_color = Color(1.0, 0.25, 0.08)
-		defl_light.light_energy = 3.8
-		defl_light.omni_range = 4.5
-		sub_vp.add_child(defl_light)
-		defl_light.position = impact_pos
-		var tw_dl = defl_light.create_tween()
-		tw_dl.tween_property(defl_light, "light_energy", 0.0, 0.12)
-		tw_dl.tween_callback(defl_light.queue_free)
-
-		# 4. Chispas 3D esféricas de deflexión reflectiva (sin planos cortados)
-		_ensure_entity_vfx_static_cache()
-		var sparks = CPUParticles3D.new()
-		sparks.amount = 14
-		sparks.lifetime = 0.25
-		sparks.one_shot = true
-		sparks.explosiveness = 0.95
-		sparks.direction = (dir3d + Vector3(0, 0.2, 0)).normalized()
-		sparks.spread = 45.0
-		sparks.gravity = Vector3(0, -5.0, 0)
-		sparks.initial_velocity_min = 2.0
-		sparks.initial_velocity_max = 4.5
-		sparks.mesh = _reflect_spark_mesh
-		sub_vp.add_child(sparks)
-		sparks.position = impact_pos
-		sparks.emitting = true
-		var tw_sp = sparks.create_tween()
-		tw_sp.tween_interval(0.3)
-		tw_sp.tween_callback(sparks.queue_free)
-
-		# 5. ASSET PROYECTIL DE REFLECT 3D (Devuelve el ataque al agresor con shaders de VFX)
-		if VFXLaserProjectileScene:
-			var reflect_proj = VFXSystem.get_vfx_from_pool(VFXLaserProjectileScene)
-			if is_instance_valid(reflect_proj):
-				sub_vp.add_child(reflect_proj)
-				reflect_proj.position = impact_pos
-				reflect_proj.scale = Vector3(0.65, 0.65, 0.65)
-
-				# Orientar hacia la posición del atacante
-				if impact_pos.distance_squared_to(target_pos_3d) > 0.001:
-					reflect_proj.look_at(target_pos_3d, Vector3.UP)
-
-				# Luz viva de proyectil en tránsito
-				var p_light = OmniLight3D.new()
-				p_light.light_color = Color(1.0, 0.28, 0.08)
-				p_light.light_energy = 2.8
-				p_light.omni_range = 4.0
-				reflect_proj.add_child(p_light)
-
-				# Velocidad de contraataque veloz
-				var travel_time = clampf(dist / 38.0, 0.10, 0.28)
-
-				var tw_proj = reflect_proj.create_tween()
-				tw_proj.tween_property(reflect_proj, "position", target_pos_3d, travel_time).set_trans(Tween.TRANS_LINEAR)
-
-				var on_proj_reach = func():
-					if is_instance_valid(sub_vp):
-						# Impacto detonante en el atacante con shaders de VFX
-						var hit_scene = VFXLaserHitScene if VFXLaserHitScene else VFXHitDemonScene
-						if hit_scene:
-							var target_hit = VFXSystem.get_vfx_from_pool(hit_scene)
-							if is_instance_valid(target_hit):
-								sub_vp.add_child(target_hit)
-								target_hit.position = target_pos_3d
-								target_hit.scale = Vector3(0.75, 0.75, 0.75)
-								if target_hit is GPUParticles3D:
-									target_hit.emitting = true
-								var tw_th = target_hit.create_tween()
-								tw_th.tween_interval(0.55)
-								tw_th.tween_callback(func():
-									if is_instance_valid(target_hit):
-										VFXSystem.recycle_vfx_to_pool(target_hit)
-								)
-
-						# Flash dinámico de impacto en el objetivo
-						var targ_light = OmniLight3D.new()
-						targ_light.light_color = Color(1.0, 0.35, 0.1)
-						targ_light.light_energy = 3.5
-						targ_light.omni_range = 5.0
-						sub_vp.add_child(targ_light)
-						targ_light.position = target_pos_3d
-						var tw_tl = targ_light.create_tween()
-						tw_tl.tween_property(targ_light, "light_energy", 0.0, 0.14)
-						tw_tl.tween_callback(targ_light.queue_free)
-
-					if is_instance_valid(reflect_proj):
-						if is_instance_valid(p_light):
-							p_light.queue_free()
-						VFXSystem.recycle_vfx_to_pool(reflect_proj)
-
-				tw_proj.tween_callback(on_proj_reach)
-	else:
-		# Fallback 2D sin lienzo 3D: haz estilizado sin sprites planos rotos
-		var layer := _blink_vfx_layer()
-		if layer != null:
-			var beam := Line2D.new()
-			beam.width = 4.0
-			beam.default_color = Color(3.0, 0.5, 0.1, 1.0)
-			beam.add_point(global_position)
-			beam.add_point(global_position + dir_to_target * 120.0)
-			layer.add_child(beam)
-			var tw_b = beam.create_tween()
-			tw_b.tween_property(beam, "modulate:a", 0.0, 0.15)
-			tw_b.tween_callback(beam.queue_free)
-
-	print("[REFLECT VFX 3D] Reflejando proyectil hacia: ", p_dest)
+	_EntityVFXBuilders.trigger_reflect_visual(self, p_dest)
 
 func _play_shield_hit_vfx():
 	if _active_shield_type == "" or not is_instance_valid(_active_shield_vfx): return
@@ -4183,304 +3939,13 @@ func play_skill_vfx(skill_name: String, amount: float = 0.0, skill_params: Dicti
 # cuadrados con bordes cortados, con gravedad física y fragmentos de roca en 3D.
 # ==============================================================================
 func _blink_glow_texture() -> GradientTexture2D:
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
-	grad.add_point(0.4, Color(1.0, 0.75, 0.3, 0.6))
-	grad.set_color(grad.get_point_count() - 1, Color(0.8, 0.2, 0.0, 0.0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = grad
-	tex.width = 64
-	tex.height = 64
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(0.5, 0.0)
-	return tex
+	return _EntityVFXBuilders.blink_glow_texture()
 
 func _blink_vfx_layer() -> Node2D:
-	var host: Node = null
-	var world = get_tree().get_first_node_in_group("world_node") if get_tree() else null
-	if is_instance_valid(world) and "entities_node" in world:
-		var en = world.get("entities_node")
-		if is_instance_valid(en):
-			host = en
-	if host == null:
-		host = get_parent()
-	if not is_instance_valid(host):
-		return null
-	var layer = host.get_node_or_null(^"BlinkVFXLayer")
-	if not is_instance_valid(layer):
-		layer = Node2D.new()
-		layer.name = "BlinkVFXLayer"
-		layer.z_index = 5
-		host.add_child(layer)
-	return layer as Node2D
+	return _EntityVFXBuilders.blink_vfx_layer(self)
 
 func _spawn_blink_vfx(at_pos: Vector2, mode: String) -> void:
-	var current_map = _get_map_node()
-	var is_single = get_meta("is_single_world", false)
-	var has_3d = is_single and is_instance_valid(current_map) and is_instance_valid(current_map.get("sub_viewport"))
-	var is_out := (mode == "out")
-
-	if has_3d:
-		var sub_vp = current_map.get("sub_viewport")
-		var s_factor: float = current_map.scale_factor if "scale_factor" in current_map else 0.02
-		var correction_z: float = current_map.correction_z if "correction_z" in current_map else 1.41421356
-		
-		var y_pos: float = 0.5
-		if is_instance_valid(world_root_3d):
-			y_pos = maxf(world_root_3d.position.y, 0.3)
-		
-		var pos_3d = Vector3(at_pos.x * s_factor, y_pos, at_pos.y * s_factor * correction_z)
-		
-		var burst_3d = Node3D.new()
-		burst_3d.name = "BlinkBurst3D_" + mode
-		burst_3d.position = pos_3d
-		sub_vp.add_child(burst_3d)
-
-		if is_out:
-			# ==================================================================
-			# SALIDA (Warp Out): Chispas violentas de roce entre rocas 3D
-			# ==================================================================
-			# 1. Luz de fricción dinámica e intensa
-			var light = OmniLight3D.new()
-			light.omni_range = 8.0
-			light.light_energy = 3.6
-			light.light_color = Color(1.0, 0.72, 0.28)
-			burst_3d.add_child(light)
-			var tw_l = burst_3d.create_tween()
-			tw_l.tween_property(light, "light_energy", 0.0, 0.15)
-
-			# 2. Núcleo volumétrico 3D de ignición instantánea (SphereMesh)
-			var core_sphere = MeshInstance3D.new()
-			var sphere_m = SphereMesh.new()
-			sphere_m.radius = 0.16
-			sphere_m.height = 0.32
-			sphere_m.radial_segments = 10
-			sphere_m.rings = 5
-			core_sphere.mesh = sphere_m
-			var c_mat = StandardMaterial3D.new()
-			c_mat.shading_mode = StandardMaterial3D.SHADING_MODE_UNSHADED
-			c_mat.blend_mode = StandardMaterial3D.BLEND_MODE_ADD
-			c_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			c_mat.albedo_color = Color(3.2, 2.5, 1.4, 0.95)
-			core_sphere.material_override = c_mat
-			burst_3d.add_child(core_sphere)
-
-			var tw_c = burst_3d.create_tween()
-			tw_c.tween_property(core_sphere, "scale", Vector3(2.2, 2.2, 2.2), 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tw_c.parallel().tween_property(c_mat, "albedo_color:a", 0.0, 0.12)
-
-			# 3. Chispas incandescentes de roce entre rocas (Esferas 3D con parábola y gravedad)
-			var sparks = CPUParticles3D.new()
-			sparks.amount = 52
-			sparks.lifetime = 0.5
-			sparks.one_shot = true
-			sparks.explosiveness = 0.97
-			sparks.direction = Vector3(0, 1, 0)
-			sparks.spread = 180.0
-			sparks.gravity = Vector3(0, -9.8, 0)
-			sparks.initial_velocity_min = 4.5
-			sparks.initial_velocity_max = 10.2
-			sparks.damping_min = 3.0
-			sparks.damping_max = 5.5
-
-			var spark_mesh = SphereMesh.new()
-			spark_mesh.radius = 0.038
-			spark_mesh.height = 0.076
-			spark_mesh.radial_segments = 6
-			spark_mesh.rings = 3
-			var s_mat = StandardMaterial3D.new()
-			s_mat.shading_mode = StandardMaterial3D.SHADING_MODE_UNSHADED
-			s_mat.blend_mode = StandardMaterial3D.BLEND_MODE_ADD
-			s_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			s_mat.vertex_color_use_as_albedo = true
-			spark_mesh.material = s_mat
-			sparks.mesh = spark_mesh
-
-			var spark_ramp = Gradient.new()
-			spark_ramp.set_color(0, Color(3.2, 2.8, 1.8, 1.0))
-			spark_ramp.add_point(0.2, Color(2.6, 1.6, 0.3, 1.0))
-			spark_ramp.add_point(0.55, Color(2.0, 0.7, 0.08, 0.85))
-			spark_ramp.add_point(0.85, Color(1.0, 0.2, 0.02, 0.35))
-			spark_ramp.set_color(spark_ramp.get_point_count() - 1, Color(0.2, 0.0, 0.0, 0.0))
-			sparks.color_ramp = spark_ramp
-
-			burst_3d.add_child(sparks)
-			sparks.emitting = true
-
-			# 4. Esquirlas y fragmentos de roca en 3D (BoxMesh volteando con rotación angular)
-			var rock_chips = CPUParticles3D.new()
-			rock_chips.amount = 18
-			rock_chips.lifetime = 0.55
-			rock_chips.one_shot = true
-			rock_chips.explosiveness = 0.98
-			rock_chips.direction = Vector3(0, 1, 0)
-			rock_chips.spread = 160.0
-			rock_chips.gravity = Vector3(0, -11.5, 0)
-			rock_chips.initial_velocity_min = 2.8
-			rock_chips.initial_velocity_max = 6.8
-			rock_chips.damping_min = 2.0
-			rock_chips.damping_max = 4.0
-			rock_chips.angular_velocity_min = -18.0
-			rock_chips.angular_velocity_max = 18.0
-
-			var chip_mesh = BoxMesh.new()
-			chip_mesh.size = Vector3(0.065, 0.065, 0.065)
-			var chip_mat = StandardMaterial3D.new()
-			chip_mat.shading_mode = StandardMaterial3D.SHADING_MODE_PER_PIXEL
-			chip_mat.albedo_color = Color(0.7, 0.42, 0.25, 1.0)
-			chip_mat.emission_enabled = true
-			chip_mat.emission = Color(1.8, 1.0, 0.3)
-			chip_mat.emission_energy_multiplier = 1.0
-			chip_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			chip_mat.vertex_color_use_as_albedo = true
-			chip_mesh.material = chip_mat
-			rock_chips.mesh = chip_mesh
-
-			var chip_ramp = Gradient.new()
-			chip_ramp.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
-			chip_ramp.add_point(0.6, Color(0.8, 0.5, 0.3, 0.9))
-			chip_ramp.set_color(chip_ramp.get_point_count() - 1, Color(0.25, 0.15, 0.1, 0.0))
-			rock_chips.color_ramp = chip_ramp
-
-			burst_3d.add_child(rock_chips)
-			rock_chips.emitting = true
-
-			var tw_clean = burst_3d.create_tween()
-			tw_clean.tween_interval(0.6)
-			tw_clean.tween_callback(burst_3d.queue_free)
-		else:
-			# ==================================================================
-			# LLEGADA (Warp In): Aterrizaje más leve, polvareda suave 3D y brillo cálido
-			# CERO planos 2D o quads cortados: pura geometría tridimensional suave.
-			# ==================================================================
-			# 1. Luz de aterrizaje tenue y suave
-			var light = OmniLight3D.new()
-			light.omni_range = 5.5
-			light.light_energy = 1.6
-			light.light_color = Color(1.0, 0.82, 0.45)
-			burst_3d.add_child(light)
-			var tw_l = burst_3d.create_tween()
-			tw_l.tween_property(light, "light_energy", 0.0, 0.22)
-
-			# 2. Pequeña condensación suave de llegada a ras de suelo (SphereMesh)
-			var land_sphere = MeshInstance3D.new()
-			var land_mesh = SphereMesh.new()
-			land_mesh.radius = 0.12
-			land_mesh.height = 0.16
-			land_mesh.radial_segments = 10
-			land_mesh.rings = 5
-			land_sphere.mesh = land_mesh
-			land_sphere.position.y = -0.15
-			var lm_mat = StandardMaterial3D.new()
-			lm_mat.shading_mode = StandardMaterial3D.SHADING_MODE_UNSHADED
-			lm_mat.blend_mode = StandardMaterial3D.BLEND_MODE_ADD
-			lm_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			lm_mat.albedo_color = Color(2.0, 1.5, 0.8, 0.75)
-			land_sphere.material_override = lm_mat
-			burst_3d.add_child(land_sphere)
-
-			var tw_ls = burst_3d.create_tween()
-			tw_ls.tween_property(land_sphere, "scale", Vector3(1.8, 0.4, 1.8), 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tw_ls.parallel().tween_property(lm_mat, "albedo_color:a", 0.0, 0.18)
-
-			# 3. Micro polvo 3D volumétrico suave a ras de suelo (sin planos cortados)
-			var dust = CPUParticles3D.new()
-			dust.amount = 18
-			dust.lifetime = 0.42
-			dust.one_shot = true
-			dust.explosiveness = 0.92
-			dust.direction = Vector3(1, 0.1, 1)
-			dust.spread = 180.0
-			dust.gravity = Vector3(0, -1.2, 0)
-			dust.initial_velocity_min = 1.2
-			dust.initial_velocity_max = 2.4
-			dust.damping_min = 4.0
-			dust.damping_max = 6.0
-
-			var dust_m = SphereMesh.new()
-			dust_m.radius = 0.045
-			dust_m.height = 0.09
-			dust_m.radial_segments = 6
-			dust_m.rings = 3
-			var d_mat = StandardMaterial3D.new()
-			d_mat.shading_mode = StandardMaterial3D.SHADING_MODE_PER_PIXEL
-			d_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			d_mat.vertex_color_use_as_albedo = true
-			dust_m.material = d_mat
-			dust.mesh = dust_m
-
-			var dust_ramp = Gradient.new()
-			dust_ramp.set_color(0, Color(0.85, 0.75, 0.6, 0.5))
-			dust_ramp.add_point(0.4, Color(0.75, 0.65, 0.5, 0.35))
-			dust_ramp.set_color(dust_ramp.get_point_count() - 1, Color(0.5, 0.4, 0.3, 0.0))
-			dust.color_ramp = dust_ramp
-
-			burst_3d.add_child(dust)
-			dust.emitting = true
-
-			# 4. Chispitas tenues remanentes de aterrizaje
-			var settle_sparks = CPUParticles3D.new()
-			settle_sparks.amount = 14
-			settle_sparks.lifetime = 0.35
-			settle_sparks.one_shot = true
-			settle_sparks.explosiveness = 0.90
-			settle_sparks.direction = Vector3(0, 1, 0)
-			settle_sparks.spread = 120.0
-			settle_sparks.gravity = Vector3(0, -7.0, 0)
-			settle_sparks.initial_velocity_min = 1.4
-			settle_sparks.initial_velocity_max = 3.2
-			settle_sparks.damping_min = 2.5
-			settle_sparks.damping_max = 4.5
-
-			var s_spark_m = SphereMesh.new()
-			s_spark_m.radius = 0.025
-			s_spark_m.height = 0.05
-			s_spark_m.radial_segments = 6
-			s_spark_m.rings = 3
-			var ss_mat = StandardMaterial3D.new()
-			ss_mat.shading_mode = StandardMaterial3D.SHADING_MODE_UNSHADED
-			ss_mat.blend_mode = StandardMaterial3D.BLEND_MODE_ADD
-			ss_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			ss_mat.vertex_color_use_as_albedo = true
-			s_spark_m.material = ss_mat
-			settle_sparks.mesh = s_spark_m
-
-			var ss_ramp = Gradient.new()
-			ss_ramp.set_color(0, Color(2.4, 1.8, 0.8, 0.9))
-			ss_ramp.add_point(0.4, Color(1.8, 1.0, 0.2, 0.7))
-			ss_ramp.set_color(ss_ramp.get_point_count() - 1, Color(0.8, 0.2, 0.0, 0.0))
-			settle_sparks.color_ramp = ss_ramp
-
-			burst_3d.add_child(settle_sparks)
-			settle_sparks.emitting = true
-
-			var tw_clean = burst_3d.create_tween()
-			tw_clean.tween_interval(0.55)
-			tw_clean.tween_callback(burst_3d.queue_free)
-	else:
-		# Fallback 2D sin lienzo 3D
-		var layer := _blink_vfx_layer()
-		if layer != null:
-			var burst_2d := Node2D.new()
-			burst_2d.name = "BlinkBurst2D"
-			layer.add_child(burst_2d)
-			burst_2d.global_position = at_pos
-			
-			var core := Sprite2D.new()
-			core.texture = _blink_glow_texture()
-			core.modulate = Color(2.5, 1.6, 0.4, 1.0) if is_out else Color(1.8, 1.4, 0.6, 0.8)
-			core.scale = Vector2(0.8, 0.8) if is_out else Vector2(0.5, 0.5)
-			burst_2d.add_child(core)
-			
-			var tw_2d = burst_2d.create_tween()
-			var target_scale = Vector2(1.8, 1.8) if is_out else Vector2(1.2, 1.2)
-			tw_2d.tween_property(core, "scale", target_scale, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tw_2d.parallel().tween_property(core, "modulate:a", 0.0, 0.18)
-			tw_2d.tween_callback(burst_2d.queue_free)
-
-	print("[BLINK VFX 3D] ", mode, " @ ", at_pos)
-
+	_EntityVFXBuilders.spawn_blink_vfx(self, at_pos, mode)
 
 func _frost_ring(base_radius: float, width: float, dur: float, scale_to: float) -> void:
 	_ensure_entity_vfx_static_cache()
@@ -4947,68 +4412,10 @@ func _get_propulsion_stats_speed() -> float:
 	return 300.0
 
 static func _make_prop_ramp(offsets: PackedFloat32Array, colors: PackedColorArray) -> GradientTexture1D:
-	var g := Gradient.new()
-	g.offsets = offsets
-	g.colors = colors
-	var tex := GradientTexture1D.new()
-	tex.gradient = g
-	return tex
+	return _EntityIconCache.make_prop_ramp(offsets, colors)
 
 static func _get_prop_tier_ramp(tier: int) -> GradientTexture1D:
-	if _prop_tier_ramps.is_empty():
-		# Tier 0 — Celeste (más verde→cian, claramente celeste)
-		_prop_tier_ramps.append(_make_prop_ramp(
-			PackedFloat32Array([0, 0.15, 0.5, 1]),
-			PackedColorArray([
-				Color(0.4, 2.8, 3.6, 1.0),
-				Color(0.1, 1.6, 2.4, 0.9),
-				Color(0.02, 0.5, 1.0, 0.5),
-				Color(0, 0, 0, 0),
-			])
-		))
-		# Tier 1 — Azul puro y saturado (301-350)
-		_prop_tier_ramps.append(_make_prop_ramp(
-			PackedFloat32Array([0, 0.15, 0.5, 1]),
-			PackedColorArray([
-				Color(0.15, 0.55, 5.8, 1.0),
-				Color(0.05, 0.2, 4.6, 0.95),
-				Color(0.01, 0.05, 2.2, 0.55),
-				Color(0, 0, 0, 0),
-			])
-		))
-		# Tier 2 — Naranja tirando a amarillo (351-400)
-		_prop_tier_ramps.append(_make_prop_ramp(
-			PackedFloat32Array([0, 0.15, 0.5, 1]),
-			PackedColorArray([
-				Color(5.2, 3.4, 0.35, 1.0),
-				Color(4.2, 1.9, 0.1, 0.95),
-				Color(2.0, 0.6, 0.03, 0.55),
-				Color(0, 0, 0, 0),
-			])
-		))
-		# Tier 3 — Rojo fuerte e intenso (401-450)
-		_prop_tier_ramps.append(_make_prop_ramp(
-			PackedFloat32Array([0, 0.15, 0.5, 1]),
-			PackedColorArray([
-				Color(5.6, 0.45, 0.3, 1.0),
-				Color(4.6, 0.12, 0.1, 0.95),
-				Color(2.2, 0.03, 0.03, 0.5),
-				Color(0, 0, 0, 0),
-			])
-		))
-		# Tier 4 — Dorada PREMIUM (451+): oro puro (poco azul para no blanquear con HDR aditivo)
-		_prop_tier_ramps.append(_make_prop_ramp(
-			PackedFloat32Array([0, 0.1, 0.28, 0.55, 1]),
-			PackedColorArray([
-				Color(5.6, 4.0, 0.7, 1.0),
-				Color(5.2, 3.1, 0.35, 1.0),
-				Color(4.4, 2.3, 0.15, 0.92),
-				Color(2.6, 1.3, 0.06, 0.55),
-				Color(0, 0, 0, 0),
-			])
-		))
-	tier = clampi(tier, 0, _prop_tier_ramps.size() - 1)
-	return _prop_tier_ramps[tier]
+	return _EntityIconCache.get_prop_tier_ramp(tier)
 
 func _update_reflect_aura(_delta: float):
 	# v260.20: Aura 2D desactivada en favor del sistema de Escudo de Energía 3D
@@ -6089,174 +5496,33 @@ func _get_skill_duration(s_name: String, data: Dictionary, default_val: float) -
 	return dur
 
 func _clean_internal_lights(node: Node):
-	if not is_instance_valid(node):
-		return
-	if node is Light3D or node is CollisionObject3D or node is CollisionShape3D or node is AudioStreamPlayer3D or node is Camera3D:
-		# print("[3D-CLEAN] Eliminando nodo no visual del modelo: ", node.name)
-		node.queue_free()
-		return # Cortar propagación si el nodo padre se elimina
-	for child in node.get_children():
-		_clean_internal_lights(child)
+	_EntityMeshUtils.clean_internal_lights(node)
 
-# v390.0: Recorre las mallas de la nave y hace que sus materiales sean Unshaded
-# para que no se oscurezcan al mirar a la izquierda o hacia abajo, igual a las naves 7-12
 func _make_materials_unshaded(node: Node):
-	if not is_instance_valid(node):
-		return
-	if node is GeometryInstance3D:
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	if node is MeshInstance3D:
-		if node.name != "EnergyShield" and not _is_descendant_of_active_shield(node):
-			# 1. Si ya tiene material_override, actualizarlo si es BaseMaterial3D y no tocar surfaces
-			if node.material_override:
-				if node.material_override is BaseMaterial3D:
-					if node.material_override.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
-						node.material_override = node.material_override.duplicate()
-						node.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-						node.material_override.cull_mode = BaseMaterial3D.CULL_BACK
-				# Si es ShaderMaterial u otro material personalizado de VFX/escudo, no tocar surfaces de la malla
-			elif node.mesh:
-				# 2. Modificar directamente los materiales de las superficies de la malla SIN crear Surface Overrides
-				# (evita el bug #85817 de Godot de colisión entre material_override y surface_override_material al destruir o cambiar materiales)
-				for i in range(node.mesh.get_surface_count()):
-					var mat = node.mesh.surface_get_material(i)
-					if mat and mat is BaseMaterial3D:
-						if mat.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
-							mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-							mat.cull_mode = BaseMaterial3D.CULL_BACK
-					elif mat == null:
-						var def_mat = StandardMaterial3D.new()
-						def_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-						def_mat.cull_mode = BaseMaterial3D.CULL_BACK
-						node.mesh.surface_set_material(i, def_mat)
-	for child in node.get_children():
-		_make_materials_unshaded(child)
+	_EntityMeshUtils.make_materials_unshaded(node, _is_descendant_of_active_shield)
 
-# v425.0: Salvaguarda dinámica que verifica si la malla tiene vectores normales.
-# Si carece de ellos, los genera mediante SurfaceTool para que el outline invertido funcione perfectamente.
 func _ensure_mesh_normals(node: Node):
-	if not is_instance_valid(node):
-		return
-	if node is GeometryInstance3D:
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	if node is MeshInstance3D:
-		var mesh = node.mesh
-		if mesh and mesh is ArrayMesh:
-			var needs_regen = false
-			for s in range(mesh.get_surface_count()):
-				var fmt = mesh.surface_get_format(s)
-				if (fmt & Mesh.ARRAY_FORMAT_NORMAL) == 0:
-					needs_regen = true
-					break
-			if needs_regen:
-				var new_mesh = ArrayMesh.new()
-				for s in range(mesh.get_surface_count()):
-					var st = SurfaceTool.new()
-					st.create_from(mesh, s)
-					st.generate_normals()
-					st.commit(new_mesh)
-					var mat = node.get_active_material(s)
-					if mat == null:
-						mat = StandardMaterial3D.new()
-						mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-					new_mesh.surface_set_material(s, mat)
-				node.mesh = new_mesh
-	for child in node.get_children():
-		_ensure_mesh_normals(child)
+	_EntityMeshUtils.ensure_mesh_normals(node)
 
 func _setup_sphere_materials_recursive(node: Node, color_name: String):
-	if not is_instance_valid(node):
-		return
-	if node is GeometryInstance3D:
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	if node is MeshInstance3D:
-		var mat = node.material_override
-		if not mat:
-			mat = node.get_active_material(0)
-		if mat and mat is BaseMaterial3D:
-			mat = mat.duplicate()
-		else:
-			mat = StandardMaterial3D.new()
-		node.material_override = mat
-		
-		var emit_color = Color.WHITE
-		match color_name.to_lower():
-			"roja": emit_color = Color(1.0, 0.2, 0.2)
-			"azul": emit_color = Color(0.2, 0.5, 1.0)
-			"verde": emit_color = Color(0.2, 1.0, 0.2)
-			"amarilla": emit_color = Color(1.0, 0.9, 0.2)
-			
-		mat.albedo_color = emit_color
-		mat.metallic = 0.8
-		mat.roughness = 0.2
-		mat.emission_enabled = false
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	for child in node.get_children():
-		_setup_sphere_materials_recursive(child, color_name)
+	_EntityMeshUtils.setup_sphere_materials_recursive(node, color_name)
 
-# v550.0: Funciones de liberación segura de nodos y raíces 3D para evitar errores de GLES3
-# (material_storage.cpp: material_casts_shadows: Parameter "material" is null)
 static func _disable_shadows_and_materials_recursive(node: Node) -> void:
-	if not is_instance_valid(node):
-		return
-	if node is GeometryInstance3D:
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		node.material_override = null
-		node.material_overlay = null
-	if node is MeshInstance3D:
-		var sc = node.get_surface_override_material_count()
-		for i in range(sc):
-			node.set_surface_override_material(i, null)
-	for child in node.get_children():
-		_disable_shadows_and_materials_recursive(child)
+	_EntityIconCache.disable_shadows_and_materials_recursive(node)
 
 static func _safe_free_3d_node(node: Node) -> void:
-	if not is_instance_valid(node):
-		return
-	if node is Node3D:
-		node.visible = false
-		_disable_shadows_and_materials_recursive(node)
-	var p = node.get_parent()
-	if is_instance_valid(p):
-		p.remove_child(node)
-	node.queue_free()
+	_EntityIconCache.safe_free_3d_node(node)
 
 func _safe_free_world_root_3d() -> void:
 	if is_instance_valid(world_root_3d):
-		world_root_3d.visible = false
-		_disable_shadows_and_materials_recursive(world_root_3d)
-		var p = world_root_3d.get_parent()
-		if is_instance_valid(p):
-			p.remove_child(world_root_3d)
-		world_root_3d.queue_free()
+		_EntityIconCache.safe_free_3d_node(world_root_3d)
 		world_root_3d = null
 
-static var _wreckage_ring_mat: StandardMaterial3D = null
-static var _wreckage_bar_mat: StandardMaterial3D = null
-
 static func _get_wreckage_ring_mat() -> StandardMaterial3D:
-	if _wreckage_ring_mat == null:
-		_wreckage_ring_mat = StandardMaterial3D.new()
-		_wreckage_ring_mat.albedo_color = Color(0.35, 0.32, 0.3)
-		_wreckage_ring_mat.metallic = 0.6
-		_wreckage_ring_mat.roughness = 0.7
-		_wreckage_ring_mat.emission_enabled = true
-		_wreckage_ring_mat.emission = Color(0.02, 0.01, 0.03)
-	return _wreckage_ring_mat
+	return _EntityIconCache.get_wreckage_ring_mat()
 
 static func _get_wreckage_bar_mat() -> StandardMaterial3D:
-	if _wreckage_bar_mat == null:
-		_wreckage_bar_mat = StandardMaterial3D.new()
-		_wreckage_bar_mat.albedo_color = Color(0.4, 0.38, 0.35)
-		_wreckage_bar_mat.metallic = 0.5
-		_wreckage_bar_mat.roughness = 0.8
-		_wreckage_bar_mat.emission_enabled = true
-		_wreckage_bar_mat.emission = Color(0.02, 0.01, 0.02)
-	return _wreckage_bar_mat
+	return _EntityIconCache.get_wreckage_bar_mat()
 
 func set_taunt_target(target_socket_id: String, duration_sec: float = 4.0) -> void:
 	if target_socket_id == "" or is_dead:
@@ -6347,6 +5613,8 @@ func _update_taunt_link_vfx(delta: float) -> void:
 		_taunt_link_vfx.call("update_link", enemy_pos_3d, target_pos_3d, delta, has_target, r_scale)
 
 func _exit_tree():
+	_disconnect_entity_network_signals()
+	_clear_active_survival_dome()
 	ult_heal_buff_timer = 0.0
 	_ult_heal_buff_particles = null
 	ult_phantom_timer = 0.0
@@ -6357,6 +5625,9 @@ func _exit_tree():
 	_safe_free_world_root_3d()
 
 func deactivate_for_pooling():
+	_disconnect_entity_network_signals()
+	_clear_active_survival_dome()
+	_last_visual_mat_state = ""
 	taunt_target_id = ""
 	_taunt_local_timer = 0.0
 	_clear_taunt_link_vfx()
@@ -6391,6 +5662,13 @@ func deactivate_for_pooling():
 	_ult_phantom_vfx = null
 	ult_overclock_timer = 0.0
 	_ult_overclock_vfx = null
+	# Limpiar overrides del modelo 3D ANTES de liberar world_root_3d y nulificar _3d_model
+	if is_instance_valid(_3d_model):
+		_apply_material_recursive(_3d_model, null, false)
+		_apply_material_recursive(_3d_model, null, true)
+		var poly_cube = _3d_model.get_node_or_null("PolymorphCube")
+		if is_instance_valid(poly_cube):
+			poly_cube.queue_free()
 	_safe_free_world_root_3d()
 	_3d_model = null
 	accessory_pivot_3d = null
@@ -6437,17 +5715,6 @@ func deactivate_for_pooling():
 	is_selected = false
 	_active_shield_type = ""
 	
-	# Limpieza de overrides de material en el modelo 3D y destrucción del cubo de polimorfia
-	if is_instance_valid(_3d_model):
-		_apply_material_recursive(_3d_model, null, false)
-		_apply_material_recursive(_3d_model, null, true)
-		var poly_cube = _3d_model.get_node_or_null("PolymorphCube")
-		if is_instance_valid(poly_cube):
-			poly_cube.queue_free()
-		for child in _3d_model.get_children():
-			if child.name != "PolymorphCube":
-				child.visible = true
-				
 	# Restaurar colores del Canvas 2D
 	modulate = Color.WHITE
 	if is_instance_valid(sprite):
@@ -6458,6 +5725,8 @@ func deactivate_for_pooling():
 		_combat_text_layer.modulate = Color(1, 1, 1, 1)
 
 func activate_from_pool():
+	_connect_entity_network_signals()
+	_last_visual_mat_state = ""
 	invalidate_map_cache()
 	set_meta("is_pooled", false)
 	_has_synced_stats = false
@@ -6482,6 +5751,7 @@ func activate_from_pool():
 func rebuild_3d_layout():
 	if get_meta("is_pooled", false) == true:
 		return
+	_last_visual_mat_state = ""
 	invalidate_map_cache()
 	if is_in_group("enemies"):
 		_setup_enemy_visuals()
@@ -6490,155 +5760,7 @@ func rebuild_3d_layout():
 	_update_3d_root_sync()
 
 func _spawn_wreckage_marker():
-	_clear_wreckage_marker()
-	var world = get_tree().get_first_node_in_group("world_node")
-	if not is_instance_valid(world) or not is_instance_valid(world.entities_node): return
-	
-	var marker = Node2D.new()
-	marker.name = "Wreckage_" + str(entity_id)
-	marker.global_position = global_position
-	world.entities_node.add_child(marker)
-	
-	var is_single = get_meta("is_single_world", false)
-	var drawing = null
-	if not is_single:
-		drawing = Node2D.new()
-		drawing.name = "Visual"
-		drawing.set_script(WreckageDrawingScript)
-		marker.add_child(drawing)
-	
-	# v301.5: Etiqueta del piloto naufragado usando Label nativo (más robusto y visible)
-	var text_val = ""
-	if clan_tag.strip_edges() != "":
-		text_val = "[" + clan_tag.strip_edges() + "] " + username
-	else:
-		text_val = username
-	if text_val.strip_edges() == "":
-		text_val = "Naufrago"
-	
-	var label = Label.new()
-	label.name = "WreckageLabel"
-	label.text = text_val
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	label.grow_vertical = Control.GROW_DIRECTION_BOTH
-	label.position = Vector2(-150, -55) # Centrado horizontal de 300px
-	label.custom_minimum_size = Vector2(300, 20)
-	label.z_index = 10
-	
-	# Estilos visuales del Label
-	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 4)
-	label.add_theme_font_size_override("font_size", 13)
-	label.modulate = Color(0.9, 0.9, 0.9, 0.85)
-	
-	# En single world 3D: crear wreckage 3D en el viewport compartido para que no flote
-	var current_map = get_tree().get_first_node_in_group("map")
-	if get_meta("is_single_world", false) and is_instance_valid(current_map) and is_instance_valid(current_map.get("sub_viewport")):
-		var s_factor = current_map.scale_factor if "scale_factor" in current_map else 0.02
-		var c_z = current_map.correction_z if "correction_z" in current_map else 1.41421356
-		
-		var current_y = world_root_3d.position.y if is_instance_valid(world_root_3d) else 1.0
-		var wreckage_3d = Node3D.new()
-		wreckage_3d.name = "Wreckage3D_" + str(entity_id)
-		wreckage_3d.position.x = global_position.x * s_factor
-		wreckage_3d.position.z = global_position.y * s_factor * c_z
-		wreckage_3d.position.y = current_y
-		current_map.sub_viewport.add_child(wreckage_3d)
-		
-		# Crear tracker estático precompilado (sin compilación dinámica para evitar micro-stutter)
-		var cam3d_ref = current_map.camera_3d if "camera_3d" in current_map else null
-		var sub_vp_ref = current_map.sub_viewport
-		var tracker = Node2D.new()
-		tracker.name = "LabelTracker"
-		tracker.set_script(WreckageLabelTrackerScript)
-		tracker.set_meta("t", wreckage_3d)
-		tracker.set_meta("cam", cam3d_ref)
-		tracker.set_meta("sub_vp", sub_vp_ref)
-		tracker.set_meta("map", current_map)
-		
-		# Agregar tracker al marcador y sincronizar posición de inmediato para el Frame 0
-		marker.add_child(tracker)
-		if tracker.has_method("_update_position"):
-			tracker._update_position()
-		tracker.add_child(label)
-		label.position = Vector2(-150, -55) # offset local sobre el marcador de muerte y centrado
-		
-		# Ocultar el dibujo 2D en single world si existiera
-		if is_instance_valid(drawing): drawing.visible = false
-		
-		# Anillo metálico roto (restos de la nave)
-		var ring = MeshInstance3D.new()
-		var torus = TorusMesh.new()
-		torus.inner_radius = 0.3
-		torus.outer_radius = 0.5
-		torus.rings = 12
-		torus.ring_segments = 6
-		ring.mesh = torus
-		ring.rotation_degrees = Vector3(-90, 0, 0)
-		ring.material_override = _get_wreckage_ring_mat()
-		wreckage_3d.add_child(ring)
-		
-		# Cruz de escombros (X sobre el anillo)
-		for cross_i in range(2):
-			var bar = MeshInstance3D.new()
-			var box = BoxMesh.new()
-			box.size = Vector3(0.8, 0.03, 0.06)
-			bar.mesh = box
-			bar.rotation_degrees = Vector3(-90, 0, 45.0 if cross_i == 0 else -45.0)
-			bar.material_override = _get_wreckage_bar_mat()
-			wreckage_3d.add_child(bar)
-		
-		# Pequeña luz naranja para resaltar el naufragio
-		var light = OmniLight3D.new()
-		light.position = Vector3(0, 0.3, 0)
-		light.light_color = Color(1.0, 0.45, 0.1)
-		light.light_energy = 0.5
-		light.omni_range = 2.0
-		wreckage_3d.add_child(light)
-		
-		# Guardar referencia para limpieza
-		marker.set_meta("wreckage_3d", wreckage_3d)
-	else:
-		marker.add_child(label)
-	
-	# Si es un enemigo, el marcador de naufragio dura solo 10000 ms para evitar polución visual
-	if is_in_group("enemies"):
-		var tw = marker.create_tween()
-		tw.tween_property(marker, "modulate:a", 0.0, 0.2).set_delay(9.8)
-		var self_ref: WeakRef = weakref(self)
-		tw.finished.connect(func():
-			# Limpiar el wreckage 3D también
-			if marker.has_meta("wreckage_3d"):
-				var w3d = marker.get_meta("wreckage_3d")
-				if is_instance_valid(w3d):
-					var ent_w = self_ref.get_ref()
-					if is_instance_valid(ent_w):
-						ent_w._safe_free_3d_node(w3d)
-					else:
-						w3d.queue_free()
-			marker.queue_free()
-			# v416.1: Liberar el asset del cuerpo junto con el marcador para que no
-			# quede invisible ocupando el mundo 3D. Solo si el enemigo sigue muerto
-			# (pooled); si ya respawnó, no tocar el body que está en uso.
-			var ent = self_ref.get_ref()
-			if is_instance_valid(ent) and ent.is_in_group("enemies") and ent.get_meta("is_pooled", false):
-				ent._safe_free_world_root_3d()
-				ent._3d_model = null
-				ent._3d_propulsion = null
-				ent._3d_propulsion_extra = []
-				ent._3d_propulsion_jets = []
-				ent._prop_mesh_mat = null
-				ent._prop_proc_mat = null
-				ent._prop_sparks = null
-				ent._prop_sparks_extra = []
-				ent._prop_spark_mat = null
-				ent._prop_color_tier = -1
-				ent._prop_ignition = 0.0
-				accessory_pivot_3d = null
-		)
+	_EntityVFXBuilders.spawn_wreckage_marker(self)
 
 func _clear_wreckage_marker():
 	var world = get_tree().get_first_node_in_group("world_node")
@@ -6703,101 +5825,22 @@ func _project_3d_pos_to_2d(pos_3d: Vector3) -> Vector2:
 ## Para flotantes: centro XYZ en el origen.
 ## IMPORTANTE: Esta función se llama DESPUÉS de aplicar rotaciones y escalas definitivas.
 func _apply_vertical_ground_correction(control_node: Node3D, model: Node3D) -> void:
-	if not is_instance_valid(control_node) or not is_instance_valid(model):
-		return
-	
-	# Restablecer posición del modelo al origen antes de calcular el AABB
-	model.position = Vector3.ZERO
-	
-	var enemy_cfg = GameConstants.ENEMY_MODELS.get(raw_entity_type, GameConstants.ENEMY_MODELS.get(str(entity_type), {}))
-	var can_float = bool(enemy_cfg.get("canFloat", true)) if is_in_group("enemies") else true
-	
-	# Calcular AABB en el espacio del control_node (incluye rotación del model, excluye escala del control_node)
-	var total_aabb = AABB()
-	var has_mesh = false
-	
-	for mesh in model.find_children("*", "MeshInstance3D", true):
-		if not is_instance_valid(mesh) or not mesh.visible:
-			continue
-		var raw_aabb = mesh.get_aabb()
-		if raw_aabb.size.length_squared() < 0.0001:
-			continue
-		# Acumular transform desde el mesh hasta control_node (incluye model.rotation)
-		var rel_xform = Transform3D.IDENTITY
-		var curr = mesh
-		while is_instance_valid(curr) and curr != control_node:
-			rel_xform = curr.transform * rel_xform
-			curr = curr.get_parent()
-		var mesh_in_ctrl = rel_xform * raw_aabb
-		if not has_mesh:
-			total_aabb = mesh_in_ctrl
-			has_mesh = true
-		else:
-			total_aabb = total_aabb.merge(mesh_in_ctrl)
-	
-	if not has_mesh:
-		# Sin mallas encontradas: dejar en origen
-		print("[CENTER-WARN] Tipo ", entity_type, " | No se encontraron mallas válidas para centrar.")
-		return
-	
-	control_node.set_meta("model_aabb_size", total_aabb.size)
-	var center = total_aabb.get_center()
-	
-	# Centrado horizontal: el centro XZ del modelo queda en el origen del collider 2D
-	model.position.x = -center.x
-	model.position.z = -center.z
-	
-	# Corrección Y: ajustar según si es terrestre o flotante
-	if not can_float:
-		# Terrestre: los pies deben estar en Y=0 (sobre el suelo)
-		# AABB.position.y = borde inferior del AABB
-		model.position.y = -total_aabb.position.y
-		print("[CENTER-3D] Tipo ", entity_type, " | center=(", snapped(center.x,0.01), ",", snapped(center.y,0.01), ",", snapped(center.z,0.01), ") | AABB.size=(", snapped(total_aabb.size.x,0.01), ",", snapped(total_aabb.size.y,0.01), ",", snapped(total_aabb.size.z,0.01), ") | model.pos=", snapped(model.position.x,0.01), ",", snapped(model.position.y,0.01), ",", snapped(model.position.z,0.01))
-	else:
-		# Flotante: centrado también en Y
-		model.position.y = -center.y
+	_EntityMeshUtils.apply_vertical_ground_correction(self, control_node, model)
 
-
-## DEPRECATED v431: Usar _apply_vertical_ground_correction en su lugar.
-## Se mantiene por compatibilidad con _setup_ship_visuals.
 func _align_model_center(control_node: Node3D, model: Node3D) -> void:
-	_apply_vertical_ground_correction(control_node, model)
+	_EntityMeshUtils.apply_vertical_ground_correction(self, control_node, model)
 
-## Búsqueda recursiva profunda de AnimationPlayer en un árbol de nodos GLB.
-## Necesario porque Tripo/Meshy anidan el AnimationPlayer varios niveles adentro.
 func _find_anim_deep(node: Node) -> AnimationPlayer:
-	if node is AnimationPlayer:
-		return node
-	for child in node.get_children():
-		var result = _find_anim_deep(child)
-		if result:
-			return result
-	return null
+	return _EntityMeshUtils.find_anim_deep(node)
 
-## Puntos de propulsión por nave: busca Node3D llamados "Thruster" (o que empiecen
-## con eso: "ThrusterL", "Thruster2"...) dentro del GLB instanciado. Se ponen en
-## Blender como Empty sin rotación en la tobera y se exportan con el .glb.
-## Búsqueda manual como _find_anim_deep porque find_children falla en GLBs instanciados.
-## Si no hay ninguno, se devuelve vacío y se usa el offset genérico de siempre.
 func _find_thruster_anchors(root: Node) -> Array:
-	var out: Array = []
-	_collect_thrusters(root, out)
-	return out
+	return _EntityMeshUtils.find_thruster_anchors(root)
 
 func _collect_thrusters(n: Node, out: Array) -> void:
-	if n is Node3D:
-		var nm := String(n.name)
-		if (nm == "Thruster" or nm.begins_with("Thruster")) and not "Particles" in nm and not "Sparks" in nm:
-			out.append(n)
-	for c in n.get_children():
-		_collect_thrusters(c, out)
+	_EntityMeshUtils.collect_thrusters(n, out)
 
-## Imprime el árbol de nodos con su tipo para diagnóstico de GLBs.
 func _print_node_tree(node: Node, depth: int) -> void:
-	var indent = "  ".repeat(depth)
-	print(indent, "- [", node.get_class(), "] ", node.name)
-	for child in node.get_children():
-		_print_node_tree(child, depth + 1)
+	_EntityMeshUtils.print_node_tree(node, depth)
 
 ## Callback para secuenciar múltiples animaciones idle separadas por comas.
 func _on_3d_animation_finished(_anim_name: String) -> void:
@@ -6947,56 +5990,7 @@ func activate_strange_dimension(duration: float = 5.0) -> void:
 	print("[STRANGE_DIMENSION] Dimensión activada por ", duration, "s")
 
 func _spawn_strange_dimension_vfx() -> void:
-	# Spawnear el VFX del portal en la posición actual del entity
-	if not is_instance_valid(_3d_model) and not is_instance_valid(world_root_3d):
-		return
-	
-	var map_node = _get_map_node()
-	if not is_instance_valid(map_node):
-		return
-	
-	var s_factor = map_node.scale_factor if "scale_factor" in map_node else 0.02
-	var correction_z = map_node.correction_z if "correction_z" in map_node else 1.41421356
-	
-	var pos_3d = Vector3(global_position.x * s_factor, 0.5, global_position.y * s_factor * correction_z)
-	
-	# Crear portal 3D en el SubViewport
-	if is_instance_valid(map_node.get("sub_viewport")):
-		var vp = map_node.sub_viewport
-		var portal_3d = Node3D.new()
-		portal_3d.name = "StrangeDimensionPortal"
-		portal_3d.position = pos_3d
-		vp.add_child(portal_3d)
-		
-		# Núcleo del portal (esfera violeta)
-		_ensure_entity_vfx_static_cache()
-		var core = MeshInstance3D.new()
-		core.name = "PortalCore"
-		core.mesh = _sd_core_mesh
-		core.material_override = _sd_core_mat
-		portal_3d.add_child(core)
-		
-		# Anillo exterior del portal
-		var ring = MeshInstance3D.new()
-		ring.name = "PortalRing"
-		ring.mesh = _sd_ring_mesh
-		ring.material_override = _sd_ring_mat
-		portal_3d.add_child(ring)
-		
-		# Luz violeta
-		var light = OmniLight3D.new()
-		light.light_color = Color(0.6, 0.1, 0.9)
-		light.light_energy = 8.0
-		light.omni_range = 10.0
-		portal_3d.add_child(light)
-		
-		# Auto-destruir el portal después de la duración
-		var duration = get_meta("strange_dimension_duration", 5.0)
-		var tw_portal := portal_3d.create_tween()
-		tw_portal.tween_interval(duration + 1.0)
-		tw_portal.tween_callback(portal_3d.queue_free)
-
-# ==============================================================================
+	_EntityVFXBuilders.spawn_strange_dimension_vfx(self)
 
 func _ensure_outside_terrain_wall() -> void:
 	var map_node = _get_map_node()
