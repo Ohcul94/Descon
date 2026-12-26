@@ -2732,7 +2732,7 @@ func update_stats(data):
 			if data.has("polyDuration"):
 				poly_timer = float(data.polyDuration) / 1000.0
 			elif data.has("polyEndTime"):
-				var now_unix_ms = NetworkManager.get_secure_server_time_ms() if (NetworkManager and NetworkManager.has_method("get_secure_server_time_ms")) else (Time.get_unix_time_from_system() * 1000.0)
+				var now_unix_ms: float = float(NetworkManager.get_secure_server_time_ms()) if (NetworkManager and NetworkManager.has_method("get_secure_server_time_ms")) else (Time.get_unix_time_from_system() * 1000.0)
 				poly_timer = max(0.0, (float(data.polyEndTime) - now_unix_ms) / 1000.0)
 			elif poly_timer <= 0.0:
 				poly_timer = 0.0  # v410.2: No reiniciar timer a 4.0; esperar a statusEffectsSync

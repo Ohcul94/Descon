@@ -25,13 +25,21 @@ var boss_action_handler: BossActionHandler = null
 var basic_attack_vfx: Node = null
 var _recently_dead_enemy_pos: Dictionary = {}
 const _DAMAGE_TEXT_SCRIPT = preload("res://scripts/ui/DamageText.gd")
+@warning_ignore("unused_private_class_variable")
 var _vfx_ult_bloom_scene: PackedScene = null
+@warning_ignore("unused_private_class_variable")
 var _vfx_ult_sanctuary_scene: PackedScene = null
+@warning_ignore("unused_private_class_variable")
 var _vfx_ult_disruptor_scene: PackedScene = null
+@warning_ignore("unused_private_class_variable")
 var _vfx_ult_fortress_scene: PackedScene = null
+@warning_ignore("unused_private_class_variable")
 var _vfx_smoke_storm_scene: PackedScene = null
+@warning_ignore("unused_private_class_variable")
 var _vfx_wind_barrier_scene: PackedScene = null
+@warning_ignore("unused_private_class_variable")
 var _vfx_resurrection_beam_scene: PackedScene = null
+@warning_ignore("unused_private_class_variable")
 var _vfx_ult_phantom_scene: PackedScene = null
 var zone_cleanup_timer = 0.0
 const ZONE_CLEANUP_INTERVAL = 1.0
@@ -4047,7 +4055,10 @@ func _on_enemy_fired(d):
 		var mtype = str(d.get("mechType", d.get("mechanicType", d.get("bulletType", d.get("type", "")))))
 		if not mtype.is_empty():
 			var inst = d.get("mechanic", null)
-			AudioManager.play_mechanic_sound(mtype, inst if inst is Dictionary else null, pos)
+			var inst_arg: Variant = null
+			if inst is Dictionary:
+				inst_arg = inst
+			AudioManager.play_mechanic_sound(mtype, inst_arg, pos)
 # v2025: Setear is_firing meta para animación de ataque
 		var enemy_id = str(d.get("enemyId", d.get("id", "")))
 		if enemy_id != "" and is_instance_valid(world) and world.enemies.has(enemy_id):

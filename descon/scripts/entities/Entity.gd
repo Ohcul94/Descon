@@ -383,7 +383,8 @@ var _bank_current: float = 0.0
 var _ship_rot_mem: Dictionary = {}
 var pvp_status: bool = false
 var reflect_timer: float = 0.0
-var _last_reflect_vfx_ms: int = 0 # Anti-spam del VFX de impacto de reflect
+@warning_ignore("unused_private_class_variable")
+var _last_reflect_vfx_ms: int = 0 # Anti-spam del VFX de impacto de reflect (usado por EntityVFXBuilders.gd)
 var shield_visual_timer: float = 0.0
 var heal_visual_timer: float = 0.0
 var ult_heal_buff_timer: float = 0.0
