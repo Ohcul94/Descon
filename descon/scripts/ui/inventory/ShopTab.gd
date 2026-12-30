@@ -5,6 +5,7 @@ extends Control
 
 const ItemInfoHelper = preload("res://scripts/ui/inventory/ItemInfoHelper.gd")
 const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
+const StatColors = preload("res://scripts/ui/StatColors.gd")
 
 var inv_main = null
 var shop_tab = "ships"
@@ -80,11 +81,12 @@ func _create_shop_card(it, cat, parent):
 	
 	# Mostrar ICONO en la tienda si existe (Armas, Escudos, etc) - Se omite para naves
 	var icon_path = str(it.get("icon", ""))
-	if cat != "ships" and icon_path != "" and icon_path != "null" and ResourceLoader.exists(icon_path):
+	var cached_icon = InventoryCache.get_texture(icon_path) if (cat != "ships" and icon_path != "" and icon_path != "null") else null
+	if cached_icon:
 		var tex_container = CenterContainer.new()
 		v.add_child(tex_container)
 		var tex = TextureRect.new()
-		tex.texture = InventoryCache.get_texture(icon_path)
+		tex.texture = cached_icon
 		tex.custom_minimum_size = Vector2(48, 48)
 		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -121,7 +123,7 @@ func _create_shop_card(it, cat, parent):
 	if is_owned:
 		var l = Label.new()
 		l.text = "\nADQUIRIDO" if cat == "ammo" else "\nNAVE ADQUIRIDA"
-		l.modulate = Color.GREEN
+		l.modulate = StatColors.POSITIVE
 		l.horizontal_alignment = 1
 		v.add_child(l)
 	else:
@@ -154,20 +156,20 @@ func _item_stats(it, cat) -> Array:
 	var base_val = float(it.get("base", 0))
 	match cat:
 		"weapons":
-			if base_val != 0.0: out.append(["Ataque: +" + _fmt_num(base_val), Color.RED])
+			if base_val != 0.0: out.append(["Ataque: +" + _fmt_num(base_val), StatColors.ATTACK])
 			out.append_array(_mod_lines(it, ["hpMod", "shieldMod", "speedMod", "dmgMod"]))
 		"shields":
-			if base_val != 0.0: out.append(["Escudo: +" + _fmt_num(base_val), Color.AQUA])
+			if base_val != 0.0: out.append(["Escudo: +" + _fmt_num(base_val), StatColors.SHIELD])
 			out.append_array(_mod_lines(it, ["hpMod", "shieldMod", "speedMod", "dmgMod"]))
 		"engines":
-			if base_val != 0.0: out.append(["Velocidad: +" + _fmt_num(base_val), Color.YELLOW])
+			if base_val != 0.0: out.append(["Velocidad: +" + _fmt_num(base_val), StatColors.SPEED])
 			out.append_array(_mod_lines(it, ["shieldMod", "hpMod", "speedMod", "dmgMod"]))
 		"ammo":
 			out.append_array(_ammo_stats_lines(it))
 		"spheres":
 			var effs = ItemInfoHelper.sphere_item_effect_texts(it)
 			var s_color = it.get("color", "#a855f7")
-			var clr = Color(s_color) if typeof(s_color) == TYPE_STRING and s_color != "" else Color.MEDIUM_PURPLE
+			var clr = Color(s_color) if typeof(s_color) == TYPE_STRING and s_color != "" else StatColors.SPECIAL
 			for eff in effs:
 				out.append([eff, clr])
 	return out
@@ -193,15 +195,15 @@ func _ammo_stats_lines(it: Dictionary) -> Array:
 				var d_val = float(dmg_bonus.get("val", 0.0))
 				if dmg_bonus.get("flat", false):
 					var total_m = base_m + d_val
-					out.append(["Daño: x%s + %s = x%s" % [_fmt_num(base_m), _fmt_num(d_val), _fmt_num(total_m)], Color(1.0, 0.45, 0.45)])
+					out.append(["Daño: x%s + %s = x%s" % [_fmt_num(base_m), _fmt_num(d_val), _fmt_num(total_m)], StatColors.ATTACK])
 				elif d_val != 0.0:
 					var total_m = base_m * (1.0 + d_val)
 					var added_m = total_m - base_m
-					out.append(["Daño: x%s + %s (+%s%%) = x%s" % [_fmt_num(base_m), _fmt_num(added_m), _fmt_num(d_val * 100.0), _fmt_num(total_m)], Color(1.0, 0.45, 0.45)])
+					out.append(["Daño: x%s + %s (+%s%%) = x%s" % [_fmt_num(base_m), _fmt_num(added_m), _fmt_num(d_val * 100.0), _fmt_num(total_m)], StatColors.ATTACK])
 				else:
-					out.append(["Daño: x%s" % [_fmt_num(base_m)], Color(1.0, 0.45, 0.45)])
+					out.append(["Daño: x%s" % [_fmt_num(base_m)], StatColors.ATTACK])
 			else:
-				out.append(["Daño: x%s" % [_fmt_num(base_m)], Color(1.0, 0.45, 0.45)])
+				out.append(["Daño: x%s" % [_fmt_num(base_m)], StatColors.ATTACK])
 
 	# 2. Alcance
 	if it.has("range"):
@@ -210,15 +212,15 @@ func _ammo_stats_lines(it: Dictionary) -> Array:
 			var r_val = float(r_bonus.get("val", 0.0))
 			if r_bonus.get("flat", false):
 				var total_r = base_r + r_val
-				out.append(["Alcance: %s + %s = %s" % [_fmt_num(base_r), _fmt_num(r_val), _fmt_num(total_r)], Color(0.35, 0.9, 1.0)])
+				out.append(["Alcance: %s + %s = %s" % [_fmt_num(base_r), _fmt_num(r_val), _fmt_num(total_r)], StatColors.RANGE])
 			elif r_val != 0.0:
 				var added = base_r * r_val
 				var total_r = base_r * (1.0 + r_val)
-				out.append(["Alcance: %s + %s (+%s%%) = %s" % [_fmt_num(base_r), _fmt_num(added), _fmt_num(r_val * 100.0), _fmt_num(total_r)], Color(0.35, 0.9, 1.0)])
+				out.append(["Alcance: %s + %s (+%s%%) = %s" % [_fmt_num(base_r), _fmt_num(added), _fmt_num(r_val * 100.0), _fmt_num(total_r)], StatColors.RANGE])
 			else:
-				out.append(["Alcance: %s" % [_fmt_num(base_r)], Color(0.35, 0.9, 1.0)])
+				out.append(["Alcance: %s" % [_fmt_num(base_r)], StatColors.RANGE])
 		else:
-			out.append(["Alcance: %s" % [_fmt_num(base_r)], Color(0.35, 0.9, 1.0)])
+			out.append(["Alcance: %s" % [_fmt_num(base_r)], StatColors.RANGE])
 
 	# 3. Velocidad
 	if it.has("bulletSpeed"):
@@ -227,15 +229,15 @@ func _ammo_stats_lines(it: Dictionary) -> Array:
 			var s_val = float(spd_bonus.get("val", 0.0))
 			if spd_bonus.get("flat", false):
 				var total_spd = base_spd + s_val
-				out.append(["Velocidad: %s + %s = %s" % [_fmt_num(base_spd), _fmt_num(s_val), _fmt_num(total_spd)], Color(1.0, 0.9, 0.35)])
+				out.append(["Velocidad: %s + %s = %s" % [_fmt_num(base_spd), _fmt_num(s_val), _fmt_num(total_spd)], StatColors.SPEED])
 			elif s_val != 0.0:
 				var added = base_spd * s_val
 				var total_spd = base_spd * (1.0 + s_val)
-				out.append(["Velocidad: %s + %s (+%s%%) = %s" % [_fmt_num(base_spd), _fmt_num(added), _fmt_num(s_val * 100.0), _fmt_num(total_spd)], Color(1.0, 0.9, 0.35)])
+				out.append(["Velocidad: %s + %s (+%s%%) = %s" % [_fmt_num(base_spd), _fmt_num(added), _fmt_num(s_val * 100.0), _fmt_num(total_spd)], StatColors.SPEED])
 			else:
-				out.append(["Velocidad: %s" % [_fmt_num(base_spd)], Color(1.0, 0.9, 0.35)])
+				out.append(["Velocidad: %s" % [_fmt_num(base_spd)], StatColors.SPEED])
 		else:
-			out.append(["Velocidad: %s" % [_fmt_num(base_spd)], Color(1.0, 0.9, 0.35)])
+			out.append(["Velocidad: %s" % [_fmt_num(base_spd)], StatColors.SPEED])
 
 	# 4. Cooldown
 	if it.has("cooldown"):
@@ -248,16 +250,16 @@ func _ammo_stats_lines(it: Dictionary) -> Array:
 				var diff_ms = base_cd_ms - total_cd_ms
 				var diff_s = diff_ms / 1000.0
 				var total_s = _fmt_num(total_cd_ms / 1000.0) + "s"
-				out.append(["Recarga: %s - %s (-%s%%) = %s" % [base_s, _fmt_num(diff_s) + "s", _fmt_num(abs(c_val) * 100.0), total_s], Color(0.4, 1.0, 0.5)])
+				out.append(["Recarga: %s - %s (-%s%%) = %s" % [base_s, _fmt_num(diff_s) + "s", _fmt_num(abs(c_val) * 100.0), total_s], StatColors.COOLDOWN])
 			else:
-				out.append(["Recarga: %s" % [base_s], Color(0.4, 1.0, 0.5)])
+				out.append(["Recarga: %s" % [base_s], StatColors.COOLDOWN])
 		else:
-			out.append(["Recarga: %s" % [base_s], Color(0.4, 1.0, 0.5)])
+			out.append(["Recarga: %s" % [base_s], StatColors.COOLDOWN])
 
 	if it.has("castTimeMs") and int(it.castTimeMs) > 0:
-		out.append(["Canalizado: " + _fmt_num(float(it.castTimeMs) / 1000.0) + "s", Color(0.85, 0.85, 1.0)])
+		out.append(["Canalizado: " + _fmt_num(float(it.castTimeMs) / 1000.0) + "s", StatColors.COOLDOWN])
 	if it.has("explosionRadius") and int(it.explosionRadius) > 0:
-		out.append(["Radio de explosión: " + _fmt_num(it.explosionRadius), Color(1.0, 0.65, 0.25)])
+		out.append(["Radio de explosión: " + _fmt_num(it.explosionRadius), StatColors.CRIT])
 
 	return out
 
@@ -275,12 +277,11 @@ func _fmt_num(v) -> String:
 func _mod_lines(it, keys) -> Array:
 	var out: Array = []
 	var names = { "hpMod": "Vida", "shieldMod": "Escudo", "speedMod": "Velocidad", "dmgMod": "Ataque" }
-	var colors = { "hpMod": Color.GREEN, "shieldMod": Color.AQUA, "speedMod": Color.YELLOW, "dmgMod": Color.RED }
 	for k in keys:
 		var v = float(it.get(k, 0))
 		if v == 0.0: continue
 		var t = it.get(k + "Type", "percent")
-		out.append([("+" if v > 0 else "") + _fmt_num(v) + ("%" if t == "percent" else "") + " " + names[k], colors[k]])
+		out.append([("+" if v > 0 else "") + _fmt_num(v) + ("%" if t == "percent" else "") + " " + names[k], StatColors.color_for_mod(k, v)])
 	return out
 
 func _mods_bbcode(it, cat) -> String:
@@ -288,38 +289,37 @@ func _mods_bbcode(it, cat) -> String:
 	var base_val = float(it.get("base", 0))
 	match cat:
 		"weapons":
-			if base_val != 0.0: out += " [color=red]Ataque: +" + _fmt_num(base_val) + "[/color]"
+			if base_val != 0.0: out += " [color=" + StatColors.hex(StatColors.ATTACK) + "]Ataque: +" + _fmt_num(base_val) + "[/color]"
 		"shields":
-			if base_val != 0.0: out += " [color=aqua]Escudo: +" + _fmt_num(base_val) + "[/color]"
+			if base_val != 0.0: out += " [color=" + StatColors.hex(StatColors.SHIELD) + "]Escudo: +" + _fmt_num(base_val) + "[/color]"
 		"engines":
-			if base_val != 0.0: out += " [color=yellow]Velocidad: +" + _fmt_num(base_val) + "[/color]"
+			if base_val != 0.0: out += " [color=" + StatColors.hex(StatColors.SPEED) + "]Velocidad: +" + _fmt_num(base_val) + "[/color]"
 		"ammo":
 			var a_type = str(it.get("ammo_type", ""))
 			var t_idx = int(it.get("tier_index", 0))
 			if GameConstants and a_type != "":
 				var mults = GameConstants.AMMO_MULTIPLIERS.get(a_type, [])
 				if typeof(mults) == TYPE_ARRAY and t_idx < mults.size() and mults[t_idx] != null:
-					out += " [color=red]Daño: x" + _fmt_num(float(mults[t_idx])) + "[/color]"
+					out += " [color=" + StatColors.hex(StatColors.ATTACK) + "]Daño: x" + _fmt_num(float(mults[t_idx])) + "[/color]"
 			if it.has("range"):
-				out += " [color=aqua]Alcance: " + _fmt_num(it.range) + "[/color]"
+				out += " [color=" + StatColors.hex(StatColors.RANGE) + "]Alcance: " + _fmt_num(it.range) + "[/color]"
 			if it.has("bulletSpeed"):
-				out += " [color=yellow]Vel.: " + _fmt_num(it.bulletSpeed) + "[/color]"
+				out += " [color=" + StatColors.hex(StatColors.SPEED) + "]Vel.: " + _fmt_num(it.bulletSpeed) + "[/color]"
 			if it.has("cooldown"):
 				var cd_s = _fmt_num(float(it.cooldown) / 1000.0) + "s"
-				out += " [color=green]CD: " + cd_s + "[/color]"
+				out += " [color=" + StatColors.hex(StatColors.COOLDOWN) + "]CD: " + cd_s + "[/color]"
 			if it.has("castTimeMs") and int(it.castTimeMs) > 0:
-				out += " [color=silver]Canalizado: " + _fmt_num(float(it.castTimeMs) / 1000.0) + "s[/color]"
+				out += " [color=" + StatColors.hex(StatColors.COOLDOWN) + "]Canalizado: " + _fmt_num(float(it.castTimeMs) / 1000.0) + "s[/color]"
 			if it.has("explosionRadius") and int(it.explosionRadius) > 0:
-				out += " [color=orange]Radio: " + _fmt_num(it.explosionRadius) + "[/color]"
+				out += " [color=" + StatColors.hex(StatColors.CRIT) + "]Radio: " + _fmt_num(it.explosionRadius) + "[/color]"
 			return "STATS:" + out + "\n\n"
 		"spheres":
 			var effs = ItemInfoHelper.sphere_item_effect_texts(it)
 			for eff in effs:
-				out += " [color=#a855f7]" + eff + "[/color]"
+				out += " [color=" + StatColors.hex(StatColors.SPECIAL) + "]" + eff + "[/color]"
 			if out == "": return ""
 			return "EFECTO:" + out + "\n\n"
 	var names = { "hpMod": "Vida", "shieldMod": "Escudo", "speedMod": "Velocidad", "dmgMod": "Ataque" }
-	var tags = { "hpMod": "green", "shieldMod": "aqua", "speedMod": "yellow", "dmgMod": "red" }
 	var keys = []
 	match cat:
 		"weapons": keys = ["hpMod", "shieldMod", "speedMod", "dmgMod"]
@@ -329,7 +329,8 @@ func _mods_bbcode(it, cat) -> String:
 		var v = float(it.get(k, 0))
 		if v == 0.0: continue
 		var t = it.get(k + "Type", "percent")
-		out += " [color=" + tags[k] + "]" + ("+" if v > 0 else "") + _fmt_num(v) + ("%" if t == "percent" else "") + " " + names[k] + "[/color]"
+		var c_hex = StatColors.hex(StatColors.color_for_mod(k, v))
+		out += " [color=" + c_hex + "]" + ("+" if v > 0 else "") + _fmt_num(v) + ("%" if t == "percent" else "") + " " + names[k] + "[/color]"
 	if out == "": return ""
 	return "OTORGA:" + out + "\n\n"
 
@@ -558,13 +559,13 @@ func _open_detail_modal(it):
 	var eff_hp = it.get("hp", base_ship.get("hp", 0))
 	var eff_sh = it.get("shield", base_ship.get("shield", 0))
 	var eff_sp = it.get("speed", base_ship.get("speed", 0))
-	add_stat.call("Integridad de Casco (HP):", inv_main._format_val(eff_hp), Color.GREEN)
-	add_stat.call("Generador de Escudo (SH):", inv_main._format_val(eff_sh), Color.AQUA)
-	add_stat.call("Empuje de Motores (VEL):", inv_main._format_val(eff_sp), Color.YELLOW)
+	add_stat.call("Integridad de Casco (HP):", inv_main._format_val(eff_hp), StatColors.HP)
+	add_stat.call("Generador de Escudo (SH):", inv_main._format_val(eff_sh), StatColors.SHIELD)
+	add_stat.call("Empuje de Motores (VEL):", inv_main._format_val(eff_sp), StatColors.SPEED)
 	
 	var slots = it.get("slots", base_ship.get("slots", {"w": 1, "s": 1, "e": 1, "x": 1}))
 	var slots_text = "Base: %d W | %d S | %d E | %d X" % [slots.get("w", 1), slots.get("s", 1), slots.get("e", 1), slots.get("x", 1)]
-	add_stat.call("Ranuras Base:", slots_text, Color.MEDIUM_PURPLE)
+	add_stat.call("Ranuras Base:", slots_text, StatColors.SPECIAL)
 	if not it.get("isBase", false):
 		add_stat.call("Tipo:", "Skin (Hereda de Nave Básica)", Color.CYAN)
 	
@@ -675,7 +676,8 @@ func _buy_request(cat, it, cur):
 		inv_main._show_result_modal("FONDOS INSUFICIENTES", "No tienes suficientes " + cur.to_upper() + " para esta operación.")
 		return
 
-	var msg = "¿Deseas adquirir [color=cyan]" + it["name"] + "[/color] por [color=yellow]" + inv_main._format_val(price) + " " + cur.to_upper() + "[/color]?\n\n"
+	var cur_hex = StatColors.hex(CurrencyUI.get_currency_color(cur))
+	var msg = "¿Deseas adquirir [color=cyan]" + it["name"] + "[/color] por [color=" + cur_hex + "]" + inv_main._format_val(price) + " " + cur.to_upper() + "[/color]?\n\n"
 	msg += _mods_bbcode(it, cat)
 	inv_main._show_modal("CONFIRMAR ADQUISICIÓN", msg, func():
 		NetworkManager.send_event("buyItem", {"category": cat, "itemId": it["id"], "currency": cur, "amount": 1})

@@ -4,6 +4,7 @@ extends Control
 
 const MinimapScript = preload("res://scripts/ui/Minimap.gd")
 const TutorialGuideScript = preload("res://scripts/ui/TutorialGuideUI.gd")
+const StatColors = preload("res://scripts/ui/StatColors.gd")
 
 # Referencias a Componentes Principales
 @onready var center_stats = $CenterStats
@@ -1091,12 +1092,16 @@ func notify(msg: String, type: String = "info"):
 	sb.content_margin_bottom = 3
 	
 	match type:
-		"warn", "error": sb.border_color = Color.YELLOW
-		"success": sb.border_color = Color.GREEN
-		"info": sb.border_color = Color.CYAN
+		"error": sb.border_color = StatColors.NEGATIVE
+		"warn": sb.border_color = StatColors.WARNING
+		"success": sb.border_color = StatColors.POSITIVE
+		"exp": sb.border_color = StatColors.EXP_TEXT
+		"hubs": sb.border_color = StatColors.HUBS
+		"ohcu": sb.border_color = StatColors.OHCU
+		"info": sb.border_color = StatColors.UI_ACCENT
 		"whisper": sb.border_color = Color.from_string("#c084fc", Color.VIOLET)
 		"admin_notification": sb.border_color = Color.from_string("#bc13fe", Color.PURPLE)
-		_: sb.border_color = Color.CYAN
+		_: sb.border_color = StatColors.UI_ACCENT
 	
 	label.add_theme_stylebox_override("normal", sb)
 	label.modulate = sb.border_color
@@ -1347,9 +1352,9 @@ func _on_enemy_kill_reward(data: Dictionary):
 	var o = int(data.get("ohcu", 0))
 	var e = int(data.get("exp", 0))
 	
-	if e > 0: notify("RECOMPENSA: +" + _format_val(e) + " EXP", "success")
-	if h > 0: notify("RECOMPENSA: +" + _format_val(h) + " HUBS", "info")
-	if o > 0: notify("RECOMPENSA: +" + _format_val(o) + " OHCU", "warn")
+	if e > 0: notify("RECOMPENSA: +" + _format_val(e) + " EXP", "exp")
+	if h > 0: notify("RECOMPENSA: +" + _format_val(h) + " HUBS", "hubs")
+	if o > 0: notify("RECOMPENSA: +" + _format_val(o) + " OHCU", "ohcu")
 
 func _update_icon_tooltips():
 	if control_bar and control_bar.has_method("_update_icon_tooltips"):
@@ -2418,17 +2423,13 @@ func _build_trade_ui_runtime(node):
 	
 	var spacer = Control.new(); spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL; header.add_child(spacer)
 	
-	# Botón de Cerrar [X] - Agrandado para celulares
-	var close_btn = Button.new()
-	close_btn.name = "CloseButton"
-	close_btn.text = " X "
-	close_btn.custom_minimum_size = Vector2(50, 50)
-	close_btn.add_theme_font_size_override("font_size", 16)
-	header.add_child(close_btn)
-	close_btn.pressed.connect(func():
+	# Botón de Cerrar [X] forjado - Agrandado para celulares
+	var close_btn = preload("res://scripts/ui/ForgedUIStyle.gd").make_close_button(func():
 		if NetworkManager: NetworkManager.send_event("tradeCancel", {})
 		node.queue_free()
-	)
+	, 40.0, "Cerrar")
+	close_btn.name = "CloseButton"
+	header.add_child(close_btn)
 	
 	layout.add_child(header)
 	layout.add_child(HSeparator.new())
@@ -3359,16 +3360,11 @@ func _setup_target_frame():
 	_target_speed_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(_target_speed_lbl)
 	
-	var close_btn = Button.new()
-	close_btn.text = "✕"
-	close_btn.modulate = Color(1, 0.3, 0.3, 0.5)
-	close_btn.add_theme_font_size_override("font_size", 8)
-	close_btn.custom_minimum_size = Vector2(16, 16)
-	close_btn.pressed.connect(func():
+	var close_btn = preload("res://scripts/ui/ForgedUIStyle.gd").make_close_button(func():
 		if is_editing_layout:
 			return
 		clear_target()
-	)
+	, 18.0, "Soltar objetivo")
 	header.add_child(close_btn)
 	
 	# HP bar (Vida - arriba)

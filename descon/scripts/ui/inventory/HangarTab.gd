@@ -5,6 +5,7 @@ extends Control
 # v761.0: Click-simple = tooltip de stats (paridad Baúl)
 
 const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
+const StatColors = preload("res://scripts/ui/StatColors.gd")
 
 var inv_main = null
 var preview_mesh: Node3D = null
@@ -380,12 +381,14 @@ func _create_fleet_card(sid, parent):
 		var h_val = HBoxContainer.new(); h_val.add_theme_constant_override("separation", 2); stats_grid.add_child(h_val)
 		var base_lbl = Label.new(); base_lbl.text = str(base_val); base_lbl.add_theme_font_size_override("font_size", 8); base_lbl.modulate = Color.WHITE; h_val.add_child(base_lbl)
 		if bonus > 0:
-			var b_lbl = Label.new(); b_lbl.text = "+" + str(bonus); b_lbl.add_theme_font_size_override("font_size", 7); b_lbl.modulate = Color.GREEN; h_val.add_child(b_lbl)
+			var b_lbl = Label.new(); b_lbl.text = "+" + str(bonus); b_lbl.add_theme_font_size_override("font_size", 7); b_lbl.modulate = StatColors.POSITIVE; h_val.add_child(b_lbl)
+		elif bonus < 0:
+			var b_lbl = Label.new(); b_lbl.text = str(bonus); b_lbl.add_theme_font_size_override("font_size", 7); b_lbl.modulate = StatColors.NEGATIVE; h_val.add_child(b_lbl)
 	
-	create_stat.call("HP:", int(base_hp), int(bonus_hp), Color.GREEN)
-	create_stat.call("SH:", int(base_sh), int(bonus_sh), Color.AQUA)
-	create_stat.call("VEL:", int(base_speed), int(bonus_e), Color.YELLOW)
-	create_stat.call("ATQ:", int(base_atk), int(bonus_atk), Color.RED)
+	create_stat.call("HP:", int(base_hp), int(bonus_hp), StatColors.HP)
+	create_stat.call("SH:", int(base_sh), int(bonus_sh), StatColors.SHIELD)
+	create_stat.call("VEL:", int(base_speed), int(bonus_e), StatColors.SPEED)
+	create_stat.call("ATQ:", int(base_atk), int(bonus_atk), StatColors.ATTACK)
 
 	if is_active:
 		var st = Label.new(); st.text = "ACTIVA"; st.horizontal_alignment = 1; st.modulate = Color.GREEN; st.add_theme_font_size_override("font_size", 9); v.add_child(st)
@@ -431,13 +434,13 @@ func _render_group(parent, type, title, count):
 			var slot_abbrev = "?"
 			var slot_text_color = Color.WHITE
 			if item_id.begins_with("las"):
-				slot_abbrev = "L" + item_id.replace("las", ""); slot_text_color = Color.RED
+				slot_abbrev = "L" + item_id.replace("las", ""); slot_text_color = StatColors.ATTACK
 			elif item_id.begins_with("en"):
-				slot_abbrev = "M" + item_id.replace("en", ""); slot_text_color = Color.YELLOW
+				slot_abbrev = "M" + item_id.replace("en", ""); slot_text_color = StatColors.SPEED
 			elif item_id.begins_with("sh"):
-				slot_abbrev = "S" + item_id.replace("sh", ""); slot_text_color = Color.CYAN
+				slot_abbrev = "S" + item_id.replace("sh", ""); slot_text_color = StatColors.SHIELD
 			else:
-				slot_abbrev = item_id.left(2).to_upper(); slot_text_color = Color.MEDIUM_PURPLE
+				slot_abbrev = item_id.left(2).to_upper(); slot_text_color = StatColors.SPECIAL
 			
 			var it = Label.new(); it.text = slot_abbrev; it.horizontal_alignment = 1; it.vertical_alignment = 1; it.modulate = slot_text_color; it.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(it)
 			
@@ -548,11 +551,7 @@ func _create_item_row(it, parent):
 	var is_consumible = (item_type == "consumible")
 	
 	var item_slot = inv_main._get_slot_from_id(item_id)
-	var slot_color = Color.CYAN
-	if item_slot == "w": slot_color = Color.RED
-	elif item_slot == "s": slot_color = Color.AQUA
-	elif item_slot == "e": slot_color = Color.YELLOW
-	elif item_slot == "x": slot_color = Color.MEDIUM_PURPLE
+	var slot_color = StatColors.color_for_slot(item_slot)
 	
 	var amount = int(it.get("amount", 1))
 	var name_text = str(it.get("name", "ITEM")).to_upper()
@@ -763,7 +762,7 @@ func _create_item_row(it, parent):
 					NetworkManager.send_event("sellItem", {"instanceId": it.get("instanceId", ""), "quantity": int(slider.value)})
 				, slider_container)
 			else:
-				var msg = "¿Confirmas la venta de [color=yellow]" + msg_name + "[/color] por [color=green]" + str(single_refund) + " HUBS[/color]?"
+				var msg = "¿Confirmas la venta de [color=yellow]" + msg_name + "[/color] por [color=" + StatColors.hex(StatColors.HUBS) + "]" + str(single_refund) + " HUBS[/color]?"
 				inv_main._show_modal("CONFIRMAR VENTA", msg, func():
 					NetworkManager.send_event("sellItem", {"instanceId": it.get("instanceId", "")})
 				)

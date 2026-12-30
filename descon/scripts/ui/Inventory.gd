@@ -1,17 +1,12 @@
 extends Control
 
-# Precarga de pestañas de logística para optimizar transiciones
+# Precarga de pestañas activas de logística (F1)
 const SpheresTabScript = preload("res://scripts/ui/inventory/SpheresTab.gd")
 const ShopTabScript = preload("res://scripts/ui/inventory/ShopTab.gd")
-const TalentsTabScript = preload("res://scripts/ui/inventory/TalentsTab.gd")
-const PartyTabScript = preload("res://scripts/ui/inventory/PartyTab.gd")
-const ClanTabScript = preload("res://scripts/ui/inventory/ClanTab.gd")
-const MapTabScript = preload("res://scripts/ui/inventory/MapTab.gd")
 const WeaponsTabScript = preload("res://scripts/ui/inventory/WeaponsTab.gd")
 const BasicAttackTabScript = preload("res://scripts/ui/inventory/BasicAttackTab.gd")
 const CraftingTabScript = preload("res://scripts/ui/inventory/CraftingTab.gd")
-const QuestsTabScript = preload("res://scripts/ui/inventory/QuestsTab.gd")
-const EstadisticasTabScript = preload("res://scripts/ui/inventory/EstadisticasTab.gd")
+const StatColors = preload("res://scripts/ui/StatColors.gd")
 const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
 
 # Inventory.gd (Omni-Control v164.1 - Phoenix Absolute)
@@ -47,6 +42,9 @@ var pending_sphere_item = null # v760.0: Esfera (ítem) esperando selección de 
 var active_modales = [] # v307: Registro de modales activos para cerrado en capas (LIFO)
 var _last_tab_ui_update_frame: int = -1
 var _pending_tab_ui_update: bool = false
+var _last_inventory_sig: String = ""
+var _last_rendered_tab_sig: Dictionary = {} # tab_name -> snapshot_sig
+var _last_refresh_request_msec: int = 0
 
 # Tooltip de stats al click-simple (paridad con el Baúl) — v761.0
 var info_panel: PanelContainer = null
@@ -69,6 +67,7 @@ func _ready():
 	var win = get_node_or_null("Window")
 	if win:
 		win.mouse_filter = Control.MOUSE_FILTER_STOP # v244.71: Bloquear click-through
+		win.theme = preload("res://scripts/ui/ForgedUIStyle.gd").get_theme()
 		_setup_header_currencies(win)
 	
 	# PROTOCOLO EXORCISMO (v164.1: Ocultar todo nodo Label externo que diga LOGISTICA o similar)
@@ -147,17 +146,15 @@ func _ready():
 		shop_node.set_script(ShopTabScript)
 		if shop_node.has_method("setup"): shop_node.setup(self)
 	
-	# v219.67: Asegurar creación de pestañas dinámicas (Fix desaparición Mapa/Clan)
+	# v219.67: Crear pestañas dinámicas activas de F1 sin renderizar las inactivas
 	_update_weapons_ui()
 	_update_basic_attack_ui()
-	_update_map_ui()
-	_update_clan_ui()
 	_update_crafting_ui()
-	_update_quests_ui()
-	_update_estadisticas_ui()
 	
 	# v314.0: Iniciar la precarga en memoria de modelos 3D y texturas de todo el inventario
 	InventoryCache.preload_all()
+	if spheres_node and spheres_node.has_method("preload_resources"):
+		spheres_node.preload_resources()
 	
 	_refresh_data()
 	# v302.6: Forzar refresco tras setup para mostrar datos que llegaron durante el frame de carga
@@ -220,11 +217,21 @@ func _update_hangar_ui():
 
 func _on_player_stats_changed(p_data: Dictionary):
 	# Actualizar saldos locales y badges unificados de cabecera
-	if p_data.has("hubs"): hubs = int(p_data["hubs"])
-	if p_data.has("ohcu"): ohcu = int(p_data["ohcu"])
-	_update_header_currencies()
-	_update_estadisticas_ui()
-	queue_redraw()
+	var changed := false
+	if p_data.has("hubs"):
+		var new_h := int(p_data["hubs"])
+		if new_h != hubs:
+			hubs = new_h
+			changed = true
+	if p_data.has("ohcu"):
+		var new_o := int(p_data["ohcu"])
+		if new_o != ohcu:
+			ohcu = new_o
+			changed = true
+	if changed:
+		_update_header_currencies()
+		if is_open:
+			queue_redraw()
 
 func _draw():
 	if not visible: return
@@ -295,17 +302,7 @@ func show_item_info(item: Dictionary, target: Control):
 	if item.has("color") and str(item.get("color", "")) != "":
 		rarity_color = Color.from_string(str(item["color"]), rarity_color)
 
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.02, 0.02, 0.05, 0.96)
-	sb.border_width_left = 2
-	sb.border_width_top = 2
-	sb.border_width_right = 2
-	sb.border_width_bottom = 2
-	sb.border_color = rarity_color
-	sb.set_corner_radius_all(6)
-	sb.shadow_color = Color(0, 0, 0, 0.5)
-	sb.shadow_size = 8
-	info_panel.add_theme_stylebox_override("panel", sb)
+	info_panel.add_theme_stylebox_override("panel", StatColors.make_tooltip_style(rarity_color))
 
 	info_title.text = str(item.get("name", "ÍTEM")).to_upper()
 	info_title.add_theme_color_override("font_color", rarity_color)
@@ -493,13 +490,11 @@ func toggle():
 	
 	if is_open: 
 		selected_hangar_ship_id = -1
-		var mt = get_node_or_null("Window/TabContainer/Mapa")
-		if mt and "selected_zone_id" in mt:
-			mt.selected_zone_id = -1
 		_ensure_spheres_manager()
-		_refresh_data()
-	# v302.6: Forzar refresco tras setup para mostrar datos que llegaron durante el frame de carga
-	if is_open:
+		# Evitar spam de getInventory si ya se sincronizó hace menos de 2.5s
+		var now_ms := Time.get_ticks_msec()
+		if _last_inventory_sig == "" or (now_ms - _last_refresh_request_msec) > 2500:
+			_refresh_data()
 		_update_active_tab_ui()
 		# v190.20: PRIORIDAD ABSOLUTA - Mover al frente de la jerarquía UI
 		if get_parent():
@@ -511,7 +506,20 @@ func toggle():
 	queue_redraw()
 
 func _refresh_data():
+	_last_refresh_request_msec = Time.get_ticks_msec()
 	if NetworkManager: NetworkManager.send_event("getInventory", {})
+
+func _compute_inventory_signature(data: Dictionary) -> String:
+	var sph_sig := ""
+	if data.has("spheres") and typeof(data["spheres"]) == TYPE_ARRAY:
+		sph_sig = str(data["spheres"])
+	elif is_instance_valid(spheres_manager):
+		sph_sig = str(spheres_manager.spheres_data)
+	var ammo_sig := str(data.get("ammo", "")) + "|" + str(data.get("selectedAmmo", ""))
+	return "%d|%d|%d|%d|%s|%s|%s|%s" % [
+		hubs, ohcu, current_ship_id, inventory_items.size(),
+		str(owned_ships), str(extra_slots), sph_sig, ammo_sig
+	] + "|" + str(inventory_items.hash()) + "|" + str(equipped_data.hash())
 
 func _on_inventory_received(data: Dictionary):
 	if data.has("player") and typeof(data.player) == TYPE_DICTIONARY:
@@ -558,10 +566,9 @@ func _on_inventory_received(data: Dictionary):
 		for key in raw.keys():
 			equipped_by_ship[str(key)] = raw[key]
 	
-	if is_open: 
-		_update_clan_ui()
-		_update_crafting_ui()
-		_update_quests_ui()
+	var new_sig := _compute_inventory_signature(data)
+	var data_changed := (new_sig != _last_inventory_sig)
+	_last_inventory_sig = new_sig
 	
 	# v164.11: Sincronizar con el Player (CRÍTICO PARA MMO SYNC)
 	# Siempre actualizamos los datos internos aunque la UI esté cerrada
@@ -575,16 +582,25 @@ func _on_inventory_received(data: Dictionary):
 		if data.has("ammo") and typeof(data.ammo) == TYPE_DICTIONARY: p.ammo = data.ammo.duplicate()
 		if data.has("selectedAmmo") and typeof(data.selectedAmmo) == TYPE_DICTIONARY: p.selected_ammo = data.selectedAmmo.duplicate()
 		if data.has("currentShipId"):
+			var ship_changed: bool = (int(p.current_ship_id) != current_ship_id)
 			p.current_ship_id = current_ship_id
-			if p.has_method("_setup_ship_visuals"): p._setup_ship_visuals()
-		if p.has_method("_recalculate_stats"): p._recalculate_stats()
-		elif p.has_method("_emit_stats"): p._emit_stats()
-		if p.has_method("update_stats"): 
-			p.update_stats({"currentShipId": current_ship_id, "equipped": equipped_data})
+			if ship_changed and p.has_method("_setup_ship_visuals"):
+				p._setup_ship_visuals()
+		if data_changed:
+			if p.has_method("_recalculate_stats"): p._recalculate_stats()
+			elif p.has_method("_emit_stats"): p._emit_stats()
+			if p.has_method("update_stats"): 
+				p.update_stats({"currentShipId": current_ship_id, "equipped": equipped_data})
 
-	# v303.16: Refresco Diferido (CRÍTICO para Android y Reactividad)
-	call_deferred("_update_active_tab_ui")
-	queue_redraw()
+	# v303.16: Refresco Diferido SOLO si la UI está abierta y los datos cambiaron (evita doble rebuild en F1)
+	if is_open:
+		var tab_container = get_node_or_null("Window/TabContainer")
+		var active_name := ""
+		if tab_container and tab_container.current_tab >= 0 and tab_container.current_tab < tab_container.get_child_count():
+			active_name = tab_container.get_child(tab_container.current_tab).name
+		if data_changed or _last_rendered_tab_sig.get(active_name, "") != new_sig:
+			call_deferred("_update_active_tab_ui")
+		queue_redraw()
 	
 	# v210.16: Conservar selección si es válida
 	var did_preserve = false
@@ -629,6 +645,7 @@ func _render_active_tab_ui():
 		var active_child = tab_container.get_child(tab_container.current_tab)
 		if active_child and active_child.has_method("update_ui"):
 			active_child.update_ui()
+			_last_rendered_tab_sig[active_child.name] = _last_inventory_sig
 	
 	queue_redraw()
 

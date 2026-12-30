@@ -371,27 +371,8 @@ func _build_ui() -> void:
 	_next_step_btn.pressed.connect(_on_next_arrow_pressed)
 	header_row.add_child(_next_step_btn)
 
-	_close_btn = Button.new()
+	_close_btn = preload("res://scripts/ui/ForgedUIStyle.gd").make_close_button(_on_close_x_pressed, 24.0, "Cerrar guía (no volver a mostrar)")
 	_close_btn.name = "CloseButton"
-	_close_btn.text = " ✕ "
-	_close_btn.tooltip_text = "Cerrar guía (no volver a mostrar)"
-	_close_btn.custom_minimum_size = Vector2(26, 22)
-	_close_btn.add_theme_font_size_override("font_size", 11)
-	_close_btn.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
-	_close_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.65, 0.65))
-	var sb_close := StyleBoxFlat.new()
-	sb_close.bg_color = Color(0.18, 0.05, 0.07, 0.78)
-	sb_close.border_color = Color(1.0, 0.35, 0.35, 0.35)
-	sb_close.set_border_width_all(1)
-	sb_close.set_corner_radius_all(4)
-	_close_btn.add_theme_stylebox_override("normal", sb_close)
-	var sb_close_hover := StyleBoxFlat.new()
-	sb_close_hover.bg_color = Color(0.38, 0.08, 0.12, 0.92)
-	sb_close_hover.border_color = Color(1.0, 0.45, 0.45, 0.85)
-	sb_close_hover.set_border_width_all(1)
-	sb_close_hover.set_corner_radius_all(4)
-	_close_btn.add_theme_stylebox_override("hover", sb_close_hover)
-	_close_btn.pressed.connect(_on_close_x_pressed)
 	header_row.add_child(_close_btn)
 
 	# --- Cuerpo horizontal: Mascota 3D arriba a la izquierda + Texto scrolleable a la derecha ---

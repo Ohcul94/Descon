@@ -784,6 +784,8 @@ func apply_menu_fonts_live():
 		roots.append(chat)
 	for settings in get_tree().get_nodes_in_group("settings_ui"):
 		roots.append(settings)
+	for stats_ui in get_tree().get_nodes_in_group("player_stats_ui"):
+		roots.append(stats_ui)
 	
 	for r in roots:
 		apply_menu_font_sizes_recursive(r, font_size_menus)

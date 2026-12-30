@@ -95,6 +95,30 @@ static func _append_mod(parts: Array, label: String, raw, mod_type) -> void:
 		var pts = v * 100.0 if absf(v) < 1.0 else v
 		parts.append(label + ": " + sign_ch + str(int(round(absf(pts)))) + "%")
 
+# Versión BBCode con colores semánticos por estadística (StatColors).
+static func format_stats_bbcode(item: Dictionary) -> String:
+	const SC = preload("res://scripts/ui/StatColors.gd")
+	var plain := format_stats(item)
+	if plain == "":
+		return ""
+	var sep := " [color=#5f6b7d]|[/color] "
+	var raw_segments := plain.split(" | ")
+	var colored_parts: Array = []
+	for seg_raw in raw_segments:
+		var seg: String = str(seg_raw).strip_edges()
+		if seg == "":
+			continue
+		var colon_idx := seg.find(":")
+		if colon_idx != -1:
+			var prefix_part := seg.substr(0, colon_idx).strip_edges()
+			var value_part := seg.substr(colon_idx + 1).strip_edges()
+			var is_neg := value_part.begins_with("-")
+			var col: Color = SC.NEGATIVE if is_neg else SC.color_for_stat(prefix_part)
+			colored_parts.append("[color=%s]%s: %s[/color]" % [SC.hex(col), prefix_part, value_part])
+		else:
+			colored_parts.append(SC.highlight_description(seg))
+	return sep.join(colored_parts)
+
 # ── Esferas ──────────────────────────────────────────────────────────────────
 
 static func _scene_tree():

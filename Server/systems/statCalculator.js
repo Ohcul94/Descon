@@ -14,20 +14,13 @@ const { resolveShipModel } = require('../utils/shipUtils');
 function getTalentBonuses(skillTree, talentsConfig) {
     const bonuses = {
         hp_pct: 0, sh_pct: 0, dmg_pct: 0, speed_pct: 0,
-        hp_regen: 0, shield_regen: 0, armor_pct: 0,
-        energy_efficiency: 0, stability: 0,
-        crit_chance: 0, crit_dmg: 0,
-        fire_rate_pct: 0, evasion_pct: 0,
+        hp_regen: 0, shield_regen: 0,
+        fire_rate_pct: 0,
         cooldown_reduction: 0, cooldown_reduction_flat: 0,
         cast_time_reduction: 0, cast_time_reduction_flat: 0,
-        ignore_shield_pct: 0, accuracy_pct: 0,
-        ammo_bonus_pct: 0, laser_dmg_pct: 0,
-        repair_cost_reduction: 0, minimap_range: 0,
-        ohcu_kill_bonus: 0, shop_discount: 0,
-        group_bonus: 0, boss_loot_bonus: 0,
-        dash_distance: 0,
+        laser_dmg_pct: 0,
         heal_pct: 0, heal_pct_flat: 0,
-        // Nuevos efectos PoE / Básicos / Equipamiento / Slots / Esferas
+        // Efectos PoE / Básicos / Equipamiento / Slots / Esferas / Definitivas
         sphere_stats_pct: 0,
         shield_equip_pct: 0,
         engine_equip_pct: 0,

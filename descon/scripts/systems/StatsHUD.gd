@@ -3,6 +3,7 @@ extends Control
 # StatsHUD.gd (v1.0 - Componente de Estadísticas del Jugador)
 
 const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
+const StatColors = preload("res://scripts/ui/StatColors.gd")
 
 var hubs_label = null
 var ohcu_label = null
@@ -20,6 +21,8 @@ func _ready():
 		ohcu_label.add_theme_color_override("font_color", CurrencyUI.get_currency_color("ohcu"))
 		CurrencyUI.attach_tooltip(ohcu_label, "ohcu", true)
 	lvl_label = get_node_or_null("VBox/LevelInfo/LVL")
+	if is_instance_valid(lvl_label):
+		lvl_label.add_theme_color_override("font_color", StatColors.EXP_TEXT)
 	var vbox = get_node_or_null("VBox")
 	if vbox:
 		vbox.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -32,7 +35,7 @@ func _ready():
 			speed_label.name = "SpeedLabel"
 			speed_label.add_theme_font_size_override("font_size", 10)
 			speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			speed_label.modulate = Color.YELLOW
+			speed_label.modulate = StatColors.SPEED
 			vbox.add_child(speed_label)
 			
 	set_process(true)
@@ -74,9 +77,9 @@ func _process(_delta):
 		var final_speed = max(0.0, (val if val != null else 0.0) - s_pts - f_slow)
 		speed_label.text = "Vel.: " + str(int(final_speed))
 		
-		# v9.0: Feedback de color si hay slow (común o ambiental)
-		if s_pts > 1.0 or f_slow > 1.0: speed_label.modulate = Color.CYAN
-		else: speed_label.modulate = Color.YELLOW
+		# Feedback de color: rojo si la velocidad está disminuida (slow/freeze), amarillo si normal
+		if s_pts > 1.0 or f_slow > 1.0: speed_label.modulate = StatColors.NEGATIVE
+		else: speed_label.modulate = StatColors.SPEED
 
 func _format_val(v):
 	var s = str(int(v))

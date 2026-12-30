@@ -145,18 +145,11 @@ function calculatePlayerBasicDamage(player, styleCfg, isFinisher, serverConfig, 
 
     // El porcentaje del ataque básico se aplica sobre el Ataque Total de la nave (incluye dmgMod de ítems, talentos y buffs)
     const totalShipAttack = ((baseDamage * talentMult * dmgModMult) + dmgModFlat) * (1 + ultDmgBuff);
-    let dmg = totalShipAttack * activeStylePct * Math.max(0.25, basicStyleBonus);
-
-    const critChance = Math.max(0, Math.min(0.95, (Number(player._talentBonuses?.crit_chance) || 0) + (Number(player._talentBonuses?.[`basic:${styleCfg.id}:critChance`]) || 0) + ((Number(styleCfg.critBonusPct) || 0) / 100)));
-    const isCrit = typeof isCritRoll === 'boolean' ? isCritRoll : (Math.random() < critChance);
-    if (isCrit) {
-        const critMult = 1.5 + Math.max(0, Number(player._talentBonuses?.crit_dmg) || 0);
-        dmg *= critMult;
-    }
+    const dmg = totalShipAttack * activeStylePct * Math.max(0.25, basicStyleBonus);
 
     return {
         damage: Math.max(1, Math.round(dmg)),
-        isCrit
+        isCrit: false
     };
 }
 

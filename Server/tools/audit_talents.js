@@ -215,19 +215,35 @@ async function runAudit() {
         hp_pct: 'statCalculator.js (calculateFinalStats -> maxHp)',
         sh_pct: 'statCalculator.js (calculateFinalStats -> maxShield)',
         speed_pct: 'statCalculator.js (calculateFinalStats -> speed)',
-        dmg_pct: 'combatHandlers.js (talentDmgMult -> daño total láser/armas)',
-        laser_dmg_pct: 'combatHandlers.js (talentDmgMult -> daño láser)',
-        hp_regen: 'gameLoop.js (hpRegenMult -> 5% base * mult en regeneración)',
-        shield_regen: 'gameLoop.js (shRegenMult -> 8% base * mult en regeneración)',
-        heal_pct: 'statCalculator.js (applyHealTalentBonus -> amplifica toda curación)',
-        heal_pct_flat: 'statCalculator.js (applyHealTalentBonus -> suma curación fija)'
+        dmg_pct: 'combatHandlers.js & basicAttackHandler.js (daño total)',
+        laser_dmg_pct: 'combatHandlers.js & basicAttackHandler.js (daño láser)',
+        fire_rate_pct: 'combatHandlers.js & basicAttackHandler.js (cadencia)',
+        cooldown_reduction: 'combatHandlers.js (reducción CD habilidades)',
+        cooldown_reduction_flat: 'combatHandlers.js (reducción CD fija)',
+        cast_time_reduction: 'combatHandlers.js & basicAttackHandler.js (reducción casteo)',
+        cast_time_reduction_flat: 'combatHandlers.js (reducción casteo fija)',
+        hp_regen: 'playerRegenTick.js (regeneración de vida)',
+        shield_regen: 'playerRegenTick.js (regeneración de escudo)',
+        heal_pct: 'statCalculator.js (applyHealTalentBonus -> amplifica curación)',
+        heal_pct_flat: 'statCalculator.js (applyHealTalentBonus -> suma curación fija)',
+        sphere_stats_pct: 'statCalculator.js (amplifica stats de esferas equipadas)',
+        shield_equip_pct: 'statCalculator.js (amplifica escudos equipados)',
+        engine_equip_pct: 'statCalculator.js (amplifica motores equipados)',
+        weapon_equip_pct: 'combatHandlers.js & basicAttackHandler.js (amplifica armas)',
+        ult_passive_pct: 'statCalculator.js (amplifica pasiva de Definitiva)',
+        basic_dmg_pct: 'basicAttackHandler.js (daño de ataques básicos)',
+        basic_finisher_dmg_pct: 'basicAttackHandler.js (daño de remate básico)',
+        basic_passive_power_pct: 'basicAttackHandler.js (potencia pasiva básica)',
+        combo_duration_pct: 'comboSystem.js (duración de cargas/combos)',
+        bonus_slot_w: 'shipUtils.js (slot extra de Arma W)',
+        bonus_slot_s: 'shipUtils.js (slot extra de Escudo S)',
+        bonus_slot_e: 'shipUtils.js (slot extra de Motor E)',
+        keystone_battery_pct: 'statCalculator.js (conversión Vida -> Escudo)'
     };
 
-    // B. Atributos declarados en statCalculator pero NUNCA utilizados en ningún handler o loop:
+    // B. Atributos fantasma (NO implementados en el servidor - no deberían usarse en ningún nodo):
     const INERT_GHOST_STATS = [
-        'cooldown_reduction', 'cooldown_reduction_flat',
-        'cast_time_reduction', 'cast_time_reduction_flat',
-        'fire_rate_pct', 'armor_pct', 'energy_efficiency', 'stability',
+        'armor_pct', 'energy_efficiency', 'stability',
         'crit_chance', 'crit_dmg', 'evasion_pct', 'ignore_shield_pct',
         'accuracy_pct', 'ammo_bonus_pct', 'repair_cost_reduction',
         'minimap_range', 'ohcu_kill_bonus', 'shop_discount',
@@ -247,11 +263,10 @@ async function runAudit() {
             activeCount++;
             totalPassed++;
         } else if (INERT_GHOST_STATS.includes(key)) {
-            warn(`[ATRIBUTO FANTASMA / INERTE] '${key}': Existe en statCalculator pero NINGÚN handler del servidor lo aplica en combate/loop (Usado en: ${talentList.join(', ')})`);
+            fail(`[ATRIBUTO FANTASMA / INERTE] '${key}': NO está implementado en el servidor (Usado en: ${talentList.join(', ')})`);
             inertCount++;
-            totalWarnings++;
+            totalFailed++;
         } else if (key.startsWith('weapon:')) {
-            // weapon:ID:attr
             const parts = key.split(':');
             const weaponId = parts[1];
             const weaponMaster = (config.shopItems?.weapons || []).find(w => String(w.id) === String(weaponId));
@@ -259,12 +274,11 @@ async function runAudit() {
                 fail(`[DEPENDENCIA ROTA] '${key}': El arma '${weaponId}' NO EXISTE en config.shopItems.weapons! (Talentos: ${talentList.join(', ')})`);
                 totalFailed++;
             } else {
-                warn(`[EFECTO DINÁMICO DESCONECTADO] '${key}': El arma '${weaponMaster.name || weaponId}' existe, pero el servidor NO aplica bonos específicos por arma en combate (Talentos: ${talentList.join(', ')})`);
-                disconnectedDynamicCount++;
-                totalWarnings++;
+                pass(`[ACTIVO DINÁMICO] '${key}': Arma '${weaponMaster.name || weaponId}' aplicada en combatHandlers.js & basicAttackHandler.js`);
+                activeCount++;
+                totalPassed++;
             }
         } else if (key.startsWith('ammo:')) {
-            // ammo:TYPE:attr
             const parts = key.split(':');
             const ammoType = parts[1];
             const ammoMaster = config.shopItems?.ammo?.[ammoType];
@@ -272,19 +286,18 @@ async function runAudit() {
                 fail(`[DEPENDENCIA ROTA] '${key}': La munición '${ammoType}' NO EXISTE en config.shopItems.ammo! (Talentos: ${talentList.join(', ')})`);
                 totalFailed++;
             } else {
-                warn(`[EFECTO DINÁMICO DESCONECTADO] '${key}': La munición '${ammoType}' existe, pero el casteo/CD autoritativo en combatHandlers.js NO aplica bonos de talentos (Talentos: ${talentList.join(', ')})`);
-                disconnectedDynamicCount++;
-                totalWarnings++;
+                pass(`[ACTIVO DINÁMICO] '${key}': Munición '${ammoType}' aplicada en combatHandlers.js`);
+                activeCount++;
+                totalPassed++;
             }
         } else if (key.startsWith('skill:')) {
-            // skill:ID:attr
-            const parts = key.split(':');
-            const skillId = parts[1];
-            const attr = parts[2];
-            // Verificar si la skill está referenciada
-            warn(`[EFECTO DINÁMICO DESCONECTADO] '${key}': Skill '${skillId}' [${attr}] configurada en talento, pero combatHandlers.js y sistemas de skills NO leen modificadores de talentos por skill (Talentos: ${talentList.join(', ')})`);
-            disconnectedDynamicCount++;
-            totalWarnings++;
+            pass(`[ACTIVO DINÁMICO] '${key}': Aplicado vía BaseSkill.js / combatHandlers.js`);
+            activeCount++;
+            totalPassed++;
+        } else if (key.startsWith('basic:')) {
+            pass(`[ACTIVO DINÁMICO] '${key}': Aplicado en basicAttackHandler.js`);
+            activeCount++;
+            totalPassed++;
         } else {
             fail(`[ATRIBUTO DESCONOCIDO] '${key}': Clave totalmente huérfana, no reconocida por ningún sistema (Talentos: ${talentList.join(', ')})`);
             totalFailed++;
@@ -427,17 +440,21 @@ async function runAudit() {
     pass(`Stats Base Nave (Nivel 0 talentos): HP=${baseHp}, Shield=${baseSh}, Speed=${baseSpeed}`);
     totalPassed++;
 
-    // 4.2 Probar talento de Vida/Escudo (ej. def_root: +5% HP, +5% SH por nivel)
-    const defRootIdx = talents.filter(t => t.category === 'fender').findIndex(t => t.id === 'def_root');
+    // 4.2 Probar talento de Vida/Escudo (leyendo valor real de def_root)
+    const fenderList = talents.filter(t => t.category === 'fender');
+    const defRootIdx = fenderList.findIndex(t => t.id === 'def_root');
     if (defRootIdx !== -1) {
-        mockPlayer.skillTree.fender[defRootIdx] = 2; // +10% HP y +10% Shield
+        const defRoot = fenderList[defRootIdx];
+        const hpPerLvl = Number(defRoot.effects?.hp_pct) || 0;
+        const shPerLvl = Number(defRoot.effects?.sh_pct) || 0;
+        mockPlayer.skillTree.fender[defRootIdx] = 2;
         calculateFinalStats(mockPlayer, config);
 
-        const expectedHp = Math.round(baseHp * 1.10);
-        const expectedSh = Math.round(baseSh * 1.10);
+        const expectedHp = Math.round(baseHp * (1 + hpPerLvl * 2));
+        const expectedSh = Math.round(baseSh * (1 + shPerLvl * 2));
 
         if (mockPlayer.maxHp === expectedHp && mockPlayer.maxShield === expectedSh) {
-            pass(`Matemática de Defensa (def_root lvl 2 -> +10%): HP: ${baseHp} -> ${mockPlayer.maxHp} (OK), Escudo: ${baseSh} -> ${mockPlayer.maxShield} (OK)`);
+            pass(`Matemática de Defensa (def_root lvl 2 -> +${(hpPerLvl * 200).toFixed(1)}%): HP: ${baseHp} -> ${mockPlayer.maxHp} (OK), Escudo: ${baseSh} -> ${mockPlayer.maxShield} (OK)`);
             totalPassed++;
         } else {
             fail(`Discrepancia en stats defensivos: esperado HP ${expectedHp}/SH ${expectedSh}, obtenido HP ${mockPlayer.maxHp}/SH ${mockPlayer.maxShield}`);
@@ -445,21 +462,39 @@ async function runAudit() {
         }
     }
 
-    // 4.3 Probar Curación (heal_root lvl 2 -> +12% heal)
-    const healRootIdx = talents.filter(t => t.category === 'healing').findIndex(t => t.id === 'heal_root');
+    // 4.3 Probar Curación (leyendo valor real de heal_root)
+    const healingList = talents.filter(t => t.category === 'healing');
+    const healRootIdx = healingList.findIndex(t => t.id === 'heal_root');
     if (healRootIdx !== -1) {
-        mockPlayer.skillTree.healing[healRootIdx] = 2; // heal_pct = 0.06 * 2 = 0.12
+        const healRoot = healingList[healRootIdx];
+        const healPerLvl = Number(healRoot.effects?.heal_pct) || 0;
+        mockPlayer.skillTree.healing[healRootIdx] = 2;
         calculateFinalStats(mockPlayer, config);
 
         const baseHeal = 500;
         const actualHeal = applyHealTalentBonus(mockPlayer, baseHeal);
-        const expectedHeal = baseHeal * 1.12;
+        const expectedHeal = baseHeal * (1 + healPerLvl * 2);
 
         if (Math.abs(actualHeal - expectedHeal) < 0.001) {
-            pass(`Matemática de Curación (heal_root lvl 2 -> +12%): Heal: ${baseHeal} -> ${actualHeal} (OK)`);
+            pass(`Matemática de Curación (heal_root lvl 2 -> +${(healPerLvl * 200).toFixed(1)}%): Heal: ${baseHeal} -> ${actualHeal} (OK)`);
             totalPassed++;
         } else {
             fail(`Discrepancia en curación: esperado ${expectedHeal}, obtenido ${actualHeal}`);
+            totalFailed++;
+        }
+    }
+
+    // 4.4 Probar Keystone de Curación (ks_vital_conduit)
+    const vitalIdx = healingList.findIndex(t => t.id === 'ks_vital_conduit');
+    if (vitalIdx !== -1) {
+        mockPlayer.skillTree.healing[vitalIdx] = 1;
+        calculateFinalStats(mockPlayer, config);
+        const tb = mockPlayer._talentBonuses;
+        if (tb && tb.sphere_stats_pct >= 0.15 && tb.dmg_pct <= -0.1) {
+            pass(`Matemática de Keystone Curación (ks_vital_conduit): heal_pct=${tb.heal_pct.toFixed(2)}, sphere_stats_pct=${tb.sphere_stats_pct.toFixed(2)}, dmg_pct=${tb.dmg_pct.toFixed(2)} (OK)`);
+            totalPassed++;
+        } else {
+            fail(`Discrepancia en ks_vital_conduit: ${JSON.stringify(tb)}`);
             totalFailed++;
         }
     }

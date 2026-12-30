@@ -7,10 +7,16 @@ extends Control
 #   - Lectura dinámica de stats desde server_config.shopItems.spheres
 #   - Auto-swap / auto-install sincronizado con inventoryHandlers.js
 
+const StatColors = preload("res://scripts/ui/StatColors.gd")
+
 var inv_main = null
 var _preloaded_skills: Array = []
 var _texture_cache: Dictionary = {}
 var _has_preloaded: bool = false
+var _icons_loaded_from_config: bool = false
+
+func preload_resources() -> void:
+	_preload_resources_once()
 
 func _get_color_from_skill_type(skill_type: String) -> Color:
 	match skill_type.to_upper():
@@ -308,9 +314,21 @@ func _equip_skill_direct(slot_id: int, skill):
 
 func setup(p_inv_main):
 	inv_main = p_inv_main
-	if NetworkManager and NetworkManager.has_signal("ultimate_updated"):
-		if not NetworkManager.ultimate_updated.is_connected(_on_ultimate_updated_ui):
+	if NetworkManager:
+		if NetworkManager.has_signal("ultimate_updated") and not NetworkManager.ultimate_updated.is_connected(_on_ultimate_updated_ui):
 			NetworkManager.ultimate_updated.connect(_on_ultimate_updated_ui)
+		if NetworkManager.has_signal("config_updated") and not NetworkManager.config_updated.is_connected(_on_config_updated_ui):
+			NetworkManager.config_updated.connect(_on_config_updated_ui)
+		if NetworkManager.has_signal("admin_config_updated") and not NetworkManager.admin_config_updated.is_connected(_on_config_updated_ui):
+			NetworkManager.admin_config_updated.connect(_on_config_updated_ui)
+
+func _on_config_updated_ui(_cfg = {}):
+	_texture_cache.clear()
+	_icons_loaded_from_config = false
+	if _has_preloaded:
+		_refresh_skill_icons_if_needed()
+	if is_visible_in_tree():
+		call_deferred("update_ui")
 
 func _on_ultimate_updated_ui(_data):
 	if is_visible_in_tree():
@@ -390,7 +408,7 @@ func _render_top_summary(parent: VBoxContainer, sm, player_node, is_comb: bool):
 	if is_comb:
 		var warn = Label.new()
 		warn.text = "[BLOQUEADO EN COMBATE]"
-		warn.modulate = Color(1.0, 0.35, 0.35)
+		warn.modulate = StatColors.NEGATIVE
 		warn.add_theme_font_size_override("font_size", 11)
 		top_h.add_child(warn)
 
@@ -509,10 +527,10 @@ func _render_orbital_slots_row(parent: VBoxContainer, sm, player_node, is_comb: 
 
 		if has_sphere:
 			var sp_icon_path = _sphere_icon_path(sphere_key)
-			if sp_icon_path != "" and ResourceLoader.exists(sp_icon_path):
+			var cached_tex = InventoryCache.get_texture(sp_icon_path) if sp_icon_path != "" else null
+			if cached_tex:
 				var sp_tex = TextureRect.new()
-				var cached_tex = InventoryCache.get_texture(sp_icon_path)
-				sp_tex.texture = cached_tex if cached_tex else load(sp_icon_path)
+				sp_tex.texture = cached_tex
 				sp_tex.custom_minimum_size = Vector2(28, 28)
 				sp_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				sp_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -733,10 +751,10 @@ func _render_ultimate_card_compact(row: HBoxContainer, player_node, is_comb: boo
 		pas_lbl.modulate = Color(1, 1, 1, 0.4)
 	elif passive_on:
 		pas_lbl.text = "★ PASIVA ACTIVA"
-		pas_lbl.modulate = Color(0.35, 1.0, 0.5)
+		pas_lbl.modulate = StatColors.POSITIVE
 	else:
-		pas_lbl.text = "SOLO ACTIVA"
-		pas_lbl.modulate = Color(1.0, 0.75, 0.3)
+		pas_lbl.text = "PASIVA INACTIVA"
+		pas_lbl.modulate = Color(0.55, 0.59, 0.65, 0.72)
 	v.add_child(pas_lbl)
 
 	var center_box = VBoxContainer.new()
@@ -745,9 +763,10 @@ func _render_ultimate_card_compact(row: HBoxContainer, player_node, is_comb: boo
 	v.add_child(center_box)
 
 	var icon_path = str(ult_cfg.get("icon", "")) if typeof(ult_cfg) == TYPE_DICTIONARY else ""
-	if ult_key != "" and icon_path != "" and ResourceLoader.exists(icon_path):
+	var ult_cached_tex = InventoryCache.get_texture(icon_path) if (ult_key != "" and icon_path != "") else null
+	if ult_cached_tex:
 		var ult_tex = TextureRect.new()
-		ult_tex.texture = load(icon_path)
+		ult_tex.texture = ult_cached_tex
 		ult_tex.custom_minimum_size = Vector2(44, 44)
 		ult_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ult_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -843,9 +862,9 @@ func _render_owned_spheres_bar(parent: VBoxContainer, sm, is_comb: bool):
 		btn.add_theme_font_size_override("font_size", 10)
 
 		var ic_path = _sphere_icon_path(key)
-		if ic_path != "" and ResourceLoader.exists(ic_path):
-			var tex = InventoryCache.get_texture(ic_path)
-			btn.icon = tex if tex else load(ic_path)
+		var tex = InventoryCache.get_texture(ic_path) if ic_path != "" else null
+		if tex:
+			btn.icon = tex
 			btn.expand_icon = true
 
 		var c_key = key
@@ -941,10 +960,10 @@ func _show_quick_sphere_picker(slot_id: int):
 			btn.add_child(bv)
 
 			var ic_path = _sphere_icon_path(key)
-			if ic_path != "" and ResourceLoader.exists(ic_path):
+			var tex = InventoryCache.get_texture(ic_path) if ic_path != "" else null
+			if tex:
 				var sp_tex_rect = TextureRect.new()
-				var tex = InventoryCache.get_texture(ic_path)
-				sp_tex_rect.texture = tex if tex else load(ic_path)
+				sp_tex_rect.texture = tex
 				sp_tex_rect.custom_minimum_size = Vector2(36, 36)
 				sp_tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				sp_tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1358,11 +1377,7 @@ func _create_skill_card_compact(skill, color: Color, icon_text: String, tex_icon
 	sp_tag.modulate = _color_to_rgb(req_sphere_color) if has_sphere_owned else Color(1, 0.4, 0.4)
 	title_h.add_child(sp_tag)
 
-	var desc_l = Label.new()
-	desc_l.text = description_text
-	desc_l.add_theme_font_size_override("font_size", 9)
-	desc_l.modulate.a = 0.7
-	desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var desc_l = StatColors.create_desc_label(description_text, 9, Color(0.82, 0.87, 0.94, 0.82))
 	v_info.add_child(desc_l)
 
 	var b_equip = Button.new()
@@ -1382,22 +1397,24 @@ func _create_skill_card_compact(skill, color: Color, icon_text: String, tex_icon
 
 	if not req_ok and not is_equipped:
 		b_equip.disabled = true
-		b_equip.modulate = Color(1, 0.4, 0.4)
+		b_equip.modulate = StatColors.NEGATIVE
 		var req_lbl = Label.new()
 		req_lbl.text = "[BLOQUEADO] " + req_msg
 		req_lbl.add_theme_font_size_override("font_size", 8)
-		req_lbl.modulate = Color(1, 0.35, 0.35)
+		req_lbl.modulate = StatColors.NEGATIVE
 		v_info.add_child(req_lbl)
 		skill_card.modulate.a = 0.55
 
 	if not has_sphere_owned and not is_equipped:
 		b_equip.disabled = true
-		b_equip.modulate = Color(1, 0.4, 0.4)
-		var sp_req_lbl = Label.new()
-		sp_req_lbl.text = "Falta Esfera %s (Fabrícala en Crafteo)" % _sphere_color_name(req_sphere_color)
-		sp_req_lbl.add_theme_font_size_override("font_size", 8)
-		sp_req_lbl.modulate = _color_to_rgb(req_sphere_color)
-		v_info.add_child(sp_req_lbl)
+		b_equip.modulate = StatColors.NEGATIVE
+		var req_mentions_sphere: bool = (not req_ok) and ("ESFERA" in req_msg.to_upper())
+		if not req_mentions_sphere:
+			var sp_req_lbl = Label.new()
+			sp_req_lbl.text = "Falta Esfera %s (Fabrícala en Crafteo)" % _sphere_color_name(req_sphere_color)
+			sp_req_lbl.add_theme_font_size_override("font_size", 8)
+			sp_req_lbl.modulate = StatColors.NEGATIVE
+			v_info.add_child(sp_req_lbl)
 		skill_card.modulate.a = 0.55
 
 	if is_equipped: skill_card.modulate.a = 0.5
@@ -1439,9 +1456,10 @@ func _create_ultimate_card_compact(u_key: String, cfg: Dictionary, parent, playe
 	var icon_path = str(cfg.get("icon", ""))
 	var emoji_txt = str(cfg.get("emojiIcon", "👑"))
 	if emoji_txt == "": emoji_txt = "👑"
-	if icon_path != "" and ResourceLoader.exists(icon_path):
+	var u_tex = InventoryCache.get_texture(icon_path) if icon_path != "" else null
+	if u_tex:
 		var tex_rect = TextureRect.new()
-		tex_rect.texture = load(icon_path)
+		tex_rect.texture = u_tex
 		tex_rect.custom_minimum_size = Vector2(52, 52)
 		tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1477,11 +1495,7 @@ func _create_ultimate_card_compact(u_key: String, cfg: Dictionary, parent, playe
 	badge_l.modulate = Color(1.0, 0.85, 0.3)
 	title_h.add_child(badge_l)
 
-	var desc_l = Label.new()
-	desc_l.text = str(cfg.get("desc", ""))
-	desc_l.add_theme_font_size_override("font_size", 9)
-	desc_l.modulate.a = 0.7
-	desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var desc_l = StatColors.create_desc_label(str(cfg.get("desc", "")), 9, Color(0.82, 0.87, 0.94, 0.82))
 	v_info.add_child(desc_l)
 
 	var current_ult: String = str(player_node.get("equipped_ultimate")) if is_instance_valid(player_node) and player_node.get("equipped_ultimate") != null else ""
@@ -1525,10 +1539,10 @@ func _create_ultimate_card_compact(u_key: String, cfg: Dictionary, parent, playe
 		pas_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if pas_ok:
 			pas_lbl.text = "★ Pasiva activa"
-			pas_lbl.modulate = Color(0.35, 1.0, 0.5)
+			pas_lbl.modulate = StatColors.POSITIVE
 		else:
-			pas_lbl.text = "[PASIVA BLOQUEADA] " + pas_msg
-			pas_lbl.modulate = Color(1, 0.35, 0.35)
+			pas_lbl.text = "[PASIVA INACTIVA] " + pas_msg
+			pas_lbl.modulate = Color(0.55, 0.59, 0.65, 0.72)
 		v_info.add_child(pas_lbl)
 
 	if is_equipped: card.modulate.a = 0.5
@@ -1546,49 +1560,62 @@ func _create_ultimate_card_compact(u_key: String, cfg: Dictionary, parent, playe
 	)
 
 func _preload_resources_once():
-	if _has_preloaded: return
-	_preloaded_skills.clear()
+	if not _has_preloaded:
+		_preloaded_skills.clear()
 
-	var skill_configs = [
-		{"path": "res://scripts/resources/skills/Skill_TurboImpulse.gd", "icon": "⚡"},
-		{"path": "res://scripts/resources/skills/Skill_HyperDash.gd", "icon": "💨"},
-		{"path": "res://scripts/resources/skills/Skill_Invulnerability.gd", "icon": "🛡️"},
-		{"path": "res://scripts/resources/skills/Skill_Blink.gd", "icon": "✨"},
-		{"path": "res://scripts/resources/skills/Skill_Resurreccion.gd", "icon": "🕊️"},
-		{"path": "res://scripts/resources/skills/Skill_Stealth.gd", "icon": "👻"},
-		{"path": "res://scripts/resources/skills/Skill_ShieldCell.gd", "icon": "🛡️"},
-		{"path": "res://scripts/resources/skills/Skill_FrostTrail.gd", "icon": "❄️"},
-		{"path": "res://scripts/resources/skills/Skill_SmokeBomb.gd", "icon": "☁️"},
-		{"path": "res://scripts/resources/skills/Skill_WindBarrier.gd", "icon": "🌀"},
-		{"path": "res://scripts/resources/skills/Skill_Provocacion.gd", "icon": "😡"},
-		{"path": "res://scripts/resources/skills/Skill_RepairKit.gd", "icon": "🔧"},
-		{"path": "res://scripts/resources/skills/Skill_RegenPath.gd", "icon": "🧪"},
-		{"path": "res://scripts/resources/skills/Skill_AlphaRegen.gd", "icon": "💚"},
-		{"path": "res://scripts/resources/skills/Skill_VitalLink.gd", "icon": "🔗"},
-		{"path": "res://scripts/resources/skills/Skill_HealBeacon.gd", "icon": "📡"},
-		{"path": "res://scripts/resources/skills/Skill_Reflect.gd", "icon": "🛡️"},
-		{"path": "res://scripts/resources/skills/Skill_FearSphere.gd", "icon": "💀"},
-		{"path": "res://scripts/resources/skills/Skill_Hookshot.gd", "icon": "🪝"}
-	]
+		var skill_configs = [
+			{"path": "res://scripts/resources/skills/Skill_TurboImpulse.gd", "icon": "⚡"},
+			{"path": "res://scripts/resources/skills/Skill_HyperDash.gd", "icon": "💨"},
+			{"path": "res://scripts/resources/skills/Skill_Invulnerability.gd", "icon": "🛡️"},
+			{"path": "res://scripts/resources/skills/Skill_Blink.gd", "icon": "✨"},
+			{"path": "res://scripts/resources/skills/Skill_Resurreccion.gd", "icon": "🕊️"},
+			{"path": "res://scripts/resources/skills/Skill_Stealth.gd", "icon": "👻"},
+			{"path": "res://scripts/resources/skills/Skill_ShieldCell.gd", "icon": "🛡️"},
+			{"path": "res://scripts/resources/skills/Skill_FrostTrail.gd", "icon": "❄️"},
+			{"path": "res://scripts/resources/skills/Skill_SmokeBomb.gd", "icon": "☁️"},
+			{"path": "res://scripts/resources/skills/Skill_WindBarrier.gd", "icon": "🌀"},
+			{"path": "res://scripts/resources/skills/Skill_Provocacion.gd", "icon": "😡"},
+			{"path": "res://scripts/resources/skills/Skill_RepairKit.gd", "icon": "🔧"},
+			{"path": "res://scripts/resources/skills/Skill_RegenPath.gd", "icon": "🧪"},
+			{"path": "res://scripts/resources/skills/Skill_AlphaRegen.gd", "icon": "💚"},
+			{"path": "res://scripts/resources/skills/Skill_VitalLink.gd", "icon": "🔗"},
+			{"path": "res://scripts/resources/skills/Skill_HealBeacon.gd", "icon": "📡"},
+			{"path": "res://scripts/resources/skills/Skill_Reflect.gd", "icon": "🛡️"},
+			{"path": "res://scripts/resources/skills/Skill_FearSphere.gd", "icon": "💀"},
+			{"path": "res://scripts/resources/skills/Skill_Hookshot.gd", "icon": "🪝"}
+		]
 
-	for cfg in skill_configs:
-		if ResourceLoader.exists(cfg["path"]):
-			var script = InventoryCache.get_cached_script(cfg["path"])
-			if not script:
-				script = load(cfg["path"])
-			if script:
-				var s_inst = script.new()
-				var s_name = s_inst.skill_name
-				var s_type = s_inst.get("type") if "type" in s_inst else "ATAQUE"
-				var tex_icon: Texture2D = _load_skill_icon_texture(s_name)
-				_preloaded_skills.append({
-					"instance": s_inst,
-					"name": s_name,
-					"icon_text": cfg["icon"],
-					"tex_icon": tex_icon,
-					"default_type": s_type
-				})
-	_has_preloaded = true
+		for cfg in skill_configs:
+			if ResourceLoader.exists(cfg["path"]):
+				var script = InventoryCache.get_cached_script(cfg["path"])
+				if not script:
+					script = load(cfg["path"])
+				if script:
+					var s_inst = script.new()
+					var s_name = s_inst.skill_name
+					var s_type = s_inst.get("type") if "type" in s_inst else "ATAQUE"
+					_preloaded_skills.append({
+						"instance": s_inst,
+						"name": s_name,
+						"icon_text": cfg["icon"],
+						"tex_icon": null,
+						"default_type": s_type
+					})
+		_has_preloaded = true
+
+	_refresh_skill_icons_if_needed()
+
+func _refresh_skill_icons_if_needed():
+	if _icons_loaded_from_config:
+		return
+	var server_skills = {}
+	if NetworkManager and NetworkManager.server_config:
+		server_skills = NetworkManager.server_config.get("skillsData", {})
+	if typeof(server_skills) != TYPE_DICTIONARY or server_skills.is_empty():
+		return
+	for skill_info in _preloaded_skills:
+		skill_info["tex_icon"] = _load_skill_icon_texture(str(skill_info["name"]))
+	_icons_loaded_from_config = true
 
 func _find_server_skill_key(skill_name: String, server_skills: Dictionary) -> String:
 	var clean_name = skill_name.to_upper().strip_edges()
@@ -1622,6 +1649,10 @@ func _load_skill_icon_texture(skill_name: String) -> Texture2D:
 	if NetworkManager and NetworkManager.server_config:
 		server_skills = NetworkManager.server_config.get("skillsData", {})
 
+	# No cachear null si todavía no llegó skillsData desde el servidor
+	if typeof(server_skills) != TYPE_DICTIONARY or server_skills.is_empty():
+		return null
+
 	var lookup_key = _find_server_skill_key(skill_name, server_skills)
 	if lookup_key == "":
 		_texture_cache[clean_name] = null
@@ -1633,15 +1664,9 @@ func _load_skill_icon_texture(skill_name: String) -> Texture2D:
 		_texture_cache[clean_name] = null
 		return null
 
-	if ResourceLoader.exists(icon_path):
-		var tex = InventoryCache.get_texture(icon_path)
-		if not tex:
-			tex = load(icon_path)
-		_texture_cache[clean_name] = tex
-		return tex
-
-	_texture_cache[clean_name] = null
-	return null
+	var tex = InventoryCache.get_texture(icon_path)
+	_texture_cache[clean_name] = tex
+	return tex
 
 func is_equipped_check_if_already_exists(s_name: String, currently_equipped: Array) -> bool:
 	for eq in currently_equipped:

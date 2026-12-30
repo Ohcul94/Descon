@@ -111,18 +111,11 @@ func get_talent_config() -> Dictionary:
 func get_bonuses() -> Dictionary:
 	var bonuses = {
 		"hp_pct": 0.0, "sh_pct": 0.0, "dmg_pct": 0.0, "speed_pct": 0.0,
-		"hp_regen": 0.0, "shield_regen": 0.0, "armor_pct": 0.0,
-		"energy_efficiency": 0.0, "stability": 0.0,
-		"crit_chance": 0.0, "crit_dmg": 0.0,
-		"fire_rate_pct": 0.0, "evasion_pct": 0.0,
+		"hp_regen": 0.0, "shield_regen": 0.0,
+		"fire_rate_pct": 0.0,
 		"cooldown_reduction": 0.0, "cooldown_reduction_flat": 0.0,
 		"cast_time_reduction": 0.0, "cast_time_reduction_flat": 0.0,
-		"ignore_shield_pct": 0.0, "accuracy_pct": 0.0,
-		"ammo_bonus_pct": 0.0, "laser_dmg_pct": 0.0,
-		"repair_cost_reduction": 0.0, "minimap_range": 0.0,
-		"ohcu_kill_bonus": 0.0, "shop_discount": 0.0,
-		"group_bonus": 0.0, "boss_loot_bonus": 0.0,
-		"dash_distance": 0.0,
+		"laser_dmg_pct": 0.0,
 		"heal_pct": 0.0, "heal_pct_flat": 0.0,
 		"sphere_stats_pct": 0.0, "shield_equip_pct": 0.0,
 		"engine_equip_pct": 0.0, "weapon_equip_pct": 0.0,
@@ -154,8 +147,8 @@ func get_bonuses() -> Dictionary:
 			for key in effects:
 				if key.begins_with("unlock:"):
 					continue
-				# Saltar efectos dinámicos (skill/weapon/ammo) - se procesan en get_dynamic_bonuses()
-				if key.begins_with("skill:") or key.begins_with("weapon:") or key.begins_with("ammo:"):
+				# Saltar efectos dinámicos (skill/weapon/ammo/basic) - se procesan en get_dynamic_bonuses()
+				if key.begins_with("skill:") or key.begins_with("weapon:") or key.begins_with("ammo:") or key.begins_with("basic:"):
 					continue
 				var base_val = float(effects[key])
 				var meta = effects_meta.get(key, {})
@@ -185,7 +178,7 @@ func get_bonuses() -> Dictionary:
 			var effects = cat_talents[i].get("effects", {})
 			var effects_meta = cat_talents[i].get("effectsMeta", {})
 			for key in effects:
-				if key.begins_with("unlock:") or key.begins_with("skill:") or key.begins_with("weapon:") or key.begins_with("ammo:"):
+				if key.begins_with("unlock:") or key.begins_with("skill:") or key.begins_with("weapon:") or key.begins_with("ammo:") or key.begins_with("basic:"):
 					continue
 				var base_val = float(effects[key])
 				var meta = effects_meta.get(key, {})
@@ -229,7 +222,7 @@ func get_dynamic_bonuses() -> Dictionary:
 		var effects = t.get("effects", {})
 		var effects_meta = t.get("effectsMeta", {})
 		for key in effects:
-			if key.begins_with("skill:") or key.begins_with("weapon:") or key.begins_with("ammo:"):
+			if key.begins_with("skill:") or key.begins_with("weapon:") or key.begins_with("ammo:") or key.begins_with("basic:"):
 				var base_val = float(effects[key])
 				var meta = effects_meta.get(key, {})
 				var is_flat = meta.get("flat", false)

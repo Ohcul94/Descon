@@ -218,14 +218,9 @@ func _build_ui():
 	title_hbox.add_child(_expand_btn)
 	
 	# Botón Cerrar
-	var close_btn = Button.new()
+	var close_btn = preload("res://scripts/ui/ForgedUIStyle.gd").make_close_button(close_panel, 26.0, "Cerrar panel (F7 o ESC)")
 	close_btn.name = "CloseBtn"
-	close_btn.text = "✕"
-	close_btn.tooltip_text = "Cerrar panel (F7 o ESC)"
-	close_btn.custom_minimum_size = Vector2(28, 26)
 	close_btn.mouse_filter = Control.MOUSE_FILTER_STOP
-	_style_button(close_btn, Color(0.28, 0.08, 0.08, 1.0))
-	close_btn.pressed.connect(close_panel)
 	title_hbox.add_child(close_btn)
 	
 	# --- MONITOR EN VIVO (PICTURE-IN-PICTURE PREVIEW DINÁMICO) ---

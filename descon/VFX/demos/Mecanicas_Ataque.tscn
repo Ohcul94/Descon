@@ -1,0 +1,657 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://VFX/demos/mecanicas_ataque_workbench.gd" id="1_workbench"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/projectiles/VFX_Laser_projectile.tscn" id="2_laser_proj"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/hits/VFX_Laser_Hit.tscn" id="3_laser_hit"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/projectiles/VFX_Fire_strike.tscn" id="4_missile_proj"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/hits/VFX_Hit_fire_1.tscn" id="5_fire_hit"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/hits/VFX_Hit_blue_wild.tscn" id="6_ice_hit"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/shields/VFX_Shield_demon.tscn" id="7_shield_demon"]
+[ext_resource type="PackedScene" path="res://VFX/scenes/hits/VFX_Hit_sphere_demon.tscn" id="8_hit_demon"]
+
+[sub_resource type="Environment" id="Environment_workbench"]
+background_mode = 1
+background_color = Color(0.075, 0.08, 0.1, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.24, 0.24, 0.28, 1)
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.85
+glow_bloom = 0.2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.16, 0.165, 0.19, 1)
+roughness = 0.9
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+size = Vector2(160, 110)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dummy_enemy"]
+albedo_color = Color(0.24, 0.14, 0.18, 1)
+metallic = 0.65
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dummy_target"]
+albedo_color = Color(0.15, 0.2, 0.28, 1)
+metallic = 0.6
+roughness = 0.35
+
+[sub_resource type="SphereMesh" id="SphereMesh_dummy_ship"]
+radius = 0.68
+height = 1.36
+radial_segments = 24
+rings = 14
+
+[node name="Mecanicas_Ataque" type="Node3D"]
+script = ExtResource("1_workbench")
+selected_slot_index = -1
+loop_preview = true
+loop_interval = 2.6
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_workbench")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, 0.75, -0.433013, 0, 14, 0)
+light_energy = 0.5
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.788011, 0.615661, 0, -0.615661, 0.788011, 0, 48, 62)
+current = true
+fov = 52.0
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+material_override = SubResource("StandardMaterial3D_floor")
+mesh = SubResource("PlaneMesh_floor")
+metadata/_edit_lock_ = true
+
+[node name="RowHeaders" type="Node3D" parent="."]
+
+[node name="Row1_Header" type="Label3D" parent="RowHeaders"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.4, -29.2)
+billboard = 1
+modulate = Color(1, 0.75, 0.35, 1)
+text = "═══ FILA 1: PROYECTILES, MINAS Y RAYOS (1–8) ═══"
+font_size = 72
+
+[node name="Row2_Header" type="Label3D" parent="RowHeaders"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.4, -13.2)
+billboard = 1
+modulate = Color(1, 0.45, 0.35, 1)
+text = "═══ FILA 2: ÁREAS DE DAÑO, CONOS Y TORMENTAS (9–16) ═══"
+font_size = 72
+
+[node name="Row3_Header" type="Label3D" parent="RowHeaders"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.4, 2.8)
+billboard = 1
+modulate = Color(0.55, 0.85, 1, 1)
+text = "═══ FILA 3: CONTROL, MOVIMIENTO Y ESPECIALES (17–24) ═══"
+font_size = 72
+
+[node name="Row4_Header" type="Label3D" parent="RowHeaders"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.4, 18.8)
+billboard = 1
+modulate = Color(0.88, 0.55, 1, 1)
+text = "═══ FILA 4: MECÁNICAS AVANZADAS Y BOSSES (25–32) ═══"
+font_size = 72
+
+[node name="VFX_Slots" type="Node3D" parent="."]
+
+[node name="01_Laser" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -49, 1.2, -24)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/01_Laser"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
+billboard = 1
+text = "01. LÁSER ESTÁNDAR
+[laser] (VFX_Laser_projectile)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/01_Laser"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Proyectil" parent="VFX_Slots/01_Laser" instance=ExtResource("2_laser_proj")]
+transform = Transform3D(0.425, 0, 0, 0, 0.425, 0, 0, 0, 0.425, 0, 0, 0)
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/01_Laser"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Hit" parent="VFX_Slots/01_Laser" instance=ExtResource("3_laser_hit")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 0, 0, 2.6)
+
+[node name="02_Misil" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35, 1.2, -24)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/02_Misil"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
+billboard = 1
+text = "02. MISIL RASTREADOR
+[missile] (VFX_Fire_strike)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/02_Misil"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Proyectil" parent="VFX_Slots/02_Misil" instance=ExtResource("4_missile_proj")]
+transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, 0, 0, 0)
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/02_Misil"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Hit" parent="VFX_Slots/02_Misil" instance=ExtResource("5_fire_hit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+
+[node name="03_MisilHielo" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 1.2, -24)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/03_MisilHielo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
+billboard = 1
+text = "03. MISIL DE HIELO
+[ice_missile] (Fire_strike + Tinte Azul)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/03_MisilHielo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Proyectil" parent="VFX_Slots/03_MisilHielo" instance=ExtResource("4_missile_proj")]
+transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, 0, 0, 0)
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/03_MisilHielo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Hit" parent="VFX_Slots/03_MisilHielo" instance=ExtResource("6_ice_hit")]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, 0, 0, 2.6)
+
+[node name="04_Mina" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 1.2, -24)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/04_Mina"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
+billboard = 1
+text = "04. MINA DE PROXIMIDAD
+[mine] (Esfera + Aro Procedural)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/04_Mina"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/04_Mina"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Hit" parent="VFX_Slots/04_Mina" instance=ExtResource("5_fire_hit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+
+[node name="05_AtaqueOrbital" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 1.2, -24)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/05_AtaqueOrbital"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
+billboard = 1
+text = "05. ATAQUE ORBITAL
+[orbital_strike] (4 Minas Orbitales)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/05_AtaqueOrbital"]
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="06_MegaLaser" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 1.2, -24)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/06_MegaLaser"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
+billboard = 1
+text = "06. MEGA LÁSER
+[mega_laser] (Indicador + Haz + Hit)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/06_MegaLaser"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/06_MegaLaser"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="Hit" parent="VFX_Slots/06_MegaLaser" instance=ExtResource("3_laser_hit")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 0, 0, 2.6)
+
+[node name="07_GanchoAbisal" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35, 1.2, -24)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/07_GanchoAbisal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
+billboard = 1
+text = "07. GANCHO ABISAL
+[hook] (Arpón 3D + Cadena)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/07_GanchoAbisal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/07_GanchoAbisal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="08_LanzadorBombas" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 49, 1.2, -24)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/08_LanzadorBombas"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
+billboard = 1
+text = "08. LANZADOR DE BOMBAS
+[bomb] (Bomba + Marcador + Explosión)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/08_LanzadorBombas"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="09_AuraDeVacio" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -49, 1.2, -8)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/09_AuraDeVacio"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, 0)
+billboard = 1
+text = "09. AURA DE VACÍO
+[aura_damage] (VoidAura + Humo + Pulso)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/09_AuraDeVacio"]
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="10_AtaqueEnCono" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35, 1.2, -8)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/10_AtaqueEnCono"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, 0)
+billboard = 1
+text = "10. ATAQUE EN CONO
+[cone_cast] (Carga + Pinches Roca)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/10_AtaqueEnCono"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="11_ExplosionCircular" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 1.2, -8)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/11_ExplosionCircular"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, 0)
+billboard = 1
+text = "11. EXPLOSIÓN CIRCULAR
+[circle_cast] (Carga + Estallido Fuego)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/11_ExplosionCircular"]
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="12_TormentaDeHielo" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 1.2, -8)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/12_TormentaDeHielo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.8, 0)
+billboard = 1
+text = "12. TORMENTA DE HIELO
+[ice_storm] (Base + Estalactitas + Niebla)"
+font_size = 42
+
+[node name="13_DomoSupervivencia" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 1.2, -8)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/13_DomoSupervivencia"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, 0)
+billboard = 1
+text = "13. DOMO DE SUPERVIVENCIA
+[survival_dome] (Domo Dorado + Peligro)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/13_DomoSupervivencia"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.5)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="14_LluviaMeteoritos" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 1.2, -8)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/14_LluviaMeteoritos"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.2, 0)
+billboard = 1
+text = "14. LLUVIA DE METEORITOS
+[meteor] (Aviso + Caída + Zona Fuego)"
+font_size = 42
+
+[node name="15_HachazoMelee" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35, 1.2, -8)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/15_HachazoMelee"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, 0)
+billboard = 1
+text = "15. HACHAZO MELEE
+[melee_slash] (Arco + Corte)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/15_HachazoMelee"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.8)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="16_ChoqueDevastador" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 49, 1.2, -8)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/16_ChoqueDevastador"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, 0)
+billboard = 1
+text = "16. CHOQUE DEVASTADOR
+[choque_devastador] (Telégrafo + Estela)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/16_ChoqueDevastador"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.5)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/16_ChoqueDevastador"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.5)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="17_SuenoInducido" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -49, 1.2, 8)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/17_SuenoInducido"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
+billboard = 1
+text = "17. SUEÑO INDUCIDO
+[sleep] (Orbe Violeta + Aura)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/17_SuenoInducido"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/17_SuenoInducido"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="18_GiroDeLillia" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35, 1.2, 8)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/18_GiroDeLillia"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
+billboard = 1
+text = "18. GIRO DE LILLIA
+[spin_ring] (Orbe Violeta Orbital)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/18_GiroDeLillia"]
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="19_GusanosBumeran" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 1.2, 8)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/19_GusanosBumeran"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
+billboard = 1
+text = "19. GUSANOS BUMERÁN
+[worm_boomerang] (Esferas Verdes)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/19_GusanosBumeran"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="20_AluvionDeViento" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 1.2, 8)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/20_AluvionDeViento"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
+billboard = 1
+text = "20. ALUVIÓN DE VIENTO
+[wind_wall] (Pared BoxMesh Celeste)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/20_AluvionDeViento"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="21_ZambullidaTelurica" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 1.2, 8)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/21_ZambullidaTelurica"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
+billboard = 1
+text = "21. ZAMBULLIDA TELÚRICA
+[burrow] (Grietas + Área Emergencia)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/21_ZambullidaTelurica"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, 0)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="22_Polimorfia" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 1.2, 8)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/22_Polimorfia"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
+billboard = 1
+text = "22. POLIMORFIA
+[polymorph] (Cubo Celeste Giratorio)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/22_Polimorfia"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/22_Polimorfia"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="23_EjecucionDirecta" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35, 1.2, 8)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/23_EjecucionDirecta"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
+billboard = 1
+text = "23. EJECUCIÓN DIRECTA
+[execution] (Calavera 3D + Marca)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/23_EjecucionDirecta"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/23_EjecucionDirecta"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="24_AscensionTelurica" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 49, 1.2, 8)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/24_AscensionTelurica"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.2, 0)
+billboard = 1
+text = "24. ASCENSIÓN TELÚRICA
+[ascension] (Salto + Telégrafo Celeste)"
+font_size = 42
+
+[node name="DummyCasterAir" type="MeshInstance3D" parent="VFX_Slots/24_AscensionTelurica"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="25_BolaDeFuego" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -49, 1.2, 24)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/25_BolaDeFuego"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, 0)
+billboard = 1
+text = "25. BOLA DE FUEGO DINÁMICA
+[fireball] (Sol + Rayos Zigzag)"
+font_size = 42
+
+[node name="26_LatigoDominante" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35, 1.2, 24)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/26_LatigoDominante"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, 0)
+billboard = 1
+text = "26. LÁTIGO DOMINANTE
+[whip_summon] (Cinta Bezier + Impacto)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/26_LatigoDominante"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/26_LatigoDominante"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="27_Enraizada" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 1.2, 24)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/27_Enraizada"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+billboard = 1
+text = "27. ENRAIZADA
+[enraizada] (Raíces Curvas 3D)"
+font_size = 42
+
+[node name="DummyTarget" type="MeshInstance3D" parent="VFX_Slots/27_Enraizada"]
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="28_JuicioDelColoso" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 1.2, 24)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/28_JuicioDelColoso"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.0, 0)
+billboard = 1
+modulate = Color(1, 0.85, 0.35, 1)
+text = "28. EL JUICIO DEL COLOSO
+[tank_judgment] (Ancla Rúnica + Haz)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/28_JuicioDelColoso"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="DummyTank" type="MeshInstance3D" parent="VFX_Slots/28_JuicioDelColoso"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.6)
+material_override = SubResource("StandardMaterial3D_dummy_target")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="29_JuicioDelOraculo" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 1.2, 24)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/29_JuicioDelOraculo"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.8, 0)
+billboard = 1
+modulate = Color(0.85, 0.7, 1, 1)
+text = "29. EL JUICIO DEL ORÁCULO
+[healer_totems] (3 Balizas Sci-Fi)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/29_JuicioDelOraculo"]
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="30_DimensionExtrana" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 1.2, 24)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/30_DimensionExtrana"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, 0)
+billboard = 1
+text = "30. DIMENSIÓN EXTRAÑA
+[strange_dimension] (Domo Violeta)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/30_DimensionExtrana"]
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="31_EscudoReflectante" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35, 1.2, 24)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/31_EscudoReflectante"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+billboard = 1
+text = "31. ESCUDO REFLECTANTE
+[reflect] (VFX_Shield_demon + Hit)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/31_EscudoReflectante"]
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="VFX_Shield_demon" parent="VFX_Slots/31_EscudoReflectante" instance=ExtResource("7_shield_demon")]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 0, 0, 0)
+
+[node name="VFX_Hit_sphere_demon" parent="VFX_Slots/31_EscudoReflectante" instance=ExtResource("8_hit_demon")]
+transform = Transform3D(0.85, 0, 0, 0, 0.85, 0, 0, 0, 0.85, 0, 0, 1.1)
+
+[node name="32_Invocacion" type="Node3D" parent="VFX_Slots"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 49, 1.2, 24)
+
+[node name="Label3D" type="Label3D" parent="VFX_Slots/32_Invocacion"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+billboard = 1
+modulate = Color(1, 0.8, 0.4, 1)
+text = "32. INVOCACIÓN
+[summoning] (Sin VFX dedicado hoy)"
+font_size = 42
+
+[node name="DummyCaster" type="MeshInstance3D" parent="VFX_Slots/32_Invocacion"]
+material_override = SubResource("StandardMaterial3D_dummy_enemy")
+mesh = SubResource("SphereMesh_dummy_ship")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="InfoLabel" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 1520.0
+offset_bottom = 44.0
+text = "MECÁNICAS ATAQUE ENEMIGOS (Todos 32)  |  [←→↑↓ / WASD] Cambiar  |  [1-4] Fila  |  [0] Todos  |  [Espacio] Disparar  |  [L] Loop: ON  |  [C] Cam: Slot  |  [Rueda] Zoom"

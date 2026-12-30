@@ -3,16 +3,18 @@ extends RefCounted
 # CurrencyUI.gd — Componente visual unificado para monedas (HUBS / OHCU) en todo el cliente.
 # Muestra únicamente el ícono + cantidad y revela el nombre de la moneda al pasar el mouse o hacer click.
 
+const StatColors = preload("res://scripts/ui/StatColors.gd")
+
 const CURRENCIES := {
 	"hubs": {
 		"name": "HUBS",
 		"icon": "🟡",
-		"color": Color(0.0, 1.0, 0.85),
+		"color": StatColors.HUBS,
 	},
 	"ohcu": {
 		"name": "OHCU",
 		"icon": "💎",
-		"color": Color(1.0, 0.45, 0.9),
+		"color": StatColors.OHCU,
 	},
 }
 
@@ -55,6 +57,19 @@ static func format_number(value: int) -> String:
 	return ("-" + res) if is_neg else res
 
 
+static func _make_badge_style(accent: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(accent.r * 0.14, accent.g * 0.12, accent.b * 0.16, 0.72)
+	sb.border_color = Color(accent.r, accent.g, accent.b, 0.55)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 7
+	sb.content_margin_right = 8
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
+	return sb
+
+
 static func create_badge(
 	currency_id: String,
 	amount: int,
@@ -63,12 +78,26 @@ static func create_badge(
 	enable_click: bool = true
 ) -> HBoxContainer:
 	var cid := normalize_currency(currency_id)
+	var accent := get_currency_color(cid)
 	var hb := HBoxContainer.new()
 	hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("separation", 4 if font_size >= 13 else 3)
+	hb.add_theme_constant_override("separation", 0)
 	hb.set_meta("currency_id", cid)
 	hb.set_meta("currency_prefix", prefix)
 	hb.set_meta("currency_amount", amount)
+
+	var pill := PanelContainer.new()
+	pill.name = "Pill"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_theme_stylebox_override("panel", _make_badge_style(accent))
+	hb.add_child(pill)
+
+	var inner := HBoxContainer.new()
+	inner.name = "Inner"
+	inner.alignment = BoxContainer.ALIGNMENT_CENTER
+	inner.add_theme_constant_override("separation", 4 if font_size >= 13 else 3)
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_child(inner)
 
 	var icon_lbl := Label.new()
 	icon_lbl.name = "IconLabel"
@@ -76,16 +105,16 @@ static func create_badge(
 	icon_lbl.add_theme_font_size_override("font_size", font_size)
 	icon_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	icon_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.add_child(icon_lbl)
+	inner.add_child(icon_lbl)
 
 	var amount_lbl := Label.new()
 	amount_lbl.name = "AmountLabel"
 	amount_lbl.text = prefix + format_number(amount)
 	amount_lbl.add_theme_font_size_override("font_size", font_size)
-	amount_lbl.add_theme_color_override("font_color", get_currency_color(cid))
+	amount_lbl.add_theme_color_override("font_color", accent)
 	amount_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	amount_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.add_child(amount_lbl)
+	inner.add_child(amount_lbl)
 
 	attach_tooltip(hb, cid, enable_click)
 	return hb
@@ -108,7 +137,7 @@ static func update_badge(
 		badge.set_meta("currency_tooltip_text", get_currency_name(cid))
 		badge.set_meta("currency_tooltip_color", get_currency_color(cid))
 		badge.tooltip_text = get_currency_name(cid)
-		var icon_lbl := badge.get_node_or_null("IconLabel") as Label
+		var icon_lbl := badge.find_child("IconLabel", true, false) as Label
 		if is_instance_valid(icon_lbl):
 			icon_lbl.text = get_currency_icon(cid)
 
@@ -119,11 +148,14 @@ static func update_badge(
 
 	badge.set_meta("currency_amount", amount)
 
-	var amount_lbl := badge.get_node_or_null("AmountLabel") as Label
+	var col := color_override if color_override.r >= 0.0 else get_currency_color(cid)
+	var amount_lbl := badge.find_child("AmountLabel", true, false) as Label
 	if is_instance_valid(amount_lbl):
 		amount_lbl.text = eff_prefix + format_number(amount)
-		var col := color_override if color_override.r >= 0.0 else get_currency_color(cid)
 		amount_lbl.add_theme_color_override("font_color", col)
+	var pill := badge.get_node_or_null("Pill") as PanelContainer
+	if is_instance_valid(pill):
+		pill.add_theme_stylebox_override("panel", _make_badge_style(col))
 
 
 static func setup_currency_button(

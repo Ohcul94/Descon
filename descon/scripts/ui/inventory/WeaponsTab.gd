@@ -3,6 +3,8 @@ extends Control
 # WeaponsTab.gd - SISTEMA DE ARMAMENTO DINÁMICO (v1.0 - Premium AAA)
 # Permite asignar dinámicamente las 7 municiones a los slots Q, W, E.
 
+const StatColors = preload("res://scripts/ui/StatColors.gd")
+
 var inv_main = null
 var status_lbl = null # v690.0: Etiqueta inferior para mensajes de requisitos en rojo
 
@@ -191,20 +193,20 @@ func _get_ammo_breakdown(w_id: String, t_idx: int) -> Dictionary:
 					total_m += d_val
 					var final_dmg = round(ship_dmg * total_m)
 					var added_dmg = final_dmg - base_dmg
-					d_line = "💥 Daño: %s + %s = %s DMG" % [_fmt_num(base_dmg), _fmt_num(added_dmg), _fmt_num(final_dmg)]
+					d_line = "💥 Daño: %s + %s = %s" % [_fmt_num(base_dmg), _fmt_num(added_dmg), _fmt_num(final_dmg)]
 				elif d_val != 0.0:
 					total_m = base_m * (1.0 + d_val)
 					var final_dmg = round(ship_dmg * total_m)
 					var added_dmg = final_dmg - base_dmg
-					d_line = "💥 Daño: %s + %s (+%s%%) = %s DMG" % [_fmt_num(base_dmg), _fmt_num(added_dmg), _fmt_num(d_val * 100.0), _fmt_num(final_dmg)]
+					d_line = "💥 Daño: %s + %s (+%s%%) = %s" % [_fmt_num(base_dmg), _fmt_num(added_dmg), _fmt_num(d_val * 100.0), _fmt_num(final_dmg)]
 				else:
-					d_line = "💥 Daño: %s DMG (x%s)" % [_fmt_num(base_dmg), _fmt_num(base_m)]
+					d_line = "💥 Daño: %s (x%s)" % [_fmt_num(base_dmg), _fmt_num(base_m)]
 			else:
-				d_line = "💥 Daño: %s DMG (x%s)" % [_fmt_num(base_dmg), _fmt_num(base_m)]
+				d_line = "💥 Daño: %s (x%s)" % [_fmt_num(base_dmg), _fmt_num(base_m)]
 			res.lines.append({
 				"tag": "dmg",
 				"text": d_line,
-				"color": Color(1.0, 0.45, 0.45)
+				"color": StatColors.ATTACK
 			})
 
 	# 2. Alcance
@@ -227,7 +229,7 @@ func _get_ammo_breakdown(w_id: String, t_idx: int) -> Dictionary:
 		res.lines.append({
 			"tag": "range",
 			"text": r_line,
-			"color": Color(0.35, 0.9, 1.0)
+			"color": StatColors.RANGE
 		})
 
 	# 3. Velocidad
@@ -250,7 +252,7 @@ func _get_ammo_breakdown(w_id: String, t_idx: int) -> Dictionary:
 		res.lines.append({
 			"tag": "speed",
 			"text": s_line,
-			"color": Color(1.0, 0.9, 0.35)
+			"color": StatColors.SPEED
 		})
 
 	# 4. Cooldown y Cadencia
@@ -272,7 +274,7 @@ func _get_ammo_breakdown(w_id: String, t_idx: int) -> Dictionary:
 		res.lines.append({
 			"tag": "cooldown",
 			"text": cd_line,
-			"color": Color(0.4, 1.0, 0.5)
+			"color": StatColors.COOLDOWN
 		})
 
 	# 5. Canalizado
@@ -293,7 +295,7 @@ func _get_ammo_breakdown(w_id: String, t_idx: int) -> Dictionary:
 		res.lines.append({
 			"tag": "castTime",
 			"text": cast_txt,
-			"color": Color(0.85, 0.85, 1.0)
+			"color": StatColors.COOLDOWN
 		})
 
 	# 6. Radio de explosión
@@ -301,7 +303,7 @@ func _get_ammo_breakdown(w_id: String, t_idx: int) -> Dictionary:
 		res.lines.append({
 			"tag": "explosionRadius",
 			"text": "💣 Radio de explosión: " + str(int(cfg.explosionRadius)),
-			"color": Color(1.0, 0.65, 0.25)
+			"color": StatColors.CRIT
 		})
 
 	# 7. Duración en mapa
@@ -309,28 +311,28 @@ func _get_ammo_breakdown(w_id: String, t_idx: int) -> Dictionary:
 		res.lines.append({
 			"tag": "lifetime",
 			"text": "⏳ Duración en mapa: " + _fmt_time_ms(cfg.lifetimeMs),
-			"color": Color(0.75, 0.75, 0.85)
+			"color": StatColors.COOLDOWN
 		})
 
 	# 8. Efectos específicos de munición
 	match w_id:
 		"heal":
 			if cfg.has("healPctPvE"):
-				res.lines.append({"tag": "heal_pve", "text": "💚 Cura: +" + str(int(cfg.healPctPvE)) + "% del daño como vida (PvE)", "color": Color(0.35, 1.0, 0.55)})
+				res.lines.append({"tag": "heal_pve", "text": "💚 Cura: +" + str(int(cfg.healPctPvE)) + "% del daño como vida (PvE)", "color": StatColors.HEAL})
 			if cfg.has("healPctVictimPvP") or cfg.has("healPctAttackerPvP"):
-				res.lines.append({"tag": "heal_pvp", "text": "💚 Cura PvP: aliado +" + str(int(cfg.get("healPctVictimPvP", 80))) + "% / atacante +" + str(int(cfg.get("healPctAttackerPvP", 30))) + "%", "color": Color(0.35, 1.0, 0.55)})
+				res.lines.append({"tag": "heal_pvp", "text": "💚 Cura PvP: aliado +" + str(int(cfg.get("healPctVictimPvP", 80))) + "% / atacante +" + str(int(cfg.get("healPctAttackerPvP", 30))) + "%", "color": StatColors.HEAL})
 		"siphon":
 			if cfg.has("siphonPct"):
-				res.lines.append({"tag": "siphon", "text": "🔮 Robo de vida: absorbe +" + str(int(cfg.siphonPct)) + "% del daño infligido", "color": Color(1.0, 0.45, 0.95)})
+				res.lines.append({"tag": "siphon", "text": "🔮 Robo de vida: absorbe +" + str(int(cfg.siphonPct)) + "% del daño infligido", "color": StatColors.SPECIAL})
 		"emp":
 			if cfg.has("silenceDurationMs"):
-				res.lines.append({"tag": "emp", "text": "📡 Silencio EMP: desactiva habilidades por " + _fmt_time_ms(cfg.silenceDurationMs), "color": Color(0.4, 0.65, 1.0)})
+				res.lines.append({"tag": "emp", "text": "📡 Silencio EMP: desactiva habilidades por " + _fmt_time_ms(cfg.silenceDurationMs), "color": StatColors.RANGE})
 		"melee":
 			if cfg.has("slowDurationMs"):
-				res.lines.append({"tag": "melee", "text": "⚔️ Ralentización: " + _fmt_time_ms(cfg.slowDurationMs) + " (-" + str(int(cfg.get("slowAmount", 200))) + " vel.)", "color": Color(1.0, 0.55, 0.35)})
+				res.lines.append({"tag": "melee", "text": "⚔️ Ralentización: " + _fmt_time_ms(cfg.slowDurationMs) + " (-" + str(int(cfg.get("slowAmount", 200))) + " vel.)", "color": StatColors.NEGATIVE})
 		"electron":
 			if cfg.has("speedBuffPct"):
-				res.lines.append({"tag": "electron", "text": "⚛️ Buff Velocidad: +" + str(int(cfg.speedBuffPct)) + "% por impacto (" + _fmt_time_ms(cfg.get("speedBuffDurationMs", 3000)) + ", máx " + str(int(cfg.get("speedBuffMaxStacks", 4))) + " acum.)", "color": Color(0.35, 0.95, 1.0)})
+				res.lines.append({"tag": "electron", "text": "⚛️ Buff Velocidad: +" + str(int(cfg.speedBuffPct)) + "% por impacto (" + _fmt_time_ms(cfg.get("speedBuffDurationMs", 3000)) + ", máx " + str(int(cfg.get("speedBuffMaxStacks", 4))) + " acum.)", "color": StatColors.SPEED})
 
 	var mech_text = _ammo_mechanics_text(cfg)
 	if mech_text != "":
@@ -350,9 +352,9 @@ func _ammo_stats_text(w_id: String, t_idx: int) -> String:
 
 func _ammo_icon_texture(w_id: String) -> Texture2D:
 	var path = str(WEAPONS_DATA.get(w_id, {}).get("icon_path", ""))
-	if path.is_empty() or not ResourceLoader.exists(path):
+	if path.is_empty():
 		return null
-	return load(path) as Texture2D
+	return InventoryCache.get_texture(path)
 
 # Icono limpio de munición (sin contenedor SciFiFrame, respetando exactamente la imagen y su marco original)
 func _make_unified_ammo_slot(w_id: String, slot_size: float, locked := false, key_text := "") -> Control:
@@ -524,12 +526,19 @@ func update_ui():
 	slots_hdr.modulate = Color(0.7, 0.82, 0.94, 0.78)
 	master_v.add_child(slots_hdr)
 
+	# Precalcular breakdowns una sola vez por render (evita recalcular los slots equipados dos veces)
+	var breakdowns_cache: Dictionary = {}
+	if is_instance_valid(p):
+		for w_id in WEAPONS_DATA:
+			var t_idx = int(p.selected_ammo.get(w_id, 0))
+			breakdowns_cache[w_id] = _get_ammo_breakdown(w_id, t_idx)
+
 	var slots_row = HBoxContainer.new()
 	slots_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slots_row.add_theme_constant_override("separation", 12)
 	master_v.add_child(slots_row)
 	
-	_render_equipped_slots(slots_row, p, is_comb)
+	_render_equipped_slots(slots_row, p, is_comb, breakdowns_cache)
 	
 	master_v.add_child(HSeparator.new())
 	
@@ -553,7 +562,7 @@ func update_ui():
 	grid.add_theme_constant_override("v_separation", 10)
 	scroll.add_child(grid)
 	
-	_render_weapons_library(grid, p, is_comb)
+	_render_weapons_library(grid, p, is_comb, breakdowns_cache)
 	
 	# v690.0: Zona de mensajes de requisitos (rojo) al pie del panel
 	status_lbl = Label.new()
@@ -565,7 +574,7 @@ func update_ui():
 	status_lbl.modulate = Color(1.0, 0.35, 0.35)
 	master_v.add_child(status_lbl)
 
-func _render_equipped_slots(parent, p, is_comb):
+func _render_equipped_slots(parent, p, is_comb, breakdowns_cache: Dictionary = {}):
 	if not p or not p.get("ammo_slots"): return
 	
 	var keys = ["Q", "W"]
@@ -645,7 +654,7 @@ func _render_equipped_slots(parent, p, is_comb):
 			top_row.add_child(slot_tag)
 
 			# Aclaraciones/stats en chips horizontales uno al lado del otro
-			var breakdown = _get_ammo_breakdown(w_id, int(t_idx))
+			var breakdown = breakdowns_cache.get(w_id, _get_ammo_breakdown(w_id, int(t_idx)))
 			if breakdown.has_data and not breakdown.lines.is_empty():
 				var stats_flow = _build_stats_flow(breakdown.lines, 8)
 				stats_flow.name = "EqStatsContainer"
@@ -654,7 +663,7 @@ func _render_equipped_slots(parent, p, is_comb):
 		if is_comb:
 			slot_panel.modulate.a = 0.55
 
-func _render_weapons_library(grid, p, is_comb):
+func _render_weapons_library(grid, p, is_comb, breakdowns_cache: Dictionary = {}):
 	if not p: return
 	
 	var keys = ["Q", "W"]
@@ -742,11 +751,7 @@ func _render_weapons_library(grid, p, is_comb):
 		name_lbl.modulate = col
 		title_h.add_child(name_lbl)
 		
-		var desc_lbl = Label.new()
-		desc_lbl.text = w_cfg["desc"]
-		desc_lbl.add_theme_font_size_override("font_size", 9)
-		desc_lbl.modulate = Color(0.82, 0.87, 0.94, 0.72)
-		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var desc_lbl = StatColors.create_desc_label(str(w_cfg["desc"]), 9, Color(0.82, 0.87, 0.94, 0.82))
 		info_v.add_child(desc_lbl)
 		
 		# Botones Q / W compactos y centrados verticalmente (no estirados)
@@ -789,7 +794,7 @@ func _render_weapons_library(grid, p, is_comb):
 			btn_h.add_child(btn)
 		
 		# Fila inferior: aclaraciones/stats en chips compactos una al lado de la otra
-		var breakdown = _get_ammo_breakdown(w_id, t_idx)
+		var breakdown = breakdowns_cache.get(w_id, _get_ammo_breakdown(w_id, t_idx))
 		if breakdown.has_data and not breakdown.lines.is_empty():
 			var stats_flow = _build_stats_flow(breakdown.lines, 9)
 			stats_flow.name = "StatsContainer"

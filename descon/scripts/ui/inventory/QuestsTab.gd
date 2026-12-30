@@ -4,6 +4,7 @@ extends VBoxContainer
 # Módulo visual e interactivo para visualizar, aceptar y reclamar recompensas de misiones.
 
 const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
+const StatColors = preload("res://scripts/ui/StatColors.gd")
 
 var inv_main = null
 var active_quests = []
@@ -331,8 +332,8 @@ func update_ui():
 		
 		if int(reward.get("exp", 0)) > 0:
 			var exp_lbl = Label.new()
-			exp_lbl.text = "EXP: +" + str(int(reward.get("exp", 0)))
-			exp_lbl.modulate = Color(0.0, 0.85, 1.0)
+			exp_lbl.text = "⭐ EXP: +" + str(int(reward.get("exp", 0)))
+			exp_lbl.modulate = StatColors.EXP_TEXT
 			exp_lbl.add_theme_font_size_override("font_size", 9)
 			rew_hb.add_child(exp_lbl)
 			

@@ -164,14 +164,14 @@ func _ready():
 	if old_bg:
 		old_bg.queue_free()
 		
-	# Inyectar Label de coordenadas y zona estilo neón
+	# Inyectar Label de coordenadas y zona estilo forjado
 	info_label = Label.new()
 	info_label.name = "MapInfoLabel"
 	info_label.add_theme_font_size_override("font_size", 10)
-	info_label.add_theme_color_override("font_color", Color(0, 1, 1, 0.95)) # Cian
-	
+	info_label.add_theme_color_override("font_color", Color(0.90, 0.83, 0.69, 0.96))
+
 	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0, 0.04, 0.08, 0.75)
+	sb.bg_color = Color(0.045, 0.040, 0.036, 0.92)
 	sb.content_margin_left = 6
 	sb.content_margin_right = 6
 	sb.content_margin_top = 2
@@ -180,39 +180,40 @@ func _ready():
 	sb.border_width_top = 1
 	sb.border_width_right = 1
 	sb.border_width_bottom = 1
-	sb.border_color = Color(0, 1, 1, 0.3)
+	sb.border_color = Color(0.56, 0.45, 0.28, 0.80)
 	sb.set_corner_radius_all(3)
 	info_label.add_theme_stylebox_override("normal", sb)
-	
+
 	# Activar clipping en el canvas del minimapa para recortar el mapa durante el zoom
 	clip_contents = true
 	if get_parent() is Control:
 		get_parent().clip_contents = false
-		
+
 	info_label.top_level = true # Evita que el label de coordenadas sea recortado por el clip del minimapa
 	add_child(info_label)
 
-	# Botón Sci-Fi para abrir el mapa completo del sector actual
+	# Botón forjado para abrir el mapa completo del sector actual
 	btn_world_map = Button.new()
 	btn_world_map.name = "BtnWorldMap"
-	btn_world_map.text = " 🗺️ "
+	btn_world_map.text = "MAPA"
 	btn_world_map.tooltip_text = "Abrir Mapa Completo [TAB]"
-	btn_world_map.add_theme_font_size_override("font_size", 9)
+	btn_world_map.add_theme_font_size_override("font_size", 8)
+	btn_world_map.add_theme_color_override("font_color", Color(0.90, 0.83, 0.69, 1.0))
 	var b_sb = StyleBoxFlat.new()
-	b_sb.bg_color = Color(0, 0.08, 0.14, 0.85)
+	b_sb.bg_color = Color(0.088, 0.080, 0.070, 0.95)
 	b_sb.border_width_left = 1
 	b_sb.border_width_top = 1
 	b_sb.border_width_right = 1
-	b_sb.border_width_bottom = 1
-	b_sb.border_color = Color(0, 1, 1, 0.6)
+	b_sb.border_width_bottom = 2
+	b_sb.border_color = Color(0.56, 0.45, 0.28, 0.90)
 	b_sb.set_corner_radius_all(3)
 	btn_world_map.add_theme_stylebox_override("normal", b_sb)
 	var b_sb_h = b_sb.duplicate()
-	b_sb_h.bg_color = Color(0, 0.25, 0.35, 0.95)
-	b_sb_h.border_color = Color(0, 1, 1, 1.0)
+	b_sb_h.bg_color = Color(0.15, 0.13, 0.10, 0.98)
+	b_sb_h.border_color = Color(0.84, 0.72, 0.48, 1.0)
 	btn_world_map.add_theme_stylebox_override("hover", b_sb_h)
 	btn_world_map.top_level = true
-	btn_world_map.custom_minimum_size = Vector2(24, 20)
+	btn_world_map.custom_minimum_size = Vector2(36, 20)
 	btn_world_map.pressed.connect(toggle_world_map)
 	add_child(btn_world_map)
 
@@ -372,7 +373,7 @@ func _draw():
 	# -----------------------------------------------------------------
 	# 1. FONDO BASE DEL RADAR
 	# -----------------------------------------------------------------
-	draw_rect(Rect2(Vector2.ZERO, r_size), Color(0.012, 0.03, 0.055, 0.96), true)
+	draw_rect(Rect2(Vector2.ZERO, r_size), Color(0.032, 0.030, 0.028, 0.97), true)
  
 	# -----------------------------------------------------------------
 	# 2. TRANSFORMADA DEL MUNDO (JUGADOR CENTRADO) — entidades en espacio-mundo
@@ -403,7 +404,7 @@ func _draw():
 	var terrain_tex = WorldMapDialog.get_or_create_terrain_texture(current_zone_id, world_rect, get_tree())
 	if is_instance_valid(terrain_tex):
 		draw_texture_rect(terrain_tex, map_rect, false)
-		draw_rect(map_rect, Color(0.0, 0.85, 1.0, 0.45), false, 1.5)
+		draw_rect(map_rect, Color(0.62, 0.50, 0.30, 0.65), false, 1.5)
 
 	# Niebla en minimapa deshabilitada por petición (la delimitación de visión se define con el círculo táctico)
 	# if fog_overlay_needed and fog_rendering_enabled:
@@ -772,32 +773,34 @@ func _draw():
 	var cone_angle = -PI/2 if is_rotate_mode else player.rotation
 	_draw_local_player(p_draw_pos, cone_angle, is_rotate_mode)
 	
-	# Brújula fija sutil en el bisel exterior del radar (HUD Compass AAA)
+	# Brújula fija sutil en el bisel exterior del radar (bronce envejecido)
 	var font_compass = get_theme_font("font")
-	draw_string(font_compass, Vector2(center_screen.x - 3, 14), "N", HORIZONTAL_ALIGNMENT_CENTER, -1, 8, Color(0, 1, 1, 0.45))
-	draw_string(font_compass, Vector2(center_screen.x - 3, r_size.y - 4), "S", HORIZONTAL_ALIGNMENT_CENTER, -1, 8, Color(0, 1, 1, 0.45))
-	draw_string(font_compass, Vector2(r_size.x - 10, center_screen.y + 3), "E", HORIZONTAL_ALIGNMENT_CENTER, -1, 8, Color(0, 1, 1, 0.45))
-	draw_string(font_compass, Vector2(4, center_screen.y + 3), "O", HORIZONTAL_ALIGNMENT_CENTER, -1, 8, Color(0, 1, 1, 0.45))
-	
+	var compass_col := Color(0.82, 0.70, 0.46, 0.72)
+	draw_string(font_compass, Vector2(center_screen.x - 3, 14), "N", HORIZONTAL_ALIGNMENT_CENTER, -1, 8, compass_col)
+	draw_string(font_compass, Vector2(center_screen.x - 3, r_size.y - 4), "S", HORIZONTAL_ALIGNMENT_CENTER, -1, 8, compass_col)
+	draw_string(font_compass, Vector2(r_size.x - 10, center_screen.y + 3), "E", HORIZONTAL_ALIGNMENT_CENTER, -1, 8, compass_col)
+	draw_string(font_compass, Vector2(4, center_screen.y + 3), "O", HORIZONTAL_ALIGNMENT_CENTER, -1, 8, compass_col)
+
 	# -----------------------------------------------------------------
-	# 6. MARCO EXTERIOR SCI-FI AAA (ESQUINEROS BRILLANTES TÁCTICOS)
+	# 6. MARCO EXTERIOR FORJADO (HIERRO PAVONADO & BRONCE ENVEJECIDO)
 	# -----------------------------------------------------------------
-	draw_rect(Rect2(Vector2.ZERO, r_size), Color(0.0, 0.8, 1.0, 0.45), false, 1.0)
-	var corner_len = 10.0
-	var c_col = Color(0.0, 1.0, 1.0, 0.85)
+	draw_rect(Rect2(Vector2.ZERO, r_size), Color(0.045, 0.040, 0.035, 0.98), false, 3.0)
+	draw_rect(Rect2(Vector2(1.5, 1.5), r_size - Vector2(3.0, 3.0)), Color(0.54, 0.44, 0.27, 0.92), false, 1.2)
+	var corner_len = 12.0
+	var c_col = Color(0.82, 0.70, 0.46, 0.95)
 	# Top-Left
-	draw_line(Vector2(0, 0), Vector2(corner_len, 0), c_col, 2.0)
-	draw_line(Vector2(0, 0), Vector2(0, corner_len), c_col, 2.0)
+	draw_line(Vector2(1, 1), Vector2(corner_len, 1), c_col, 2.0)
+	draw_line(Vector2(1, 1), Vector2(1, corner_len), c_col, 2.0)
 	# Top-Right
-	draw_line(Vector2(r_size.x, 0), Vector2(r_size.x - corner_len, 0), c_col, 2.0)
-	draw_line(Vector2(r_size.x, 0), Vector2(r_size.x, corner_len), c_col, 2.0)
+	draw_line(Vector2(r_size.x - 1, 1), Vector2(r_size.x - corner_len, 1), c_col, 2.0)
+	draw_line(Vector2(r_size.x - 1, 1), Vector2(r_size.x - 1, corner_len), c_col, 2.0)
 	# Bottom-Left
-	draw_line(Vector2(0, r_size.y), Vector2(corner_len, r_size.y), c_col, 2.0)
-	draw_line(Vector2(0, r_size.y), Vector2(0, r_size.y - corner_len), c_col, 2.0)
+	draw_line(Vector2(1, r_size.y - 1), Vector2(corner_len, r_size.y - 1), c_col, 2.0)
+	draw_line(Vector2(1, r_size.y - 1), Vector2(1, r_size.y - corner_len), c_col, 2.0)
 	# Bottom-Right
-	draw_line(Vector2(r_size.x, r_size.y), Vector2(r_size.x - corner_len, r_size.y), c_col, 2.0)
-	draw_line(Vector2(r_size.x, r_size.y), Vector2(r_size.x, r_size.y - corner_len), c_col, 2.0)
-	
+	draw_line(Vector2(r_size.x - 1, r_size.y - 1), Vector2(r_size.x - corner_len, r_size.y - 1), c_col, 2.0)
+	draw_line(Vector2(r_size.x - 1, r_size.y - 1), Vector2(r_size.x - 1, r_size.y - corner_len), c_col, 2.0)
+
 	# 8. Dibujar Tooltip interactivo si se pasa el mouse por encima de un portal
 	if hovered_dest != "":
 		var font = get_theme_font("font")
@@ -805,19 +808,15 @@ func _draw():
 		var text_size = font.get_string_size(radar_tooltip, HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
 		var rect_size = text_size + Vector2(12, 8)
 		var rect_pos = local_m_pos + Vector2(10, 10)
-		
-		# Evitar que se salga del área del minimapa
+
 		if rect_pos.x + rect_size.x > r_size.x:
 			rect_pos.x = local_m_pos.x - rect_size.x - 10
 		if rect_pos.y + rect_size.y > r_size.y:
 			rect_pos.y = local_m_pos.y - rect_size.y - 10
-			
-		# Dibujar panel sci-fi con fondo oscuro y borde cian neón
-		draw_rect(Rect2(rect_pos, rect_size), Color(0.01, 0.04, 0.08, 0.92), true)
-		draw_rect(Rect2(rect_pos, rect_size), Color(0.0, 0.9, 1.0, 0.8), false, 1.0)
-		
-		# Renderizar texto
-		draw_string(font, rect_pos + Vector2(6, 14), radar_tooltip, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.0, 1.0, 1.0))
+
+		draw_rect(Rect2(rect_pos, rect_size), Color(0.045, 0.040, 0.036, 0.96), true)
+		draw_rect(Rect2(rect_pos, rect_size), Color(0.62, 0.50, 0.30, 0.92), false, 1.2)
+		draw_string(font, rect_pos + Vector2(6, 14), radar_tooltip, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.92, 0.85, 0.70))
 
 func _draw_minimap_fog(_scale_x: float, _scale_y: float, _grid_res: int, _explored: Dictionary, _world_rect_or_w: Variant, _worldH_or_player: Variant, _maybe_player: Variant = null):
 	return

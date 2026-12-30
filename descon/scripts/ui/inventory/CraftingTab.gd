@@ -3,11 +3,16 @@ extends Control
 # CraftingTab.gd - MÓDULO DE CRAFTEO GALÁCTICO (v3.1)
 
 const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
+const StatColors = preload("res://scripts/ui/StatColors.gd")
 
 var inv_main = null
 
 # Referencias a nodos dinámicos para actualización parcial (sin reconstruir)
 var _built = false
+var _materials_built = false
+var _tab_materials_node: Control = null
+var _material_qty_labels: Dictionary = {} # item_id -> Label
+var _resource_by_id: Dictionary = {} # caché O(1) de recursos
 var _scroll_container: ScrollContainer = null
 var _recipe_cards: Array = [] # [{recipe, qty_line_edit, btn, btn_plus, btn_minus, ing_labels, hubs_val_lbl, ohcu_val_lbl, current_qty, max_qty}]
 var _collapsed_sections: Dictionary = {} # { section_key: bool }
@@ -44,9 +49,18 @@ func _build_full_ui():
 		child.queue_free()
 	
 	_recipe_cards.clear()
+	_material_qty_labels.clear()
+	_resource_by_id.clear()
 	_sections_registry = { "recipe": [], "mat": [] }
 	_load_collapse_prefs()
 	_built = false
+	_materials_built = false
+	_tab_materials_node = null
+
+	var resources_list = GameConstants.FULL_CONFIG.get("shopItems", {}).get("resources", [])
+	for res in resources_list:
+		if res is Dictionary:
+			_resource_by_id[str(res.get("id", ""))] = res
 		
 	# Contenedor Principal
 	var main_v = VBoxContainer.new()
@@ -118,23 +132,49 @@ func _build_full_ui():
 	var categories = GameConstants.FULL_CONFIG.get("craftingCategories", [])
 	_build_grouped_cards(tab_recipes, recipes, categories, true, 3)
 	
-	# --- SUB TAB 2: MATERIALES ---
+	# --- SUB TAB 2: MATERIALES (Construcción diferida al entrar a la subpestaña) ---
 	var tab_materials = Control.new()
 	tab_materials.name = "Materiales"
 	sub_tabs.add_child(tab_materials)
-	
-	var resources = GameConstants.FULL_CONFIG.get("shopItems", {}).get("resources", [])
-	_build_grouped_cards(tab_materials, resources, categories, false, 4)
+	_tab_materials_node = tab_materials
+	sub_tabs.tab_changed.connect(func(idx: int):
+		if idx == 1 and not _materials_built and is_instance_valid(_tab_materials_node):
+			_materials_built = true
+			var res_list = GameConstants.FULL_CONFIG.get("shopItems", {}).get("resources", [])
+			var cats = GameConstants.FULL_CONFIG.get("craftingCategories", [])
+			_build_grouped_cards(_tab_materials_node, res_list, cats, false, 4)
+	)
 	
 	_built = true
+
+func _build_owned_counts() -> Dictionary:
+	var counts: Dictionary = {}
+	if inv_main == null:
+		return counts
+	for item in inv_main.inventory_items:
+		if item is Dictionary:
+			var iid := str(item.get("id", ""))
+			if iid != "":
+				counts[iid] = int(counts.get(iid, 0)) + int(item.get("amount", 1))
+	return counts
 
 func _refresh_values():
 	_update_safe_zone_banner()
 	var in_safe = _is_in_safe_zone()
+	var owned_map := _build_owned_counts()
+
+	if _materials_built:
+		for mat_id in _material_qty_labels:
+			var mlbl = _material_qty_labels[mat_id]
+			if is_instance_valid(mlbl):
+				var qty: int = int(owned_map.get(mat_id, 0))
+				mlbl.text = "En Inventario: " + str(qty)
+				mlbl.modulate = StatColors.POSITIVE if qty > 0 else StatColors.NEGATIVE
+
 	for card in _recipe_cards:
 		var recipe = card["recipe"]
 		var current_qty = card["current_qty"]
-		var max_qty = _calculate_max_qty(recipe)
+		var max_qty = _calculate_max_qty(recipe, owned_map)
 		card["max_qty"] = max_qty
 		
 		# Actualizar ingredientes
@@ -147,18 +187,15 @@ func _refresh_values():
 			var ing_id = ing.get("itemId", "")
 			var required_amount = int(ing.get("amount", 1))
 			
-			var owned_amount = 0
-			for item in inv_main.inventory_items:
-				if item.get("id", "") == ing_id:
-					owned_amount += int(item.get("amount", 1))
+			var owned_amount = int(owned_map.get(ing_id, 0))
 			
 			ref["owned"] = owned_amount
 			var total_needed = required_amount * current_qty
 			ref["lbl"].text = str(owned_amount) + " / " + str(total_needed)
 			if owned_amount >= total_needed:
-				ref["lbl"].modulate = Color.GREEN
+				ref["lbl"].modulate = StatColors.POSITIVE
 			else:
-				ref["lbl"].modulate = Color.RED
+				ref["lbl"].modulate = StatColors.NEGATIVE
 		
 		# Actualizar costos
 		var hubs_cost_base = int(recipe.get("costHubs", 0))
@@ -166,12 +203,12 @@ func _refresh_values():
 		
 		if card["hubs_val_lbl"] and is_instance_valid(card["hubs_val_lbl"]):
 			var total_hubs = hubs_cost_base * current_qty
-			var col_h := Color(-1, -1, -1) if inv_main.hubs >= total_hubs else Color.RED
+			var col_h := Color(-1, -1, -1) if inv_main.hubs >= total_hubs else StatColors.NEGATIVE
 			CurrencyUI.update_badge(card["hubs_val_lbl"], total_hubs, "", null, col_h)
 		
 		if card["ohcu_val_lbl"] and is_instance_valid(card["ohcu_val_lbl"]):
 			var total_ohcu = ohcu_cost_base * current_qty
-			var col_o := Color(-1, -1, -1) if inv_main.ohcu >= total_ohcu else Color.RED
+			var col_o := Color(-1, -1, -1) if inv_main.ohcu >= total_ohcu else StatColors.NEGATIVE
 			CurrencyUI.update_badge(card["ohcu_val_lbl"], total_ohcu, "", null, col_o)
 		
 		# Ajustar qty si max_qty cambió
@@ -462,8 +499,9 @@ func _get_item_icon(category: String, item_id: String) -> String:
 			return res.get("icon", "")
 	return ""
 
-func _calculate_max_qty(recipe: Dictionary) -> int:
+func _calculate_max_qty(recipe: Dictionary, owned_map: Dictionary = {}) -> int:
 	var max_qty = 99
+	var use_map := not owned_map.is_empty()
 	var ingredients = recipe.get("ingredients", [])
 	for ing in ingredients:
 		var ing_id = ing.get("itemId", "")
@@ -471,9 +509,12 @@ func _calculate_max_qty(recipe: Dictionary) -> int:
 		if required <= 0:
 			continue
 		var owned = 0
-		for item in inv_main.inventory_items:
-			if item.get("id", "") == ing_id:
-				owned += int(item.get("amount", 1))
+		if use_map:
+			owned = int(owned_map.get(ing_id, 0))
+		else:
+			for item in inv_main.inventory_items:
+				if item.get("id", "") == ing_id:
+					owned += int(item.get("amount", 1))
 		var possible = int(floor(float(owned) / float(required)))
 		if possible < max_qty:
 			max_qty = possible
@@ -615,9 +656,9 @@ func _create_recipe_card(recipe: Dictionary, parent: Control):
 		ing_qty_lbl.text = str(owned_amount) + " / " + str(total_needed)
 		ing_qty_lbl.add_theme_font_size_override("font_size", 9)
 		if owned_amount >= total_needed:
-			ing_qty_lbl.modulate = Color.GREEN
+			ing_qty_lbl.modulate = StatColors.POSITIVE
 		else:
-			ing_qty_lbl.modulate = Color.RED
+			ing_qty_lbl.modulate = StatColors.NEGATIVE
 		ing_row.add_child(ing_qty_lbl)
 		
 		ing_labels.append({"lbl": ing_qty_lbl, "owned": owned_amount, "required": required_amount, "ing_id": ing_id})
@@ -640,13 +681,13 @@ func _create_recipe_card(recipe: Dictionary, parent: Control):
 		if hubs_cost_base > 0:
 			hubs_val_lbl = CurrencyUI.create_badge("hubs", hubs_cost_base, 9)
 			if inv_main.hubs < hubs_cost_base:
-				CurrencyUI.update_badge(hubs_val_lbl, hubs_cost_base, "", null, Color.RED)
+				CurrencyUI.update_badge(hubs_val_lbl, hubs_cost_base, "", null, StatColors.NEGATIVE)
 			cost_row.add_child(hubs_val_lbl)
 
 		if ohcu_cost_base > 0:
 			ohcu_val_lbl = CurrencyUI.create_badge("ohcu", ohcu_cost_base, 9)
 			if inv_main.ohcu < ohcu_cost_base:
-				CurrencyUI.update_badge(ohcu_val_lbl, ohcu_cost_base, "", null, Color.RED)
+				CurrencyUI.update_badge(ohcu_val_lbl, ohcu_cost_base, "", null, StatColors.NEGATIVE)
 			cost_row.add_child(ohcu_val_lbl)
 
 	# SELECTOR DE CANTIDAD + BOTÓN DE FABRICAR
@@ -702,18 +743,18 @@ func _create_recipe_card(recipe: Dictionary, parent: Control):
 			var total_needed = ref["required"] * qty
 			ref["lbl"].text = str(ref["owned"]) + " / " + str(total_needed)
 			if ref["owned"] >= total_needed:
-				ref["lbl"].modulate = Color.GREEN
+				ref["lbl"].modulate = StatColors.POSITIVE
 			else:
-				ref["lbl"].modulate = Color.RED
+				ref["lbl"].modulate = StatColors.NEGATIVE
 		
 		if hubs_val_lbl and is_instance_valid(hubs_val_lbl):
 			var total_hubs = hubs_cost_base * qty
-			var col_h := Color(-1, -1, -1) if inv_main.hubs >= total_hubs else Color.RED
+			var col_h := Color(-1, -1, -1) if inv_main.hubs >= total_hubs else StatColors.NEGATIVE
 			CurrencyUI.update_badge(hubs_val_lbl, total_hubs, "", null, col_h)
 		
 		if ohcu_val_lbl and is_instance_valid(ohcu_val_lbl):
 			var total_ohcu = ohcu_cost_base * qty
-			var col_o := Color(-1, -1, -1) if inv_main.ohcu >= total_ohcu else Color.RED
+			var col_o := Color(-1, -1, -1) if inv_main.ohcu >= total_ohcu else StatColors.NEGATIVE
 			CurrencyUI.update_badge(ohcu_val_lbl, total_ohcu, "", null, col_o)
 		
 		var can_do = true
@@ -877,15 +918,19 @@ func _create_material_card(res: Dictionary, parent: Control):
 	qty_lbl.text = "En Inventario: " + str(owned_amount)
 	qty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	qty_lbl.add_theme_font_size_override("font_size", 9)
-	qty_lbl.modulate = Color.GREEN if owned_amount > 0 else Color.RED
+	qty_lbl.modulate = StatColors.POSITIVE if owned_amount > 0 else StatColors.NEGATIVE
 	v.add_child(qty_lbl)
+	_material_qty_labels[str(res.get("id", ""))] = qty_lbl
 	
 	parent.add_child(p)
 
 func _get_resource_info(item_id: String) -> Dictionary:
+	if _resource_by_id.has(item_id):
+		return _resource_by_id[item_id]
 	var resources = GameConstants.FULL_CONFIG.get("shopItems", {}).get("resources", [])
 	for res in resources:
 		if res.get("id", "") == item_id:
+			_resource_by_id[item_id] = res
 			return res
 	return {}
 

@@ -99,39 +99,58 @@ func _draw_panel(r: Rect2):
 		_draw_machined_rivets(r, c)
 
 # ==============================================================================
-# 2. VARIANTE RADAR: Contenedor de Minimapa
+# 2. VARIANTE RADAR: Contenedor de Minimapa (Hierro Pavonado & Bronce Envejecido)
 # ==============================================================================
 func _draw_radar(r: Rect2):
-	var c = min(16.0, min(r.size.x, r.size.y) * 0.2)
+	var c = min(8.0, min(r.size.x, r.size.y) * 0.08)
 	var pts = _get_chamfered_points(r, c)
-	
-	# Fondo oscuro de alta visibilidad para radar (100% sólido por defecto)
-	draw_colored_polygon(pts, Color(0.01, 0.02, 0.035, 1.0))
-	
-	# Marco base exterior
-	draw_polyline(pts, frame_base_color, 1.5, true)
-	
-	# Borde de radar con pulso sutil de energía
-	if show_glow:
-		draw_polyline(pts, Color(accent_color.r, accent_color.g, accent_color.b, 0.18), 3.5, true)
-		draw_polyline(pts, Color(accent_color.r, accent_color.g, accent_color.b, 0.55), 1.2, true)
-		
-	# Miras ópticas en los puntos cardinales (N, S, E, O)
+	var iron_outer := Color(0.045, 0.040, 0.035, 0.99)
+	var iron_mid := Color(0.18, 0.16, 0.13, 0.98)
+	var bronze_dark := Color(0.32, 0.25, 0.16, 0.95)
+	var bronze_mid := Color(0.54, 0.44, 0.27, 0.94)
+	var bronze_hi := Color(0.76, 0.64, 0.42, 0.80)
+
+	# Fondo obsidiana cálida para máxima legibilidad de iconos del radar
+	draw_colored_polygon(pts, Color(0.032, 0.030, 0.028, 0.98))
+
+	# Moldura exterior de hierro oscuro
+	draw_polyline(pts, iron_outer, 3.6, true)
+
+	# Moldura media envejecida
+	var mid_pts = _get_chamfered_points(r.grow(-1.8), maxf(2.0, c - 1.0))
+	draw_polyline(mid_pts, iron_mid, 1.8, true)
+
+	# Filete de bronce envejecido
+	var bronze_pts = _get_chamfered_points(r.grow(-3.2), maxf(2.0, c - 1.5))
+	draw_polyline(bronze_pts, bronze_mid, 1.2, true)
+
+	# Canto interior oscuro (efecto pozo hundido)
+	var inner_pts = _get_chamfered_points(r.grow(-5.0), maxf(1.5, c - 2.0))
+	draw_polyline(inner_pts, Color(bronze_dark.r, bronze_dark.g, bronze_dark.b, 0.48), 1.0, true)
+
+	# Miras cardinales sobrias en bronce claro (N, S, E, O)
 	var mid_x = r.position.x + r.size.x * 0.5
 	var mid_y = r.position.y + r.size.y * 0.5
 	var tick_len = 6.0
-	
-	# Norte
-	draw_line(Vector2(mid_x, r.position.y + 1), Vector2(mid_x, r.position.y + 1 + tick_len), accent_color, 1.5)
-	# Sur
-	draw_line(Vector2(mid_x, r.end.y - 1), Vector2(mid_x, r.end.y - 1 - tick_len), accent_color, 1.5)
-	# Oeste
-	draw_line(Vector2(r.position.x + 1, mid_y), Vector2(r.position.x + 1 + tick_len, mid_y), accent_color, 1.5)
-	# Este
-	draw_line(Vector2(r.end.x - 1, mid_y), Vector2(r.end.x - 1 - tick_len, mid_y), accent_color, 1.5)
-	
-	# Brackets angulares en esquinas
-	_draw_corner_brackets(r, c, 12.0, accent_color)
+	draw_line(Vector2(mid_x, r.position.y + 3), Vector2(mid_x, r.position.y + 3 + tick_len), bronze_hi, 1.5)
+	draw_line(Vector2(mid_x, r.end.y - 3), Vector2(mid_x, r.end.y - 3 - tick_len), bronze_hi, 1.5)
+	draw_line(Vector2(r.position.x + 3, mid_y), Vector2(r.position.x + 3 + tick_len, mid_y), bronze_hi, 1.5)
+	draw_line(Vector2(r.end.x - 3, mid_y), Vector2(r.end.x - 3 - tick_len, mid_y), bronze_hi, 1.5)
+
+	# Brackets angulares en esquinas con tono bronce envejecido
+	_draw_corner_brackets(r, c, 12.0, bronze_hi)
+
+	# Remaches discretos en las 4 esquinas
+	var inset := 8.5
+	for rp in [
+		Vector2(r.position.x + inset, r.position.y + inset),
+		Vector2(r.end.x - inset, r.position.y + inset),
+		Vector2(r.position.x + inset, r.end.y - inset),
+		Vector2(r.end.x - inset, r.end.y - inset)
+	]:
+		draw_circle(rp, 1.9, Color(0.02, 0.018, 0.015, 0.96))
+		draw_circle(rp, 1.2, bronze_dark)
+		draw_circle(rp + Vector2(-0.35, -0.35), 0.45, bronze_hi)
 
 # ==============================================================================
 # 3. VARIANTE SLOT: Slots de Habilidades y Armas (65x65)
@@ -290,12 +309,18 @@ func _draw_machined_rivets(rect: Rect2, c: float):
 		draw_circle(pos, 0.9, Color(accent_color.r, accent_color.g, accent_color.b, 0.6))
 
 # ==============================================================================
-# 5. MÉTODO ESTÁTICO MAESTRO PARA MENÚS MODALES (F1 Inventario y F2 Eventos)
+# 5. MÉTODO ESTÁTICO MAESTRO PARA MENÚS MODALES (F1 Logística y F2 Eventos)
 # ==============================================================================
 static func draw_tactical_modal(canvas: CanvasItem, r_pos: Vector2, r_size: Vector2, title_text: String, _is_f1: bool = false, _hubs_str: String = "", _ohcu_str: String = ""):
 	var r = Rect2(r_pos, r_size)
-	var c = 16.0
-	
+	var c = 6.0
+
+	var iron_outer := Color(0.045, 0.040, 0.035, 0.99)
+	var iron_mid := Color(0.18, 0.16, 0.13, 0.98)
+	var bronze_dark := Color(0.32, 0.25, 0.16, 0.95)
+	var bronze_mid := Color(0.56, 0.45, 0.28, 0.95)
+	var bronze_hi := Color(0.82, 0.70, 0.46, 0.88)
+
 	var p = PackedVector2Array([
 		Vector2(r.position.x + c, r.position.y),
 		Vector2(r.end.x - c, r.position.y),
@@ -304,14 +329,15 @@ static func draw_tactical_modal(canvas: CanvasItem, r_pos: Vector2, r_size: Vect
 		Vector2(r.end.x - c, r.end.y),
 		Vector2(r.position.x + c, r.end.y),
 		Vector2(r.position.x, r.end.y - c),
-		Vector2(r.position.x, r.position.y + c)
+		Vector2(r.position.x, r.position.y + c),
+		Vector2(r.position.x + c, r.position.y)
 	])
-	
-	# 1. Fondo de Cristal de Obsidiana Profundo
-	canvas.draw_colored_polygon(p, Color(0.012, 0.022, 0.035, 0.96))
-	
-	# 2. Placa de Cabecera Aeroespacial Táctica (36px de alto)
-	var h_h = 36.0
+
+	# 1. Fondo Obsidiana Cálida Profunda
+	canvas.draw_colored_polygon(p, Color(0.052, 0.048, 0.044, 0.97))
+
+	# 2. Placa de Cabecera en Hierro Oscuro (38px de alto)
+	var h_h = 38.0
 	var h_pts = PackedVector2Array([
 		Vector2(r.position.x + c, r.position.y),
 		Vector2(r.end.x - c, r.position.y),
@@ -320,83 +346,72 @@ static func draw_tactical_modal(canvas: CanvasItem, r_pos: Vector2, r_size: Vect
 		Vector2(r.position.x, r.position.y + h_h),
 		Vector2(r.position.x, r.position.y + c)
 	])
-	canvas.draw_colored_polygon(h_pts, Color(0.018, 0.045, 0.075, 0.98))
-	
-	# 3. Línea Láser divisoria de cabecera con aura
+	canvas.draw_colored_polygon(h_pts, Color(0.040, 0.036, 0.031, 0.99))
+
+	# 3. Línea divisoria de cabecera en bronce envejecido
 	var sep_y = r.position.y + h_h
-	canvas.draw_line(Vector2(r.position.x, sep_y), Vector2(r.end.x, sep_y), Color(0.0, 0.82, 0.96, 0.2), 3.0)
-	canvas.draw_line(Vector2(r.position.x, sep_y), Vector2(r.end.x, sep_y), Color(0.0, 0.82, 0.96, 0.85), 1.2)
-	
-	# 4. Estructura Exterior de Titanio/Grafito
-	canvas.draw_polyline(p, Color(0.09, 0.16, 0.24, 0.85), 1.5, true)
-	
-	# 5. Brillo Tenue Perimetral
-	canvas.draw_polyline(p, Color(0.0, 0.82, 0.96, 0.12), 4.0, true)
-	canvas.draw_polyline(p, Color(0.0, 0.82, 0.96, 0.35), 1.0, true)
-	
-	# 6. Brackets Tácticos en las 4 Esquinas
-	var b_len = 22.0
-	var col = Color(0.0, 0.85, 1.0, 0.9)
-	var glow_col = Color(0.0, 0.85, 1.0, 0.25)
-	
-	# TL
-	var tl = PackedVector2Array([
-		Vector2(r.position.x, r.position.y + c + b_len),
-		Vector2(r.position.x, r.position.y + c),
-		Vector2(r.position.x + c, r.position.y),
-		Vector2(r.position.x + c + b_len, r.position.y)
+	canvas.draw_line(Vector2(r.position.x + 6, sep_y), Vector2(r.end.x - 6, sep_y), bronze_mid, 1.3)
+
+	# 4. Doble moldura perimetral hierro pavonado + bronce envejecido
+	canvas.draw_polyline(p, iron_outer, 4.0, true)
+	var mid_r := r.grow(-2.0)
+	var mid_p := PackedVector2Array([
+		Vector2(mid_r.position.x + c, mid_r.position.y),
+		Vector2(mid_r.end.x - c, mid_r.position.y),
+		Vector2(mid_r.end.x, mid_r.position.y + c),
+		Vector2(mid_r.end.x, mid_r.end.y - c),
+		Vector2(mid_r.end.x - c, mid_r.end.y),
+		Vector2(mid_r.position.x + c, mid_r.end.y),
+		Vector2(mid_r.position.x, mid_r.end.y - c),
+		Vector2(mid_r.position.x, mid_r.position.y + c),
+		Vector2(mid_r.position.x + c, mid_r.position.y)
 	])
-	canvas.draw_polyline(tl, glow_col, 3.0)
-	canvas.draw_polyline(tl, col, 1.5)
-	canvas.draw_circle(Vector2(r.position.x + c + b_len, r.position.y), 1.5, col)
-	canvas.draw_circle(Vector2(r.position.x, r.position.y + c + b_len), 1.5, col)
-	
-	# TR
-	var tr_pts = PackedVector2Array([
-		Vector2(r.end.x - c - b_len, r.position.y),
-		Vector2(r.end.x - c, r.position.y),
-		Vector2(r.end.x, r.position.y + c),
-		Vector2(r.end.x, r.position.y + c + b_len)
+	canvas.draw_polyline(mid_p, iron_mid, 2.0, true)
+	var br_r := r.grow(-3.8)
+	var br_p := PackedVector2Array([
+		Vector2(br_r.position.x + c, br_r.position.y),
+		Vector2(br_r.end.x - c, br_r.position.y),
+		Vector2(br_r.end.x, br_r.position.y + c),
+		Vector2(br_r.end.x, br_r.end.y - c),
+		Vector2(br_r.end.x - c, br_r.end.y),
+		Vector2(br_r.position.x + c, br_r.end.y),
+		Vector2(br_r.position.x, br_r.end.y - c),
+		Vector2(br_r.position.x, br_r.position.y + c),
+		Vector2(br_r.position.x + c, br_r.position.y)
 	])
-	canvas.draw_polyline(tr_pts, glow_col, 3.0)
-	canvas.draw_polyline(tr_pts, col, 1.5)
-	canvas.draw_circle(Vector2(r.end.x - c - b_len, r.position.y), 1.5, col)
-	canvas.draw_circle(Vector2(r.end.x, r.end.y - c - b_len), 1.5, col)
-	
-	# BR
-	var br = PackedVector2Array([
-		Vector2(r.end.x, r.end.y - c - b_len),
-		Vector2(r.end.x, r.end.y - c),
-		Vector2(r.end.x - c, r.end.y),
-		Vector2(r.end.x - c - b_len, r.end.y)
-	])
-	canvas.draw_polyline(br, glow_col, 3.0)
-	canvas.draw_polyline(br, col, 1.5)
-	canvas.draw_circle(Vector2(r.end.x - c - b_len, r.end.y), 1.5, col)
-	canvas.draw_circle(Vector2(r.end.x, r.end.y - c - b_len), 1.5, col)
-	
-	# BL
-	var bl = PackedVector2Array([
-		Vector2(r.position.x + c + b_len, r.end.y),
-		Vector2(r.position.x + c, r.end.y),
-		Vector2(r.position.x, r.end.y - c),
-		Vector2(r.position.x, r.end.y - c - b_len)
-	])
-	canvas.draw_polyline(bl, glow_col, 3.0)
-	canvas.draw_polyline(bl, col, 1.5)
-	canvas.draw_circle(Vector2(r.position.x + c + b_len, r.end.y), 1.5, col)
-	canvas.draw_circle(Vector2(r.position.x, r.end.y - c - b_len), 1.5, col)
-	
-	# 7. Tipografía y Badges de Cabecera
+	canvas.draw_polyline(br_p, bronze_mid, 1.3, true)
+
+	# 5. Refuerzos tallados y remaches en las 4 esquinas
+	var b_len = 24.0
+	var corners := [
+		PackedVector2Array([Vector2(r.position.x + 2, r.position.y + b_len), Vector2(r.position.x + 2, r.position.y + c), Vector2(r.position.x + c, r.position.y + 2), Vector2(r.position.x + b_len, r.position.y + 2)]),
+		PackedVector2Array([Vector2(r.end.x - b_len, r.position.y + 2), Vector2(r.end.x - c, r.position.y + 2), Vector2(r.end.x - 2, r.position.y + c), Vector2(r.end.x - 2, r.position.y + b_len)]),
+		PackedVector2Array([Vector2(r.end.x - 2, r.end.y - b_len), Vector2(r.end.x - 2, r.end.y - c), Vector2(r.end.x - c, r.end.y - 2), Vector2(r.end.x - b_len, r.end.y - 2)]),
+		PackedVector2Array([Vector2(r.position.x + b_len, r.end.y - 2), Vector2(r.position.x + c, r.end.y - 2), Vector2(r.position.x + 2, r.end.y - c), Vector2(r.position.x + 2, r.end.y - b_len)])
+	]
+	for cap in corners:
+		canvas.draw_polyline(cap, iron_outer, 4.0, true)
+		canvas.draw_polyline(cap, bronze_hi, 1.7, true)
+
+	for rp in [
+		Vector2(r.position.x + 11, r.position.y + 11),
+		Vector2(r.end.x - 11, r.position.y + 11),
+		Vector2(r.position.x + 11, r.end.y - 11),
+		Vector2(r.end.x - 11, r.end.y - 11)
+	]:
+		canvas.draw_circle(rp, 2.2, Color(0.02, 0.018, 0.015, 0.98))
+		canvas.draw_circle(rp, 1.4, bronze_dark)
+		canvas.draw_circle(rp + Vector2(-0.4, -0.4), 0.55, bronze_hi)
+
+	# 6. Tipografía de Cabecera en marfil/oro envejecido
 	var f = canvas.get_theme_font("font") if canvas.has_method("get_theme_font") else null
 	if f:
-		# Indicador táctico inicial (pequeño rombo/cuadro antes del texto)
-		var icon_x = r.position.x + 18.0
-		var icon_y = r.position.y + 18.0
-		canvas.draw_rect(Rect2(icon_x, icon_y - 4, 8, 8), Color(0.0, 0.85, 1.0, 0.85))
-		
-		# Título principal
-		canvas.draw_string(f, Vector2(icon_x + 16, r.position.y + 23), title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.0, 0.9, 1.0))
+		var cx = r.position.x + 24.0
+		var cy = r.position.y + 19.0
+		var gem = PackedVector2Array([Vector2(cx, cy - 4.5), Vector2(cx + 4.5, cy), Vector2(cx, cy + 4.5), Vector2(cx - 4.5, cy)])
+		canvas.draw_colored_polygon(gem, bronze_mid)
+		canvas.draw_polyline(gem + PackedVector2Array([gem[0]]), bronze_hi, 1.0, true)
+		canvas.draw_string(f, Vector2(cx + 12, r.position.y + 24), title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.90, 0.83, 0.69, 1.0))
 		
 		# 8. Botón X de Cerrar de Alta Tecnología
 		var btn_w = 44.0

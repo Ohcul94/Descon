@@ -58,15 +58,9 @@ func _build_ui_structure():
 			get_viewport().set_input_as_handled()
 	)
 
-	var sb_win = StyleBoxFlat.new()
-	sb_win.bg_color = Color(0.012, 0.025, 0.04, 0.96)
-	sb_win.border_width_left = 2; sb_win.border_width_top = 2
-	sb_win.border_width_right = 2; sb_win.border_width_bottom = 2
-	sb_win.border_color = Color(0.0, 0.9, 0.9, 0.75)
-	sb_win.set_corner_radius_all(8)
-	sb_win.shadow_color = Color(0, 0, 0, 0.75)
-	sb_win.shadow_size = 25
-	window_panel.add_theme_stylebox_override("panel", sb_win)
+	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
+	window_panel.theme = _ForgedUI.get_theme()
+	window_panel.add_theme_stylebox_override("panel", _ForgedUI.make_window_stylebox())
 	add_child(window_panel)
 
 	_reposition_window()
@@ -85,13 +79,7 @@ func _build_ui_structure():
 	# Cabecera arrastrable
 	header_bar = PanelContainer.new()
 	header_bar.custom_minimum_size = Vector2(0, 34)
-	var sb_header = StyleBoxFlat.new()
-	sb_header.bg_color = Color(0.02, 0.06, 0.09, 0.9)
-	sb_header.border_width_bottom = 1
-	sb_header.border_color = Color(0.0, 0.9, 0.9, 0.5)
-	sb_header.corner_radius_top_left = 6
-	sb_header.corner_radius_top_right = 6
-	header_bar.add_theme_stylebox_override("panel", sb_header)
+	header_bar.add_theme_stylebox_override("panel", preload("res://scripts/ui/ForgedUIStyle.gd").make_header_stylebox())
 	header_bar.gui_input.connect(_on_header_gui_input)
 	main_vbox.add_child(header_bar)
 
@@ -116,16 +104,7 @@ func _build_ui_structure():
 	spacer_h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h_box.add_child(spacer_h)
 
-	var btn_close = Button.new()
-	btn_close.text = " ✕ "
-	btn_close.custom_minimum_size = Vector2(28, 24)
-	btn_close.add_theme_font_size_override("font_size", 11)
-	btn_close.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
-	var sb_close = StyleBoxFlat.new()
-	sb_close.bg_color = Color(0.18, 0.05, 0.07, 0.7)
-	sb_close.set_corner_radius_all(4)
-	btn_close.add_theme_stylebox_override("normal", sb_close)
-	btn_close.pressed.connect(toggle)
+	var btn_close = preload("res://scripts/ui/ForgedUIStyle.gd").make_close_button(toggle, 26.0, "Cerrar (P / ESC)")
 	h_box.add_child(btn_close)
 
 	# Instancia del módulo de Escuadrón

@@ -53,6 +53,7 @@ func _on_config_updated(config):
 	is_loaded = true
 	
 	print("[CONSTANTS] Configuración sincronizada con el servidor.")
+	InventoryCache.preload_from_config(config)
 	var vfx_sys = get_node_or_null("/root/VFXSystem")
 	if vfx_sys and vfx_sys.has_method("sync_mechanics_from_config"):
 		vfx_sys.sync_mechanics_from_config(config)

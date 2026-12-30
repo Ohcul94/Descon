@@ -13,6 +13,7 @@ extends Control
 
 const ItemInfoHelper = preload("res://scripts/ui/inventory/ItemInfoHelper.gd")
 const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
+const StatColors = preload("res://scripts/ui/StatColors.gd")
 
 # Estado de datos del inventario y la flota
 var inventory_items: Array = []
@@ -78,7 +79,7 @@ var tooltip_panel: PanelContainer = null
 var tooltip_target_node: Control = null
 var tooltip_title: Label = null
 var tooltip_type: Label = null
-var tooltip_stats: Label = null
+var tooltip_stats: RichTextLabel = null
 var tooltip_reqs: Label = null
 var tooltip_actions_hb: HBoxContainer = null
 
@@ -183,15 +184,9 @@ func _build_ui_structure():
 			get_viewport().set_input_as_handled()
 	)
 	
-	var sb_win = StyleBoxFlat.new()
-	sb_win.bg_color = Color(0.012, 0.022, 0.035, 0.97)
-	sb_win.border_width_left = 2; sb_win.border_width_top = 2
-	sb_win.border_width_right = 2; sb_win.border_width_bottom = 2
-	sb_win.border_color = Color(0.0, 0.82, 0.96, 0.75)
-	sb_win.set_corner_radius_all(8)
-	sb_win.shadow_color = Color(0, 0, 0, 0.65)
-	sb_win.shadow_size = 25
-	window_panel.add_theme_stylebox_override("panel", sb_win)
+	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
+	window_panel.theme = _ForgedUI.get_theme()
+	window_panel.add_theme_stylebox_override("panel", _ForgedUI.make_window_stylebox())
 	add_child(window_panel)
 
 	_reposition_window()
@@ -212,13 +207,7 @@ func _build_ui_structure():
 	# ──────────────────────────────────────────────────────────────────────────
 	header_bar = PanelContainer.new()
 	header_bar.custom_minimum_size = Vector2(0, 34)
-	var sb_header = StyleBoxFlat.new()
-	sb_header.bg_color = Color(0.02, 0.05, 0.08, 0.9)
-	sb_header.border_width_bottom = 1
-	sb_header.border_color = Color(0.0, 0.82, 0.96, 0.4)
-	sb_header.corner_radius_top_left = 6
-	sb_header.corner_radius_top_right = 6
-	header_bar.add_theme_stylebox_override("panel", sb_header)
+	header_bar.add_theme_stylebox_override("panel", preload("res://scripts/ui/ForgedUIStyle.gd").make_header_stylebox())
 	header_bar.gui_input.connect(_on_header_gui_input)
 	main_vbox.add_child(header_bar)
 
@@ -234,7 +223,7 @@ func _build_ui_structure():
 	var title_lbl = Label.new()
 	title_lbl.text = "EQUIPAMIENTO"
 	title_lbl.add_theme_font_size_override("font_size", 12)
-	title_lbl.add_theme_color_override("font_color", Color(0.0, 0.9, 1.0))
+	title_lbl.add_theme_color_override("font_color", preload("res://scripts/ui/ForgedUIStyle.gd").TEXT_TITLE)
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h_box.add_child(title_lbl)
 
@@ -250,16 +239,7 @@ func _build_ui_structure():
 	spacer_h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h_box.add_child(spacer_h)
 
-	var btn_close = Button.new()
-	btn_close.text = " ✕ "
-	btn_close.custom_minimum_size = Vector2(28, 24)
-	btn_close.add_theme_font_size_override("font_size", 11)
-	btn_close.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
-	var sb_close = StyleBoxFlat.new()
-	sb_close.bg_color = Color(0.18, 0.05, 0.07, 0.7)
-	sb_close.set_corner_radius_all(4)
-	btn_close.add_theme_stylebox_override("normal", sb_close)
-	btn_close.pressed.connect(toggle)
+	var btn_close = preload("res://scripts/ui/ForgedUIStyle.gd").make_close_button(toggle, 26.0, "Cerrar (V / ESC)")
 	h_box.add_child(btn_close)
 
 	# ──────────────────────────────────────────────────────────────────────────
@@ -371,7 +351,7 @@ func _build_ui_structure():
 	var l_title = Label.new()
 	l_title.text = "ARMAS (W)"
 	l_title.add_theme_font_size_override("font_size", 9)
-	l_title.add_theme_color_override("font_color", Color(1.0, 0.4, 0.4, 0.85))
+	l_title.add_theme_color_override("font_color", Color(StatColors.ATTACK.r, StatColors.ATTACK.g, StatColors.ATTACK.b, 0.9))
 	l_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left_v.add_child(l_title)
 
@@ -406,7 +386,7 @@ func _build_ui_structure():
 	var r_title = Label.new()
 	r_title.text = "ESCUDOS (S)"
 	r_title.add_theme_font_size_override("font_size", 9)
-	r_title.add_theme_color_override("font_color", Color(0.3, 0.85, 1.0, 0.85))
+	r_title.add_theme_color_override("font_color", Color(StatColors.SHIELD.r, StatColors.SHIELD.g, StatColors.SHIELD.b, 0.9))
 	r_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	right_v.add_child(r_title)
 
@@ -431,7 +411,7 @@ func _build_ui_structure():
 	var eng_lbl = Label.new()
 	eng_lbl.text = "MOTOR (E)"
 	eng_lbl.add_theme_font_size_override("font_size", 8)
-	eng_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3, 0.8))
+	eng_lbl.add_theme_color_override("font_color", Color(StatColors.SPEED.r, StatColors.SPEED.g, StatColors.SPEED.b, 0.9))
 	eng_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	eng_v.add_child(eng_lbl)
 
@@ -448,7 +428,7 @@ func _build_ui_structure():
 	var ext_lbl = Label.new()
 	ext_lbl.text = "EXTRAS (X)"
 	ext_lbl.add_theme_font_size_override("font_size", 8)
-	ext_lbl.add_theme_color_override("font_color", Color(0.8, 0.45, 1.0, 0.8))
+	ext_lbl.add_theme_color_override("font_color", Color(StatColors.SPECIAL.r, StatColors.SPECIAL.g, StatColors.SPECIAL.b, 0.9))
 	ext_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ext_v.add_child(ext_lbl)
 
@@ -463,10 +443,10 @@ func _build_ui_structure():
 	stats_hb.add_theme_constant_override("separation", 6)
 	equip_vbox.add_child(stats_hb)
 
-	stat_atk_label = _create_stat_badge(stats_hb, "⚔️ ATQ", Color(1.0, 0.35, 0.35))
-	stat_def_label = _create_stat_badge(stats_hb, "🛡️ ESC", Color(0.0, 0.85, 1.0))
-	stat_vel_label = _create_stat_badge(stats_hb, "⚡ VEL", Color(1.0, 0.85, 0.2))
-	stat_hp_label = _create_stat_badge(stats_hb, "❤️ HP", Color(0.3, 1.0, 0.5))
+	stat_atk_label = _create_stat_badge(stats_hb, "⚔️ ATQ", StatColors.ATTACK)
+	stat_def_label = _create_stat_badge(stats_hb, "🛡️ ESC", StatColors.SHIELD)
+	stat_vel_label = _create_stat_badge(stats_hb, "⚡ VEL", StatColors.SPEED)
+	stat_hp_label = _create_stat_badge(stats_hb, "❤️ HP", StatColors.HP)
 
 	# Fila 5: Resumen de ranuras dinámicas + botón de Reconfiguración (Respec)
 	var slot_bar_hb = HBoxContainer.new()
@@ -970,11 +950,17 @@ func _setup_tooltip_panel():
 
 	v.add_child(HSeparator.new())
 
-	tooltip_stats = Label.new()
-	tooltip_stats.add_theme_font_size_override("font_size", 9)
-	tooltip_stats.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+	tooltip_stats = RichTextLabel.new()
+	tooltip_stats.bbcode_enabled = true
+	tooltip_stats.fit_content = true
+	tooltip_stats.scroll_active = false
+	tooltip_stats.selection_enabled = false
+	tooltip_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tooltip_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tooltip_stats.custom_minimum_size.x = 210
+	tooltip_stats.add_theme_font_size_override("normal_font_size", 9)
+	tooltip_stats.add_theme_font_size_override("bold_font_size", 9)
+	tooltip_stats.add_theme_color_override("default_color", Color(0.9, 0.95, 1.0))
 	v.add_child(tooltip_stats)
 
 	tooltip_reqs = Label.new()
@@ -998,15 +984,7 @@ func show_tooltip(item: Dictionary, target: Control, is_equipped_slot: bool = fa
 	if item.has("color") and str(item.get("color", "")) != "":
 		rarity_color = Color.from_string(str(item["color"]), rarity_color)
 
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.015, 0.025, 0.04, 0.98)
-	sb.border_width_left = 2; sb.border_width_top = 2
-	sb.border_width_right = 2; sb.border_width_bottom = 2
-	sb.border_color = rarity_color
-	sb.set_corner_radius_all(6)
-	sb.shadow_color = Color(0, 0, 0, 0.75)
-	sb.shadow_size = 12
-	tooltip_panel.add_theme_stylebox_override("panel", sb)
+	tooltip_panel.add_theme_stylebox_override("panel", StatColors.make_tooltip_style(rarity_color))
 
 	tooltip_title.text = str(item.get("name", "ÍTEM")).to_upper()
 	tooltip_title.add_theme_color_override("font_color", rarity_color)
@@ -1016,7 +994,7 @@ func show_tooltip(item: Dictionary, target: Control, is_equipped_slot: bool = fa
 	if amount > 1: type_line += " x" + str(amount)
 	tooltip_type.text = type_line
 
-	tooltip_stats.text = ItemInfoHelper.format_stats(item)
+	tooltip_stats.text = ItemInfoHelper.format_stats_bbcode(item)
 
 	var req_text = ""
 	if NetworkManager:
@@ -1333,10 +1311,10 @@ func _render_equipment_slots():
 	var can_s = (s_cap < int(limits.get("maxS", 5))) and (total_used < max_total)
 	var can_e = (e_cap < int(limits.get("maxE", 5))) and (total_used < max_total)
 
-	_populate_slot_column(left_slots_container, "w", max(w_cap, w_items.size()), w_items, Color(1.0, 0.25, 0.25), can_w)
-	_populate_slot_column(right_slots_container, "s", max(s_cap, s_items.size()), s_items, Color(0.0, 0.85, 1.0), can_s)
-	_populate_slot_row(bottom_engine_container, "e", max(e_cap, e_items.size()), e_items, Color(1.0, 0.85, 0.2), can_e)
-	_populate_slot_row(bottom_extra_container, "x", max(x_cap, x_items.size()), x_items, Color(0.8, 0.45, 1.0), false)
+	_populate_slot_column(left_slots_container, "w", max(w_cap, w_items.size()), w_items, StatColors.ATTACK, can_w)
+	_populate_slot_column(right_slots_container, "s", max(s_cap, s_items.size()), s_items, StatColors.SHIELD, can_s)
+	_populate_slot_row(bottom_engine_container, "e", max(e_cap, e_items.size()), e_items, StatColors.SPEED, can_e)
+	_populate_slot_row(bottom_extra_container, "x", max(x_cap, x_items.size()), x_items, StatColors.SPECIAL, false)
 
 
 func _populate_slot_column(container: Control, slot_type: String, max_slots: int, items_array: Array, theme_color: Color, can_expand: bool = false):
@@ -2137,6 +2115,21 @@ func _input(event: InputEvent):
 		return
 
 	if not is_open: return
+
+	# Cerrar tooltip automáticamente al hacer clic/toque en cualquier otro lado fuera del tooltip
+	if is_instance_valid(tooltip_panel) and tooltip_panel.visible:
+		var is_press := false
+		var press_pos := Vector2.ZERO
+		if event is InputEventMouseButton and event.pressed:
+			is_press = true
+			press_pos = event.global_position
+		elif event is InputEventScreenTouch and event.pressed:
+			is_press = true
+			press_pos = event.position
+		if is_press and not tooltip_panel.get_global_rect().has_point(press_pos):
+			var clicked_same_target := is_instance_valid(tooltip_target_node) and tooltip_target_node.get_global_rect().has_point(press_pos)
+			if not clicked_same_target:
+				hide_tooltip()
 
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		if active_modales.size() > 0:

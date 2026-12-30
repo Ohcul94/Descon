@@ -14,6 +14,7 @@ extends Control
 
 const ItemInfoHelper = preload("res://scripts/ui/inventory/ItemInfoHelper.gd")
 const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
+const StatColors = preload("res://scripts/ui/StatColors.gd")
 
 enum Mode { NONE, HINT, PLAYER, ENEMY }
 
@@ -243,17 +244,9 @@ func _build_ui_structure():
 	window_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	window_panel.gui_input.connect(_on_header_gui_input)
 
-	var sb_win = StyleBoxFlat.new()
-	sb_win.bg_color = Color(0.012, 0.022, 0.038, 0.98)
-	sb_win.border_width_left = 2; sb_win.border_width_top = 2
-	sb_win.border_width_right = 2; sb_win.border_width_bottom = 2
-	sb_win.border_color = Color(0.0, 0.85, 1.0, 0.8) # Borde cian espacial
-	sb_win.set_corner_radius_all(8)
-	sb_win.corner_detail = 12
-	sb_win.anti_aliasing = true
-	sb_win.shadow_color = Color(0, 0, 0, 0.45)
-	sb_win.shadow_size = 12
-	window_panel.add_theme_stylebox_override("panel", sb_win)
+	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
+	window_panel.theme = _ForgedUI.get_theme()
+	window_panel.add_theme_stylebox_override("panel", _ForgedUI.make_window_stylebox())
 	add_child(window_panel)
 
 	_reposition_window()
@@ -276,28 +269,12 @@ func _build_ui_structure():
 	top_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	window_panel.add_child(top_overlay)
 
-	var btn_close = Button.new()
-	btn_close.text = "✕"
-	btn_close.custom_minimum_size = Vector2(28, 24)
-	btn_close.add_theme_font_size_override("font_size", 12)
-	btn_close.add_theme_color_override("font_color", Color(1.0, 0.4, 0.4))
-	var sb_close = StyleBoxFlat.new()
-	sb_close.bg_color = Color(0.22, 0.05, 0.08, 0.85)
-	sb_close.border_width_left = 1; sb_close.border_width_top = 1
-	sb_close.border_width_right = 1; sb_close.border_width_bottom = 1
-	sb_close.border_color = Color(0.9, 0.25, 0.25, 0.6)
-	sb_close.set_corner_radius_all(4)
-	btn_close.add_theme_stylebox_override("normal", sb_close)
-	var sb_close_h = sb_close.duplicate()
-	sb_close_h.bg_color = Color(0.38, 0.08, 0.12, 0.95)
-	sb_close_h.border_color = Color(1.0, 0.4, 0.4, 0.9)
-	btn_close.add_theme_stylebox_override("hover", sb_close_h)
+	var btn_close = preload("res://scripts/ui/ForgedUIStyle.gd").make_close_button(close, 26.0, "Cerrar (Y / ESC)")
 	btn_close.anchor_left = 1.0; btn_close.anchor_right = 1.0
 	btn_close.anchor_top = 0.0; btn_close.anchor_bottom = 0.0
-	btn_close.offset_left = -38; btn_close.offset_right = -10
-	btn_close.offset_top = 10; btn_close.offset_bottom = 34
+	btn_close.offset_left = -36; btn_close.offset_right = -10
+	btn_close.offset_top = 10; btn_close.offset_bottom = 36
 	btn_close.z_index = 20
-	btn_close.pressed.connect(close)
 	top_overlay.add_child(btn_close)
 
 	# 2. Vistas Especializadas (Contenedores)
@@ -1640,10 +1617,10 @@ func _render_enemy_behavior(cfg: Dictionary, target: Node = null):
 		_create_param_pill(enemy_behavior_flow_tactics, "⏱️", "Timeout Abandono: %s" % _format_ms_to_sec(float(timeout_ms)), Color(0.85, 0.75, 0.95))
 
 	if cfg.has("visionRange") and int(cfg.visionRange) > 0:
-		_create_param_pill(enemy_behavior_flow_tactics, "🎯", "Visión: %s px" % _format_number(int(cfg.visionRange)), Color(0.3, 0.85, 1.0))
+		_create_param_pill(enemy_behavior_flow_tactics, "🎯", "Visión: %s" % _format_number(int(cfg.visionRange)), StatColors.RANGE)
 
 	if cfg.has("leashRange") and int(cfg.leashRange) > 0:
-		_create_param_pill(enemy_behavior_flow_tactics, "🏠", "Retorno al Spawn: %s px" % _format_number(int(cfg.leashRange)), Color(0.4, 0.92, 0.6))
+		_create_param_pill(enemy_behavior_flow_tactics, "🏠", "Retorno al Spawn: %s" % _format_number(int(cfg.leashRange)), StatColors.POSITIVE)
 
 	# 2. Supervivencia y Regeneración Fuera de Combate (Cero hardcodeo: solo si está configurada en > 0)
 	var hp_regen = float(cfg.get("hpRegenPercent", 0.0))
@@ -1664,10 +1641,10 @@ func _render_enemy_behavior(cfg: Dictionary, target: Node = null):
 		if int_ms <= 0.0: int_str = "1s"
 
 		if hp_regen > 0.0:
-			_create_param_pill(enemy_behavior_flow_regen, "💚", "Regen Casco (Fuera de Combate): %s%% / %s" % [_format_float_clean(hp_regen), int_str], Color(0.3, 0.95, 0.45))
+			_create_param_pill(enemy_behavior_flow_regen, "💚", "Regen Casco (Fuera de Combate): %s%% / %s" % [_format_float_clean(hp_regen), int_str], StatColors.HEAL)
 
 		if sh_regen > 0.0:
-			_create_param_pill(enemy_behavior_flow_regen, "🛡️", "Regen Escudo (Fuera de Combate): %s%% / %s" % [_format_float_clean(sh_regen), int_str], Color(0.2, 0.85, 1.0))
+			_create_param_pill(enemy_behavior_flow_regen, "🛡️", "Regen Escudo (Fuera de Combate): %s%% / %s" % [_format_float_clean(sh_regen), int_str], StatColors.SHIELD)
 
 	var delay_ms = 0.0
 	if cfg.has("regenDelayMs"):
@@ -1820,7 +1797,7 @@ func _render_enemy_rewards(cfg: Dictionary):
 	if not has_rewards: return
 
 	if re_exp > 0:
-		_create_param_pill(enemy_rewards_flow, "⭐", "EXP +%s" % _format_number(re_exp), Color(0.5, 0.95, 0.75))
+		_create_param_pill(enemy_rewards_flow, "⭐", "EXP +%s" % _format_number(re_exp), StatColors.EXP_TEXT)
 	if re_hubs > 0:
 		_create_currency_reward_pill(enemy_rewards_flow, "hubs", re_hubs)
 	if re_ohcu > 0:
@@ -2011,12 +1988,8 @@ func _create_mechanic_card(data: Dictionary, category: String):
 		badge_act.get_node("Margin/Label").text = "🩸 " + _format_number_or_float(act_hps) + "% HP"
 		header_row.add_child(badge_act)
 
-	# Fila 2: Descripción Explicativa Detallada
-	var desc_lbl = Label.new()
-	desc_lbl.text = desc
-	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_lbl.add_theme_font_size_override("font_size", 10)
-	desc_lbl.modulate = Color(0.85, 0.92, 0.98, 0.85)
+	# Fila 2: Descripción Explicativa Detallada (con resaltado semántico de stats)
+	var desc_lbl = StatColors.create_desc_label(desc, 10, Color(0.85, 0.92, 0.98, 0.88))
 	card_vbox.add_child(desc_lbl)
 
 	# Fila 3: Parámetros Clave (Pills con Daño, Enfriamiento, Tiempos, etc.)
@@ -2044,56 +2017,56 @@ func _create_mechanic_card(data: Dictionary, category: String):
 	# --- Parámetros de Daño ---
 	var dmg = data.get("damage", data.get("bulletDamage", data.get("ray_damage", data.get("trapDamage"))))
 	if dmg != null and _safe_float(dmg) > 0:
-		_create_param_pill(params_flow, "💥", "Daño: %s" % _format_number_or_float(dmg), Color(0.98, 0.4, 0.4))
+		_create_param_pill(params_flow, "💥", "Daño: %s" % _format_number_or_float(dmg), StatColors.ATTACK)
 
 	var dot_dmg = data.get("zoneDamage", data.get("damage_per_tick", data.get("rootDps")))
 	if dot_dmg != null and _safe_float(dot_dmg) > 0:
-		_create_param_pill(params_flow, "🔥", "Daño/Tick: %s" % _format_number_or_float(dot_dmg), Color(0.98, 0.6, 0.2))
+		_create_param_pill(params_flow, "🔥", "Daño/Tick: %s" % _format_number_or_float(dot_dmg), StatColors.ATTACK)
 
 	var ret_dmg = data.get("returnDamage")
 	if ret_dmg != null and _safe_float(ret_dmg) > 0:
-		_create_param_pill(params_flow, "↩️", "Daño Retorno: %s" % _format_number_or_float(ret_dmg), Color(0.95, 0.5, 0.3))
+		_create_param_pill(params_flow, "↩️", "Daño Retorno: %s" % _format_number_or_float(ret_dmg), StatColors.ATTACK)
 
 	# --- Cooldown / Cadencia ---
 	var cd = data.get("cooldown")
 	var frate = data.get("fireRate")
 	if cd != null and _safe_float(cd) > 0:
-		_create_param_pill(params_flow, "⏱️", "Cadencia: %s" % _format_ms_to_sec(_safe_float(cd)), Color(1.0, 0.8, 0.2))
+		_create_param_pill(params_flow, "⏱️", "Cadencia: %s" % _format_ms_to_sec(_safe_float(cd)), StatColors.COOLDOWN)
 	elif frate != null and _safe_float(frate) > 0:
-		_create_param_pill(params_flow, "⏱️", "Cadencia: %s" % _format_ms_to_sec(_safe_float(frate)), Color(1.0, 0.8, 0.2))
+		_create_param_pill(params_flow, "⏱️", "Cadencia: %s" % _format_ms_to_sec(_safe_float(frate)), StatColors.COOLDOWN)
 
 	# --- Tiempo de Casteo ---
 	var cast_ms = _safe_float(data.get("castTimeMs", 0.0))
 	var cast_interr = bool(data.get("castInterruptible", true))
 	if cast_ms > 0:
 		var interr_txt = "Interrumpible" if cast_interr else "Ininterrumpible"
-		_create_param_pill(params_flow, "⏳", "Casteo: %s (%s)" % [_format_ms_to_sec(cast_ms), interr_txt], Color(0.3, 0.85, 1.0))
+		_create_param_pill(params_flow, "⏳", "Casteo: %s (%s)" % [_format_ms_to_sec(cast_ms), interr_txt], StatColors.COOLDOWN)
 	elif category == "attack" and m_type != "laser":
-		_create_param_pill(params_flow, "⚡", "Instantáneo", Color(0.4, 0.9, 0.7))
+		_create_param_pill(params_flow, "⚡", "Instantáneo", StatColors.COOLDOWN)
 
 	# --- Rango / Área / Ángulo ---
 	var frange = data.get("fireRange", data.get("chargeRange"))
 	if frange != null and _safe_float(frange) > 0:
-		_create_param_pill(params_flow, "🎯", "Alcance: %s px" % _format_number_or_float(frange), Color(0.35, 0.85, 1.0))
+		_create_param_pill(params_flow, "🎯", "Alcance: %s" % _format_number_or_float(frange), StatColors.RANGE)
 
 	var rad = data.get("radius", data.get("areaRadius", data.get("safeRadius", data.get("trapRadius"))))
 	if rad != null and _safe_float(rad) > 0:
-		_create_param_pill(params_flow, "🔘", "Radio: %s px" % _format_number_or_float(rad), Color(0.4, 0.75, 1.0))
+		_create_param_pill(params_flow, "🔘", "Radio: %s" % _format_number_or_float(rad), StatColors.CRIT)
 
 	var cone_a = data.get("coneAngle")
 	if cone_a != null and _safe_float(cone_a) > 0:
-		_create_param_pill(params_flow, "📐", "Cono: %s°" % _format_number_or_float(cone_a), Color(0.9, 0.7, 0.3))
+		_create_param_pill(params_flow, "📐", "Cono: %s°" % _format_number_or_float(cone_a), StatColors.CRIT)
 
 	# --- Control de Masas y Debuffs ---
 	var stun_ms = _safe_float(data.get("stunDuration", 0.0))
 	if stun_ms > 0:
-		_create_param_pill(params_flow, "💫", "Aturdimiento: %s" % _format_ms_to_sec(stun_ms), Color(0.95, 0.85, 0.2))
+		_create_param_pill(params_flow, "💫", "Aturdimiento: %s" % _format_ms_to_sec(stun_ms), StatColors.WARNING)
 
 	var slow_amt = data.get("slowAmount", data.get("slow_amount", data.get("slowPercentage")))
 	var slow_dur = _safe_float(data.get("slowDuration", 0.0))
 	if slow_amt != null and _safe_float(slow_amt) > 0:
 		var dur_txt = " (%s)" % _format_ms_to_sec(slow_dur) if slow_dur > 0 else ""
-		_create_param_pill(params_flow, "❄️", "Slow: %s%%%s" % [_format_number_or_float(slow_amt), dur_txt], Color(0.4, 0.85, 1.0))
+		_create_param_pill(params_flow, "❄️", "Slow: %s%%%s" % [_format_number_or_float(slow_amt), dur_txt], StatColors.NEGATIVE)
 
 	var root_dur = _safe_float(data.get("rootDuration", 0.0))
 	if root_dur > 0:
@@ -2121,15 +2094,15 @@ func _create_mechanic_card(data: Dictionary, category: String):
 	# --- Mecánicas Defensivas / Curación ---
 	var heal_amt = data.get("healAmount", data.get("bossHealPercent"))
 	if heal_amt != null and _safe_float(heal_amt) > 0:
-		_create_param_pill(params_flow, "💚", "Curación: %s" % _format_number_or_float(heal_amt), Color(0.3, 0.95, 0.5))
+		_create_param_pill(params_flow, "💚", "Curación: %s" % _format_number_or_float(heal_amt), StatColors.HEAL)
 
 	var red_pct = data.get("reductionPercentage")
 	if red_pct != null and _safe_float(red_pct) > 0:
-		_create_param_pill(params_flow, "🛡️", "Reducción: %s%%" % _format_number_or_float(red_pct), Color(0.2, 0.85, 1.0))
+		_create_param_pill(params_flow, "🛡️", "Reducción: %s%%" % _format_number_or_float(red_pct), StatColors.SHIELD)
 
 	var dur_ms = _safe_float(data.get("duration", 0.0))
 	if dur_ms > 0 and category != "movement":
-		_create_param_pill(params_flow, "⏱️", "Duración: %s" % _format_ms_to_sec(dur_ms), Color(0.6, 0.8, 1.0))
+		_create_param_pill(params_flow, "⏱️", "Duración: %s" % _format_ms_to_sec(dur_ms), StatColors.COOLDOWN)
 
 	var steal_amt = data.get("stealAmount")
 	if steal_amt != null and _safe_float(steal_amt) > 0:
@@ -2147,15 +2120,15 @@ func _create_mechanic_card(data: Dictionary, category: String):
 	if category == "movement":
 		var m_spd = data.get("speed")
 		if m_spd != null and _safe_float(m_spd) > 0:
-			_create_param_pill(params_flow, "🏃", "Vel. Fase: %s px/s" % _format_number_or_float(m_spd), Color(0.35, 0.95, 0.5))
+			_create_param_pill(params_flow, "🏃", "Vel. Fase: %s" % _format_number_or_float(m_spd), StatColors.SPEED)
 
 		var id_dist = data.get("idealDist", data.get("stopDist"))
 		if id_dist != null and _safe_float(id_dist) > 0:
-			_create_param_pill(params_flow, "📏", "Distancia: %s px" % _format_number_or_float(id_dist), Color(0.6, 0.85, 1.0))
+			_create_param_pill(params_flow, "📏", "Distancia: %s" % _format_number_or_float(id_dist), StatColors.RANGE)
 
 		var o_rad = data.get("orbitRadius")
 		if o_rad != null and _safe_float(o_rad) > 0:
-			_create_param_pill(params_flow, "🔄", "Radio Órbita: %s px" % _format_number_or_float(o_rad), Color(0.4, 0.9, 0.8))
+			_create_param_pill(params_flow, "🔄", "Radio Órbita: %s" % _format_number_or_float(o_rad), StatColors.RANGE)
 
 	mechanics_cards_container.add_child(card)
 

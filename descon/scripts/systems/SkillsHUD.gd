@@ -2,6 +2,8 @@ extends Control
 
 # SkillsHUD.gd (v1.0 - Componente de Habilidades)
 
+const StatColors = preload("res://scripts/ui/StatColors.gd")
+
 var _ammo_nodes = {}
 var _max_cds = {}
 var _prev_cds = {}
@@ -320,18 +322,7 @@ func _ensure_ammo_popup():
 	_ammo_popup.visible = false
 	_ammo_popup.custom_minimum_size = Vector2(250, 0)
 
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.015, 0.04, 0.08, 0.95)
-	sb.border_color = Color(0.0, 0.85, 1.0, 0.85)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.shadow_color = Color(0, 0, 0, 0.7)
-	sb.shadow_size = 8
-	sb.shadow_offset = Vector2(0, 2)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
+	var sb := StatColors.make_tooltip_style(StatColors.UI_ACCENT)
 	_ammo_popup.add_theme_stylebox_override("panel", sb)
 
 	_ammo_popup_content = VBoxContainer.new()
@@ -500,16 +491,16 @@ func _update_popup_content(type: String, t_idx: int, ref):
 			total_m += d_val
 			var final_dmg = round(ship_dmg * total_m)
 			var added_dmg = final_dmg - base_dmg
-			add_line.call("💥 Daño: %s + %s = %s DMG" % [_fmt_num(base_dmg), _fmt_num(added_dmg), _fmt_num(final_dmg)], Color(1.0, 0.45, 0.45))
+			add_line.call("💥 Daño: %s + %s = %s" % [_fmt_num(base_dmg), _fmt_num(added_dmg), _fmt_num(final_dmg)], StatColors.ATTACK)
 		elif d_val != 0.0:
 			total_m = base_m * (1.0 + d_val)
 			var final_dmg = round(ship_dmg * total_m)
 			var added_dmg = final_dmg - base_dmg
-			add_line.call("💥 Daño: %s + %s (+%s%%) = %s DMG" % [_fmt_num(base_dmg), _fmt_num(added_dmg), _fmt_num(d_val * 100.0), _fmt_num(final_dmg)], Color(1.0, 0.45, 0.45))
+			add_line.call("💥 Daño: %s + %s (+%s%%) = %s" % [_fmt_num(base_dmg), _fmt_num(added_dmg), _fmt_num(d_val * 100.0), _fmt_num(final_dmg)], StatColors.ATTACK)
 		else:
-			add_line.call("💥 Daño: %s DMG (x%s)" % [_fmt_num(base_dmg), _fmt_num(base_m)], Color(1.0, 0.45, 0.45))
+			add_line.call("💥 Daño: %s (x%s)" % [_fmt_num(base_dmg), _fmt_num(base_m)], StatColors.ATTACK)
 	else:
-		add_line.call("💥 Daño: %s DMG (x%s)" % [_fmt_num(base_dmg), _fmt_num(base_m)], Color(1.0, 0.45, 0.45))
+		add_line.call("💥 Daño: %s (x%s)" % [_fmt_num(base_dmg), _fmt_num(base_m)], StatColors.ATTACK)
 
 	# 2. Alcance
 	var base_r = float(cfg.range) if cfg.has("range") else float(default_ranges.get(type, 500.0))
@@ -517,15 +508,15 @@ func _update_popup_content(type: String, t_idx: int, ref):
 		var r_val = float(r_bonus.get("val", 0.0))
 		if r_bonus.get("flat", false):
 			var total_r = base_r + r_val
-			add_line.call("🎯 Alcance: %s + %s = %s" % [_fmt_num(base_r), _fmt_num(r_val), _fmt_num(total_r)], Color(0.35, 0.9, 1.0))
+			add_line.call("🎯 Alcance: %s + %s = %s" % [_fmt_num(base_r), _fmt_num(r_val), _fmt_num(total_r)], StatColors.RANGE)
 		elif r_val != 0.0:
 			var added = base_r * r_val
 			var total_r = base_r * (1.0 + r_val)
-			add_line.call("🎯 Alcance: %s + %s (+%s%%) = %s" % [_fmt_num(base_r), _fmt_num(added), _fmt_num(r_val * 100.0), _fmt_num(total_r)], Color(0.35, 0.9, 1.0))
+			add_line.call("🎯 Alcance: %s + %s (+%s%%) = %s" % [_fmt_num(base_r), _fmt_num(added), _fmt_num(r_val * 100.0), _fmt_num(total_r)], StatColors.RANGE)
 		else:
-			add_line.call("🎯 Alcance: %s" % [_fmt_num(base_r)], Color(0.35, 0.9, 1.0))
+			add_line.call("🎯 Alcance: %s" % [_fmt_num(base_r)], StatColors.RANGE)
 	else:
-		add_line.call("🎯 Alcance: %s" % [_fmt_num(base_r)], Color(0.35, 0.9, 1.0))
+		add_line.call("🎯 Alcance: %s" % [_fmt_num(base_r)], StatColors.RANGE)
 
 	# 3. Velocidad
 	var base_spd = float(cfg.bulletSpeed) if cfg.has("bulletSpeed") else float(default_speeds.get(type, 800.0))
@@ -533,15 +524,15 @@ func _update_popup_content(type: String, t_idx: int, ref):
 		var s_val = float(spd_bonus.get("val", 0.0))
 		if spd_bonus.get("flat", false):
 			var total_spd = base_spd + s_val
-			add_line.call("⚡ Velocidad: %s + %s = %s" % [_fmt_num(base_spd), _fmt_num(s_val), _fmt_num(total_spd)], Color(1.0, 0.9, 0.35))
+			add_line.call("⚡ Velocidad: %s + %s = %s" % [_fmt_num(base_spd), _fmt_num(s_val), _fmt_num(total_spd)], StatColors.SPEED)
 		elif s_val != 0.0:
 			var added = base_spd * s_val
 			var total_spd = base_spd * (1.0 + s_val)
-			add_line.call("⚡ Velocidad: %s + %s (+%s%%) = %s" % [_fmt_num(base_spd), _fmt_num(added), _fmt_num(s_val * 100.0), _fmt_num(total_spd)], Color(1.0, 0.9, 0.35))
+			add_line.call("⚡ Velocidad: %s + %s (+%s%%) = %s" % [_fmt_num(base_spd), _fmt_num(added), _fmt_num(s_val * 100.0), _fmt_num(total_spd)], StatColors.SPEED)
 		else:
-			add_line.call("⚡ Velocidad: %s" % [_fmt_num(base_spd)], Color(1.0, 0.9, 0.35))
+			add_line.call("⚡ Velocidad: %s" % [_fmt_num(base_spd)], StatColors.SPEED)
 	else:
-		add_line.call("⚡ Velocidad: %s" % [_fmt_num(base_spd)], Color(1.0, 0.9, 0.35))
+		add_line.call("⚡ Velocidad: %s" % [_fmt_num(base_spd)], StatColors.SPEED)
 
 	# 4. Cooldown
 	var base_cd_ms = float(cfg.cooldown) if cfg.has("cooldown") else float(default_cds.get(type, 1000.0))
@@ -559,9 +550,9 @@ func _update_popup_content(type: String, t_idx: int, ref):
 		var diff_ms = base_cd_ms - total_cd_ms
 		var base_cd_s = _fmt_time_ms(base_cd_ms)
 		var total_cd_s = _fmt_time_ms(total_cd_ms)
-		add_line.call("⏱️ Recarga: %s - %s (-%s%%) = %s" % [base_cd_s, _fmt_time_ms(diff_ms), _fmt_num(cd_red * 100.0), total_cd_s], Color(0.4, 1.0, 0.5))
+		add_line.call("⏱️ Recarga: %s - %s (-%s%%) = %s" % [base_cd_s, _fmt_time_ms(diff_ms), _fmt_num(cd_red * 100.0), total_cd_s], StatColors.COOLDOWN)
 	else:
-		add_line.call("⏱️ Recarga: %s" % [_fmt_time_ms(base_cd_ms)], Color(0.4, 1.0, 0.5))
+		add_line.call("⏱️ Recarga: %s" % [_fmt_time_ms(base_cd_ms)], StatColors.COOLDOWN)
 
 	# 5. Canalizado
 	if cfg.has("castTimeMs") and int(cfg.castTimeMs) > 0:
@@ -580,37 +571,37 @@ func _update_popup_content(type: String, t_idx: int, ref):
 					cast_red += abs(float(uc_ps.get("castTimeReductionPct", 0.0))) / 100.0
 		if cast_red > 0.001:
 			var total_cast_ms = roundf(base_cast_ms * maxf(0.1, 1.0 - cast_red))
-			add_line.call("⏳ Canalizado: %s (-%s%%) = %s" % [_fmt_time_ms(base_cast_ms), _fmt_num(cast_red * 100.0), _fmt_time_ms(total_cast_ms)], Color(0.85, 0.85, 1.0))
+			add_line.call("⏳ Canalizado: %s (-%s%%) = %s" % [_fmt_time_ms(base_cast_ms), _fmt_num(cast_red * 100.0), _fmt_time_ms(total_cast_ms)], StatColors.COOLDOWN)
 		else:
-			add_line.call("⏳ Canalizado: " + _fmt_time_ms(base_cast_ms), Color(0.85, 0.85, 1.0))
+			add_line.call("⏳ Canalizado: " + _fmt_time_ms(base_cast_ms), StatColors.COOLDOWN)
 
 	# 6. Radio de explosión
 	if cfg.has("explosionRadius") and int(cfg.explosionRadius) > 0:
-		add_line.call("💣 Radio de explosión: " + _fmt_num(cfg.explosionRadius), Color(1.0, 0.65, 0.25))
+		add_line.call("💣 Radio de explosión: " + _fmt_num(cfg.explosionRadius), StatColors.CRIT)
 
 	# 7. Duración en mapa
 	if cfg.has("lifetimeMs") and int(cfg.lifetimeMs) > 0:
-		add_line.call("⏳ Duración en mapa: " + _fmt_time_ms(cfg.lifetimeMs), Color(0.75, 0.75, 0.85))
+		add_line.call("⏳ Duración en mapa: " + _fmt_time_ms(cfg.lifetimeMs), StatColors.COOLDOWN)
 
 	# 8. Efectos específicos
 	match type:
 		"heal":
 			if cfg.has("healPctPvE"):
-				add_line.call("💚 Cura: +" + _fmt_num(cfg.healPctPvE) + "% de daño como vida (PvE)", Color(0.35, 1.0, 0.55))
+				add_line.call("💚 Cura: +" + _fmt_num(cfg.healPctPvE) + "% de daño como vida (PvE)", StatColors.HEAL)
 			if cfg.has("healPctVictimPvP") or cfg.has("healPctAttackerPvP"):
-				add_line.call("💚 Cura PvP: aliado +" + _fmt_num(cfg.get("healPctVictimPvP", 80)) + "% / atacante +" + _fmt_num(cfg.get("healPctAttackerPvP", 30)) + "%", Color(0.35, 1.0, 0.55))
+				add_line.call("💚 Cura PvP: aliado +" + _fmt_num(cfg.get("healPctVictimPvP", 80)) + "% / atacante +" + _fmt_num(cfg.get("healPctAttackerPvP", 30)) + "%", StatColors.HEAL)
 		"siphon":
 			if cfg.has("siphonPct"):
-				add_line.call("🔮 Robo de vida: absorbe +" + _fmt_num(cfg.siphonPct) + "% de daño", Color(1.0, 0.45, 0.95))
+				add_line.call("🔮 Robo de vida: absorbe +" + _fmt_num(cfg.siphonPct) + "% de daño", StatColors.SPECIAL)
 		"emp":
 			if cfg.has("silenceDurationMs"):
-				add_line.call("📡 Silencio EMP: anula habilidades por " + _fmt_time_ms(cfg.silenceDurationMs), Color(0.4, 0.65, 1.0))
+				add_line.call("📡 Silencio EMP: anula habilidades por " + _fmt_time_ms(cfg.silenceDurationMs), StatColors.NEGATIVE)
 		"melee":
 			if cfg.has("slowDurationMs"):
-				add_line.call("⚔️ Ralentización: %s (-%s vel.)" % [_fmt_time_ms(cfg.slowDurationMs), _fmt_num(cfg.get("slowAmount", 200))], Color(1.0, 0.55, 0.35))
+				add_line.call("⚔️ Ralentización: %s (-%s vel.)" % [_fmt_time_ms(cfg.slowDurationMs), _fmt_num(cfg.get("slowAmount", 200))], StatColors.NEGATIVE)
 		"electron":
 			if cfg.has("speedBuffPct"):
-				add_line.call("⚛️ Buff Velocidad: +%s%% por impacto (%s, máx %s acum.)" % [_fmt_num(cfg.speedBuffPct), _fmt_time_ms(cfg.get("speedBuffDurationMs", 3000)), _fmt_num(cfg.get("speedBuffMaxStacks", 4))], Color(0.35, 0.95, 1.0))
+				add_line.call("⚛️ Buff Velocidad: +%s%% por impacto (%s, máx %s acum.)" % [_fmt_num(cfg.speedBuffPct), _fmt_time_ms(cfg.get("speedBuffDurationMs", 3000)), _fmt_num(cfg.get("speedBuffMaxStacks", 4))], StatColors.SPEED)
 
 func _find_skill_cfg_for_popup(skill_key: String) -> Dictionary:
 	var server_skills = NetworkManager.server_config.get("skillsData", {}) if NetworkManager and NetworkManager.server_config else {}
@@ -641,75 +632,64 @@ func _populate_skill_popup(title_str: String, accent_color: Color, cfg: Dictiona
 		_ammo_popup_content.remove_child(child)
 		child.queue_free()
 
-	var sb = _ammo_popup.get_theme_stylebox("panel") as StyleBoxFlat
-	if sb:
-		sb.border_color = accent_color
+	_ammo_popup.add_theme_stylebox_override("panel", StatColors.make_tooltip_style(accent_color))
 
 	var title_lbl = Label.new()
-	title_lbl.text = "=== " + title_str.to_upper() + " ==="
+	title_lbl.text = title_str.to_upper()
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_lbl.add_theme_font_size_override("font_size", 11)
+	title_lbl.add_theme_font_size_override("font_size", StatColors.FONT_TITLE)
 	title_lbl.add_theme_color_override("font_color", accent_color)
-	title_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
-	title_lbl.add_theme_constant_override("outline_size", 3)
 	_ammo_popup_content.add_child(title_lbl)
 
 	var desc_txt = str(cfg.get("desc", "")).strip_edges()
 	if desc_txt != "":
-		var d_lbl = Label.new()
-		d_lbl.text = desc_txt
-		d_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var d_lbl = StatColors.create_desc_label(desc_txt, StatColors.FONT_BODY, StatColors.TEXT_BODY, true)
 		d_lbl.custom_minimum_size = Vector2(226, 0)
-		d_lbl.add_theme_font_size_override("font_size", 9)
-		d_lbl.add_theme_color_override("font_color", Color(0.88, 0.9, 0.96, 0.85))
 		_ammo_popup_content.add_child(d_lbl)
 
 	var add_line = func(text: String, col: Color):
 		var lbl = Label.new()
 		lbl.text = text
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.add_theme_font_size_override("font_size", 10)
+		lbl.add_theme_font_size_override("font_size", StatColors.FONT_STAT)
 		lbl.add_theme_color_override("font_color", col)
-		lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-		lbl.add_theme_constant_override("outline_size", 2)
 		_ammo_popup_content.add_child(lbl)
 
 	var s_type = str(cfg.get("type", "")).to_lower()
 	var amount_val = float(cfg.get("amount", 0))
 	if amount_val > 0.0:
 		if "curacion" in s_type or "curación" in s_type:
-			add_line.call("💚 Curación: " + _fmt_num(amount_val) + " pts", Color(0.35, 1.0, 0.55))
+			add_line.call("💚 Curación: " + _fmt_num(amount_val), StatColors.HEAL)
 		elif "defensa" in s_type:
 			if str(cfg.get("ultEffect", "")) == "fortress_pulse" or not cfg.has("ultEffect"):
-				add_line.call("🛡️ Escudo: +" + _fmt_num(amount_val) + " pts", Color(0.4, 0.85, 1.0))
+				add_line.call("🛡️ Escudo: +" + _fmt_num(amount_val), StatColors.SHIELD)
 		elif "utilidad" in s_type and str(cfg.get("ultEffect", "")) == "phantom_surge":
-			add_line.call("💨 Velocidad: +" + _fmt_num(amount_val) + "%", Color(1.0, 0.9, 0.35))
+			add_line.call("💨 Velocidad: +" + _fmt_num(amount_val) + "%", StatColors.SPEED)
 		else:
-			add_line.call("💥 Potencia/Daño: " + _fmt_num(amount_val) + " pts", Color(1.0, 0.45, 0.45))
+			add_line.call("💥 Daño: " + _fmt_num(amount_val), StatColors.ATTACK)
 
 	if cfg.has("heal_amount") and float(cfg.heal_amount) > 0:
-		add_line.call("💚 Sanación Onda: " + _fmt_num(cfg.heal_amount) + " pts", Color(0.35, 1.0, 0.55))
+		add_line.call("💚 Sanación Onda: " + _fmt_num(cfg.heal_amount), StatColors.HEAL)
 	if cfg.has("executeBonusPct") and float(cfg.executeBonusPct) > 0:
-		add_line.call("🗡️ Bonus Ejecución: hasta +" + _fmt_num(cfg.executeBonusPct) + "%", Color(1.0, 0.35, 0.45))
+		add_line.call("🗡️ Bonus Ejecución: hasta +" + _fmt_num(cfg.executeBonusPct) + "%", StatColors.CRIT)
 	if cfg.has("silenceMs") and float(cfg.silenceMs) > 0:
-		add_line.call("🔇 Silencio: " + _fmt_time_ms(cfg.silenceMs), Color(0.55, 0.75, 1.0))
+		add_line.call("🔇 Silencio: " + _fmt_time_ms(cfg.silenceMs), StatColors.NEGATIVE)
 	if cfg.has("dmgReductionPct") and float(cfg.dmgReductionPct) > 0:
-		add_line.call("🛡️ Reducción Daño: -" + _fmt_num(cfg.dmgReductionPct) + "%", Color(0.45, 0.85, 1.0))
+		add_line.call("🛡️ Reducción Daño: -" + _fmt_num(cfg.dmgReductionPct) + "%", StatColors.SHIELD)
 	if cfg.has("cdResetPct") and float(cfg.cdResetPct) > 0:
 		var pct_val := float(cfg.cdResetPct)
 		if pct_val >= 100.0:
-			add_line.call("⏳ Reinicia CD Habilidades: 100% (exc. Definitiva)", Color(0.35, 0.95, 1.0))
+			add_line.call("⏳ Reinicia CD Habilidades: 100% (exc. Definitiva)", StatColors.COOLDOWN)
 		else:
-			add_line.call("⏳ Reset CD Habilidades: -" + _fmt_num(pct_val) + "%", Color(0.35, 0.95, 1.0))
+			add_line.call("⏳ Reset CD Habilidades: -" + _fmt_num(pct_val) + "%", StatColors.COOLDOWN)
 	if cfg.has("slow_amount") and float(cfg.slow_amount) > 0:
-		add_line.call("❄️ Ralentización: -" + _fmt_num(float(cfg.slow_amount) * 100.0) + "%", Color(0.55, 0.88, 1.0))
+		add_line.call("❄️ Ralentización: -" + _fmt_num(float(cfg.slow_amount) * 100.0) + "%", StatColors.NEGATIVE)
 	if cfg.has("taunt_duration") and float(cfg.taunt_duration) > 0:
-		add_line.call("😡 Provocación: " + _fmt_time_ms(cfg.taunt_duration), Color(1.0, 0.55, 0.35))
+		add_line.call("😡 Provocación: " + _fmt_time_ms(cfg.taunt_duration), StatColors.WARNING)
 	if cfg.has("revive_hp_pct") and float(cfg.revive_hp_pct) > 0:
-		add_line.call("🕊️ Revive: %s%% HP / %s%% Esc." % [_fmt_num(cfg.revive_hp_pct), _fmt_num(cfg.get("revive_shield_pct", 0))], Color(0.4, 1.0, 0.65))
+		add_line.call("🕊️ Revive: %s%% HP / %s%% Esc." % [_fmt_num(cfg.revive_hp_pct), _fmt_num(cfg.get("revive_shield_pct", 0))], StatColors.HP)
 	if cfg.has("range") and float(cfg.range) > 0:
-		add_line.call("🎯 Alcance: " + _fmt_num(cfg.range), Color(0.35, 0.9, 1.0))
+		add_line.call("🎯 Alcance: " + _fmt_num(cfg.range), StatColors.RANGE)
 	if cfg.has("rampUpMs") or cfg.has("rampDownMs"):
 		var max_spd = float(cfg.get("speed", 0))
 		var start_spd = float(cfg.get("startSpeed", 0))
@@ -721,23 +701,23 @@ func _populate_skill_popup(title_str: String, accent_color: Color, cfg: Dictiona
 			total_ms = float(cfg.duration)
 			if total_ms < 100.0: total_ms *= 1000.0
 		if start_spd > 0:
-			add_line.call("🛫 Vel. Inicial: +" + _fmt_num(start_spd) + " px/s", Color(1.0, 0.9, 0.35))
-		add_line.call("🚀 Vel. Extra Máx.: +" + _fmt_num(max_spd) + " px/s", Color(1.0, 0.9, 0.35))
+			add_line.call("🛫 Vel. Inicial: +" + _fmt_num(start_spd), StatColors.SPEED)
+		add_line.call("🚀 Vel. Extra Máx.: +" + _fmt_num(max_spd), StatColors.SPEED)
 		if up_ms > 0:
-			add_line.call("📈 Subida Progresiva: " + _fmt_time_ms(up_ms), Color(0.7, 0.95, 1.0))
+			add_line.call("📈 Subida Progresiva: " + _fmt_time_ms(up_ms), StatColors.COOLDOWN)
 		if hold_ms > 0:
-			add_line.call("⏸️ Tiempo en Máx.: " + _fmt_time_ms(hold_ms), Color(0.85, 0.85, 1.0))
+			add_line.call("⏸️ Tiempo en Máx.: " + _fmt_time_ms(hold_ms), StatColors.COOLDOWN)
 		if down_ms > 0:
-			add_line.call("📉 Descenso Progresivo: " + _fmt_time_ms(down_ms), Color(1.0, 0.78, 0.45))
+			add_line.call("📉 Descenso Progresivo: " + _fmt_time_ms(down_ms), StatColors.COOLDOWN)
 		if total_ms > 0:
-			add_line.call("⏳ Duración Total: " + _fmt_time_ms(total_ms), Color(0.85, 0.85, 1.0))
+			add_line.call("⏳ Duración Total: " + _fmt_time_ms(total_ms), StatColors.COOLDOWN)
 	else:
 		if cfg.has("duration") and float(cfg.duration) > 0:
 			var dur_ms = float(cfg.duration)
 			if dur_ms < 100.0: dur_ms *= 1000.0
-			add_line.call("⏳ Duración: " + _fmt_time_ms(dur_ms), Color(0.85, 0.85, 1.0))
+			add_line.call("⏳ Duración: " + _fmt_time_ms(dur_ms), StatColors.COOLDOWN)
 		if cfg.has("speed") and float(cfg.speed) > 0:
-			add_line.call("⚡ Velocidad Constante: +" + _fmt_num(cfg.speed) + " px/s", Color(1.0, 0.9, 0.35))
+			add_line.call("⚡ Velocidad: +" + _fmt_num(cfg.speed), StatColors.SPEED)
 
 	var base_cd_ms = float(cfg.get("cd", 10000.0))
 	if base_cd_ms < 100.0: base_cd_ms *= 1000.0
@@ -753,12 +733,12 @@ func _populate_skill_popup(title_str: String, accent_color: Color, cfg: Dictiona
 		if scd: red_pct += abs(float(scd.get("val", 0.0)))
 	if red_pct > 0.001:
 		var total_cd = maxf(100.0, base_cd_ms * maxf(0.1, 1.0 - red_pct))
-		add_line.call("⏱️ Recarga: %s (-%s%%) = %s" % [_fmt_time_ms(base_cd_ms), _fmt_num(red_pct * 100.0), _fmt_time_ms(total_cd)], Color(0.4, 1.0, 0.5))
+		add_line.call("⏱️ Recarga: %s (-%s%%) = %s" % [_fmt_time_ms(base_cd_ms), _fmt_num(red_pct * 100.0), _fmt_time_ms(total_cd)], StatColors.COOLDOWN)
 	else:
-		add_line.call("⏱️ Recarga: " + _fmt_time_ms(base_cd_ms), Color(0.4, 1.0, 0.5))
+		add_line.call("⏱️ Recarga: " + _fmt_time_ms(base_cd_ms), StatColors.COOLDOWN)
 
 	if cfg.has("castTimeMs") and int(cfg.castTimeMs) > 0:
-		add_line.call("⏳ Canalizado: " + _fmt_time_ms(cfg.castTimeMs), Color(0.85, 0.85, 1.0))
+		add_line.call("⏳ Canalizado: " + _fmt_time_ms(cfg.castTimeMs), StatColors.COOLDOWN)
 
 	if is_ult:
 		var passive_cfg = cfg.get("passive", {})
@@ -778,9 +758,18 @@ func _populate_skill_popup(title_str: String, accent_color: Color, cfg: Dictiona
 			if float(ps.get("castTimeReductionPct", 0)) != 0: pas_parts.append("-%s%% Casteo" % _fmt_num(ps.get("castTimeReductionPct")))
 		var pas_summary = ", ".join(pas_parts)
 		if passive_on:
-			add_line.call("★ Pasiva ACTIVA" + (": " + pas_summary if pas_summary != "" else ""), Color(0.35, 1.0, 0.5))
+			var pas_rtl := StatColors.create_desc_label("★ Pasiva ACTIVA" + (": " + pas_summary if pas_summary != "" else ""), StatColors.FONT_STAT, StatColors.POSITIVE, true)
+			pas_rtl.custom_minimum_size = Vector2(226, 0)
+			_ammo_popup_content.add_child(pas_rtl)
 		else:
-			add_line.call("⚠ Pasiva INACTIVA" + (" (" + pas_summary + ")" if pas_summary != "" else " (híbrido)"), Color(1.0, 0.78, 0.3))
+			var pas_inactive_lbl := Label.new()
+			pas_inactive_lbl.text = "Pasiva INACTIVA" + (" (" + pas_summary + ")" if pas_summary != "" else " (híbrido)")
+			pas_inactive_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			pas_inactive_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			pas_inactive_lbl.custom_minimum_size = Vector2(226, 0)
+			pas_inactive_lbl.add_theme_font_size_override("font_size", StatColors.FONT_STAT)
+			pas_inactive_lbl.add_theme_color_override("font_color", Color(0.55, 0.59, 0.65, 0.72))
+			_ammo_popup_content.add_child(pas_inactive_lbl)
 
 func _update_ultimate_popup_content(p_node) -> bool:
 	var ult_key = str(p_node.get("equipped_ultimate")) if p_node.get("equipped_ultimate") != null else ""
@@ -1286,27 +1275,55 @@ func _update_basic_attack_popup_content(ref) -> bool:
 
 	add_lbl.call("⚔️ " + str(style_cfg.get("name", "ATAQUE BÁSICO")).to_upper(), accent_c, 12)
 	if str(style_cfg.get("desc", "")) != "":
-		add_lbl.call(str(style_cfg.get("desc", "")), Color(0.82, 0.88, 0.96), 10)
+		var st_desc := StatColors.create_desc_label(str(style_cfg.get("desc", "")), 10, Color(0.82, 0.88, 0.96), true)
+		st_desc.custom_minimum_size = Vector2(230, 0)
+		_ammo_popup_content.add_child(st_desc)
 
 	var ship_dmg: float = float(ref.get("base_laser_damage")) if ref.get("base_laser_damage") != null else 100.0
 	var dmg_pct: float = float(style_cfg.get("damagePct", 100.0))
 	var fin_dmg_pct: float = float(style_cfg.get("finisherDamagePct", round(dmg_pct * float(style_cfg.get("finisherMult", 1.4)))))
 	var est_dmg: float = round(ship_dmg * (dmg_pct / 100.0))
 	var est_fin: float = round(ship_dmg * (fin_dmg_pct / 100.0))
-	add_lbl.call("💥 Daño: %s (%s%%) · Remate: %s (%s%%)" % [_fmt_num(est_dmg), _fmt_num(dmg_pct), _fmt_num(est_fin), _fmt_num(fin_dmg_pct)], Color(1.0, 0.5, 0.5))
+	var dmg_bb := "[color=%s]💥 Daño: %s (%s%%)[/color] · [color=%s]Remate: %s (%s%%)[/color]" % [
+		StatColors.hex(StatColors.ATTACK), _fmt_num(est_dmg), _fmt_num(dmg_pct),
+		StatColors.hex(StatColors.CRIT), _fmt_num(est_fin), _fmt_num(fin_dmg_pct)
+	]
+	var dmg_rtl := RichTextLabel.new()
+	dmg_rtl.bbcode_enabled = true
+	dmg_rtl.fit_content = true
+	dmg_rtl.scroll_active = false
+	dmg_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dmg_rtl.custom_minimum_size = Vector2(230, 0)
+	dmg_rtl.add_theme_font_size_override("normal_font_size", 10)
+	dmg_rtl.text = "[center]" + dmg_bb + "[/center]"
+	_ammo_popup_content.add_child(dmg_rtl)
+
 	var raw_cast_ms: float = float(style_cfg.get("castTimeMs", 0.0))
 	var cd_txt: String = _fmt_time_ms(style_cfg.get("cooldownMs", 480))
 	var fin_cd_txt: String = _fmt_time_ms(style_cfg.get("finisherCooldownMs", style_cfg.get("cooldownMs", 480)))
+	var meta_bb := "[color=%s]🎯 Alcance: %s[/color] · [color=%s]⏱️ Recarga: %s / %s[/color]" % [
+		StatColors.hex(StatColors.RANGE), _fmt_num(style_cfg.get("range", 220)),
+		StatColors.hex(StatColors.COOLDOWN), cd_txt, fin_cd_txt
+	]
 	if raw_cast_ms > 0.0:
-		add_lbl.call("🎯 Alcance: %s px · ⏱️ CD: %s / %s · ⏳ Casteo: %s" % [_fmt_num(style_cfg.get("range", 220)), cd_txt, fin_cd_txt, _fmt_time_ms(raw_cast_ms)], Color(0.45, 0.92, 1.0))
-	else:
-		add_lbl.call("🎯 Alcance: %s px · ⏱️ CD: %s / %s" % [_fmt_num(style_cfg.get("range", 220)), cd_txt, fin_cd_txt], Color(0.45, 0.92, 1.0))
+		meta_bb += " · [color=%s]⏳ Casteo: %s[/color]" % [StatColors.hex(StatColors.COOLDOWN), _fmt_time_ms(raw_cast_ms)]
+	var meta_rtl := RichTextLabel.new()
+	meta_rtl.bbcode_enabled = true
+	meta_rtl.fit_content = true
+	meta_rtl.scroll_active = false
+	meta_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	meta_rtl.custom_minimum_size = Vector2(230, 0)
+	meta_rtl.add_theme_font_size_override("normal_font_size", 10)
+	meta_rtl.text = "[center]" + meta_bb + "[/center]"
+	_ammo_popup_content.add_child(meta_rtl)
 
 	if not passive_cfg.is_empty():
 		var p_col_str: String = str(passive_cfg.get("color", "#ffd166"))
 		var p_col: Color = Color(p_col_str) if Color.html_is_valid(p_col_str) else Color("#ffd166")
 		add_lbl.call("— Pasiva: %s %s —" % [str(passive_cfg.get("icon", "✦")), str(passive_cfg.get("name", ""))], p_col, 11)
-		add_lbl.call(str(passive_cfg.get("desc", "")), Color(0.92, 0.95, 1.0), 10)
+		var p_desc := StatColors.create_desc_label(str(passive_cfg.get("desc", "")), 10, Color(0.92, 0.95, 1.0), true)
+		p_desc.custom_minimum_size = Vector2(230, 0)
+		_ammo_popup_content.add_child(p_desc)
 	else:
 		add_lbl.call("Pasiva: Ninguna equipada (Configurar en F1)", Color(0.6, 0.65, 0.72), 10)
 

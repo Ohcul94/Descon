@@ -23,6 +23,9 @@ var is_in_queue = false
 var is_open = false
 
 func _ready():
+	var _f2_win = get_node_or_null("Window")
+	if _f2_win:
+		_f2_win.theme = preload("res://scripts/ui/ForgedUIStyle.gd").get_theme()
 	if tabs:
 		tabs.current_tab = 1 # v1.2: Mostrar Extracción (único construido) por defecto
 

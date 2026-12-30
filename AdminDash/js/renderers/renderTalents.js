@@ -310,11 +310,12 @@ window.renderTalentCreator = function() {
                             // 2. Renderizar Otros Efectos (Estadísticas, Desbloqueos, Armas, etc.)
                             htmlStr += otherEntries.map(([key, val]) => {
                                 const meta = (t.effectsMeta && t.effectsMeta[key]) ? t.effectsMeta[key] : { flat: false };
-                                const isFlat = meta.flat;
                                 const isUnlock = _isUnlockEffect(key);
                                 const isWeaponFx = _isWeaponEffect(key);
                                 const isAmmoFx = _isAmmoEffect(key);
+                                const isBasicFx = _isBasicEffect(key);
                                 const cat = TALENT_EFFECTS_CATALOG[key];
+                                const isFlat = meta.flat || !!(cat && cat.isFlat) || (isBasicFx && key.endsWith(':bounces'));
 
                                 let label = key;
                                 let icon = '✨';
@@ -339,6 +340,13 @@ window.renderTalentCreator = function() {
                                     label = `Munición ${ammoName} → ${attrMeta ? attrMeta.label : parsed.attr}`;
                                     icon = '💥';
                                     catCol = '#ef4444';
+                                } else if (isBasicFx) {
+                                    const parsed = _parseDynamicKey(key);
+                                    const styleName = (window.BASIC_STYLE_NAMES && window.BASIC_STYLE_NAMES[parsed.id]) || parsed.id;
+                                    const attrMeta = window.BASIC_ATTRS ? window.BASIC_ATTRS[parsed.attr] : null;
+                                    label = `Básico ${styleName} → ${attrMeta ? attrMeta.label : parsed.attr}`;
+                                    icon = '⚡';
+                                    catCol = '#ff3131';
                                 }
 
                                 const displayVal = isUnlock ? '' : (isFlat ? (typeof formatCleanNumber === 'function' ? formatCleanNumber(val, 2) : val) : (typeof formatCleanNumber === 'function' ? formatCleanNumber(val * 100, 2) : (val * 100)));
@@ -392,33 +400,33 @@ window.updateTalentCreatorNodeType = function(talentId, newType) {
 // ═══════════════════════════════════════════════════════════
 window.TALENT_EFFECTS_CATALOG = {
     // ── COMBATE ──
-    laser_dmg_pct:       { label: 'Daño Láser',               icon: '🔫', cat: 'combate',   defaultValue: 0.01 },
-    dmg_pct:             { label: 'Daño Total',               icon: '💥', cat: 'combate',   defaultValue: 0.01 },
-    fire_rate_pct:       { label: 'Cadencia de Fuego',        icon: '⚔️', cat: 'combate',   defaultValue: 0.01 },
-    ignore_shield_pct:   { label: 'Perforación de Escudo',    icon: '⚡', cat: 'combate',   defaultValue: 0.01 },
-    ammo_bonus_pct:      { label: 'Munición Extra',           icon: '💣', cat: 'combate',   defaultValue: 0.01 },
+    dmg_pct:                 { label: 'Daño Total',                   icon: '💥', cat: 'combate',   defaultValue: 0.02 },
+    laser_dmg_pct:           { label: 'Daño Láser',                   icon: '🔫', cat: 'combate',   defaultValue: 0.02 },
+    fire_rate_pct:           { label: 'Cadencia de Disparo',          icon: '⚔️', cat: 'combate',   defaultValue: 0.02 },
+    weapon_equip_pct:        { label: 'Efectividad de Armas',         icon: '🔧', cat: 'combate',   defaultValue: 0.05 },
+    basic_dmg_pct:           { label: 'Daño Ataques Básicos',         icon: '⚡', cat: 'combate',   defaultValue: 0.05 },
+    basic_finisher_dmg_pct:  { label: 'Daño Remate Básico',           icon: '🎯', cat: 'combate',   defaultValue: 0.08 },
+    basic_passive_power_pct: { label: 'Potencia Pasiva Básica',       icon: '✨', cat: 'combate',   defaultValue: 0.10 },
+    bonus_slot_w:            { label: 'Slot de Arma Extra (W)',       icon: '🔫', cat: 'combate',   defaultValue: 1, isFlat: true },
     // ── DEFENSA ──
-    hp_pct:              { label: 'Vida Máxima',              icon: '🛡️', cat: 'defensa',   defaultValue: 0.01 },
-    sh_pct:              { label: 'Escudo Máximo',            icon: '🛡️', cat: 'defensa',   defaultValue: 0.01 },
-    armor_pct:           { label: 'Armadura',                 icon: '🔩', cat: 'defensa',   defaultValue: 0.01 },
-    hp_regen:            { label: 'Regen. Vida',              icon: '🔧', cat: 'defensa',   defaultValue: 0.01 },
-    shield_regen:        { label: 'Regen. Escudo',            icon: '🔋', cat: 'defensa',   defaultValue: 0.01 },
-    stability:           { label: 'Estabilidad',              icon: '🛸', cat: 'defensa',   defaultValue: 0.01 },
+    hp_pct:                  { label: 'Vida Máxima',                  icon: '❤️', cat: 'defensa',   defaultValue: 0.03 },
+    sh_pct:                  { label: 'Escudo Máximo',                icon: '🛡️', cat: 'defensa',   defaultValue: 0.03 },
+    hp_regen:                { label: 'Regen. Vida',                  icon: '🔧', cat: 'defensa',   defaultValue: 0.04 },
+    shield_regen:            { label: 'Regen. Escudo',                icon: '🔋', cat: 'defensa',   defaultValue: 0.05 },
+    shield_equip_pct:        { label: 'Efectividad de Escudos',       icon: '🛡️', cat: 'defensa',   defaultValue: 0.08 },
+    bonus_slot_s:            { label: 'Slot de Escudo Extra (S)',     icon: '🛡️', cat: 'defensa',   defaultValue: 1, isFlat: true },
+    keystone_battery_pct:    { label: 'Conversión Vida → Escudo',     icon: '⚡', cat: 'defensa',   defaultValue: 0.40 },
     // ── CURACIÓN ──
-    heal_pct:            { label: 'Curación',                 icon: '💚', cat: 'curación',  defaultValue: 0.01 },
+    heal_pct:                { label: 'Curación Total',               icon: '💚', cat: 'curación',  defaultValue: 0.03 },
     // ── UTILIDAD ──
-    speed_pct:           { label: 'Velocidad',                icon: '🚀', cat: 'utilidad',  defaultValue: 0.01 },
-    cooldown_reduction:  { label: 'Reducción CD Global',      icon: '❄️', cat: 'utilidad',  defaultValue: 0.01 },
-    cast_time_reduction: { label: 'Reducción Cast Time Global',icon: '⏱️', cat: 'utilidad',  defaultValue: 0.01 },
-    dash_distance:       { label: 'Distancia Dash',           icon: '🌀', cat: 'utilidad',  defaultValue: 0.01 },
-    minimap_range:       { label: 'Rango Radar',              icon: '📡', cat: 'utilidad',  defaultValue: 0.01 },
-    energy_efficiency:   { label: 'Eficiencia Energía',       icon: '⚛️', cat: 'utilidad',  defaultValue: 0.01 },
-    // ── ECONOMÍA ──
-    ohcu_kill_bonus:     { label: 'Bonus OHCU por Bajas',     icon: '💎', cat: 'economía',  defaultValue: 0.01 },
-    shop_discount:       { label: 'Descuento Tiendas',        icon: '🏪', cat: 'economía',  defaultValue: 0.01 },
-    repair_cost_reduction:{ label: 'Costo Reparación',        icon: '💸', cat: 'economía',  defaultValue: 0.01 },
-    boss_loot_bonus:     { label: 'Loot Bosses',              icon: '👑', cat: 'economía',  defaultValue: 0.01 },
-    group_bonus:         { label: 'Bonus Escuadrón',          icon: '👥', cat: 'economía',  defaultValue: 0.01 },
+    speed_pct:               { label: 'Velocidad de Movimiento',      icon: '🚀', cat: 'utilidad',  defaultValue: 0.03 },
+    cooldown_reduction:      { label: 'Reducción CD Global',          icon: '❄️', cat: 'utilidad',  defaultValue: 0.03 },
+    cast_time_reduction:     { label: 'Reducción Cast Time Global',   icon: '⏱️', cat: 'utilidad',  defaultValue: 0.03 },
+    engine_equip_pct:        { label: 'Efectividad de Motores',       icon: '🚀', cat: 'utilidad',  defaultValue: 0.08 },
+    sphere_stats_pct:        { label: 'Efectividad de Esferas',       icon: '🔮', cat: 'utilidad',  defaultValue: 0.08 },
+    ult_passive_pct:         { label: 'Potencia Pasiva Definitiva',   icon: '👑', cat: 'utilidad',  defaultValue: 0.12 },
+    combo_duration_pct:      { label: 'Duración de Combos',           icon: '🔗', cat: 'utilidad',  defaultValue: 0.10 },
+    bonus_slot_e:            { label: 'Slot de Motor Extra (E)',      icon: '🚀', cat: 'utilidad',  defaultValue: 1, isFlat: true },
 };
 
 // Helpers de efectos
@@ -426,16 +434,32 @@ function _isUnlockEffect(key) { return key && key.startsWith('unlock:'); }
 function _isSkillEffect(key) { return key && key.startsWith('skill:'); }
 function _isWeaponEffect(key) { return key && key.startsWith('weapon:'); }
 function _isAmmoEffect(key) { return key && key.startsWith('ammo:'); }
-function _isDynamicEffect(key) { return _isSkillEffect(key) || _isWeaponEffect(key) || _isAmmoEffect(key); }
+function _isBasicEffect(key) { return key && key.startsWith('basic:'); }
+function _isDynamicEffect(key) { return _isSkillEffect(key) || _isWeaponEffect(key) || _isAmmoEffect(key) || _isBasicEffect(key); }
 
 function _parseDynamicKey(key) {
     if (!key) return null;
     const parts = key.split(':');
-    if (parts.length >= 3 && ['skill','weapon','ammo'].includes(parts[0])) {
+    if (parts.length >= 3 && ['skill','weapon','ammo','basic'].includes(parts[0])) {
         return { type: parts[0], id: parts[1], attr: parts.slice(2).join(':') };
     }
     return null;
 }
+
+window.BASIC_STYLE_NAMES = {
+    melee_sable: 'Sable Orbital',
+    ranged_kinetic: 'Cañón Cinético',
+    special_boomerang: 'Disco Bumerán',
+    special_tesla: 'Arco Voltaico'
+};
+
+window.BASIC_ATTRS = {
+    damage:     { label: 'Daño',          unit: '%',   icon: '💥' },
+    range:      { label: 'Alcance',       unit: '%',   icon: '📏' },
+    fireRate:   { label: 'Cadencia',      unit: '%',   icon: '⚔️' },
+    castTimeMs: { label: 'Casteo',        unit: '%',   icon: '⏳' },
+    bounces:    { label: 'Rebotes Extra', unit: 'pts', icon: '⚡', isFlat: true }
+};
 
 window.SKILL_ATTRS = {
     cd:              { label: 'Cooldown',         unit: 'ms',   icon: '⏱️' },
@@ -505,10 +529,10 @@ window.describeTalentEffects = function(talent) {
     return entries.map(([key, rawVal]) => {
         const numVal = parseFloat(rawVal) || 0;
         const meta = (talent.effectsMeta && talent.effectsMeta[key]) ? talent.effectsMeta[key] : null;
-        const isFlat = !!(meta && meta.flat) || String(key).endsWith('_flat');
+        const cat = catalog[key];
+        const isFlat = !!(meta && meta.flat) || !!(cat && cat.isFlat) || String(key).endsWith('_flat') || String(key).endsWith(':bounces');
         let label = key;
         let icon = '✨';
-        const cat = catalog[key];
 
         if (cat) {
             label = cat.label;
@@ -532,6 +556,11 @@ window.describeTalentEffects = function(talent) {
                     const ammoName = (window.AMMO_NAMES && window.AMMO_NAMES[parsed.id]) || (parsed.id ? (parsed.id.charAt(0).toUpperCase() + parsed.id.slice(1)) : '');
                     label = `Munición ${ammoName} → ${attrMeta ? attrMeta.label : parsed.attr}`;
                     icon = attrMeta ? (attrMeta.icon || '💣') : '💣';
+                } else if (parsed.type === 'basic') {
+                    const styleName = (window.BASIC_STYLE_NAMES && window.BASIC_STYLE_NAMES[parsed.id]) || parsed.id;
+                    const attrMeta = window.BASIC_ATTRS ? window.BASIC_ATTRS[parsed.attr] : null;
+                    label = `Básico ${styleName} → ${attrMeta ? attrMeta.label : parsed.attr}`;
+                    icon = attrMeta ? (attrMeta.icon || '⚡') : '⚡';
                 }
             }
         }
@@ -597,7 +626,7 @@ window._renderEffectPickerModal = function() {
             cat: meta.cat,
             sub: `Atributo • ${meta.cat}`,
             defaultValue: meta.defaultValue || 0.01,
-            isFlat: false
+            isFlat: !!meta.isFlat
         });
     }
 
@@ -753,7 +782,6 @@ window._renderEffectPickerModal = function() {
         { id: 'defensa', label: '🛡️ Defensa', color: '#00d2ff' },
         { id: 'curación', label: '💚 Curación', color: '#4ade80' },
         { id: 'utilidad', label: '🚀 Utilidad', color: '#f0c040' },
-        { id: 'economía', label: '💰 Economía', color: '#10b981' },
         { id: 'skill', label: '🌀 Habilidades', color: '#f97316' },
         { id: 'weapon', label: '🔫 Armas', color: '#ef4444' },
         { id: 'ammo', label: '💥 Munición', color: '#f43f5e' },

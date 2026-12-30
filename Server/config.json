@@ -24761,10 +24761,6 @@
         "to": "heal_ult_synergy"
       },
       {
-        "from": "heal_ult_synergy",
-        "to": "apex_healing_avatar"
-      },
-      {
         "from": "uti_root",
         "to": "uti_stats"
       },
@@ -25183,6 +25179,22 @@
       {
         "from": "ks_arsenal_master",
         "to": "apex_attack_overlord"
+      },
+      {
+        "from": "heal_ult_synergy",
+        "to": "ks_vital_conduit"
+      },
+      {
+        "from": "ks_vital_conduit",
+        "to": "apex_healing_avatar"
+      },
+      {
+        "from": "heal_stats_s1",
+        "to": "ks_martyr_pulse"
+      },
+      {
+        "from": "ks_martyr_pulse",
+        "to": "ks_martyr_pulse_ref"
       }
     ],
     "nodes": {
@@ -25902,8 +25914,8 @@
         "nodeType": "notable"
       },
       "heal_ult_synergy": {
-        "x": -838,
-        "y": -838,
+        "x": -817,
+        "y": -817,
         "nodeType": "notable"
       },
       "bridge_atk_uti_1": {
@@ -26002,9 +26014,24 @@
         "nodeType": "keystone"
       },
       "apex_healing_avatar": {
-        "x": -1018,
-        "y": -1018,
+        "x": -1114,
+        "y": -1114,
         "nodeType": "keystone"
+      },
+      "ks_vital_conduit": {
+        "x": -958,
+        "y": -958,
+        "nodeType": "keystone"
+      },
+      "ks_martyr_pulse": {
+        "x": -310,
+        "y": -700,
+        "nodeType": "keystone"
+      },
+      "ks_martyr_pulse_ref": {
+        "x": -260,
+        "y": -870,
+        "nodeType": "notable"
       }
     },
     "talents": [
@@ -26014,7 +26041,7 @@
         "effects": {
           "dmg_pct": 0.015
         },
-        "icon": "⚔️",
+        "icon": "res://assets/Talentos/Iconos/raiz_ataque.png",
         "id": "atk_root",
         "maxLevel": 4,
         "name": "ATAQUE"
@@ -26024,7 +26051,7 @@
         "desc": "Mejora el daño de cada arma y las municiones por separado.",
         "effects": {},
         "gear": true,
-        "icon": "💥",
+        "icon": "res://assets/Talentos/Iconos/stat_dano.png",
         "id": "atk_stats",
         "maxLevel": 1,
         "name": "DAÑO",
@@ -26056,7 +26083,7 @@
         "effects": {
           "ammo:electron:cooldown": -0.05
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "atk_am_electron_cd",
         "maxLevel": 2,
         "name": "ENFRIAMIENTO"
@@ -26067,7 +26094,7 @@
         "effects": {
           "ammo:electron:castTimeMs": -0.05
         },
-        "icon": "⏳",
+        "icon": "res://assets/Talentos/Iconos/stat_casteo.png",
         "id": "atk_am_electron_cast",
         "maxLevel": 2,
         "name": "CASTEO"
@@ -26078,7 +26105,7 @@
         "effects": {
           "ammo:electron:damage": 0.05
         },
-        "icon": "💥",
+        "icon": "res://assets/Talentos/Iconos/stat_dano.png",
         "id": "atk_am_electron_dmg",
         "maxLevel": 2,
         "name": "DAÑO"
@@ -26089,7 +26116,7 @@
         "effects": {
           "ammo:electron:range": 0.08
         },
-        "icon": "📏",
+        "icon": "res://assets/Municiones/Iconos/laser/Laser.png",
         "id": "atk_am_electron_rng",
         "maxLevel": 2,
         "name": "ALCANCE"
@@ -26100,7 +26127,7 @@
         "effects": {
           "ammo:electron:bulletSpeed": 0.08
         },
-        "icon": "🚀",
+        "icon": "res://assets/Talentos/Iconos/stat_velocidad.png",
         "id": "atk_am_electron_spd",
         "maxLevel": 2,
         "name": "VELOCIDAD"
@@ -26120,7 +26147,7 @@
         "effects": {
           "ammo:emp:cooldown": -0.05
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "atk_am_emp_cd",
         "maxLevel": 2,
         "name": "ENFRIAMIENTO"
@@ -26131,7 +26158,7 @@
         "effects": {
           "ammo:emp:castTimeMs": -0.05
         },
-        "icon": "⏳",
+        "icon": "res://assets/Talentos/Iconos/stat_casteo.png",
         "id": "atk_am_emp_cast",
         "maxLevel": 2,
         "name": "CASTEO"
@@ -26142,7 +26169,7 @@
         "effects": {
           "ammo:emp:damage": 0.05
         },
-        "icon": "💥",
+        "icon": "res://assets/Talentos/Iconos/stat_dano.png",
         "id": "atk_am_emp_dmg",
         "maxLevel": 2,
         "name": "DAÑO"
@@ -26153,7 +26180,7 @@
         "effects": {
           "ammo:emp:range": 0.08
         },
-        "icon": "📏",
+        "icon": "res://assets/Municiones/Iconos/laser/Laser.png",
         "id": "atk_am_emp_rng",
         "maxLevel": 2,
         "name": "ALCANCE"
@@ -26164,7 +26191,7 @@
         "effects": {
           "ammo:emp:bulletSpeed": 0.08
         },
-        "icon": "🚀",
+        "icon": "res://assets/Talentos/Iconos/stat_velocidad.png",
         "id": "atk_am_emp_spd",
         "maxLevel": 2,
         "name": "VELOCIDAD"
@@ -26184,7 +26211,7 @@
         "effects": {
           "ammo:heal:cooldown": -0.05
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "atk_am_heal_cd",
         "maxLevel": 2,
         "name": "ENFRIAMIENTO"
@@ -26195,7 +26222,7 @@
         "effects": {
           "ammo:heal:castTimeMs": -0.05
         },
-        "icon": "⏳",
+        "icon": "res://assets/Talentos/Iconos/stat_casteo.png",
         "id": "atk_am_heal_cast",
         "maxLevel": 2,
         "name": "CASTEO"
@@ -26206,7 +26233,7 @@
         "effects": {
           "ammo:heal:damage": 0.05
         },
-        "icon": "💥",
+        "icon": "res://assets/Talentos/Iconos/stat_dano.png",
         "id": "atk_am_heal_dmg",
         "maxLevel": 2,
         "name": "DAÑO"
@@ -26217,7 +26244,7 @@
         "effects": {
           "ammo:heal:range": 0.08
         },
-        "icon": "📏",
+        "icon": "res://assets/Municiones/Iconos/laser/Laser.png",
         "id": "atk_am_heal_rng",
         "maxLevel": 2,
         "name": "ALCANCE"
@@ -26228,7 +26255,7 @@
         "effects": {
           "ammo:heal:bulletSpeed": 0.08
         },
-        "icon": "🚀",
+        "icon": "res://assets/Talentos/Iconos/stat_velocidad.png",
         "id": "atk_am_heal_spd",
         "maxLevel": 2,
         "name": "VELOCIDAD"
@@ -26248,7 +26275,7 @@
         "effects": {
           "ammo:laser:cooldown": -0.05
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "atk_am_laser_cd",
         "maxLevel": 2,
         "name": "ENFRIAMIENTO"
@@ -26259,7 +26286,7 @@
         "effects": {
           "ammo:laser:castTimeMs": -0.05
         },
-        "icon": "⏳",
+        "icon": "res://assets/Talentos/Iconos/stat_casteo.png",
         "id": "atk_am_laser_cast",
         "maxLevel": 2,
         "name": "CASTEO"
@@ -26270,7 +26297,7 @@
         "effects": {
           "ammo:laser:damage": 0.05
         },
-        "icon": "💥",
+        "icon": "res://assets/Talentos/Iconos/stat_dano.png",
         "id": "atk_am_laser_dmg",
         "maxLevel": 2,
         "name": "DAÑO"
@@ -26281,7 +26308,7 @@
         "effects": {
           "ammo:laser:range": 0.08
         },
-        "icon": "📏",
+        "icon": "res://assets/Municiones/Iconos/laser/Laser.png",
         "id": "atk_am_laser_rng",
         "maxLevel": 2,
         "name": "ALCANCE"
@@ -26292,7 +26319,7 @@
         "effects": {
           "ammo:laser:bulletSpeed": 0.08
         },
-        "icon": "🚀",
+        "icon": "res://assets/Talentos/Iconos/stat_velocidad.png",
         "id": "atk_am_laser_spd",
         "maxLevel": 2,
         "name": "VELOCIDAD"
@@ -26312,7 +26339,7 @@
         "effects": {
           "ammo:melee:cooldown": -0.05
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "atk_am_melee_cd",
         "maxLevel": 2,
         "name": "ENFRIAMIENTO"
@@ -26323,7 +26350,7 @@
         "effects": {
           "ammo:melee:castTimeMs": -0.05
         },
-        "icon": "⏳",
+        "icon": "res://assets/Talentos/Iconos/stat_casteo.png",
         "id": "atk_am_melee_cast",
         "maxLevel": 2,
         "name": "CASTEO"
@@ -26334,7 +26361,7 @@
         "effects": {
           "ammo:melee:damage": 0.05
         },
-        "icon": "💥",
+        "icon": "res://assets/Talentos/Iconos/stat_dano.png",
         "id": "atk_am_melee_dmg",
         "maxLevel": 2,
         "name": "DAÑO"
@@ -26345,7 +26372,7 @@
         "effects": {
           "ammo:melee:range": 0.08
         },
-        "icon": "📏",
+        "icon": "res://assets/Municiones/Iconos/laser/Laser.png",
         "id": "atk_am_melee_rng",
         "maxLevel": 2,
         "name": "ALCANCE"
@@ -26356,7 +26383,7 @@
         "effects": {
           "ammo:melee:bulletSpeed": 0.08
         },
-        "icon": "🚀",
+        "icon": "res://assets/Talentos/Iconos/stat_velocidad.png",
         "id": "atk_am_melee_spd",
         "maxLevel": 2,
         "name": "VELOCIDAD"
@@ -26376,7 +26403,7 @@
         "effects": {
           "ammo:mine:cooldown": -0.05
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "atk_am_mine_cd",
         "maxLevel": 2,
         "name": "ENFRIAMIENTO"
@@ -26387,7 +26414,7 @@
         "effects": {
           "ammo:mine:castTimeMs": -0.05
         },
-        "icon": "⏳",
+        "icon": "res://assets/Talentos/Iconos/stat_casteo.png",
         "id": "atk_am_mine_cast",
         "maxLevel": 2,
         "name": "CASTEO"
@@ -26398,7 +26425,7 @@
         "effects": {
           "ammo:mine:damage": 0.05
         },
-        "icon": "💥",
+        "icon": "res://assets/Talentos/Iconos/stat_dano.png",
         "id": "atk_am_mine_dmg",
         "maxLevel": 2,
         "name": "DAÑO"
@@ -26409,7 +26436,7 @@
         "effects": {
           "ammo:mine:range": 0.08
         },
-        "icon": "📏",
+        "icon": "res://assets/Municiones/Iconos/laser/Laser.png",
         "id": "atk_am_mine_rng",
         "maxLevel": 2,
         "name": "ALCANCE"
@@ -26420,7 +26447,7 @@
         "effects": {
           "ammo:mine:bulletSpeed": 0.08
         },
-        "icon": "🚀",
+        "icon": "res://assets/Talentos/Iconos/stat_velocidad.png",
         "id": "atk_am_mine_spd",
         "maxLevel": 2,
         "name": "VELOCIDAD"
@@ -26440,7 +26467,7 @@
         "effects": {
           "ammo:missile:cooldown": -0.05
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "atk_am_missile_cd",
         "maxLevel": 2,
         "name": "ENFRIAMIENTO"
@@ -26451,7 +26478,7 @@
         "effects": {
           "ammo:missile:castTimeMs": -0.05
         },
-        "icon": "⏳",
+        "icon": "res://assets/Talentos/Iconos/stat_casteo.png",
         "id": "atk_am_missile_cast",
         "maxLevel": 2,
         "name": "CASTEO"
@@ -26462,7 +26489,7 @@
         "effects": {
           "ammo:missile:damage": 0.05
         },
-        "icon": "💥",
+        "icon": "res://assets/Talentos/Iconos/stat_dano.png",
         "id": "atk_am_missile_dmg",
         "maxLevel": 2,
         "name": "DAÑO"
@@ -26473,7 +26500,7 @@
         "effects": {
           "ammo:missile:range": 0.08
         },
-        "icon": "📏",
+        "icon": "res://assets/Municiones/Iconos/laser/Laser.png",
         "id": "atk_am_missile_rng",
         "maxLevel": 2,
         "name": "ALCANCE"
@@ -26484,7 +26511,7 @@
         "effects": {
           "ammo:missile:bulletSpeed": 0.08
         },
-        "icon": "🚀",
+        "icon": "res://assets/Talentos/Iconos/stat_velocidad.png",
         "id": "atk_am_missile_spd",
         "maxLevel": 2,
         "name": "VELOCIDAD"
@@ -26504,7 +26531,7 @@
         "effects": {
           "ammo:siphon:cooldown": -0.05
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "atk_am_siphon_cd",
         "maxLevel": 2,
         "name": "ENFRIAMIENTO"
@@ -26515,7 +26542,7 @@
         "effects": {
           "ammo:siphon:castTimeMs": -0.05
         },
-        "icon": "⏳",
+        "icon": "res://assets/Talentos/Iconos/stat_casteo.png",
         "id": "atk_am_siphon_cast",
         "maxLevel": 2,
         "name": "CASTEO"
@@ -26526,7 +26553,7 @@
         "effects": {
           "ammo:siphon:damage": 0.05
         },
-        "icon": "💥",
+        "icon": "res://assets/Talentos/Iconos/stat_dano.png",
         "id": "atk_am_siphon_dmg",
         "maxLevel": 2,
         "name": "DAÑO"
@@ -26537,7 +26564,7 @@
         "effects": {
           "ammo:siphon:range": 0.08
         },
-        "icon": "📏",
+        "icon": "res://assets/Municiones/Iconos/laser/Laser.png",
         "id": "atk_am_siphon_rng",
         "maxLevel": 2,
         "name": "ALCANCE"
@@ -26548,7 +26575,7 @@
         "effects": {
           "ammo:siphon:bulletSpeed": 0.08
         },
-        "icon": "🚀",
+        "icon": "res://assets/Talentos/Iconos/stat_velocidad.png",
         "id": "atk_am_siphon_spd",
         "maxLevel": 2,
         "name": "VELOCIDAD"
@@ -26557,7 +26584,7 @@
         "category": "attack",
         "desc": "Mejoras de habilidades de Ataque.",
         "effects": {},
-        "icon": "🌀",
+        "icon": "res://assets/Esferas/EsferaRoja1.png",
         "id": "attack_skills",
         "maxLevel": 3,
         "name": "RUTAS DE HABILIDAD"
@@ -26579,7 +26606,7 @@
         "effects": {
           "skill:SK-ATK-01:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "attack_sk1_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -26590,7 +26617,7 @@
         "effects": {
           "skill:SK-ATK-01:amount": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Talentos/Iconos/stat_dano.png",
         "id": "attack_sk1_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -26612,7 +26639,7 @@
         "effects": {
           "skill:SK-ATK-02:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "attack_sk2_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -26623,7 +26650,7 @@
         "effects": {
           "skill:SK-ATK-02:amount": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Talentos/Iconos/stat_dano.png",
         "id": "attack_sk2_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -26645,7 +26672,7 @@
         "effects": {
           "skill:SK-DEF-06:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "attack_sk3_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -26656,7 +26683,7 @@
         "effects": {
           "skill:SK-DEF-06:taunt_duration": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Talentos/Iconos/stat_dano.png",
         "id": "attack_sk3_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -26668,7 +26695,7 @@
           "hp_pct": 0.02,
           "sh_pct": 0.02
         },
-        "icon": "🛡️",
+        "icon": "res://assets/Talentos/Iconos/raiz_defensa.png",
         "id": "def_root",
         "maxLevel": 4,
         "name": "DEFENSA"
@@ -26680,7 +26707,7 @@
           "hp_pct": 0.03,
           "sh_pct": 0.03
         },
-        "icon": "💠",
+        "icon": "res://assets/Talentos/Iconos/stat_vida_escudo.png",
         "id": "def_stats",
         "maxLevel": 3,
         "name": "CASCO REFORZADO",
@@ -26713,7 +26740,7 @@
         "effects": {
           "hp_regen": 0.04
         },
-        "icon": "🔧",
+        "icon": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
         "id": "def_stats_s1",
         "maxLevel": 2,
         "name": "REGEN DE COMBATE"
@@ -26724,7 +26751,7 @@
         "effects": {
           "shield_regen": 0.05
         },
-        "icon": "🔋",
+        "icon": "res://assets/Talentos/Iconos/ks_bateria_viva.png",
         "id": "def_stats_s2",
         "maxLevel": 2,
         "name": "CAPACITOR DINÁMICO"
@@ -26733,7 +26760,7 @@
         "category": "fender",
         "desc": "Mejoras de habilidades de Defensa.",
         "effects": {},
-        "icon": "🌀",
+        "icon": "res://assets/Esferas/EsferaAzul1.png",
         "id": "fender_skills",
         "maxLevel": 3,
         "name": "PROTOCOLOS DEFENSIVOS"
@@ -26755,7 +26782,7 @@
         "effects": {
           "skill:SK-DEF-05:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "fender_sk1_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -26766,7 +26793,7 @@
         "effects": {
           "skill:SK-DEF-05:duration": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Talentos/Iconos/stat_vida_escudo.png",
         "id": "fender_sk1_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -26788,7 +26815,7 @@
         "effects": {
           "skill:SK-DEF-01:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "fender_sk2_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -26799,7 +26826,7 @@
         "effects": {
           "skill:SK-DEF-01:amount": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Talentos/Iconos/stat_vida_escudo.png",
         "id": "fender_sk2_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -26821,7 +26848,7 @@
         "effects": {
           "skill:SK-DEF-04:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "fender_sk3_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -26832,7 +26859,7 @@
         "effects": {
           "skill:SK-DEF-04:duration": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Talentos/Iconos/stat_vida_escudo.png",
         "id": "fender_sk3_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -26854,7 +26881,7 @@
         "effects": {
           "skill:SK-DEF-03:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "fender_sk4_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -26865,7 +26892,7 @@
         "effects": {
           "skill:SK-DEF-03:duration": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Talentos/Iconos/stat_vida_escudo.png",
         "id": "fender_sk4_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -26876,7 +26903,7 @@
         "effects": {
           "heal_pct": 0.03
         },
-        "icon": "🔮",
+        "icon": "res://assets/Skills/Iconos/Cura/Regeneracion Alfa/Regeneracion Alfa.png",
         "id": "heal_root",
         "maxLevel": 4,
         "name": "CURACIÓN"
@@ -26887,7 +26914,7 @@
         "effects": {
           "heal_pct": 0.03
         },
-        "icon": "💚",
+        "icon": "res://assets/Skills/Iconos/Cura/Nano Regeneracion/Nano Regeneracion.png",
         "id": "heal_stats",
         "maxLevel": 3,
         "name": "PULSO VITAL",
@@ -26920,7 +26947,7 @@
         "effects": {
           "hp_regen": 0.03
         },
-        "icon": "🌿",
+        "icon": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
         "id": "heal_stats_s1",
         "maxLevel": 2,
         "name": "METABOLISMO COMBATIVO"
@@ -26931,7 +26958,7 @@
         "effects": {
           "hp_pct": 0.02
         },
-        "icon": "❤️",
+        "icon": "res://assets/Talentos/Iconos/stat_vida_escudo.png",
         "id": "heal_stats_s2",
         "maxLevel": 2,
         "name": "NÚCLEO VITAL"
@@ -26940,7 +26967,7 @@
         "category": "healing",
         "desc": "Mejoras de habilidades de Curación.",
         "effects": {},
-        "icon": "🌀",
+        "icon": "res://assets/Esferas/EsferaVerde1.png",
         "id": "healing_skills",
         "maxLevel": 3,
         "name": "PROTOCOLOS MÉDICOS"
@@ -26962,7 +26989,7 @@
         "effects": {
           "skill:SK-HEAL-01:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "healing_sk1_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -26973,7 +27000,7 @@
         "effects": {
           "skill:SK-HEAL-01:amount": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
         "id": "healing_sk1_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -26995,7 +27022,7 @@
         "effects": {
           "skill:SK-HEAL-05:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "healing_sk2_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -27006,7 +27033,7 @@
         "effects": {
           "skill:SK-HEAL-05:heal_amount": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
         "id": "healing_sk2_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -27028,7 +27055,7 @@
         "effects": {
           "skill:SK-HEAL-02:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "healing_sk3_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -27039,7 +27066,7 @@
         "effects": {
           "skill:SK-HEAL-02:amount": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
         "id": "healing_sk3_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -27061,7 +27088,7 @@
         "effects": {
           "skill:SK-HEAL-03:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "healing_sk4_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -27072,7 +27099,7 @@
         "effects": {
           "skill:SK-HEAL-03:amount": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
         "id": "healing_sk4_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -27094,7 +27121,7 @@
         "effects": {
           "skill:SK-HEAL-04:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "healing_sk5_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -27105,7 +27132,7 @@
         "effects": {
           "skill:SK-HEAL-04:amount": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
         "id": "healing_sk5_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -27116,7 +27143,7 @@
         "effects": {
           "cooldown_reduction": 0.025
         },
-        "icon": "🔬",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "uti_root",
         "maxLevel": 4,
         "name": "UTILIDAD"
@@ -27127,7 +27154,7 @@
         "effects": {
           "cooldown_reduction": 0.03
         },
-        "icon": "❄️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "uti_stats",
         "maxLevel": 3,
         "name": "EFICIENCIA GLOBAL",
@@ -27160,7 +27187,7 @@
         "effects": {
           "cast_time_reduction": 0.03
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_casteo.png",
         "id": "uti_stats_s1",
         "maxLevel": 2,
         "name": "REDUCCIÓN DE CASTEO"
@@ -27171,7 +27198,7 @@
         "effects": {
           "fire_rate_pct": 0.02
         },
-        "icon": "🎯",
+        "icon": "res://assets/Talentos/Iconos/stat_casteo.png",
         "id": "uti_stats_s2",
         "maxLevel": 2,
         "name": "CADENCIA OPTIMIZADA"
@@ -27180,7 +27207,7 @@
         "category": "utility",
         "desc": "Mejoras de habilidades de Utilidad.",
         "effects": {},
-        "icon": "🌀",
+        "icon": "res://assets/Esferas/EsferaAmarilla1.png",
         "id": "utility_skills",
         "maxLevel": 3,
         "name": "PROTOCOLOS TÁCTICOS"
@@ -27202,7 +27229,7 @@
         "effects": {
           "skill:SK-UTIL-01:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "utility_sk1_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -27213,7 +27240,7 @@
         "effects": {
           "skill:SK-UTIL-01:cd": -0.05
         },
-        "icon": "🔥",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "utility_sk1_s2",
         "maxLevel": 2,
         "name": "SOBRECARGA"
@@ -27235,7 +27262,7 @@
         "effects": {
           "skill:SK-UTIL-02:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "utility_sk2_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -27246,7 +27273,7 @@
         "effects": {
           "skill:SK-UTIL-02:range": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Talentos/Iconos/stat_velocidad.png",
         "id": "utility_sk2_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -27268,7 +27295,7 @@
         "effects": {
           "skill:SK-UTIL-03:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "utility_sk3_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -27279,7 +27306,7 @@
         "effects": {
           "skill:SK-UTIL-03:duration": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Talentos/Iconos/stat_velocidad.png",
         "id": "utility_sk3_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -27301,7 +27328,7 @@
         "effects": {
           "skill:SK-UTIL-04:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "utility_sk4_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -27312,7 +27339,7 @@
         "effects": {
           "skill:SK-UTIL-04:range": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Talentos/Iconos/stat_velocidad.png",
         "id": "utility_sk4_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -27334,7 +27361,7 @@
         "effects": {
           "skill:SK-UTIL-05:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "utility_sk5_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -27345,7 +27372,7 @@
         "effects": {
           "skill:SK-UTIL-05:duration": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Talentos/Iconos/stat_velocidad.png",
         "id": "utility_sk5_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -27367,7 +27394,7 @@
         "effects": {
           "skill:SK-UTIL-06:cd": -0.04
         },
-        "icon": "⏱️",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "id": "utility_sk6_s1",
         "maxLevel": 2,
         "name": "AFINADO"
@@ -27378,7 +27405,7 @@
         "effects": {
           "skill:SK-UTIL-06:radius": 0.05
         },
-        "icon": "⚡",
+        "icon": "res://assets/Talentos/Iconos/stat_velocidad.png",
         "id": "utility_sk6_s2",
         "maxLevel": 2,
         "name": "POTENCIADOR"
@@ -27388,7 +27415,7 @@
         "desc": "Desbloquea la Definitiva Sobrecarga Omega.",
         "effects": {},
         "effectsMeta": {},
-        "icon": "💥",
+        "icon": "res://assets/Skills/Iconos/Definitivas/Sobrecarga Omega/Sobrecarga Omega.png",
         "id": "ult_key_sobrecarga",
         "maxLevel": 1,
         "name": "MAESTRÍA: SOBRECARGA"
@@ -27398,7 +27425,7 @@
         "desc": "Desbloquea la Definitiva Sentencia de Ejecución.",
         "effects": {},
         "effectsMeta": {},
-        "icon": "🗡️",
+        "icon": "res://assets/Skills/Iconos/Definitivas/Sentencia de Ejecucion/Sentencia de Ejecucion.png",
         "id": "ult_key_ejecucion",
         "maxLevel": 1,
         "name": "MAESTRÍA: EJECUCIÓN"
@@ -27408,7 +27435,7 @@
         "desc": "Desbloquea la Definitiva Bastión Colosal.",
         "effects": {},
         "effectsMeta": {},
-        "icon": "🛡️",
+        "icon": "res://assets/Skills/Iconos/Definitivas/Bastion Colosal/Bastion Colosal.png",
         "id": "ult_key_bastion",
         "maxLevel": 1,
         "name": "MAESTRÍA: BASTIÓN"
@@ -27418,7 +27445,7 @@
         "desc": "Desbloquea la Definitiva Pulso Disruptor.",
         "effects": {},
         "effectsMeta": {},
-        "icon": "🌀",
+        "icon": "res://assets/Skills/Iconos/Definitivas/Pulso Disruptor/Pulso Disruptor.png",
         "id": "ult_key_vortice",
         "maxLevel": 1,
         "name": "MAESTRÍA: VÓRTICE"
@@ -27428,7 +27455,7 @@
         "desc": "Desbloquea la Definitiva Florecer Vital.",
         "effects": {},
         "effectsMeta": {},
-        "icon": "🌿",
+        "icon": "res://assets/Skills/Iconos/Definitivas/Florecer Vital/Florecer Vital.png",
         "id": "ult_key_florecer",
         "maxLevel": 1,
         "name": "MAESTRÍA: FLORECER"
@@ -27438,7 +27465,7 @@
         "desc": "Desbloquea la Definitiva Santuario Purificador.",
         "effects": {},
         "effectsMeta": {},
-        "icon": "✨",
+        "icon": "res://assets/Skills/Iconos/Definitivas/Santuario Purificador/Santuario Purificador.png",
         "id": "ult_key_santuario",
         "maxLevel": 1,
         "name": "MAESTRÍA: SANTUARIO"
@@ -27448,7 +27475,7 @@
         "desc": "Desbloquea la Definitiva Paso Fantasma.",
         "effects": {},
         "effectsMeta": {},
-        "icon": "👻",
+        "icon": "res://assets/Skills/Iconos/Definitivas/Paso Fantasma/Paso Fantasma.png",
         "id": "ult_key_fantasma",
         "maxLevel": 1,
         "name": "MAESTRÍA: FANTASMA"
@@ -27458,7 +27485,7 @@
         "desc": "Desbloquea la Definitiva Overclock Temporal.",
         "effects": {},
         "effectsMeta": {},
-        "icon": "⚡",
+        "icon": "res://assets/Skills/Iconos/Definitivas/Overclock Temporal/Overclock Temporal.png",
         "id": "ult_key_overclock",
         "maxLevel": 1,
         "name": "MAESTRÍA: OVERCLOCK"
@@ -27468,7 +27495,7 @@
         "category": "attack",
         "name": "MAESTRÍA DE BÁSICOS",
         "desc": "Potencia todos tus Ataques Básicos y Remates. +5% Daño Básico y +5% Daño de Remate por nivel.",
-        "icon": "⚔️",
+        "icon": "res://assets/Talentos/Iconos/raiz_ataque.png",
         "maxLevel": 3,
         "effects": {
           "basic_dmg_pct": 0.05,
@@ -27480,7 +27507,7 @@
         "category": "attack",
         "name": "RESONANCIA DE PASIVA ÚNICA",
         "desc": "Amplifica la potencia de la Pasiva Única equipada en tu Ataque Básico (Sangrado, Escudo, Sifón, CDR, etc.). +15% Potencia por nivel.",
-        "icon": "✨",
+        "icon": "res://assets/Talentos/Iconos/stat_casteo.png",
         "maxLevel": 3,
         "effects": {
           "basic_passive_power_pct": 0.15
@@ -27490,12 +27517,12 @@
         "id": "atk_basic_finisher_crit",
         "category": "attack",
         "name": "GOLPE DE GRACIA",
-        "desc": "+8% Daño en Remates (último golpe del combo) y +2% Probabilidad Crítica por nivel.",
-        "icon": "💀",
+        "desc": "+10% Daño en Remates (último golpe del combo) y +3% Daño de Ataques Básicos por nivel.",
+        "icon": "res://assets/Talentos/Iconos/stat_dano.png",
         "maxLevel": 3,
         "effects": {
-          "basic_finisher_dmg_pct": 0.08,
-          "crit_chance": 0.02
+          "basic_finisher_dmg_pct": 0.1,
+          "basic_dmg_pct": 0.03
         }
       },
       {
@@ -27527,7 +27554,7 @@
         "category": "attack",
         "name": "ÓRBITA CORTANTE",
         "desc": "Disco Bumerán: +8% Daño y +10% Alcance de ida/vuelta por nivel.",
-        "icon": "🪃",
+        "icon": "res://assets/Municiones/Iconos/basicos/Disco Bumeran/Disco Bumeran.png",
         "maxLevel": 3,
         "effects": {
           "basic:special_boomerang:damage": 0.08,
@@ -27551,7 +27578,7 @@
         "category": "attack",
         "name": "MAESTRÍA DE ARMAMENTO",
         "desc": "Refuerza el daño base de todas tus Armas equipadas (W). +6% Efectividad de Armas por nivel.",
-        "icon": "🔫",
+        "icon": "res://assets/Armas/Arma5/Arma5.png",
         "maxLevel": 3,
         "effects": {
           "weapon_equip_pct": 0.06
@@ -27562,7 +27589,7 @@
         "category": "attack",
         "name": "KEYSTONE: ARSENAL SUPREMO",
         "desc": "[Keystone] +1 Slot de Arma (W) adicional y +10% Stats de Esferas, pero -12% Velocidad de Movimiento.",
-        "icon": "🔱",
+        "icon": "res://assets/Armas/Arma6/Arma6.png",
         "maxLevel": 1,
         "effects": {
           "bonus_slot_w": 1,
@@ -27575,7 +27602,7 @@
         "category": "fender",
         "name": "MAESTRÍA DE ESCUDOS",
         "desc": "Amplifica los stats base y modificadores de todos tus Escudos equipados (S). +8% Efectividad por nivel.",
-        "icon": "🛡️",
+        "icon": "res://assets/Escudos/Escudo5/Escudo5.png",
         "maxLevel": 3,
         "effects": {
           "shield_equip_pct": 0.08
@@ -27585,12 +27612,12 @@
         "id": "ks_fortress_slot",
         "category": "fender",
         "name": "KEYSTONE: BALUARTE EXTRA",
-        "desc": "[Keystone] +1 Slot de Escudo (S) adicional y +10% Armadura, pero -8% Daño Total.",
-        "icon": "🏰",
+        "desc": "[Keystone] +1 Slot de Escudo (S) adicional y +12% Efectividad de Escudos equipados, pero -8% Daño Total.",
+        "icon": "res://assets/Escudos/Escudo6/Escudo6.png",
         "maxLevel": 1,
         "effects": {
           "bonus_slot_s": 1,
-          "armor_pct": 0.1,
+          "shield_equip_pct": 0.12,
           "dmg_pct": -0.08
         }
       },
@@ -27599,7 +27626,7 @@
         "category": "utility",
         "name": "MAESTRÍA DE PROPULSIÓN",
         "desc": "Amplifica la velocidad y bonos de todos tus Motores equipados (E). +8% Efectividad por nivel.",
-        "icon": "🚀",
+        "icon": "res://assets/Motores/Motor2/Motor2.png",
         "maxLevel": 3,
         "effects": {
           "engine_equip_pct": 0.08
@@ -27609,12 +27636,12 @@
         "id": "ks_hyperdrive_slot",
         "category": "utility",
         "name": "KEYSTONE: SOBREMARCHA",
-        "desc": "[Keystone] +1 Slot de Motor (E) adicional y +5% Evasión, pero -8% Vida Máxima.",
-        "icon": "⚡",
+        "desc": "[Keystone] +1 Slot de Motor (E) adicional y +12% Efectividad de Motores equipados, pero -8% Vida Máxima.",
+        "icon": "res://assets/Motores/Motor3/Motor3.png",
         "maxLevel": 1,
         "effects": {
           "bonus_slot_e": 1,
-          "evasion_pct": 0.05,
+          "engine_equip_pct": 0.12,
           "hp_pct": -0.08
         }
       },
@@ -27623,7 +27650,7 @@
         "category": "utility",
         "name": "SINERGIA DE ESFERAS",
         "desc": "Potencia todas las estadísticas otorgadas por tus 4 Esferas equipadas. +10% Stats de Esferas por nivel.",
-        "icon": "🔮",
+        "icon": "res://assets/Esferas/EsferaAmarilla1.png",
         "maxLevel": 3,
         "effects": {
           "sphere_stats_pct": 0.1
@@ -27634,7 +27661,7 @@
         "category": "healing",
         "name": "DESPERTAR DEFINITIVO",
         "desc": "Amplifica la Pasiva de Especialización de tu Habilidad Definitiva equipada. +12% Potencia de Pasiva por nivel.",
-        "icon": "🌟",
+        "icon": "res://assets/Skills/Iconos/Definitivas/Santuario Purificador/Santuario Purificador.png",
         "maxLevel": 3,
         "effects": {
           "ult_passive_pct": 0.12
@@ -27644,11 +27671,11 @@
         "id": "bridge_atk_uti_1",
         "category": "attack",
         "name": "REFLEJOS LETALES",
-        "desc": "Puente Ataque-Utilidad: +3% Prob. Crítica y +4% Velocidad de Movimiento por nivel.",
-        "icon": "🎯",
+        "desc": "Puente Ataque-Utilidad: +3% Daño Total y +4% Velocidad de Movimiento por nivel.",
+        "icon": "res://assets/Talentos/Iconos/stat_velocidad.png",
         "maxLevel": 3,
         "effects": {
-          "crit_chance": 0.03,
+          "dmg_pct": 0.03,
           "speed_pct": 0.04
         }
       },
@@ -27656,11 +27683,11 @@
         "id": "bridge_atk_uti_2",
         "category": "utility",
         "name": "FLUJO DE COMBATE",
-        "desc": "Puente Ataque-Utilidad: +10% Daño Crítico y +4% Cadencia de Disparo por nivel.",
-        "icon": "💫",
+        "desc": "Puente Ataque-Utilidad: +4% Reducción de Casteo y +4% Cadencia de Disparo por nivel.",
+        "icon": "res://assets/Talentos/Iconos/stat_casteo.png",
         "maxLevel": 3,
         "effects": {
-          "crit_dmg": 0.1,
+          "cast_time_reduction": 0.04,
           "fire_rate_pct": 0.04
         }
       },
@@ -27668,12 +27695,12 @@
         "id": "ks_glass_cannon",
         "category": "attack",
         "name": "KEYSTONE: CAÑÓN DE CRISTAL",
-        "desc": "[Keystone] +25% Daño Total y +12% Prob. Crítica, pero -20% Vida Máxima y -20% Escudo Máximo.",
-        "icon": "💎",
+        "desc": "[Keystone] +28% Daño Total y +15% Efectividad de Armas, pero -20% Vida Máxima y -20% Escudo Máximo.",
+        "icon": "res://assets/Talentos/Iconos/ks_canon_cristal.png",
         "maxLevel": 1,
         "effects": {
-          "dmg_pct": 0.25,
-          "crit_chance": 0.12,
+          "dmg_pct": 0.28,
+          "weapon_equip_pct": 0.15,
           "hp_pct": -0.2,
           "sh_pct": -0.2
         }
@@ -27683,7 +27710,7 @@
         "category": "attack",
         "name": "IMPACTO PESADO",
         "desc": "Puente Ataque-Defensa: +5% Daño Básico y +4% Vida Máxima por nivel.",
-        "icon": "🔨",
+        "icon": "res://assets/Talentos/Iconos/stat_dano.png",
         "maxLevel": 3,
         "effects": {
           "basic_dmg_pct": 0.05,
@@ -27694,11 +27721,11 @@
         "id": "bridge_atk_def_2",
         "category": "fender",
         "name": "BLINDAJE OFENSIVO",
-        "desc": "Puente Ataque-Defensa: +5% Armadura y +5% Efectividad de Armas por nivel.",
-        "icon": "🦾",
+        "desc": "Puente Ataque-Defensa: +4% Vida Máxima y +5% Efectividad de Armas por nivel.",
+        "icon": "res://assets/Talentos/Iconos/raiz_defensa.png",
         "maxLevel": 3,
         "effects": {
-          "armor_pct": 0.05,
+          "hp_pct": 0.04,
           "weapon_equip_pct": 0.05
         }
       },
@@ -27707,7 +27734,7 @@
         "category": "attack",
         "name": "KEYSTONE: FRENESÍ PRIMORDIAL",
         "desc": "[Keystone] +30% Daño Básico, +15% Cadencia y +20% Potencia de Pasiva Única, pero +20% Cooldown en Skills.",
-        "icon": "🔥",
+        "icon": "res://assets/Municiones/Iconos/basicos/Arco Voltaico/Arco Voltaico.png",
         "maxLevel": 1,
         "effects": {
           "basic_dmg_pct": 0.3,
@@ -27721,7 +27748,7 @@
         "category": "fender",
         "name": "BASTIÓN VITAL",
         "desc": "Puente Defensa-Curación: +5% Escudo Máximo y +5% Curación por nivel.",
-        "icon": "💠",
+        "icon": "res://assets/Talentos/Iconos/stat_vida_escudo.png",
         "maxLevel": 3,
         "effects": {
           "sh_pct": 0.05,
@@ -27733,7 +27760,7 @@
         "category": "healing",
         "name": "RECARGA SAGRADA",
         "desc": "Puente Defensa-Curación: +6% Regen de Escudo y +6% Efectividad de Escudos por nivel.",
-        "icon": "🔋",
+        "icon": "res://assets/Talentos/Iconos/ks_bateria_viva.png",
         "maxLevel": 3,
         "effects": {
           "shield_regen": 0.06,
@@ -27745,7 +27772,7 @@
         "category": "fender",
         "name": "KEYSTONE: BATERÍA VIVA",
         "desc": "[Keystone] Convierte 40% de tu Vida Máxima en 150% de Escudo extra y +25% Regen de Escudo, pero -10% Curación.",
-        "icon": "⚡",
+        "icon": "res://assets/Talentos/Iconos/ks_bateria_viva.png",
         "maxLevel": 1,
         "effects": {
           "keystone_battery_pct": 0.4,
@@ -27758,7 +27785,7 @@
         "category": "utility",
         "name": "CADENA DE CARGAS",
         "desc": "Puente Utilidad-Curación: +15% Duración de Pools de Combo y +4% Reducción de Cooldown por nivel.",
-        "icon": "⏳",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "maxLevel": 3,
         "effects": {
           "combo_duration_pct": 0.15,
@@ -27770,7 +27797,7 @@
         "category": "healing",
         "name": "CANALIZACIÓN PURA",
         "desc": "Puente Utilidad-Curación: +5% Reducción de Casteo y +8% Stats de Esferas por nivel.",
-        "icon": "🌀",
+        "icon": "res://assets/Talentos/Iconos/stat_casteo.png",
         "maxLevel": 3,
         "effects": {
           "cast_time_reduction": 0.05,
@@ -27782,7 +27809,7 @@
         "category": "utility",
         "name": "KEYSTONE: ARQUITECTO ARCANO",
         "desc": "[Keystone] +18% Reducción de Cooldown, +20% Reducción de Casteo y +15% Stats de Esferas, pero -20% Daño Básico.",
-        "icon": "🌌",
+        "icon": "res://assets/Skills/Iconos/Definitivas/Overclock Temporal/Overclock Temporal.png",
         "maxLevel": 1,
         "effects": {
           "cooldown_reduction": 0.18,
@@ -27795,11 +27822,11 @@
         "id": "ks_glass_cannon_ref",
         "category": "attack",
         "name": "ESTABILIZADOR DE CRISTAL",
-        "desc": "Refuerzo de Cañón de Cristal: +15% Daño Crítico y +10% Escudo Máximo para mitigar la fragilidad.",
-        "icon": "💠",
+        "desc": "Refuerzo de Cañón de Cristal: +6% Cadencia de Disparo y +10% Escudo Máximo por nivel para sostener el fuego.",
+        "icon": "res://assets/Talentos/Iconos/stat_dano.png",
         "maxLevel": 2,
         "effects": {
-          "crit_dmg": 0.15,
+          "fire_rate_pct": 0.06,
           "sh_pct": 0.1
         }
       },
@@ -27808,7 +27835,7 @@
         "category": "attack",
         "name": "INERCIA PRIMORDIAL",
         "desc": "Refuerzo de Frenesí Primordial: +10% Daño de Remate y +8% Reducción de Cooldown por nivel.",
-        "icon": "⚡",
+        "icon": "res://assets/Talentos/Iconos/stat_casteo.png",
         "maxLevel": 2,
         "effects": {
           "basic_finisher_dmg_pct": 0.1,
@@ -27820,7 +27847,7 @@
         "category": "fender",
         "name": "CONDENSADOR ETERNO",
         "desc": "Refuerzo de Batería Viva: +10% Efectividad de Escudos y +8% Curación por nivel.",
-        "icon": "🔋",
+        "icon": "res://assets/Talentos/Iconos/stat_vida_escudo.png",
         "maxLevel": 2,
         "effects": {
           "shield_equip_pct": 0.1,
@@ -27832,7 +27859,7 @@
         "category": "utility",
         "name": "ECO ARCANO",
         "desc": "Refuerzo de Arquitecto Arcano: +15% Duración de Combos y +10% Daño Básico por nivel.",
-        "icon": "🌀",
+        "icon": "res://assets/Talentos/Iconos/stat_cooldown.png",
         "maxLevel": 2,
         "effects": {
           "combo_duration_pct": 0.15,
@@ -27843,14 +27870,14 @@
         "id": "apex_attack_overlord",
         "category": "attack",
         "name": "APEX: SUPREMACÍA BÉLICA",
-        "desc": "[Cúspide de Ataque] +22% Daño Total, +20% Daño Crítico, +10% Prob. Crítica, +15% Daño Básico y +25% Potencia de Pasiva de Definitiva.",
-        "icon": "👑",
+        "desc": "[Cúspide de Ataque] +25% Daño Total, +12% Cadencia, +18% Daño Básico, +20% Daño en Remates y +25% Potencia de Pasiva de Definitiva.",
+        "icon": "res://assets/Talentos/Iconos/ks_canon_cristal.png",
         "maxLevel": 1,
         "effects": {
-          "dmg_pct": 0.22,
-          "crit_dmg": 0.2,
-          "crit_chance": 0.1,
-          "basic_dmg_pct": 0.15,
+          "dmg_pct": 0.25,
+          "fire_rate_pct": 0.12,
+          "basic_dmg_pct": 0.18,
+          "basic_finisher_dmg_pct": 0.2,
           "ult_passive_pct": 0.25
         }
       },
@@ -27858,15 +27885,15 @@
         "id": "apex_fender_immortal",
         "category": "fender",
         "name": "APEX: COLOSO INMORTAL",
-        "desc": "[Cúspide de Defensa] +25% Vida Máxima, +25% Escudo Máximo, +15% Armadura, +18% Regen Vida/Escudo y +25% Potencia de Pasiva de Definitiva.",
-        "icon": "🛡️",
+        "desc": "[Cúspide de Defensa] +28% Vida Máxima, +28% Escudo Máximo, +18% Efectividad de Escudos, +20% Regen Vida/Escudo y +25% Potencia de Pasiva de Definitiva.",
+        "icon": "res://assets/Talentos/Iconos/ks_bateria_viva.png",
         "maxLevel": 1,
         "effects": {
-          "hp_pct": 0.25,
-          "sh_pct": 0.25,
-          "armor_pct": 0.15,
-          "hp_regen": 0.18,
-          "shield_regen": 0.18,
+          "hp_pct": 0.28,
+          "sh_pct": 0.28,
+          "shield_equip_pct": 0.18,
+          "hp_regen": 0.2,
+          "shield_regen": 0.2,
           "ult_passive_pct": 0.25
         }
       },
@@ -27875,7 +27902,7 @@
         "category": "utility",
         "name": "APEX: SEÑOR DEL TIEMPO",
         "desc": "[Cúspide de Utilidad] +18% Reducción CD, +18% Reducción Casteo, +18% Velocidad, +22% Stats de Esferas y +25% Potencia de Pasiva de Definitiva.",
-        "icon": "⌛",
+        "icon": "res://assets/Skills/Iconos/Definitivas/Overclock Temporal/Overclock Temporal.png",
         "maxLevel": 1,
         "effects": {
           "cooldown_reduction": 0.18,
@@ -27890,7 +27917,7 @@
         "category": "healing",
         "name": "APEX: AVATAR VITAL",
         "desc": "[Cúspide de Curación] +30% Curación, +20% Escudo Máximo, +20% Pasiva Única y +35% Potencia de Pasiva de Definitiva.",
-        "icon": "🌟",
+        "icon": "res://assets/Skills/Iconos/Definitivas/Florecer Vital/Florecer Vital.png",
         "maxLevel": 1,
         "effects": {
           "heal_pct": 0.3,
@@ -27898,13 +27925,52 @@
           "basic_passive_power_pct": 0.2,
           "ult_passive_pct": 0.35
         }
+      },
+      {
+        "id": "ks_vital_conduit",
+        "name": "KEYSTONE: CONDUCTO VITAL",
+        "desc": "[Keystone] +28% Curación Total y +15% Efectividad de Esferas equipadas, pero -10% Daño Total.",
+        "category": "healing",
+        "maxLevel": 1,
+        "icon": "res://assets/Skills/Iconos/Definitivas/Florecer Vital/Florecer Vital.png",
+        "effects": {
+          "heal_pct": 0.28,
+          "sphere_stats_pct": 0.15,
+          "dmg_pct": -0.1
+        }
+      },
+      {
+        "id": "ks_martyr_pulse",
+        "name": "KEYSTONE: PULSO DEL MÁRTIR",
+        "desc": "[Keystone] +22% Curación Total, +30% Regen. de Vida y +12% Reducción de CD, pero -15% Escudo Máximo.",
+        "category": "healing",
+        "maxLevel": 1,
+        "icon": "res://assets/Skills/Iconos/Cura/Vinculo Vital/Vinculo Vital.png",
+        "effects": {
+          "heal_pct": 0.22,
+          "hp_regen": 0.3,
+          "cooldown_reduction": 0.12,
+          "sh_pct": -0.15
+        }
+      },
+      {
+        "id": "ks_martyr_pulse_ref",
+        "name": "SANGRE REACTIVADA",
+        "desc": "Refuerzo de Pulso del Mártir: +8% Vida Máxima y +10% Regeneración de Vida por nivel para resistir sin escudo.",
+        "category": "healing",
+        "maxLevel": 2,
+        "icon": "res://assets/Skills/Iconos/Cura/Auto Reparacion/AutoReparacion.png",
+        "effects": {
+          "hp_pct": 0.08,
+          "hp_regen": 0.1
+        }
       }
     ],
     "levelProgression": {
       "pointsPerLevel": 1,
-      "bonusEnabled": false,
+      "bonusEnabled": true,
       "bonusEveryLevels": 5,
-      "bonusAmount": 1
+      "bonusAmount": 2
     }
   },
   "talentsLockedConfig": [],

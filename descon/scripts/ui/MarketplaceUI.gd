@@ -142,11 +142,7 @@ func _build_ui():
 	ohcu_badge = CurrencyUI.create_badge("ohcu", ohcu, 13)
 	header.add_child(ohcu_badge)
 	
-	var btn_close = Button.new()
-	btn_close.text = "X"
-	btn_close.add_theme_font_size_override("font_size", 14)
-	btn_close.custom_minimum_size = Vector2(34, 30)
-	btn_close.pressed.connect(close_market)
+	var btn_close = preload("res://scripts/ui/ForgedUIStyle.gd").make_close_button(close_market, 30.0, "Cerrar Mercado")
 	header.add_child(btn_close)
 	
 	# TABS

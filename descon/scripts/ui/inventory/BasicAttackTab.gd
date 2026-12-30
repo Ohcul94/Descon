@@ -3,6 +3,8 @@ extends Control
 # BasicAttackTab.gd - Pestaña de Ataques Básicos y Pasivas Únicas (Logística F1)
 # Refresco reactivo en vivo: al equipar o salir de combate habilita/actualiza sin cerrar el modal.
 
+const StatColors = preload("res://scripts/ui/StatColors.gd")
+
 var inv_main: Node = null
 var _active_filter: String = "all"
 var _signals_bound: bool = false
@@ -15,6 +17,7 @@ var _last_style_id: String = ""
 var _last_passive_id: String = ""
 var _poll_accum: float = 0.0
 var _combat_warn_lbl: Label = null
+var _last_update_frame: int = -1
 
 func setup(p_inv_main: Node) -> void:
 	inv_main = p_inv_main
@@ -64,7 +67,8 @@ func _exit_tree() -> void:
 func _on_visibility_changed() -> void:
 	if is_visible_in_tree():
 		_bind_player_signal()
-		call_deferred("update_ui")
+		if _last_update_frame != Engine.get_process_frames():
+			call_deferred("update_ui")
 
 func _on_player_basic_changed() -> void:
 	if is_visible_in_tree():
@@ -367,8 +371,8 @@ func _passive_filter_category(eff: String) -> String:
 
 func _style_icon_tex(style_cfg: Dictionary) -> Texture2D:
 	var path: String = str(style_cfg.get("iconPath", ""))
-	if path != "" and ResourceLoader.exists(path):
-		return load(path) as Texture2D
+	if path != "":
+		return InventoryCache.get_texture(path)
 	return null
 
 func _as_dict(v: Variant) -> Dictionary:
@@ -379,6 +383,10 @@ func _as_dict(v: Variant) -> Dictionary:
 func update_ui() -> void:
 	if not is_instance_valid(inv_main):
 		return
+	var cur_frame := Engine.get_process_frames()
+	if _last_update_frame == cur_frame:
+		return
+	_last_update_frame = cur_frame
 
 	if is_instance_valid(_right_scroll):
 		_saved_scroll = _right_scroll.scroll_vertical
@@ -435,7 +443,7 @@ func update_ui() -> void:
 	if is_comb:
 		var warn := Label.new()
 		warn.text = "⚠️ BLOQUEADO EN COMBATE (%ds)" % maxi(1, rem_sec)
-		warn.modulate = Color(1.0, 0.35, 0.35)
+		warn.modulate = StatColors.NEGATIVE
 		warn.add_theme_font_size_override("font_size", 11)
 		header.add_child(warn)
 		_combat_warn_lbl = warn
@@ -507,11 +515,7 @@ func update_ui() -> void:
 		s_cat.modulate = Color(0.7, 0.78, 0.88)
 		name_v.add_child(s_cat)
 
-		var s_desc := Label.new()
-		s_desc.text = str(cur_style.get("desc", ""))
-		s_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		s_desc.add_theme_font_size_override("font_size", 11)
-		s_desc.modulate = Color(0.84, 0.9, 0.96)
+		var s_desc := StatColors.create_desc_label(str(cur_style.get("desc", "")), 11, Color(0.84, 0.9, 0.96))
 		left_v.add_child(s_desc)
 
 		var raw_base_dmg: Variant = p_node.get("base_laser_damage") if is_instance_valid(p_node) else null
@@ -526,13 +530,13 @@ func update_ui() -> void:
 		stats_box.add_theme_constant_override("separation", 4)
 		left_v.add_child(stats_box)
 		var stat_lines: Array[Array] = [
-			["💥 Daño estimado: %s (%s%%)" % [_fmt_num(est_dmg), _fmt_num(dmg_pct)], Color(1.0, 0.52, 0.52)],
-			["🔥 Remate (Golpe %d): %s (%s%%)" % [int(cur_style.get("comboLength", 3)), _fmt_num(est_fin), _fmt_num(fin_dmg_pct)], Color(1.0, 0.85, 0.35)],
-			["🎯 Alcance: %s px" % _fmt_num(cur_style.get("range", 220)), Color(0.4, 0.9, 1.0)],
-			["⏱️ CD entre ataques: %s" % _fmt_ms(cur_style.get("cooldownMs", 480)), Color(0.45, 1.0, 0.6)],
-			["⏲️ CD post-combo: %s" % _fmt_ms(cur_style.get("finisherCooldownMs", cur_style.get("cooldownMs", 480))), Color(1.0, 0.72, 0.4)],
-			["⚡ Duración de stacks: %s" % _fmt_ms(cur_style.get("comboResetMs", 2400)), Color(1.0, 0.88, 0.45)],
-			["⏳ Casteo: %s" % cast_txt, Color(0.75, 0.85, 1.0)]
+			["💥 Daño estimado: %s (%s%%)" % [_fmt_num(est_dmg), _fmt_num(dmg_pct)], StatColors.ATTACK],
+			["🔥 Remate (Golpe %d): %s (%s%%)" % [int(cur_style.get("comboLength", 3)), _fmt_num(est_fin), _fmt_num(fin_dmg_pct)], StatColors.CRIT],
+			["🎯 Alcance: %s" % _fmt_num(cur_style.get("range", 220)), StatColors.RANGE],
+			["⏱️ CD entre ataques: %s" % _fmt_ms(cur_style.get("cooldownMs", 480)), StatColors.COOLDOWN],
+			["⏲️ CD post-combo: %s" % _fmt_ms(cur_style.get("finisherCooldownMs", cur_style.get("cooldownMs", 480))), StatColors.COOLDOWN],
+			["⚡ Duración de stacks: %s" % _fmt_ms(cur_style.get("comboResetMs", 2400)), StatColors.COOLDOWN],
+			["⏳ Casteo: %s" % cast_txt, StatColors.COOLDOWN]
 		]
 		for line_data in stat_lines:
 			var l := Label.new()
@@ -557,11 +561,7 @@ func update_ui() -> void:
 		p_title.modulate = p_col
 		left_v.add_child(p_title)
 
-		var p_desc := Label.new()
-		p_desc.text = str(cur_passive.get("desc", ""))
-		p_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		p_desc.add_theme_font_size_override("font_size", 11)
-		p_desc.modulate = Color(0.9, 0.94, 0.98)
+		var p_desc := StatColors.create_desc_label(str(cur_passive.get("desc", "")), 11, Color(0.9, 0.94, 0.98))
 		left_v.add_child(p_desc)
 
 		var unequip_btn := Button.new()
@@ -742,7 +742,7 @@ func _build_style_card(s_id: String, st: Dictionary, is_eq: bool, cur_passive_id
 	title_v.add_child(lbl)
 
 	var meta := Label.new()
-	meta.text = "%s%% DMG · %s px · CD %s/%s · ⏳ %s" % [
+	meta.text = "%s%% · %s · CD %s/%s · ⏳ %s" % [
 		_fmt_num(st.get("damagePct", 100)),
 		_fmt_num(st.get("range", 220)),
 		_fmt_ms(st.get("cooldownMs", 480)),
@@ -753,11 +753,7 @@ func _build_style_card(s_id: String, st: Dictionary, is_eq: bool, cur_passive_id
 	meta.modulate = Color(0.75, 0.82, 0.9)
 	title_v.add_child(meta)
 
-	var desc := Label.new()
-	desc.text = str(st.get("desc", ""))
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.add_theme_font_size_override("font_size", 10)
-	desc.modulate = Color(0.84, 0.88, 0.94)
+	var desc := StatColors.create_desc_label(str(st.get("desc", "")), 10, Color(0.84, 0.88, 0.94))
 	vb.add_child(desc)
 
 	var chk: Dictionary = _check_reqs_local(st.get("requirements", []))
@@ -784,16 +780,32 @@ func _build_passive_card(p_id: String, pas: Dictionary, is_eq: bool, cur_style_i
 	var needs_confirm: bool = bool(syn.get("needs_confirm", false))
 	var status_txt: String = str(syn.get("status_text", ""))
 	var confirm_msg: String = str(syn.get("confirm_msg", ""))
+	var allowed_v: Variant = pas.get("allowedCategories", [])
+	var cat_ok: bool = true
+	var allowed_psa := PackedStringArray()
+	if typeof(allowed_v) == TYPE_ARRAY:
+		var allowed_arr: Array = allowed_v as Array
+		if not allowed_arr.is_empty():
+			cat_ok = allowed_arr.has(cur_category)
+			for cat_item in allowed_arr:
+				allowed_psa.append(str(cat_item))
+
+	var chk: Dictionary = _check_reqs_local(pas.get("requirements", []))
+	var req_ok: bool = bool(chk.get("ok", true))
+	var req_msg: String = str(chk.get("msg", ""))
+	var is_inactive: bool = (not is_eq) and (needs_confirm or not cat_ok or not req_ok)
+
 	var col: Color = _parse_color(str(pas.get("color", "#ffd166")), Color("#ffd166"))
+	var muted_gray: Color = Color(0.55, 0.59, 0.65, 0.75)
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb := StyleBoxFlat.new()
 	if is_eq:
 		sb.bg_color = Color(col.r * 0.14, col.g * 0.14, col.b * 0.16, 0.92)
 		sb.border_color = col
-	elif needs_confirm:
-		sb.bg_color = Color(0.06, 0.05, 0.07, 0.78)
-		sb.border_color = Color(1.0, 0.58, 0.2, 0.28)
+	elif is_inactive:
+		sb.bg_color = Color(0.04, 0.05, 0.07, 0.70)
+		sb.border_color = Color(0.35, 0.38, 0.44, 0.38)
 	else:
 		sb.bg_color = Color(0.04, 0.07, 0.12, 0.88)
 		sb.border_color = Color(0.25, 0.95, 0.55, 0.35) if syn_prio == 0 else Color(1, 1, 1, 0.1)
@@ -813,7 +825,7 @@ func _build_passive_card(p_id: String, pas: Dictionary, is_eq: bool, cur_style_i
 	var lbl := Label.new()
 	lbl.text = "%s %s" % [str(pas.get("icon", "✦")), str(pas.get("name", p_id))]
 	lbl.add_theme_font_size_override("font_size", 12)
-	lbl.modulate = col
+	lbl.modulate = muted_gray if is_inactive else col
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(lbl)
 
@@ -823,40 +835,32 @@ func _build_passive_card(p_id: String, pas: Dictionary, is_eq: bool, cur_style_i
 	var trig_lbl := Label.new()
 	trig_lbl.text = trig_txt
 	trig_lbl.add_theme_font_size_override("font_size", 9)
-	trig_lbl.modulate = Color(0.65, 0.76, 0.88)
+	trig_lbl.modulate = Color(0.48, 0.52, 0.58, 0.72) if is_inactive else Color(0.65, 0.76, 0.88)
 	top.add_child(trig_lbl)
 
-	var desc := Label.new()
-	desc.text = str(pas.get("desc", ""))
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.add_theme_font_size_override("font_size", 10)
-	desc.modulate = Color(0.86, 0.9, 0.96)
-	vb.add_child(desc)
+	if is_inactive:
+		var desc := Label.new()
+		desc.text = str(pas.get("desc", ""))
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.add_theme_font_size_override("font_size", 10)
+		desc.modulate = muted_gray
+		vb.add_child(desc)
+	else:
+		var desc := StatColors.create_desc_label(str(pas.get("desc", "")), 10, Color(0.86, 0.9, 0.96))
+		vb.add_child(desc)
 
-	var allowed_v: Variant = pas.get("allowedCategories", [])
-	var cat_ok: bool = true
-	var allowed_psa := PackedStringArray()
-	if typeof(allowed_v) == TYPE_ARRAY:
-		var allowed_arr: Array = allowed_v as Array
-		if not allowed_arr.is_empty():
-			cat_ok = allowed_arr.has(cur_category)
-			for cat_item in allowed_arr:
-				allowed_psa.append(str(cat_item))
 	if not cat_ok:
 		var c_warn := Label.new()
-		c_warn.text = "⚠️ Solo compatible con: " + ", ".join(allowed_psa)
+		c_warn.text = "Inactiva · Solo compatible con: " + ", ".join(allowed_psa)
 		c_warn.add_theme_font_size_override("font_size", 9)
-		c_warn.modulate = Color(1.0, 0.65, 0.3)
+		c_warn.modulate = muted_gray
 		vb.add_child(c_warn)
 
-	var chk: Dictionary = _check_reqs_local(pas.get("requirements", []))
-	var req_ok: bool = bool(chk.get("ok", true))
-	var req_msg: String = str(chk.get("msg", ""))
 	if not req_ok:
 		var r_lbl := Label.new()
 		r_lbl.text = "🔒 " + req_msg
 		r_lbl.add_theme_font_size_override("font_size", 9)
-		r_lbl.modulate = Color(1.0, 0.35, 0.35)
+		r_lbl.modulate = StatColors.NEGATIVE
 		vb.add_child(r_lbl)
 
 	if status_txt != "":
@@ -864,7 +868,7 @@ func _build_passive_card(p_id: String, pas: Dictionary, is_eq: bool, cur_style_i
 		syn_lbl.text = status_txt
 		syn_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		syn_lbl.add_theme_font_size_override("font_size", 9)
-		syn_lbl.modulate = Color(1.0, 0.65, 0.28) if needs_confirm else Color(0.35, 0.96, 0.58)
+		syn_lbl.modulate = muted_gray if needs_confirm else StatColors.POSITIVE
 		vb.add_child(syn_lbl)
 
 	var btn := Button.new()

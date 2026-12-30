@@ -183,9 +183,62 @@ static func preload_all() -> void:
 			var res = load(path)
 			if res: _scripts[path] = res
 
+	# 5. Precargar iconos 2D adicionales definidos en la config del servidor (crafteo, recursos, skills)
+	if typeof(GameConstants) != TYPE_NIL and "FULL_CONFIG" in GameConstants and typeof(GameConstants.FULL_CONFIG) == TYPE_DICTIONARY:
+		preload_from_config(GameConstants.FULL_CONFIG)
+
 	print("[InventoryCache] Precarga completa: %d modelos, %d texturas, %d scripts en memoria." % [
 		_models.size(), _textures.size(), _scripts.size()
 	])
+
+# Precarga lazy de iconos 2D declarados en config.json (recursos, recetas, skills, estilos básicos)
+static func preload_from_config(cfg: Dictionary) -> void:
+	if cfg.is_empty():
+		return
+	var paths_to_load: Array = []
+	var shop = cfg.get("shopItems", {})
+	if typeof(shop) == TYPE_DICTIONARY:
+		for cat_key in shop:
+			var cat = shop[cat_key]
+			if cat is Array:
+				for it in cat:
+					if it is Dictionary:
+						var ic := str(it.get("icon", "")).strip_edges()
+						if ic != "" and ic != "null": paths_to_load.append(ic)
+			elif cat is Dictionary:
+				for sub_k in cat:
+					var sub = cat[sub_k]
+					if sub is Array:
+						for it in sub:
+							if it is Dictionary:
+								var ic := str(it.get("icon", "")).strip_edges()
+								if ic != "" and ic != "null": paths_to_load.append(ic)
+	var skills = cfg.get("skillsData", {})
+	if typeof(skills) == TYPE_DICTIONARY:
+		for sk_k in skills:
+			var sk = skills[sk_k]
+			if sk is Dictionary:
+				var ic := str(sk.get("icon", "")).strip_edges()
+				if ic != "" and ic != "null": paths_to_load.append(ic)
+	var basic_cfg = cfg.get("basicAttacksConfig", {})
+	if typeof(basic_cfg) == TYPE_DICTIONARY:
+		var styles = basic_cfg.get("styles", {})
+		if typeof(styles) == TYPE_DICTIONARY:
+			for st_k in styles:
+				var st = styles[st_k]
+				if st is Dictionary:
+					var ic := str(st.get("iconPath", "")).strip_edges()
+					if ic != "" and ic != "null": paths_to_load.append(ic)
+	for path in paths_to_load:
+		if not _textures.has(path):
+			if ResourceLoader.exists(path):
+				var res = load(path)
+				if res is Texture2D:
+					_textures[path] = res
+				else:
+					_textures[path] = null
+			else:
+				_textures[path] = null
 
 # Obtener modelo 3D precalentado
 static func get_model(path: String) -> PackedScene:
@@ -199,16 +252,18 @@ static func get_model(path: String) -> PackedScene:
 			return res
 	return null
 
-# Obtener textura 2D precalentada
+# Obtener textura 2D precalentada (cachea también misses para evitar I/O repetido)
 static func get_texture(path: String) -> Texture2D:
-	if path == "": return null
+	if path == "" or path == "null": return null
 	if _textures.has(path):
-		return _textures[path]
+		var cached = _textures[path]
+		return cached if cached is Texture2D else null
 	if ResourceLoader.exists(path):
 		var res = load(path)
 		if res is Texture2D:
 			_textures[path] = res
 			return res
+	_textures[path] = null
 	return null
 
 # Obtener script precalentado

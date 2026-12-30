@@ -3,6 +3,8 @@ extends Control
 # MapTab.gd - MÓDULO DE NAVEGACIÓN GALÁCTICA (v301.5)
 # Lógica de sectores y mapa interactivo extraída de Inventory.gd.
 
+const StatColors = preload("res://scripts/ui/StatColors.gd")
+
 var inv_main = null
 var selected_zone_id: int = -1
 static var _item_name_cache: Dictionary = {}
@@ -260,7 +262,7 @@ func update_ui():
 					msg = "¿Deseas teletransportarte al punto de inicio (Spawn) de [color=cyan]" + s.name + "[/color]?"
 				else:
 					msg = "¿Confirmas salto hiperespacial a [color=cyan]" + s.name + "[/color]?"
-				if cost > 0: msg += "\nCosto: [color=yellow]" + str(cost) + " OHCU[/color]"
+				if cost > 0: msg += "\nCosto: [color=" + StatColors.hex(StatColors.OHCU) + "]" + str(cost) + " OHCU[/color]"
 				
 				inv_main._show_modal("CONFIRMAR SALTO", msg, func():
 					NetworkManager.send_event("changeZone", s.id)

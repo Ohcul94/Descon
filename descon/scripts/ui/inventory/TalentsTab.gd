@@ -7,6 +7,8 @@ extends Control
 # - Guardar/Cancelar puntos pendientes
 # - Reset para devolver puntos ya guardados
 
+const StatColors = preload("res://scripts/ui/StatColors.gd")
+
 var inv_main = null
 var talent_system = null
 
@@ -77,12 +79,27 @@ var summary_rtl: RichTextLabel
 var summary_header_label: Label
 var tooltip_rtl: RichTextLabel
 var tooltip_panel: PanelContainer
+var tooltip_style_box: StyleBoxFlat
+var tooltip_icon_rect: TextureRect
+var tooltip_frame_rect: TextureRect
+var tooltip_title_lbl: Label
+var tooltip_sub_lbl: Label
+var tooltip_lvl_lbl: Label
 
 # Categorías dinámicas
 var categories_list: Array = []
 
 # Caché local de texturas de iconos (además de InventoryCache)
 var _icon_tex_cache: Dictionary = {}
+var _circ_icon_cache: Dictionary = {}
+var _circ_icon_gray_cache: Dictionary = {}
+var _frame_tex_cache: Dictionary = {}
+var _frame_tex_gray_cache: Dictionary = {}
+const FRAME_PATHS: Dictionary = {
+	"small": "res://assets/Talentos/Marcos/MarcoPequeno.png",
+	"notable": "res://assets/Talentos/Marcos/MarcoNotable.png",
+	"keystone": "res://assets/Talentos/Marcos/MarcoKeystone.png"
+}
 
 # Colores (dinámicos desde config)
 var cat_colors: Dictionary = {}
@@ -90,9 +107,9 @@ var cat_colors_dark: Dictionary = {}
 
 # Tamaños de nodo
 var node_types: Dictionary = {
-	"small": {"radius": 22.0, "border": 2.0, "glow": 0.3},
-	"notable": {"radius": 30.0, "border": 3.0, "glow": 0.6},
-	"keystone": {"radius": 40.0, "border": 4.0, "glow": 1.0}
+	"small": {"radius": 24.0, "border": 2.0, "glow": 0.3},
+	"notable": {"radius": 33.0, "border": 3.0, "glow": 0.6},
+	"keystone": {"radius": 44.0, "border": 4.0, "glow": 1.0}
 }
 
 func setup(p_inv_main):
@@ -493,39 +510,100 @@ func _build_ui():
 	zoom_bar.add_child(make_zbtn.call("−", "Alejar (Zoom Out)", func(): _zoom_center_step(1.0 / 1.25)))
 	zoom_bar.add_child(make_zbtn.call("⌖", "Ajustar y centrar todo el árbol", func(): _fit_tree_to_view()))
 
-	# ═══ Tooltip (hijo de tree_canvas para que la posición sea correcta) ═══
+	# ═══ Tooltip estilo Tarjeta de Habilidad (hijo de tree_canvas) ═══
 	tooltip_panel = PanelContainer.new()
 	tooltip_panel.name = "TooltipPanel"
 	tooltip_panel.visible = false
 	tooltip_panel.z_index = 99
 	tooltip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tooltip_style = StyleBoxFlat.new()
-	tooltip_style.bg_color = Color(0.04, 0.05, 0.08, 0.94)
-	tooltip_style.border_width_left = 0
-	tooltip_style.border_width_right = 0
-	tooltip_style.border_width_top = 0
-	tooltip_style.border_width_bottom = 0
-	tooltip_style.content_margin_left = 14
-	tooltip_style.content_margin_right = 14
-	tooltip_style.content_margin_top = 10
-	tooltip_style.content_margin_bottom = 10
-	tooltip_style.shadow_color = Color(0, 0, 0, 0.5)
-	tooltip_style.shadow_size = 12
-	tooltip_style.shadow_offset = Vector2(0, 4)
-	tooltip_panel.add_theme_stylebox_override("panel", tooltip_style)
+	tooltip_style_box = StyleBoxFlat.new()
+	tooltip_style_box.bg_color = Color(0.025, 0.036, 0.062, 0.96)
+	tooltip_style_box.border_width_left = 2
+	tooltip_style_box.border_width_right = 2
+	tooltip_style_box.border_width_top = 2
+	tooltip_style_box.border_width_bottom = 2
+	tooltip_style_box.border_color = Color(0.0, 0.82, 1.0, 0.75)
+	tooltip_style_box.set_corner_radius_all(8)
+	tooltip_style_box.content_margin_left = 14
+	tooltip_style_box.content_margin_right = 14
+	tooltip_style_box.content_margin_top = 12
+	tooltip_style_box.content_margin_bottom = 12
+	tooltip_style_box.shadow_color = Color(0, 0, 0, 0.72)
+	tooltip_style_box.shadow_size = 18
+	tooltip_style_box.shadow_offset = Vector2(0, 6)
+	tooltip_panel.add_theme_stylebox_override("panel", tooltip_style_box)
 	tree_canvas.add_child(tooltip_panel)
+
+	var tip_vbox = VBoxContainer.new()
+	tip_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_vbox.add_theme_constant_override("separation", 8)
+	tooltip_panel.add_child(tip_vbox)
+
+	var tip_head = HBoxContainer.new()
+	tip_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_head.add_theme_constant_override("separation", 10)
+	tip_vbox.add_child(tip_head)
+
+	var tip_badge = Control.new()
+	tip_badge.custom_minimum_size = Vector2(48, 48)
+	tip_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_head.add_child(tip_badge)
+
+	tooltip_icon_rect = TextureRect.new()
+	tooltip_icon_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tooltip_icon_rect.offset_left = 4
+	tooltip_icon_rect.offset_top = 4
+	tooltip_icon_rect.offset_right = -4
+	tooltip_icon_rect.offset_bottom = -4
+	tooltip_icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tooltip_icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tooltip_icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_badge.add_child(tooltip_icon_rect)
+
+	tooltip_frame_rect = TextureRect.new()
+	tooltip_frame_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tooltip_frame_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tooltip_frame_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tooltip_frame_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_badge.add_child(tooltip_frame_rect)
+
+	var tip_head_v = VBoxContainer.new()
+	tip_head_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tip_head_v.alignment = BoxContainer.ALIGNMENT_CENTER
+	tip_head_v.add_theme_constant_override("separation", 2)
+	tip_head_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_head.add_child(tip_head_v)
+
+	tooltip_title_lbl = Label.new()
+	tooltip_title_lbl.add_theme_font_size_override("font_size", 14)
+	tooltip_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tooltip_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_head_v.add_child(tooltip_title_lbl)
+
+	tooltip_sub_lbl = Label.new()
+	tooltip_sub_lbl.add_theme_font_size_override("font_size", 10)
+	tooltip_sub_lbl.add_theme_color_override("font_color", Color(0.55, 0.65, 0.78))
+	tooltip_sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_head_v.add_child(tooltip_sub_lbl)
+
+	tooltip_lvl_lbl = Label.new()
+	tooltip_lvl_lbl.add_theme_font_size_override("font_size", 11)
+	tooltip_lvl_lbl.add_theme_color_override("font_color", Color(0.82, 0.88, 0.96))
+	tooltip_lvl_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_head_v.add_child(tooltip_lvl_lbl)
 
 	tooltip_rtl = RichTextLabel.new()
 	tooltip_rtl.name = "Tooltip"
 	tooltip_rtl.bbcode_enabled = true
 	tooltip_rtl.fit_content = true
+	tooltip_rtl.scroll_active = false
 	tooltip_rtl.visible = false
 	tooltip_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tooltip_rtl.z_index = 100
-	tooltip_rtl.custom_minimum_size = Vector2(260, 0)
-	tooltip_rtl.add_theme_font_size_override("normal_font_size", 13)
-	tooltip_rtl.add_theme_color_override("default_color", Color(0.85, 0.85, 0.85))
-	tooltip_panel.add_child(tooltip_rtl)
+	tooltip_rtl.custom_minimum_size = Vector2(280, 0)
+	tooltip_rtl.add_theme_font_size_override("normal_font_size", 12)
+	tooltip_rtl.add_theme_color_override("default_color", Color(0.85, 0.88, 0.94))
+	tip_vbox.add_child(tooltip_rtl)
 
 	# ═══ Panel Lateral de Resumen de Beneficios (contenido 100% dentro de la ventana) ═══
 	summary_panel = PanelContainer.new()
@@ -676,16 +754,72 @@ func _format_clean_number(val: float, max_decimals: int = 2) -> String:
 			s = s.substr(0, s.length() - 1)
 	return s
 
-func _format_stat_value(val: float, is_flat: bool = false, show_plus: bool = true) -> String:
+func _format_stat_value(val: float, is_flat: bool = false, show_plus: bool = true, unit_override: String = "") -> String:
 	var prefix = ("+" if val > 0.0001 and show_plus else ("-" if val < -0.0001 else ""))
 	var abs_val = abs(val)
+	if unit_override != "":
+		return prefix + _format_clean_number(abs_val, 2) + unit_override
 	if is_flat:
 		return prefix + _format_clean_number(abs_val, 2) + "s"
 	else:
 		return prefix + _format_clean_number(abs_val * 100.0, 2) + "%"
 
+func _is_integer_stat_key(key: String) -> bool:
+	return key in ["bonus_slot_w", "bonus_slot_s", "bonus_slot_e"] or key.ends_with(":bounces")
+
+func _format_effect_by_key(key: String, val: float, is_flat: bool = false, show_plus: bool = true) -> String:
+	if _is_integer_stat_key(key):
+		var prefix = ("+" if val > 0.0001 and show_plus else ("-" if val < -0.0001 else ""))
+		return prefix + _format_clean_number(abs(val), 0)
+	if key == "heal_pct_flat":
+		return _format_stat_value(val, true, show_plus, "")
+	return _format_stat_value(val, is_flat, show_plus)
+
+func _effect_value_color(key: String, val: float) -> String:
+	# Para cooldown/casteo negativo en dinámicos (ej. skill:*:cd = -0.04) es positivo para el jugador
+	var lower_is_better = key.ends_with(":cd") or key.ends_with(":cooldown") or key.ends_with(":castTimeMs")
+	return StatColors.hex(StatColors.color_for_mod(key, val, lower_is_better))
+
+func _get_effect_meta_dict() -> Dictionary:
+	return {
+		"hp_pct": {"name": "Vida Máxima", "icon": "❤️", "unit": "%"},
+		"sh_pct": {"name": "Escudo Máximo", "icon": "🛡️", "unit": "%"},
+		"hp_regen": {"name": "Regen. de Vida", "icon": "🔧", "unit": "%"},
+		"shield_regen": {"name": "Regen. de Escudo", "icon": "🔋", "unit": "%"},
+		"dmg_pct": {"name": "Daño Total", "icon": "💥", "unit": "%"},
+		"laser_dmg_pct": {"name": "Daño Láser", "icon": "🔫", "unit": "%"},
+		"fire_rate_pct": {"name": "Cadencia de Disparo", "icon": "⚔️", "unit": "%"},
+		"speed_pct": {"name": "Velocidad de Movimiento", "icon": "🚀", "unit": "%"},
+		"cooldown_reduction": {"name": "Reducción Enfriamiento", "icon": "❄️", "unit": "%"},
+		"cooldown_reduction_flat": {"name": "Reducción Enfriamiento (Fijo)", "icon": "⏱️", "unit": "s"},
+		"cast_time_reduction": {"name": "Reducción Tiempo Cast", "icon": "⚡", "unit": "%"},
+		"cast_time_reduction_flat": {"name": "Reducción Tiempo Cast (Fijo)", "icon": "⏱️", "unit": "s"},
+		"heal_pct": {"name": "Curación Total", "icon": "💚", "unit": "%"},
+		"heal_pct_flat": {"name": "Curación (Fijo)", "icon": "💚", "unit": ""},
+		"sphere_stats_pct": {"name": "Efectividad de Esferas", "icon": "🔮", "unit": "%"},
+		"shield_equip_pct": {"name": "Efectividad de Escudos", "icon": "🛡️", "unit": "%"},
+		"engine_equip_pct": {"name": "Efectividad de Motores", "icon": "🚀", "unit": "%"},
+		"weapon_equip_pct": {"name": "Efectividad de Armas", "icon": "🔫", "unit": "%"},
+		"ult_passive_pct": {"name": "Potencia Pasiva Definitiva", "icon": "👑", "unit": "%"},
+		"basic_dmg_pct": {"name": "Daño Ataques Básicos", "icon": "⚡", "unit": "%"},
+		"basic_finisher_dmg_pct": {"name": "Daño Remate Básico", "icon": "🎯", "unit": "%"},
+		"basic_passive_power_pct": {"name": "Potencia Pasiva Básica", "icon": "✨", "unit": "%"},
+		"combo_duration_pct": {"name": "Duración de Combos", "icon": "🔗", "unit": "%"},
+		"bonus_slot_w": {"name": "Slot de Arma Extra (W)", "icon": "🔫", "unit": ""},
+		"bonus_slot_s": {"name": "Slot de Escudo Extra (S)", "icon": "🛡️", "unit": ""},
+		"bonus_slot_e": {"name": "Slot de Motor Extra (E)", "icon": "🚀", "unit": ""},
+		"keystone_battery_pct": {"name": "Conversión Vida → Escudo", "icon": "⚡", "unit": "%"}
+	}
+
 func _format_dynamic_id(de_type: String, de_id: String) -> String:
 	match de_type:
+		"basic":
+			match de_id:
+				"melee_sable": return "Sable Orbital"
+				"ranged_kinetic": return "Cañón Cinético"
+				"special_boomerang": return "Disco Bumerán"
+				"special_tesla": return "Arco Voltaico"
+				_: return de_id.capitalize()
 		"ammo":
 			match de_id:
 				"laser": return "Láser"
@@ -726,9 +860,11 @@ func _format_dynamic_attr(de_attr: String) -> String:
 	match de_attr:
 		"damage": return "Daño"
 		"range": return "Alcance"
-		"cd", "cooldown": return "Reducción CD"
+		"cd", "cooldown": return "Enfriamiento"
 		"castTimeMs": return "Tiempo de Cast"
 		"bulletSpeed": return "Vel. Proyectil"
+		"fireRate": return "Cadencia"
+		"bounces": return "Rebotes Extra"
 		"base": return "Daño Base"
 		"amount": return "Efectividad"
 		"heal_amount": return "Curación"
@@ -742,33 +878,8 @@ func _update_summary_display():
 	if not summary_rtl or not is_instance_valid(summary_rtl):
 		return
 
-	# Metadatos para presentación clara y limpia de cada efecto
-	var effect_meta = {
-		"hp_pct": {"name": "Vida Máxima", "icon": "🛡️", "unit": "%"},
-		"hp_regen": {"name": "Regen. de Vida", "icon": "🔧", "unit": "%"},
-		"shield_regen": {"name": "Regen. de Escudo", "icon": "🔋", "unit": "%"},
-		"energy_efficiency": {"name": "Eficiencia de Energía", "icon": "⚛️", "unit": "%"},
-		"repair_cost_reduction": {"name": "Costo de Reparación", "icon": "💸", "unit": "%"},
-		"stability": {"name": "Estabilidad de Vuelo", "icon": "🛸", "unit": "%"},
-		"laser_dmg_pct": {"name": "Daño Láser", "icon": "🔫", "unit": "%"},
-		"ammo_bonus_pct": {"name": "Bonus de Munición", "icon": "💣", "unit": "%"},
-		"ignore_shield_pct": {"name": "Perforación de Escudo", "icon": "⚡", "unit": "%"},
-		"fire_rate_pct": {"name": "Cadencia de Fuego", "icon": "⚔️", "unit": "%"},
-		"speed_pct": {"name": "Velocidad Base", "icon": "🚀", "unit": "%"},
-		"minimap_range": {"name": "Rango de Radar", "icon": "📡", "unit": "%"},
-		"ohcu_kill_bonus": {"name": "Bonus OHCU por Bajas", "icon": "💎", "unit": "%"},
-		"shop_discount": {"name": "Descuento en Tiendas", "icon": "🏪", "unit": "%"},
-		"cooldown_reduction": {"name": "Reducción Enfriamiento", "icon": "❄️", "unit": "%"},
-		"cooldown_reduction_flat": {"name": "Reducción Enfriamiento (Fijo)", "icon": "⏱️", "unit": "s"},
-		"cast_time_reduction": {"name": "Reducción Tiempo Cast", "icon": "⚡", "unit": "%"},
-		"cast_time_reduction_flat": {"name": "Reducción Tiempo Cast (Fijo)", "icon": "⏱️", "unit": "s"},
-		"group_bonus": {"name": "Bonus en Escuadrón", "icon": "👥", "unit": "%"},
-		"boss_loot_bonus": {"name": "Botín de Jefes", "icon": "👑", "unit": "%"},
-		"dash_distance": {"name": "Distancia de Dash", "icon": "🌀", "unit": "%"},
-		"dmg_pct": {"name": "Daño Total", "icon": "💥", "unit": "%"},
-		"heal_pct": {"name": "Curación", "icon": "💚", "unit": "%"},
-		"heal_pct_flat": {"name": "Curación (Fijo)", "icon": "💚", "unit": "pts"}
-	}
+	# Metadatos unificados para presentación clara y limpia de cada efecto
+	var effect_meta = _get_effect_meta_dict()
 
 	var saved_effects: Dictionary = {}
 	var pend_effects: Dictionary = {}
@@ -810,20 +921,21 @@ func _update_summary_display():
 					if not active_unlocks.has(unlock_id):
 						active_unlocks.append(unlock_id)
 				continue
-			# Efectos dinámicos: skill, weapon, ammo
-			if key.begins_with("skill:") or key.begins_with("weapon:") or key.begins_with("ammo:"):
-				if saved > 0:
-					var already = false
+			# Efectos dinámicos: skill, weapon, ammo, basic
+			if key.begins_with("skill:") or key.begins_with("weapon:") or key.begins_with("ammo:") or key.begins_with("basic:"):
+				if total > 0:
+					var found_de = null
 					for de in active_dynamic_effects:
 						if de["key"] == key:
-							already = true
+							found_de = de
 							break
-					if not already:
+					if found_de != null:
+						found_de["total_val"] += float(effects[key]) * total
+					else:
 						active_dynamic_effects.append({
 							"key": key,
-							"val": float(effects[key]),
-							"flat": (effects_meta.get(key, {}).get("flat", false)),
-							"total": total
+							"total_val": float(effects[key]) * total,
+							"flat": (effects_meta.get(key, {}).get("flat", false))
 						})
 				continue
 			var base_val = float(effects[key])
@@ -877,22 +989,23 @@ func _update_summary_display():
 			bb += icon + " [color=#c084fc][b]" + type_label + "[/b][/color]\n"
 		bb += "\n[center][color=#1e2d3d]──────────────────────[/color][/center]\n\n"
 
-	# ═══ 1.5. EFECTOS DINÁMICOS (Skills, Armas, Munición) ═══
+	# ═══ 1.5. EFECTOS DINÁMICOS (Skills, Armas, Munición, Básicos) ═══
 	if active_dynamic_effects.size() > 0:
-		bb += "[center][color=#f97316][font_size=13][b]⚡ MEJORAS DE HABILIDADES Y MUNICIÓN[/b][/font_size][/color][/center]\n\n"
+		bb += "[center][color=#f97316][font_size=13][b]⚡ MEJORAS DE HABILIDADES, MUNICIÓN Y BÁSICOS[/b][/font_size][/color][/center]\n\n"
 		for de in active_dynamic_effects:
 			var de_parts = de["key"].split(":")
 			var de_type = de_parts[0]
 			var de_id = de_parts[1] if de_parts.size() > 1 else ""
 			var de_attr = de_parts[2] if de_parts.size() > 2 else ""
-			var de_icon = "🌀" if de_type == "skill" else ("🔫" if de_type == "weapon" else "💥")
-			var de_type_label = "Habilidad" if de_type == "skill" else ("Arma" if de_type == "weapon" else "Munición")
+			var de_icon = "🌀" if de_type == "skill" else ("🔫" if de_type == "weapon" else ("⚡" if de_type == "basic" else "💥"))
+			var de_type_label = "Habilidad" if de_type == "skill" else ("Arma" if de_type == "weapon" else ("Básico" if de_type == "basic" else "Munición"))
 			var de_target_label = _format_dynamic_id(de_type, de_id)
 			var de_attr_label = _format_dynamic_attr(de_attr)
 			var de_flat = de["flat"]
-			var de_val = de["val"] * de["total"]
-			var de_str = _format_stat_value(de_val, de_flat, true)
-			bb += de_icon + " [b]" + de_type_label + " " + de_target_label + " · " + de_attr_label + "[/b]: [color=#10b981][b]" + de_str + "[/b][/color]\n"
+			var de_val = float(de["total_val"])
+			var de_str = _format_effect_by_key(de["key"], de_val, de_flat, true)
+			var de_col = _effect_value_color(de["key"], de_val)
+			bb += de_icon + " [b]" + de_type_label + " " + de_target_label + " · " + de_attr_label + "[/b]: [color=" + de_col + "][b]" + de_str + "[/b][/color]\n"
 		bb += "\n[center][color=#1e2d3d]──────────────────────[/color][/center]\n\n"
 
 	# ═══ 2. BONIFICADORES TOTALES ACUMULADOS ═══
@@ -921,10 +1034,11 @@ func _update_summary_display():
 			if is_flat:
 				stat_name += " (Fijo)"
 
-			var s_str = _format_stat_value(s_val, is_flat, true)
-			bb += icon + " [b]" + stat_name + ":[/b] [color=#10b981][b]" + s_str + "[/b][/color]"
+			var s_str = _format_effect_by_key(key, s_val, is_flat, true)
+			var s_col = _effect_value_color(key, s_val)
+			bb += icon + " [b]" + stat_name + ":[/b] [color=" + s_col + "][b]" + s_str + "[/b][/color]"
 			if abs(p_val) > 0.0001:
-				var p_str = _format_stat_value(p_val, is_flat, true)
+				var p_str = _format_effect_by_key(key, p_val, is_flat, true)
 				bb += " [color=#ffd700](" + p_str + " pend.)[/color]"
 			bb += "\n"
 
@@ -964,7 +1078,14 @@ func _update_summary_display():
 					lvl_str += " [color=#ffd700](+" + str(p) + ")[/color]"
 				lvl_str += "/" + str(m)
 
-				bb += "  [color=#667788]•[/color] " + icon + " [b]" + tname + "[/b] — [color=#aaccff]" + lvl_str + "[/color]\n"
+				var icon_bb = "◆"
+				var icon_str = str(icon)
+				if icon_str.begins_with("res://") and ResourceLoader.exists(icon_str):
+					icon_bb = "[img=16x16]" + icon_str + "[/img]"
+				elif not icon_str.begins_with("res://") and icon_str != "":
+					icon_bb = icon_str
+
+				bb += "  [color=#667788]•[/color] " + icon_bb + " [b]" + tname + "[/b] — [color=#aaccff]" + lvl_str + "[/color]\n"
 
 				# Efectos individuales de este talento multiplicados por su nivel
 				var effs = t.get("effects", {})
@@ -976,31 +1097,33 @@ func _update_summary_display():
 							bb += "    [color=#556677]↳[/color] [color=#c084fc]🔓 Desbloquea:[/color] [color=#a855f7]" + ek.substr(7) + "[/color]\n"
 						continue
 					# Efectos dinámicos
-					if ek.begins_with("skill:") or ek.begins_with("weapon:") or ek.begins_with("ammo:"):
+					if ek.begins_with("skill:") or ek.begins_with("weapon:") or ek.begins_with("ammo:") or ek.begins_with("basic:"):
 						if it["total"] > 0:
 							var dparts = ek.split(":")
 							var dtype = dparts[0]
 							var did = dparts[1] if dparts.size() > 1 else ""
 							var dattr = dparts[2] if dparts.size() > 2 else ""
-							var dicon = "🌀" if dtype == "skill" else ("🔫" if dtype == "weapon" else "💥")
-							var dtype_label = "Habilidad" if dtype == "skill" else ("Arma" if dtype == "weapon" else "Munición")
+							var dicon = "🌀" if dtype == "skill" else ("🔫" if dtype == "weapon" else ("⚡" if dtype == "basic" else "💥"))
+							var dtype_label = "Habilidad" if dtype == "skill" else ("Arma" if dtype == "weapon" else ("Básico" if dtype == "basic" else "Munición"))
 							var dtarget_label = _format_dynamic_id(dtype, did)
 							var dattr_label = _format_dynamic_attr(dattr)
 							var dyn_base_eff = float(effs[ek])
 							var dyn_cur_eff = dyn_base_eff * it["total"]
 							var dyn_emeta = effs_meta.get(ek, {})
 							var dyn_is_flat_eff = dyn_emeta.get("flat", false)
-							var dyn_eff_str = _format_stat_value(dyn_cur_eff, dyn_is_flat_eff, true)
-							bb += "    [color=#556677]↳[/color] " + dicon + " " + dtype_label + " " + dtarget_label + " · " + dattr_label + ": [color=#10b981]" + dyn_eff_str + "[/color]\n"
+							var dyn_eff_str = _format_effect_by_key(ek, dyn_cur_eff, dyn_is_flat_eff, true)
+							var dyn_col = _effect_value_color(ek, dyn_cur_eff)
+							bb += "    [color=#556677]↳[/color] " + dicon + " " + dtype_label + " " + dtarget_label + " · " + dattr_label + ": [color=" + dyn_col + "]" + dyn_eff_str + "[/color]\n"
 						continue
 					var base_eff = float(effs[ek])
 					var cur_eff = base_eff * it["total"]
 					var emeta = effs_meta.get(ek, {})
 					var is_flat_eff = emeta.get("flat", false)
 					var em = effect_meta.get(ek, {"name": ek, "unit": "%"})
-					var eff_str = _format_stat_value(cur_eff, is_flat_eff, true)
+					var eff_str = _format_effect_by_key(ek, cur_eff, is_flat_eff, true)
+					var eff_col = _effect_value_color(ek, cur_eff)
 					var flat_label = " (Fijo)" if is_flat_eff else ""
-					bb += "    [color=#556677]↳[/color] [color=#8899aa]" + em.get("name", ek) + flat_label + ":[/color] [color=#10b981]" + eff_str + "[/color]\n"
+					bb += "    [color=#556677]↳[/color] [color=#8899aa]" + em.get("name", ek) + flat_label + ":[/color] [color=" + eff_col + "]" + eff_str + "[/color]\n"
 
 	summary_rtl.append_text(bb)
 
@@ -1162,7 +1285,7 @@ func _draw_unit_outline(center: Vector2, radius: float, unit_pts: PackedVector2A
 func _draw_nodes(sz: Vector2):
 	var default_font = ThemeDB.fallback_font
 	var draw_bars_lod = zoom_level >= 0.34
-	var draw_icons_lod = zoom_level >= 0.22
+	var draw_icons_lod = zoom_level >= 0.20
 	var draw_names_small = zoom_level >= 0.56
 	var draw_names_notable = zoom_level >= 0.38
 	var draw_names_keystone = zoom_level >= 0.24
@@ -1172,10 +1295,10 @@ func _draw_nodes(sz: Vector2):
 		var nd = nodes_data[node_id]
 		var ntype = nd.get("nodeType", "small")
 		var ti = node_types.get(ntype, node_types["small"])
-		var radius = max(ti["radius"] * zoom_level, ti["radius"] * 0.26)
+		var base_radius = max(ti["radius"] * zoom_level, ti["radius"] * 0.28)
 
 		# Frustum culling rápido (incluye margen para texto y barritas)
-		var cull_m = radius + 68.0 * zoom_level
+		var cull_m = base_radius * 1.35 + 68.0 * zoom_level
 		if scr.x < -cull_m or scr.x > sz.x + cull_m or scr.y < -cull_m or scr.y > sz.y + cull_m:
 			continue
 
@@ -1193,81 +1316,172 @@ func _draw_nodes(sz: Vector2):
 		var is_locked = _locked_ids.has(node_id)
 		var is_hovered = (hovered_node_id == node_id)
 		var alpha = 0.42 if is_locked else 1.0
+		var radius = base_radius * (1.09 if is_hovered else 1.0)
 
-		var hover_rim = cc.lerp(Color.WHITE, 0.72)
-		var fill_col = Color(ccd.r * (1.55 if is_active else 0.95), ccd.g * (1.55 if is_active else 0.95), ccd.b * (1.55 if is_active else 0.95), 0.94 * alpha)
-		if is_hovered:
-			fill_col = fill_col.lerp(cc, 0.28)
-		var border_col = hover_rim if is_hovered else (cc.lerp(Color.WHITE, 0.28) if is_active else Color(cc.r, cc.g, cc.b, 0.72 * alpha))
-		if pend > 0 and not is_hovered:
-			border_col = Color(1.0, 0.86, 0.2, 0.95 * alpha)
+		# ═══ Aura / Halo radial: solo colorida si el nodo tiene ≥ 1 punto; gris suave en hover si tiene 0 ═══
+		if is_active:
+			var glow_c = Color(1.0, 0.84, 0.15) if (pend > 0 and not is_hovered) else (cc.lerp(Color.WHITE, 0.25) if is_hovered else cc)
+			var glow_a = 0.28 if is_hovered else 0.19
+			var glow_r = radius * (1.64 if is_hovered else 1.44)
+			tree_canvas.draw_circle(scr, glow_r, Color(glow_c.r, glow_c.g, glow_c.b, glow_a * alpha))
+			tree_canvas.draw_circle(scr, radius * 1.18, Color(glow_c.r, glow_c.g, glow_c.b, (0.30 if is_hovered else 0.18) * alpha))
+		elif is_hovered:
+			tree_canvas.draw_circle(scr, radius * 1.42, Color(0.68, 0.74, 0.82, 0.16 * alpha))
 
-		# Halo suave para nodos activos o con hover
-		if is_hovered or is_active:
-			var glow_c = Color(1.0, 0.84, 0.15) if (pend > 0 and not is_hovered) else cc
-			tree_canvas.draw_circle(scr, radius * (1.55 if is_hovered else 1.32), Color(glow_c.r, glow_c.g, glow_c.b, (0.20 if is_hovered else 0.12) * alpha))
+		# ═══ Fondo abisal + Ícono circular + Marco metálico PNG estilo Habilidades ═══
+		var frame_tex = _get_frame_texture(ntype) if is_active else _get_frame_texture_gray(ntype)
+		var icon_val = talent.get("icon", "")
+		var icon_is_asset = typeof(icon_val) == TYPE_STRING and (icon_val.begins_with("res://") or icon_val.contains("/assets/") or icon_val.ends_with(".png") or icon_val.ends_with(".webp") or icon_val.ends_with(".jpg"))
 
-		# ═══ Formas diferenciadas tipo PoE ═══
-		if ntype == "small":
-			_draw_unit_polygon(scr, radius, _unit_hex_pts, fill_col, border_col, (2.4 if is_hovered else 1.8) * clampf(zoom_level, 0.7, 1.3))
+		if frame_tex != null:
+			var inner_r = radius * 0.88
+			var frame_r = radius * 1.16
+
+			# 1. Disco base abisal detrás del ícono
+			var bg_c = Color(0.035, 0.04, 0.052, 0.96 * alpha)
+			if is_active:
+				bg_c = Color(0.02, 0.03, 0.055, 0.96 * alpha).lerp(ccd, 0.45)
+			tree_canvas.draw_circle(scr, inner_r, bg_c)
+
+			# 2. Ícono circular centrado: color pleno si tiene puntos, grisáceo uniforme si tiene 0
+			var icon_mod: Color
+			if is_active:
+				icon_mod = Color(1.12, 1.12, 1.12, alpha) if is_hovered else Color(1.0, 1.0, 1.0, alpha)
+			else:
+				icon_mod = Color(0.95, 0.98, 1.0, 0.96 * alpha) if is_hovered else Color(0.76, 0.80, 0.86, 0.92 * alpha)
+
+			var icon_drawn := false
+			if (draw_icons_lod or is_hovered or ntype == "keystone") and icon_is_asset:
+				var ctex = _get_circular_talent_icon(str(icon_val)) if is_active else _get_circular_talent_icon_gray(str(icon_val))
+				if ctex:
+					var isz = inner_r * 2.02
+					tree_canvas.draw_texture_rect(ctex, Rect2(scr - Vector2(isz, isz) * 0.5, Vector2(isz, isz)), false, icon_mod)
+					icon_drawn = true
+			if not icon_drawn and default_font and (draw_icons_lod or is_hovered or ntype == "keystone"):
+				var fallback_txt = str(icon_val) if not icon_is_asset and str(icon_val) != "" else "◆"
+				var icon_fs = max(int((22 if ntype == "keystone" else (16 if ntype == "notable" else 13)) * zoom_level), 8)
+				var icon_sz = default_font.get_string_size(fallback_txt, HORIZONTAL_ALIGNMENT_CENTER, -1, icon_fs)
+				tree_canvas.draw_string(default_font, Vector2(scr.x - icon_sz.x * 0.45, scr.y + icon_sz.y * 0.34), fallback_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, icon_fs, icon_mod)
+
+			# 3. Aro interior: color luminoso si está activo, gris neutro uniforme si tiene 0 puntos
+			var rim_c: Color
+			if is_active:
+				rim_c = Color(1.0, 0.86, 0.22, 0.92 * alpha) if (pend > 0 and not is_hovered) else Color(cc.r, cc.g, cc.b, (0.95 if is_hovered else 0.82) * alpha)
+			else:
+				rim_c = Color(0.68, 0.74, 0.82, 0.55 * alpha) if is_hovered else Color(0.36, 0.40, 0.46, 0.38 * alpha)
+			tree_canvas.draw_arc(scr, inner_r * 0.98, 0.0, TAU, 36, rim_c, max(1.8 * zoom_level, 1.1), true)
+
+			# 4. Marco metálico/dorado PNG encima (gris acero uniforme si tiene 0 puntos)
+			var frame_mod: Color
+			if is_active:
+				if pend > 0 and not is_hovered:
+					frame_mod = Color(1.08, 0.96, 0.62, alpha)
+				elif is_hovered:
+					frame_mod = Color(1.18, 1.18, 1.22, alpha)
+				else:
+					frame_mod = Color(1.02, 1.04, 1.08, alpha)
+			else:
+				frame_mod = Color(0.96, 0.98, 1.0, 0.96 * alpha) if is_hovered else Color(0.76, 0.80, 0.86, 0.92 * alpha)
+
+			var fsz = frame_r * 2.0
+			tree_canvas.draw_texture_rect(frame_tex, Rect2(scr - Vector2(fsz, fsz) * 0.5, Vector2(fsz, fsz)), false, frame_mod)
+
+			# 5. Anillo exterior dorado si tiene puntos pendientes
 			if pend > 0:
-				_draw_unit_outline(scr, radius + 4.0 * zoom_level, _unit_hex_pts, Color(1, 0.84, 0, 0.85 * alpha), 1.6)
-		elif ntype == "notable":
-			if is_hovered or is_active:
-				_draw_unit_outline(scr, radius + 4.5 * zoom_level, _unit_hex_pts, Color(border_col.r, border_col.g, border_col.b, 0.35 * alpha), 1.2)
-			_draw_unit_polygon(scr, radius, _unit_hex_pts, fill_col, border_col, (2.8 if is_hovered else 2.2) * clampf(zoom_level, 0.7, 1.3))
-			_draw_unit_outline(scr, radius * 0.72, _unit_hex_pts, Color(border_col.r, border_col.g, border_col.b, 0.35 * alpha), 1.0)
-			if pend > 0:
-				_draw_unit_outline(scr, radius + 6.0 * zoom_level, _unit_hex_pts, Color(1, 0.84, 0, 0.9 * alpha), 1.8)
+				tree_canvas.draw_arc(scr, frame_r + 3.0 * zoom_level, 0.0, TAU, 40, Color(1.0, 0.86, 0.18, 0.92 * alpha), max(2.2 * zoom_level, 1.4), true)
 		else:
-			# Keystone: escudo octogonal ornamental + 4 diamantes diagonales
-			_draw_unit_outline(scr, radius + (5.5 if is_hovered else 3.5) * zoom_level, _unit_oct_pts, Color(border_col.r, border_col.g, border_col.b, (0.45 if is_hovered else 0.22) * alpha), 1.4)
-			_draw_unit_polygon(scr, radius, _unit_oct_pts, fill_col, border_col, (3.2 if is_hovered else 2.5) * clampf(zoom_level, 0.75, 1.35))
-			for i in range(4):
-				var a = PI * 0.5 * i + PI * 0.25
-				var dp = scr + Vector2(cos(a), sin(a)) * (radius + 6.5 * zoom_level)
-				var ds = (3.8 if is_hovered else 2.8) * zoom_level
-				_draw_unit_polygon(dp, ds, _unit_diamond_pts, border_col, Color.TRANSPARENT, 0.0)
-			if pend > 0:
-				_draw_unit_outline(scr, radius + 7.5 * zoom_level, _unit_oct_pts, Color(1, 0.84, 0, 0.92 * alpha), 2.0)
+			# Fallback geométrico si aún no existen los PNG de marcos
+			var hover_rim = cc.lerp(Color.WHITE, 0.72) if is_active else Color(0.75, 0.8, 0.86, alpha)
+			var fill_col = Color(ccd.r * 1.55, ccd.g * 1.55, ccd.b * 1.55, 0.94 * alpha) if is_active else Color(0.14, 0.16, 0.20, 0.92 * alpha)
+			var border_col = hover_rim if is_hovered else (cc.lerp(Color.WHITE, 0.28) if is_active else Color(0.42, 0.46, 0.52, 0.72 * alpha))
+			if pend > 0 and not is_hovered:
+				border_col = Color(1.0, 0.86, 0.2, 0.95 * alpha)
+			_draw_unit_polygon(scr, radius, _unit_oct_pts if ntype == "keystone" else _unit_hex_pts, fill_col, border_col, 2.2)
 
 		# ═══ Barritas de nivel (LOD) ═══
-		var bar_h = 3.2 * zoom_level
-		var bar_gap = (11.0 if ntype == "keystone" else (8.0 if ntype == "notable" else 6.0)) * zoom_level
-		var bar_y = scr.y + radius + bar_gap
+		var bar_h = 3.4 * zoom_level
+		var bar_gap = (12.0 if ntype == "keystone" else (9.0 if ntype == "notable" else 7.0)) * zoom_level
+		var bar_y = scr.y + radius * 1.12 + bar_gap
 		if draw_bars_lod or is_hovered or pend > 0:
 			_draw_level_bars(scr.x, bar_y, saved_lvl, pend, max_lvl, cc, alpha)
 
-		# ═══ Icono y Nombre (LOD) ═══
+		# ═══ Nombre y Candado (LOD) ═══
 		if default_font:
-			if draw_icons_lod or is_hovered or ntype == "keystone":
-				var icon = talent.get("icon", "🌳")
-				var icon_drawn := false
-				if typeof(icon) == TYPE_STRING and (icon.begins_with("res://") or icon.contains("/assets/") or icon.ends_with(".png") or icon.ends_with(".webp") or icon.ends_with(".jpg")):
-					var tex = _get_talent_icon_texture(icon)
-					if tex:
-						var base_sz = (radius * 1.16) if ntype != "small" else (radius * 1.06)
-						tree_canvas.draw_texture_rect(tex, Rect2(scr - Vector2(base_sz, base_sz) * 0.5, Vector2(base_sz, base_sz)), false, Color(1, 1, 1, alpha))
-						icon_drawn = true
-				if not icon_drawn:
-					var icon_fs = max(int((26 if ntype == "keystone" else (19 if ntype == "notable" else 15)) * zoom_level), 8)
-					var icon_sz = default_font.get_string_size(icon, HORIZONTAL_ALIGNMENT_CENTER, -1, icon_fs)
-					tree_canvas.draw_string(default_font, Vector2(scr.x - icon_sz.x * 0.45, scr.y + icon_sz.y * 0.34), icon, HORIZONTAL_ALIGNMENT_LEFT, -1, icon_fs, Color(1, 1, 1, alpha))
-
 			var show_name = is_hovered or pend > 0 or (ntype == "keystone" and draw_names_keystone) or (ntype == "notable" and draw_names_notable) or (ntype == "small" and draw_names_small)
 			if show_name:
 				var nm = talent.get("name", "")
 				var nm_fs = max(int((11 if ntype == "keystone" else (10 if ntype == "notable" else 9)) * zoom_level), 8)
 				var nm_sz = default_font.get_string_size(nm, HORIZONTAL_ALIGNMENT_CENTER, -1, nm_fs)
 				var name_y = bar_y + bar_h + 6.0 * zoom_level + nm_sz.y * 0.72
-				tree_canvas.draw_string(default_font, Vector2(scr.x - nm_sz.x * 0.5 + 1, name_y + 1), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nm_fs, Color(0, 0, 0, 0.75 * alpha))
-				tree_canvas.draw_string(default_font, Vector2(scr.x - nm_sz.x * 0.5, name_y), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nm_fs, Color(0.95, 0.97, 1.0, (1.0 if is_hovered else 0.86) * alpha))
+				var nm_col = Color(0.96, 0.98, 1.0, alpha) if is_active else (Color(0.84, 0.88, 0.92, 0.92 * alpha) if is_hovered else Color(0.62, 0.66, 0.72, 0.72 * alpha))
+				tree_canvas.draw_string(default_font, Vector2(scr.x - nm_sz.x * 0.5 + 1, name_y + 1), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nm_fs, Color(0, 0, 0, 0.85 * alpha))
+				tree_canvas.draw_string(default_font, Vector2(scr.x - nm_sz.x * 0.5, name_y), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nm_fs, nm_col)
 
 			if is_locked and (draw_icons_lod or is_hovered):
 				var lk = "🔒"
 				var lk_fs = max(int(14 * zoom_level), 8)
 				var lk_sz = default_font.get_string_size(lk, HORIZONTAL_ALIGNMENT_CENTER, -1, lk_fs)
 				tree_canvas.draw_string(default_font, scr - lk_sz * 0.5, lk, HORIZONTAL_ALIGNMENT_LEFT, -1, lk_fs, Color(1, 0.84, 0, 0.9))
+
+func _get_frame_texture(ntype: String) -> Texture2D:
+	var key = ntype if FRAME_PATHS.has(ntype) else "small"
+	if _frame_tex_cache.has(key):
+		return _frame_tex_cache[key]
+	var p = FRAME_PATHS[key]
+	var tex: Texture2D = null
+	if ResourceLoader.exists(p):
+		var res = load(p)
+		if res is Texture2D:
+			tex = res
+	_frame_tex_cache[key] = tex
+	return tex
+
+func _get_frame_texture_gray(ntype: String) -> Texture2D:
+	var key = ntype if FRAME_PATHS.has(ntype) else "small"
+	if _frame_tex_gray_cache.has(key):
+		return _frame_tex_gray_cache[key]
+	var base_tex = _get_frame_texture(key)
+	var gray_tex = _make_grayscale_texture(base_tex, 0.06, 0.62)
+	_frame_tex_gray_cache[key] = gray_tex
+	return gray_tex
+
+func _get_circular_talent_icon_gray(icon: String) -> Texture2D:
+	if icon == "":
+		return null
+	if _circ_icon_gray_cache.has(icon):
+		return _circ_icon_gray_cache[icon]
+	var circ_tex = _get_circular_talent_icon(icon)
+	var gray_tex = _make_grayscale_texture(circ_tex, 0.08, 0.58)
+	_circ_icon_gray_cache[icon] = gray_tex
+	return gray_tex
+
+func _make_grayscale_texture(src_tex: Texture2D, sat_keep: float = 0.08, brightness: float = 0.60) -> Texture2D:
+	if src_tex == null:
+		return null
+	var src_img = src_tex.get_image()
+	if src_img == null or src_img.is_empty():
+		return src_tex
+	var img = src_img.duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var iw = img.get_width()
+	var ih = img.get_height()
+	for y in range(ih):
+		for x in range(iw):
+			var c = img.get_pixel(x, y)
+			if c.a <= 0.004:
+				continue
+			var lum = (c.r * 0.299 + c.g * 0.587 + c.b * 0.114) * brightness
+			# Leve tinte acero frío para que luzca sci-fi y uniforme en todo el árbol
+			var gr = lum * 0.96
+			var gg = lum * 1.00
+			var gb = lum * 1.06
+			c.r = lerpf(gr, c.r * brightness, sat_keep)
+			c.g = lerpf(gg, c.g * brightness, sat_keep)
+			c.b = lerpf(gb, c.b * brightness, sat_keep)
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)
 
 func _get_talent_icon_texture(icon: String) -> Texture2D:
 	if icon == "":
@@ -1283,6 +1497,57 @@ func _get_talent_icon_texture(icon: String) -> Texture2D:
 		tex = InventoryCache.get_texture(icon)
 	_icon_tex_cache[icon] = tex
 	return tex
+
+func _get_circular_talent_icon(icon: String) -> Texture2D:
+	if icon == "":
+		return null
+	if _circ_icon_cache.has(icon):
+		return _circ_icon_cache[icon]
+	var base_tex = _get_talent_icon_texture(icon)
+	if base_tex == null:
+		_circ_icon_cache[icon] = null
+		return null
+	var src_img = base_tex.get_image()
+	if src_img == null or src_img.is_empty():
+		_circ_icon_cache[icon] = base_tex
+		return base_tex
+
+	# Si proviene de Skills o Municiones (que traen borde cuadrado para el HUD), recortar 11% del margen
+	var img = src_img.duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var iw = img.get_width()
+	var ih = img.get_height()
+	if icon.contains("/Skills/Iconos/") or icon.contains("/Municiones/Iconos/"):
+		var inset_x = int(iw * 0.105)
+		var inset_y = int(ih * 0.105)
+		if iw - inset_x * 2 > 16 and ih - inset_y * 2 > 16:
+			img = img.get_region(Rect2i(inset_x, inset_y, iw - inset_x * 2, ih - inset_y * 2))
+
+	const OUT_SZ = 128
+	img.resize(OUT_SZ, OUT_SZ, Image.INTERPOLATE_LANCZOS)
+
+	# Máscara circular suave anti-aliased para encajar impecable dentro del aro metálico
+	var half = OUT_SZ * 0.5
+	var r_outer = half - 1.0
+	var r_inner = r_outer - 2.0
+	for y in range(OUT_SZ):
+		var dy = (float(y) + 0.5) - half
+		for x in range(OUT_SZ):
+			var dx = (float(x) + 0.5) - half
+			var dist = sqrt(dx * dx + dy * dy)
+			if dist >= r_outer:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+			elif dist > r_inner:
+				var c = img.get_pixel(x, y)
+				var fade = clampf((r_outer - dist) / (r_outer - r_inner), 0.0, 1.0)
+				c.a *= fade
+				img.set_pixel(x, y, c)
+
+	var circ_tex = ImageTexture.create_from_image(img)
+	_circ_icon_cache[icon] = circ_tex
+	return circ_tex
 
 func _draw_hexagon_border(center: Vector2, radius: float, color: Color, width: float):
 	var pts = PackedVector2Array()
@@ -1821,7 +2086,7 @@ func _on_cancel_pressed():
 func _on_reset_pressed():
 	if not inv_main:
 		return
-	var msg = "¿Resetear todos tus talentos guardados?\nCosto: [color=yellow]5.000 OHCU[/color]\n[i](Se devolverán todos los puntos gastados)[/i]"
+	var msg = "¿Resetear todos tus talentos guardados?\nCosto: [color=" + StatColors.hex(StatColors.OHCU) + "]5.000 OHCU[/color]\n[i](Se devolverán todos los puntos gastados)[/i]"
 	inv_main._show_modal("RESETEAR PROGRESIÓN", msg, func():
 		var current_ohcu = _get_player_ohcu()
 		if current_ohcu < 5000:
@@ -1879,21 +2144,7 @@ func _update_tooltip(screen_pos: Vector2):
 	var max_lvl = talent.get("maxLevel", 5)
 	var is_locked = _is_node_locked(hovered_node_id)
 
-	var effect_labels = {
-		"hp_pct": "Vida Máxima",
-		"hp_regen": "Regen Vida", "shield_regen": "Regen Escudo",
-		"energy_efficiency": "Eficiencia Energía",
-		"repair_cost_reduction": "Costo Reparación", "stability": "Estabilidad",
-		"laser_dmg_pct": "Daño Láser", "ammo_bonus_pct": "Munición Extra",
-		"ignore_shield_pct": "Perforación Escudo",
-		"fire_rate_pct": "Cadencia",
-		"speed_pct": "Velocidad", "minimap_range": "Rango Minimapa",
-		"ohcu_kill_bonus": "Bonus OHCU", "shop_discount": "Descuento Tienda",
-		"cooldown_reduction": "Reducción CD", "cooldown_reduction_flat": "Reducción CD (fijo)",
-		"cast_time_reduction": "Reducción Cast", "cast_time_reduction_flat": "Reducción Cast (fijo)",
-		"group_bonus": "Bonus Grupo", "boss_loot_bonus": "Loot Bosses",
-		"dash_distance": "Distancia Dash", "dmg_pct": "Daño Total"
-	}
+	var effect_meta_tip = _get_effect_meta_dict()
 	# Efectos aplicados actualmente (solo si tiene puntos asignados o pendientes)
 	var current_effects_text = ""
 	if (saved + pend) > 0:
@@ -1906,39 +2157,42 @@ func _update_tooltip(screen_pos: Vector2):
 					current_effects_text += "\n"
 				current_effects_text += "  [color=#c084fc]🔓[/color] Desbloquea: [color=#a855f7][b]" + key.substr(7) + "[/b][/color]"
 				continue
-			# Efectos dinámicos: skill, weapon, ammo
-			if key.begins_with("skill:") or key.begins_with("weapon:") or key.begins_with("ammo:"):
+			# Efectos dinámicos: skill, weapon, ammo, basic
+			if key.begins_with("skill:") or key.begins_with("weapon:") or key.begins_with("ammo:") or key.begins_with("basic:"):
 				if current_effects_text != "":
 					current_effects_text += "\n"
 				var parts = key.split(":")
 				var fx_type = parts[0]
 				var fx_id = parts[1] if parts.size() > 1 else ""
 				var fx_attr = parts[2] if parts.size() > 2 else ""
-				var fx_icon = "🌀" if fx_type == "skill" else ("🔫" if fx_type == "weapon" else "💥")
-				var fx_type_label = "Habilidad" if fx_type == "skill" else ("Arma" if fx_type == "weapon" else "Munición")
+				var fx_icon = "🌀" if fx_type == "skill" else ("🔫" if fx_type == "weapon" else ("⚡" if fx_type == "basic" else "💥"))
+				var fx_type_label = "Habilidad" if fx_type == "skill" else ("Arma" if fx_type == "weapon" else ("Básico" if fx_type == "basic" else "Munición"))
 				var fx_target_label = _format_dynamic_id(fx_type, fx_id)
 				var fx_attr_label = _format_dynamic_attr(fx_attr)
 				var dyn_emeta = talent_effects_meta.get(key, {})
 				var dyn_is_flat = dyn_emeta.get("flat", false)
 				var dyn_applied_val = val * saved
 				var dyn_pend_val = val * pend
-				var dyn_applied_str = _format_stat_value(dyn_applied_val, dyn_is_flat, true)
-				current_effects_text += "  " + fx_icon + " " + fx_type_label + " " + fx_target_label + " · " + fx_attr_label + ": [color=#10b981][b]" + dyn_applied_str + "[/b][/color]"
+				var dyn_applied_str = _format_effect_by_key(key, dyn_applied_val, dyn_is_flat, true)
+				var dyn_col = _effect_value_color(key, val)
+				current_effects_text += "  " + fx_icon + " " + fx_type_label + " " + fx_target_label + " · " + fx_attr_label + ": [color=" + dyn_col + "][b]" + dyn_applied_str + "[/b][/color]"
 				if pend > 0:
-					var dyn_p_str = _format_stat_value(dyn_pend_val, dyn_is_flat, true)
+					var dyn_p_str = _format_effect_by_key(key, dyn_pend_val, dyn_is_flat, true)
 					current_effects_text += " [color=#ffd700](" + dyn_p_str + " pend.)[/color]"
 				current_effects_text += "\n"
 				continue
-			var label = effect_labels.get(key, key)
+			var meta_entry = effect_meta_tip.get(key, {"name": key})
+			var label = meta_entry.get("name", key)
 			var emeta = talent_effects_meta.get(key, {})
 			var is_flat = emeta.get("flat", false)
 			var applied_val = val * saved
 			var pend_val = val * pend
-			var applied_str = _format_stat_value(applied_val, is_flat, true)
+			var applied_str = _format_effect_by_key(key, applied_val, is_flat, true)
+			var val_col = _effect_value_color(key, val)
 			var flat_tag = " [color=#ff9632](fijo)[/color]" if is_flat else ""
-			current_effects_text += "  [color=#7ee8a0]▸[/color] " + label + flat_tag + ": [color=#10b981][b]" + applied_str + "[/b][/color]"
+			current_effects_text += "  [color=" + val_col + "]▸[/color] " + label + flat_tag + ": [color=" + val_col + "][b]" + applied_str + "[/b][/color]"
 			if pend > 0:
-				var p_str = _format_stat_value(pend_val, is_flat, true)
+				var p_str = _format_effect_by_key(key, pend_val, is_flat, true)
 				current_effects_text += " [color=#ffd700](" + p_str + " pend.)[/color]"
 			current_effects_text += "\n"
 
@@ -1947,40 +2201,58 @@ func _update_tooltip(screen_pos: Vector2):
 	if pend > 0 and saved == 0:
 		pend_text = "\n[color=#ffd700]📝 Pendiente: +" + str(pend) + " punto(s)[/color]"
 
-	tooltip_rtl.clear()
-	tooltip_rtl.append_text("[center][color=#" + cc.to_html(false) + "][font_size=16]" + talent.get("name", "") + "[/font_size][/color][/center]")
-	tooltip_rtl.append_text("\n[center][color=#667788]" + cat_label.to_upper() + " — " + type_label.to_upper() + "[/color][/center]")
-	tooltip_rtl.append_text("\n[center][color=#8899aa]Nivel [color=#ffffff]" + str(int(saved)) + "[/color] / " + str(int(max_lvl)) + "[/color][/center]")
-	if pend > 0:
-		tooltip_rtl.append_text("\n[center][color=#ffd700](+" + str(pend) + " pendiente)[/color][/center]")
-	tooltip_rtl.append_text("\n[color=#556677]─────────────────────[/color]")
+	# Cabecera visual de la tarjeta (borde + medallón + título)
+	if tooltip_style_box:
+		tooltip_style_box.border_color = Color(1.0, 0.84, 0.22, 0.9) if ntype == "keystone" else Color(cc.r, cc.g, cc.b, 0.82)
+	if tooltip_icon_rect:
+		var ic_path = str(talent.get("icon", ""))
+		tooltip_icon_rect.texture = _get_circular_talent_icon(ic_path) if ic_path.begins_with("res://") else null
+	if tooltip_frame_rect:
+		tooltip_frame_rect.texture = _get_frame_texture(ntype)
+	if tooltip_title_lbl:
+		tooltip_title_lbl.text = str(talent.get("name", ""))
+		tooltip_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45) if ntype == "keystone" else cc.lerp(Color.WHITE, 0.3))
+	if tooltip_sub_lbl:
+		tooltip_sub_lbl.text = cat_label.to_upper() + "  ·  " + type_label.to_upper()
+	if tooltip_lvl_lbl:
+		var lvl_txt = "Nivel " + str(int(saved)) + " / " + str(int(max_lvl))
+		if pend > 0:
+			lvl_txt += "  (+" + str(int(pend)) + " pendiente)"
+		tooltip_lvl_lbl.text = lvl_txt
+		tooltip_lvl_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.25) if pend > 0 else Color(0.82, 0.88, 0.96))
 
-	# Sanitizar descripción eliminando cualquier tag residual de cursiva roto
+	tooltip_rtl.clear()
+	tooltip_rtl.append_text("[color=#2a3a50]──────────────────────────[/color]")
+
+	# Sanitizar descripción eliminando cualquier tag residual de cursiva roto y resaltar stats
 	var raw_desc = talent.get("desc", "Sin descripción").replace("[/i]", "").replace("[i]", "")
-	tooltip_rtl.append_text("\n[center][color=#8899aa][i]" + raw_desc + "[/i][/color][/center]")
+	tooltip_rtl.append_text("\n[color=#b8c6d8]" + StatColors.highlight_description(raw_desc) + "[/color]")
 
 	if current_effects_text != "":
-		tooltip_rtl.append_text("\n[color=#556677]─────────────────────[/color]")
-		tooltip_rtl.append_text("\n[color=#aabbcc][font_size=11]EFECTO APLICADO ACTUALMENTE[/font_size][/color]")
+		tooltip_rtl.append_text("\n[color=#2a3a50]──────────────────────────[/color]")
+		tooltip_rtl.append_text("\n[color=#7aa2c4][font_size=11][b]EFECTO APLICADO ACTUALMENTE[/b][/font_size][/color]")
 		tooltip_rtl.append_text("\n" + current_effects_text)
 	tooltip_rtl.append_text(lock_text)
 	tooltip_rtl.append_text(pend_text)
 
-	tooltip_rtl.position = Vector2.ZERO
-	var tip_pos = screen_pos + Vector2(20, -10)
-	if tree_canvas:
-		var c_sz = tree_canvas.size
-		if tip_pos.x + 280 > c_sz.x:
-			tip_pos.x = max(10.0, screen_pos.x - 290)
-		if tip_pos.y + 220 > c_sz.y:
-			tip_pos.y = max(10.0, c_sz.y - 230)
-	tooltip_panel.position = tip_pos
+	tooltip_panel.custom_minimum_size = Vector2(310, 0)
+	tooltip_panel.size = Vector2.ZERO
 	tooltip_panel.visible = true
 	tooltip_rtl.visible = true
-	# Ajustar tamaño del panel al contenido
+	# Ajustar posición tras recalcular tamaño real del panel
 	await get_tree().process_frame
-	tooltip_panel.custom_minimum_size = tooltip_rtl.size
-	tooltip_panel.size = tooltip_rtl.size
+	if not is_instance_valid(tooltip_panel) or not tooltip_panel.visible:
+		return
+	var p_sz = tooltip_panel.size
+	var tip_pos = screen_pos + Vector2(22, -14)
+	if tree_canvas:
+		var c_sz = tree_canvas.size
+		if tip_pos.x + p_sz.x > c_sz.x - 10.0:
+			tip_pos.x = max(10.0, screen_pos.x - p_sz.x - 22.0)
+		if tip_pos.y + p_sz.y > c_sz.y - 10.0:
+			tip_pos.y = max(10.0, c_sz.y - p_sz.y - 10.0)
+		tip_pos.y = max(10.0, tip_pos.y)
+	tooltip_panel.position = tip_pos
 
 func _hide_tooltip():
 	if tooltip_rtl:
