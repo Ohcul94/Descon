@@ -44,16 +44,21 @@ func _draw():
 			_draw_panel(r)
 
 # ==============================================================================
-# 1. VARIANTE PANEL: Contenedores HUD (Chat, Métricas, Información, Equipo)
+# 1. VARIANTE PANEL: Contenedores HUD (Chat, Métricas, Información, Escuadrón)
 # ==============================================================================
 func _draw_panel(r: Rect2):
-	var c = min(chamfer_size, min(r.size.x, r.size.y) * 0.25)
+	var c: float = minf(6.0, minf(r.size.x, r.size.y) * 0.12)
 	var pts = _get_chamfered_points(r, c)
-	
-	# 1. Fondo de Cristal de Obsidiana (100% sólido por defecto)
-	draw_colored_polygon(pts, bg_color)
-	
-	# 2. Placa de Cabecera Aeroespacial Integrada (Polígono estrictamente convexo de 6 vértices)
+	var iron_outer := Color(0.045, 0.040, 0.035, 0.99)
+	var iron_mid := Color(0.18, 0.16, 0.13, 0.98)
+	var bronze_dark := Color(0.32, 0.25, 0.16, 0.95)
+	var bronze_mid := Color(0.54, 0.44, 0.27, 0.92)
+	var bronze_hi := Color(0.78, 0.66, 0.44, 0.82)
+
+	# 1. Fondo Obsidiana Cálida (alta legibilidad)
+	draw_colored_polygon(pts, Color(0.042, 0.038, 0.034, 0.94))
+
+	# 2. Placa de Cabecera Forjada Integrada
 	if show_header_plate and r.size.y > 45:
 		var header_h = min(22.0, r.size.y * 0.2)
 		var h_pts = PackedVector2Array([
@@ -64,39 +69,44 @@ func _draw_panel(r: Rect2):
 			Vector2(r.position.x, r.position.y + header_h),
 			Vector2(r.position.x, r.position.y + c)
 		])
-		draw_colored_polygon(h_pts, Color(frame_base_color.r * 0.7, frame_base_color.g * 0.9, frame_base_color.b * 1.2, 0.9))
-		
-		# Línea separadora de cabecera con sutil brillo
+		draw_colored_polygon(h_pts, Color(0.034, 0.030, 0.026, 0.98))
+
 		var sep_y = r.position.y + header_h
-		draw_line(Vector2(r.position.x + 4, sep_y), Vector2(r.end.x - 4, sep_y), Color(accent_color.r, accent_color.g, accent_color.b, 0.5), 1.0)
-		
-		# Título táctico en la cabecera si está presente
+		draw_line(Vector2(r.position.x + 5, sep_y), Vector2(r.end.x - 5, sep_y), Color(bronze_mid.r, bronze_mid.g, bronze_mid.b, 0.65), 1.0)
+
 		if title != "":
 			var f = get_theme_font("font") if has_method("get_theme_font") else null
 			if f:
-				draw_rect(Rect2(r.position.x + c + 4, r.position.y + 8, 4, 4), accent_color)
-				draw_string(f, Vector2(r.position.x + c + 14, r.position.y + 15), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(accent_color.r, accent_color.g, accent_color.b, 0.95))
-	
-	# 3. Estructura Exterior de Titanio
-	draw_polyline(pts, frame_base_color, 1.2, true)
-	
-	# 4. Brillo Holográfico / Borde de Energía
-	if show_glow:
-		draw_polyline(pts, Color(accent_color.r, accent_color.g, accent_color.b, 0.15), 3.0, true)
-		draw_polyline(pts, Color(accent_color.r, accent_color.g, accent_color.b, 0.45), 1.0, true)
-	
-	# 5. Brackets Tácticos en las Esquinas (Targeting Reticle aesthetic)
+				var cx: float = r.position.x + c + 7.0
+				var cy: float = r.position.y + 11.0
+				var gem := PackedVector2Array([Vector2(cx, cy - 3.0), Vector2(cx + 3.0, cy), Vector2(cx, cy + 3.0), Vector2(cx - 3.0, cy)])
+				draw_colored_polygon(gem, bronze_mid)
+				draw_string(f, Vector2(cx + 8.0, r.position.y + 15.0), title.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.90, 0.83, 0.69, 0.96))
+
+	# 3. Doble moldura hierro pavonado + bronce envejecido
+	draw_polyline(pts, iron_outer, 3.4, true)
+	var mid_pts = _get_chamfered_points(r.grow(-1.6), maxf(1.5, c - 1.0))
+	draw_polyline(mid_pts, iron_mid, 1.6, true)
+	var br_pts = _get_chamfered_points(r.grow(-3.0), maxf(1.5, c - 1.5))
+	draw_polyline(br_pts, bronze_mid, 1.1, true)
+
+	# 4. Esquinas reforzadas sobrias
 	if show_brackets:
-		var b_len = min(14.0, c * 1.4)
-		_draw_corner_brackets(r, c, b_len, accent_color)
-		
-	# 6. Micro-Telemetría / Marcas de Graduación
-	if show_telemetry and r.size.x > 80:
-		_draw_telemetry_ticks(r, c)
-		
-	# 7. Remaches Mecanizados con Bisel 3D
+		var b_len = min(12.0, c * 2.0)
+		_draw_corner_brackets(r, c, b_len, bronze_hi)
+
+	# 5. Remaches discretos en las 4 esquinas
 	if show_rivets and r.size.x > 60 and r.size.y > 60:
-		_draw_machined_rivets(r, c)
+		var inset := 8.0
+		for rp in [
+			Vector2(r.position.x + inset, r.position.y + inset),
+			Vector2(r.end.x - inset, r.position.y + inset),
+			Vector2(r.position.x + inset, r.end.y - inset),
+			Vector2(r.end.x - inset, r.end.y - inset)
+		]:
+			draw_circle(rp, 1.8, Color(0.02, 0.018, 0.015, 0.96))
+			draw_circle(rp, 1.1, bronze_dark)
+			draw_circle(rp + Vector2(-0.35, -0.35), 0.45, bronze_hi)
 
 # ==============================================================================
 # 2. VARIANTE RADAR: Contenedor de Minimapa (Hierro Pavonado & Bronce Envejecido)
@@ -412,23 +422,10 @@ static func draw_tactical_modal(canvas: CanvasItem, r_pos: Vector2, r_size: Vect
 		canvas.draw_colored_polygon(gem, bronze_mid)
 		canvas.draw_polyline(gem + PackedVector2Array([gem[0]]), bronze_hi, 1.0, true)
 		canvas.draw_string(f, Vector2(cx + 12, r.position.y + 24), title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.90, 0.83, 0.69, 1.0))
-		
-		# 8. Botón X de Cerrar de Alta Tecnología
-		var btn_w = 44.0
-		var btn_h = 24.0
-		var btn_r = Rect2(r.position.x + r.size.x - 55, r.position.y + 6, btn_w, btn_h)
-		
-		# Chaflán en el botón de cerrar (8 vértices estrictamente convexos)
-		var btn_pts = PackedVector2Array([
-			Vector2(btn_r.position.x + 4, btn_r.position.y),
-			Vector2(btn_r.end.x - 4, btn_r.position.y),
-			Vector2(btn_r.end.x, btn_r.position.y + 4),
-			Vector2(btn_r.end.x, btn_r.end.y - 4),
-			Vector2(btn_r.end.x - 4, btn_r.end.y),
-			Vector2(btn_r.position.x + 4, btn_r.end.y),
-			Vector2(btn_r.position.x, btn_r.end.y - 4),
-			Vector2(btn_r.position.x, btn_r.position.y + 4)
-		])
-		canvas.draw_colored_polygon(btn_pts, Color(0.12, 0.03, 0.05, 0.7))
-		canvas.draw_polyline(btn_pts, Color(1.0, 0.25, 0.35, 0.75), 1.2, true)
-		canvas.draw_string(f, Vector2(btn_r.position.x + 18, btn_r.position.y + 17), "X", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.35, 0.45))
+
+	# En modales que no tienen botón X real (como F2), dibujar la textura forjada (F1 ya tiene BtnCloseF1)
+	if not _is_f1:
+		var close_tex = preload("res://scripts/ui/ForgedUIStyle.gd").get_texture("res://assets/UI/btn_close_forged.png")
+		var close_r = Rect2(r.position.x + r.size.x - 36, r.position.y + 6, 26, 26)
+		if close_tex != null:
+			canvas.draw_texture_rect(close_tex, close_r, false)

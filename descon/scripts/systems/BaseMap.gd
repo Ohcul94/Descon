@@ -3140,23 +3140,55 @@ func _get_or_create_interact_button(key: String) -> Dictionary:
 	icon_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	btn_panel.add_child(icon_texture)
 	
+	var forged_style = preload("res://scripts/ui/ForgedUIStyle.gd")
 	var style_normal = StyleBoxFlat.new()
-	style_normal.bg_color = Color(0, 0.4, 0.6, 0.25)
-	style_normal.border_width_left = 3
-	style_normal.border_width_top = 3
-	style_normal.border_width_right = 3
-	style_normal.border_width_bottom = 3
-	style_normal.border_color = Color(0, 0.9, 1.0, 0.8)
+	style_normal.bg_color = Color(0.045, 0.040, 0.035, 0.92)
+	style_normal.border_width_left = 2
+	style_normal.border_width_top = 2
+	style_normal.border_width_right = 2
+	style_normal.border_width_bottom = 2
+	style_normal.border_color = Color(0.74, 0.62, 0.40, 0.92)
 	style_normal.set_corner_radius_all(32)
+	style_normal.shadow_color = Color(0, 0, 0, 0.65)
+	style_normal.shadow_size = 6
 	style_normal.anti_aliasing = true
 	btn_panel.add_theme_stylebox_override("panel", style_normal)
+
+	var style_hover = style_normal.duplicate()
+	style_hover.bg_color = Color(0.095, 0.082, 0.066, 0.96)
+	style_hover.border_color = Color(0.95, 0.82, 0.56, 1.0)
+
+	var style_pressed = style_normal.duplicate()
+	style_pressed.bg_color = Color(0.030, 0.026, 0.022, 0.96)
+	style_pressed.border_color = Color(0.84, 0.70, 0.46, 0.95)
+
+	if ResourceLoader.exists(forged_style.TEX_RING_KEYSTONE):
+		var ring_tex = load(forged_style.TEX_RING_KEYSTONE)
+		if ring_tex:
+			var ring_overlay = TextureRect.new()
+			ring_overlay.name = "ForgedRing"
+			ring_overlay.texture = ring_tex
+			ring_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			ring_overlay.offset_left = -3
+			ring_overlay.offset_top = -3
+			ring_overlay.offset_right = 3
+			ring_overlay.offset_bottom = 3
+			ring_overlay.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ring_overlay.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ring_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			btn_panel.add_child(ring_overlay)
 	
 	var click_button = Button.new()
 	click_button.name = "ClickButton"
 	click_button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	click_button.modulate.a = 0
 	click_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	click_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn_panel.add_child(click_button)
+	click_button.mouse_entered.connect(func(): btn_panel.add_theme_stylebox_override("panel", style_hover))
+	click_button.mouse_exited.connect(func(): btn_panel.add_theme_stylebox_override("panel", style_normal))
+	click_button.button_down.connect(func(): btn_panel.add_theme_stylebox_override("panel", style_pressed))
+	click_button.button_up.connect(func(): btn_panel.add_theme_stylebox_override("panel", style_hover))
 	click_button.pressed.connect(_on_interact_button_pressed.bind(key))
 	
 	var desc_label = Label.new()
@@ -3164,8 +3196,8 @@ func _get_or_create_interact_button(key: String) -> Dictionary:
 	desc_label.text = ""
 	desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc_label.add_theme_font_size_override("font_size", 12)
-	desc_label.add_theme_color_override("font_color", Color.CYAN)
-	desc_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	desc_label.add_theme_color_override("font_color", forged_style.TEXT_TITLE)
+	desc_label.add_theme_color_override("font_outline_color", Color(0.02, 0.018, 0.015, 0.98))
 	desc_label.add_theme_constant_override("outline_size", 5)
 	cell.add_child(desc_label)
 	

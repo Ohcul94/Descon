@@ -37,6 +37,7 @@ var _frame_overlay: Control = null
 var header_bar: Control = null
 var stats_tab_instance: Control = null
 var _title_lbl: Label = null
+var _pilot_info_lbl: Label = null
 var _resize_grip: Control = null
 var _open_tween: Tween = null
 
@@ -105,24 +106,11 @@ func _build_ui_structure() -> void:
 	main_vbox.mouse_filter = Control.MOUSE_FILTER_PASS
 	margin.add_child(main_vbox)
 
-	# --- CABECERA LIMPIA (Solo nombre del jugador + botón cerrar) ---
+	# --- CABECERA UNIFICADA: [Icono] + [Nombre de ventana] + [Otra info] + [X] ---
 	header_bar = PanelContainer.new()
 	header_bar.name = "HeaderBar"
 	header_bar.custom_minimum_size = Vector2(0, 34)
-	header_bar.mouse_default_cursor_shape = Control.CURSOR_ARROW
-	var sb_header := ForgedUIStyle.make_header_stylebox()
-	header_bar.add_theme_stylebox_override("panel", sb_header)
-	header_bar.mouse_entered.connect(func():
-		if not is_dragging:
-			var sb_h := ForgedUIStyle.make_header_stylebox()
-			sb_h.bg_color = Color(0.085, 0.075, 0.062, 0.99)
-			sb_h.border_color = Color(ForgedUIStyle.GOLD_BRIGHT.r, ForgedUIStyle.GOLD_BRIGHT.g, ForgedUIStyle.GOLD_BRIGHT.b, 0.72)
-			header_bar.add_theme_stylebox_override("panel", sb_h)
-	)
-	header_bar.mouse_exited.connect(func():
-		if not is_dragging:
-			header_bar.add_theme_stylebox_override("panel", ForgedUIStyle.make_header_stylebox())
-	)
+	ForgedUIStyle.bind_forged_header_feedback(header_bar)
 	header_bar.gui_input.connect(_on_header_gui_input)
 	main_vbox.add_child(header_bar)
 
@@ -131,16 +119,26 @@ func _build_ui_structure() -> void:
 	h_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header_bar.add_child(h_box)
 
+	h_box.add_child(ForgedUIStyle.make_header_icon("Stats", 22.0))
+
 	_title_lbl = Label.new()
-	_title_lbl.text = "PILOTO"
+	_title_lbl.text = "ESTADÍSTICAS"
 	_title_lbl.theme_type_variation = &"ForgedTitle"
-	_title_lbl.add_theme_font_size_override("font_size", 13)
+	_title_lbl.add_theme_font_size_override("font_size", 12)
 	_title_lbl.add_theme_color_override("font_color", ForgedUIStyle.TEXT_TITLE)
-	_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_title_lbl.clip_text = true
 	_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h_box.add_child(_title_lbl)
+
+	_pilot_info_lbl = Label.new()
+	_pilot_info_lbl.text = ""
+	_pilot_info_lbl.add_theme_font_size_override("font_size", 10)
+	_pilot_info_lbl.add_theme_color_override("font_color", ForgedUIStyle.GOLD_BRIGHT)
+	_pilot_info_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_pilot_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pilot_info_lbl.clip_text = true
+	_pilot_info_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h_box.add_child(_pilot_info_lbl)
 
 	var btn_close = ForgedUIStyle.make_close_button(toggle, 26.0, "Cerrar (C / ESC)")
 	h_box.add_child(btn_close)
@@ -206,13 +204,13 @@ func _is_mobile_layout() -> bool:
 func update_ui() -> void:
 	if not is_open:
 		return
-	if is_instance_valid(_title_lbl):
+	if is_instance_valid(_pilot_info_lbl):
 		var p = get_tree().get_first_node_in_group("player")
 		if is_instance_valid(p):
 			var clan_txt := ("[" + str(p.clan_tag) + "] ") if str(p.get("clan_tag")) != "" else ""
-			_title_lbl.text = "%s%s" % [clan_txt, str(p.username)]
+			_pilot_info_lbl.text = "•  %s%s" % [clan_txt, str(p.username)]
 		else:
-			_title_lbl.text = ""
+			_pilot_info_lbl.text = ""
 	if is_instance_valid(stats_tab_instance) and stats_tab_instance.has_method("update_ui"):
 		stats_tab_instance.update_ui()
 

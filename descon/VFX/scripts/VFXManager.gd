@@ -132,6 +132,7 @@ var static_textures_to_cache = [
 
   "res://assets/Personajes/3D/Nave11/Nave11.glb",
   "res://assets/Personajes/3D/Nave12/Nave12.glb",
+  "res://assets/Personajes/3D/Nave13/Nave13.glb",
   "res://assets/Esferas/3D/EsferaAzul/EsferaAzul.glb",
   "res://assets/Esferas/3D/EsferaRoja/EsferaRoja.glb",
   "res://assets/Esferas/3D/EsferaAmarilla/EsferaAmarilla.glb",
@@ -187,6 +188,7 @@ var static_models_to_cache = [
 	"res://assets/Personajes/3D/Nave10/Nave10.glb",
 	"res://assets/Personajes/3D/Nave11/Nave11.glb",
 	"res://assets/Personajes/3D/Nave12/Nave12.glb",
+	"res://assets/Personajes/3D/Nave13/Nave13.glb",
 	
 	"res://assets/Enemigos/3D/Enemigo1/Enemigo1.glb",
 	"res://assets/Enemigos/3D/Enemigo2/Enemigo2.glb",
@@ -859,7 +861,8 @@ func _run_shader_warmup():
 		# Carga mínima previa al Login: solo lo indispensable; el mapa y combat VFX cargan al entrar a la zona.
 		for p in [
 			"res://assets/Personajes/3D/Nave11/Nave11.glb",
-			"res://assets/Personajes/3D/Nave12/Nave12.glb"
+			"res://assets/Personajes/3D/Nave12/Nave12.glb",
+			"res://assets/Personajes/3D/Nave13/Nave13.glb"
 		]:
 			if not queue.has(p): queue.append(p)
 	else:

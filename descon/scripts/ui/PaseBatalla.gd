@@ -172,14 +172,14 @@ func _draw():
 	var card_gap = 10
 	var half_w = card_w / 2 - 5
 
-	draw_rect(Rect2(r_pos, r_size), Color(0.02, 0.02, 0.05, 0.98))
-	draw_rect(Rect2(r_pos, r_size), Color(0, 0.8, 1, 0.5), false, 1.5)
+	draw_rect(Rect2(r_pos, r_size), Color(0.052, 0.048, 0.044, 0.98))
+	draw_rect(Rect2(r_pos, r_size), Color(0.56, 0.45, 0.28, 0.85), false, 1.5)
 
 	_currency_hit_rects.clear()
 	if not battle_pass_data or not bp_config:
-		draw_rect(Rect2(r_pos, Vector2(r_size.x, header_h)), Color(0, 0.08, 0.12, 1.0))
+		HUDFrame.draw_tactical_modal(self, r_pos, r_size, "PASE DE BATALLA")
 		var msg = "Cargando..." if not battle_pass_data else "Cargando configuracion..."
-		draw_string(f, r_pos + Vector2(20, 60), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.5, 0.5, 0.5))
+		draw_string(f, r_pos + Vector2(24, 68), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.68, 0.65, 0.60))
 		return
 
 	var has_vip = battle_pass_data.get("isVip", false)
@@ -215,14 +215,17 @@ func _draw():
 		var claimed_free = battle_pass_data.get("claimedFree", []).has(lvl_num)
 		var claimed_vip = battle_pass_data.get("claimedVip", []).has(lvl_num)
 
-		var card_color = Color(0.05, 0.05, 0.1, 0.9)
+		var card_color = Color(0.072, 0.066, 0.058, 0.94)
+		var card_border = Color(0.38, 0.30, 0.20, 0.65)
 		if is_current:
-			card_color = Color(0, 0.15, 0.2, 0.9)
+			card_color = Color(0.115, 0.098, 0.072, 0.96)
+			card_border = Color(0.84, 0.72, 0.48, 0.92)
 		elif is_locked:
-			card_color = Color(0.03, 0.03, 0.05, 0.7)
+			card_color = Color(0.042, 0.039, 0.036, 0.82)
+			card_border = Color(0.22, 0.19, 0.16, 0.50)
 
 		draw_rect(Rect2(r_pos.x + 25, clip_top, card_w, clipped_h), card_color)
-		draw_rect(Rect2(r_pos.x + 25, clip_top, card_w, clipped_h), Color(0, 0.8, 1, 0.3), false, 1)
+		draw_rect(Rect2(r_pos.x + 25, clip_top, card_w, clipped_h), card_border, false, 1.2)
 
 		var lx = r_pos.x + 30
 		var rx = r_pos.x + 30 + half_w + 10
@@ -231,15 +234,15 @@ func _draw():
 		# Textos y líneas usando coordenadas relativas a y_pos en lugar de clip_top para que suban fluido
 		var top_line_y = y_pos + 18
 		if top_line_y >= content_top and top_line_y < content_bottom:
-			draw_string(f, Vector2(lx, top_line_y), "NIVEL " + str(int(lvl_num)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0, 1, 1) if not is_locked else Color(0.4, 0.4, 0.4))
-			draw_string(f, Vector2(lx + 80, top_line_y), "EXP " + str(int(lvl_exp)), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.5, 0.5, 0.5))
+			draw_string(f, Vector2(lx, top_line_y), "NIVEL " + str(int(lvl_num)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.90, 0.83, 0.69) if not is_locked else Color(0.45, 0.42, 0.38))
+			draw_string(f, Vector2(lx + 80, top_line_y), "EXP " + str(int(lvl_exp)), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.60, 0.56, 0.50))
 			if is_locked and not is_current:
-				draw_string(f, Vector2(r_pos.x + 25 + card_w - 10, top_line_y), "BLOQ", HORIZONTAL_ALIGNMENT_RIGHT, -1, 9, Color(0.5, 0.5, 0.5))
+				draw_string(f, Vector2(r_pos.x + 25 + card_w - 10, top_line_y), "BLOQ", HORIZONTAL_ALIGNMENT_RIGHT, -1, 9, Color(0.50, 0.46, 0.42))
 
 		var sep_top = max(y_pos + 22, content_top)
 		var sep_bottom = min(y_pos + card_h - 10, content_bottom)
 		if sep_top < sep_bottom:
-			draw_rect(Rect2(sep_x, sep_top, 1, sep_bottom - sep_top), Color(0.2, 0.2, 0.3, 0.6))
+			draw_rect(Rect2(sep_x, sep_top, 1, sep_bottom - sep_top), Color(0.38, 0.30, 0.20, 0.55))
 
 		var label_y = y_pos + 40
 		if label_y >= content_top and label_y < content_bottom:
@@ -292,50 +295,54 @@ func _draw():
 
 		var actual_y = y_pos + card_h - 10
 		if is_current and actual_y >= content_top and actual_y < content_bottom:
-			draw_string(f, Vector2(r_pos.x + 25 + card_w - 10, actual_y), "ACTUAL", HORIZONTAL_ALIGNMENT_RIGHT, -1, 9, Color(0, 1, 1))
+			draw_string(f, Vector2(r_pos.x + 25 + card_w - 10, actual_y), "ACTUAL", HORIZONTAL_ALIGNMENT_RIGHT, -1, 9, Color(0.84, 0.72, 0.48))
 
-	# 2. Dibujar las "tapas" de fondo y la cabecera ARRIBA de las tarjetas para que floten
-	# Tapa superior (ahora ajustada al nuevo content_top)
-	draw_rect(Rect2(r_pos.x + 1.5, r_pos.y + 1.5, r_size.x - 3, content_top - r_pos.y - 1.5), Color(0.02, 0.02, 0.05, 1.0))
-	
-	# Tapa inferior
-	draw_rect(Rect2(r_pos.x + 1.5, content_bottom, r_size.x - 3, r_pos.y + r_size.y - content_bottom - 1.5), Color(0.02, 0.02, 0.05, 1.0))
+	# 2. Tapas de fondo y cabecera forjada en hierro y bronce envejecido
+	draw_rect(Rect2(r_pos.x + 2, r_pos.y + 2, r_size.x - 4, content_top - r_pos.y - 2), Color(0.052, 0.048, 0.044, 1.0))
+	draw_rect(Rect2(r_pos.x + 2, content_bottom, r_size.x - 4, r_pos.y + r_size.y - content_bottom - 2), Color(0.052, 0.048, 0.044, 1.0))
 
-	# Dibujar cabecera
-	draw_rect(Rect2(r_pos.x + 1.5, r_pos.y + 1.5, r_size.x - 3, header_h), Color(0, 0.08, 0.12, 1.0))
-	var season = bp_config.get("seasonName", "Pase de Batalla")
-	draw_string(f, r_pos + Vector2(20, 22), season, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0, 1, 1))
+	# Cabecera hierro oscuro + bronce envejecido
+	draw_rect(Rect2(r_pos.x + 2, r_pos.y + 2, r_size.x - 4, header_h), Color(0.040, 0.036, 0.031, 1.0))
+	var season = str(bp_config.get("seasonName", "PASE DE BATALLA")).to_upper()
+	draw_string(f, r_pos + Vector2(24, 24), season, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.90, 0.83, 0.69))
 	var vip_text = "VIP" if has_vip else "FREE"
-	draw_string(f, r_pos + Vector2(r_size.x - 150, 22), vip_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.8, 0) if has_vip else Color(0.5, 0.5, 0.5))
-	draw_rect(Rect2(r_pos.x + r_size.x - 50, r_pos.y + 6, 40, 24), Color(0, 1, 1), false, 1.2)
-	draw_string(f, r_pos + Vector2(r_size.x - 36, 22), "X", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0, 1, 1))
+	draw_string(f, r_pos + Vector2(r_size.x - 140, 24), vip_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.95, 0.80, 0.40) if has_vip else Color(0.60, 0.56, 0.50))
 
-	# Dibujar panel de nivel/exp (Con información centrada en una sola línea y sin la barra de progreso)
-	var info_y = r_pos.y + header_h
-	draw_rect(Rect2(r_pos.x + 1.5, info_y, r_size.x - 3, info_h), Color(0.03, 0.03, 0.08, 1.0))
+	# Botón X forjado arriba a la derecha
+	var close_tex = preload("res://scripts/ui/ForgedUIStyle.gd").get_texture("res://assets/UI/btn_close_forged.png")
+	var close_rect = Rect2(r_pos.x + r_size.x - 38, r_pos.y + 6, 26, 26)
+	if close_tex != null:
+		draw_texture_rect(close_tex, close_rect, false)
+	else:
+		draw_rect(close_rect, Color(0.56, 0.45, 0.28), false, 1.2)
+		draw_string(f, close_rect.position + Vector2(8, 18), "X", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.90, 0.83, 0.69))
+
+	# Panel de nivel/exp en obsidiana cálida
+	var info_y = r_pos.y + header_h + 2
+	draw_rect(Rect2(r_pos.x + 4, info_y, r_size.x - 8, info_h), Color(0.062, 0.056, 0.048, 1.0))
 	var info_text = "NIVEL " + str(int(level)) + "   |   " + str(int(exp_val)) + " / " + str(int(exp_required)) + " EXP"
-	draw_string(f, Vector2(r_pos.x, info_y + 22), info_text, HORIZONTAL_ALIGNMENT_CENTER, r_size.x, 14, Color(0, 1, 1))
+	draw_string(f, Vector2(r_pos.x, info_y + 21), info_text, HORIZONTAL_ALIGNMENT_CENTER, r_size.x, 13, Color(0.90, 0.83, 0.69))
 
-	# Línea separadora
+	# Línea separadora en bronce envejecido
 	var sep_y = content_top - 2
-	draw_rect(Rect2(r_pos.x, sep_y, r_size.x, 2), Color(0, 0.4, 0.6, 0.3))
+	draw_rect(Rect2(r_pos.x + 6, sep_y, r_size.x - 12, 1.5), Color(0.56, 0.45, 0.28, 0.65))
 
-	# Volver a dibujar el borde para que quede arriba de todo
-	draw_rect(Rect2(r_pos, r_size), Color(0, 0.8, 1, 0.5), false, 1.5)
+	# Doble marco perimetral hierro pavonado + bronce envejecido
+	draw_rect(Rect2(r_pos, r_size), Color(0.045, 0.040, 0.035, 0.99), false, 3.5)
+	draw_rect(Rect2(r_pos + Vector2(3, 3), r_size - Vector2(6, 6)), Color(0.56, 0.45, 0.28, 0.92), false, 1.4)
 
-	# 3. Dibujar la barra de scroll estética
+	# 3. Barra de scroll en bronce envejecido
 	var total_h = levels_config.size() * (card_h + card_gap)
 	var visible_h = content_bottom - content_top
 	if total_h > visible_h:
 		var sb_w = 8
-		var sb_x = r_pos.x + r_size.x - sb_w - 6
+		var sb_x = r_pos.x + r_size.x - sb_w - 8
 		var sb_track_h = visible_h
 		var sb_track_y = content_top
 
-		# Track de fondo
 		var track_sb = StyleBoxFlat.new()
-		track_sb.bg_color = Color(0.05, 0.05, 0.1, 0.5)
-		track_sb.set_corner_radius_all(4)
+		track_sb.bg_color = Color(0.03, 0.028, 0.025, 0.75)
+		track_sb.set_corner_radius_all(3)
 		draw_style_box(track_sb, Rect2(sb_x, sb_track_y, sb_w, sb_track_h))
 
 		var max_scroll = total_h - visible_h
@@ -344,10 +351,11 @@ func _draw():
 		thumb_h = max(thumb_h, 25)
 		var thumb_y = sb_track_y + scroll_ratio * (sb_track_h - thumb_h)
 
-		# Deslizador redondeado (estilo inventario / Godot estándar)
 		var grabber_sb = StyleBoxFlat.new()
-		grabber_sb.bg_color = Color(0.15, 0.45, 0.6, 0.8)
-		grabber_sb.set_corner_radius_all(4)
+		grabber_sb.bg_color = Color(0.54, 0.44, 0.27, 0.85)
+		grabber_sb.border_color = Color(0.84, 0.72, 0.48, 0.65)
+		grabber_sb.set_border_width_all(1)
+		grabber_sb.set_corner_radius_all(3)
 		draw_style_box(grabber_sb, Rect2(sb_x, thumb_y, sb_w, thumb_h))
 
 func _get_reward_currency(reward) -> String:
@@ -384,60 +392,12 @@ func _format_short_reward(reward):
 	return "-"
 
 func _show_result_modal(title, msg):
-	var overlay = PanelContainer.new()
-	overlay.name = "ResultOverlay"
-	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(overlay)
-	active_modales.append(overlay)
-
-	var screen_size = get_viewport_rect().size
-	var pz = Vector2(340, 150)
-	var px = screen_size.x / 2.0 - pz.x / 2.0
-	var py = screen_size.y / 2.0 - pz.y / 2.0
-	overlay.position = Vector2(px, py)
-	overlay.custom_minimum_size = pz
-	overlay.size = pz
-
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0, 0.1, 0.05, 1)
-	sb.set_corner_radius_all(8)
-	sb.border_width_all = 2
-	sb.border_color = Color(0, 1, 0.3, 0.8)
-	overlay.add_theme_stylebox_override("panel", sb)
-
-	var v = VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 10)
-	v.add_theme_constant_override("h_separation", 0)
-	overlay.add_child(v)
-
-	var tl = Label.new()
-	tl.text = title
-	tl.modulate = Color(0, 1, 0.3)
-	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tl.theme_override_font_sizes = { "font_size": 14 }
-	v.add_child(tl)
-
-	var m = Label.new()
-	m.text = msg
-	m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	m.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	m.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	m.theme_override_font_sizes = { "font_size": 12 }
-	v.add_child(m)
-
-	var b = Button.new()
-	b.text = "ENTENDIDO"
-	b.custom_minimum_size = Vector2(120, 32)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	b.pressed.connect(func():
-		if is_instance_valid(overlay) and overlay in active_modales:
-			active_modales.erase(overlay)
-			overlay.queue_free()
-			modal_active = active_modales.size() > 0
+	modal_active = true
+	preload("res://scripts/ui/ForgedUIStyle.gd").create_alert_modal(
+		self, str(title), str(msg), active_modales,
+		func(): modal_active = active_modales.size() > 0,
+		136
 	)
-	v.add_child(b)
 
 func _on_login_success_bp(_d = null) -> void:
 	_request_state()

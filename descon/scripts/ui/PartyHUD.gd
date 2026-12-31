@@ -14,6 +14,11 @@ func _ready():
 	pivot_offset = Vector2.ZERO
 	
 	# v167.30: Exorcismo de Títulos Superpuestos (Limpiar el .tscn)
+	var drag_handler = get_node_or_null("DragHandler")
+	if drag_handler and drag_handler is Panel:
+		drag_handler.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		drag_handler.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		drag_handler.visible = false
 	for child in get_children():
 		if child is Label:
 			if "ESCUADRON" in child.text.to_upper() or "SQUAD" in child.text.to_upper():

@@ -171,18 +171,17 @@ func _update_vision_state():
 
 func _on_hover_enter():
 	if not _is_in_vision: return
-	# Efecto hover: borde brillante cyan
 	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0, 0.15, 0.25, 0.5)
+	sb.bg_color = Color(0.105, 0.090, 0.072, 0.96)
 	sb.border_width_left = 1
 	sb.border_width_top = 1
 	sb.border_width_right = 1
 	sb.border_width_bottom = 1
-	sb.border_color = Color.CYAN.lightened(0.3)
-	sb.corner_radius_top_left = 4
-	sb.corner_radius_top_right = 4
-	sb.corner_radius_bottom_right = 4
-	sb.corner_radius_bottom_left = 4
+	sb.border_color = Color(0.84, 0.72, 0.48, 0.95)
+	sb.corner_radius_top_left = 3
+	sb.corner_radius_top_right = 3
+	sb.corner_radius_bottom_right = 3
+	sb.corner_radius_bottom_left = 3
 	sb.content_margin_left = 6
 	sb.content_margin_top = 4
 	sb.content_margin_right = 6
@@ -190,18 +189,17 @@ func _on_hover_enter():
 	add_theme_stylebox_override("panel", sb)
 
 func _on_hover_exit():
-	# Restaurar estilo original
 	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0, 0, 0, 0.4)
+	sb.bg_color = Color(0.052, 0.047, 0.041, 0.92)
 	sb.border_width_left = 1
 	sb.border_width_top = 1
 	sb.border_width_right = 1
 	sb.border_width_bottom = 1
-	sb.border_color = Color(0, 1, 1, 0.2)
-	sb.corner_radius_top_left = 4
-	sb.corner_radius_top_right = 4
-	sb.corner_radius_bottom_right = 4
-	sb.corner_radius_bottom_left = 4
+	sb.border_color = Color(0.46, 0.37, 0.24, 0.72)
+	sb.corner_radius_top_left = 3
+	sb.corner_radius_top_right = 3
+	sb.corner_radius_bottom_right = 3
+	sb.corner_radius_bottom_left = 3
 	sb.content_margin_left = 6
 	sb.content_margin_top = 4
 	sb.content_margin_right = 6
@@ -213,14 +211,9 @@ func _setup_kick_button():
 	if not header: return
 	
 	if not kick_btn:
-		kick_btn = Button.new()
-		kick_btn.text = "X"
-		kick_btn.flat = true
-		kick_btn.add_theme_color_override("font_color", Color.RED)
-		kick_btn.add_theme_font_size_override("font_size", 10)
-		kick_btn.custom_minimum_size = Vector2(20, 20)
+		var forged = preload("res://scripts/ui/ForgedUIStyle.gd")
+		kick_btn = forged.make_close_button(_on_kick_pressed, 18.0, "Abandonar / Expulsar")
 		kick_btn.mouse_filter = Control.MOUSE_FILTER_STOP
-		kick_btn.pressed.connect(_on_kick_pressed)
 		header.add_child(kick_btn)
 	
 	var lp = get_tree().get_first_node_in_group("player")
@@ -267,9 +260,9 @@ func _update_role_icon():
 			role_icon.modulate = Color.WHITE
 		_:
 			if is_leader:
-				role_icon.text = "➕"
+				role_icon.text = "+"
 				role_icon.tooltip_text = "Asignar rol (click)"
-				role_icon.modulate = Color.CYAN
+				role_icon.modulate = Color(0.84, 0.72, 0.48, 1.0)
 			else:
 				role_icon.text = ""
 				role_icon.tooltip_text = ""
@@ -287,8 +280,10 @@ func _show_role_menu():
 		role_menu.queue_free()
 		role_menu = null
 	
+	var forged = preload("res://scripts/ui/ForgedUIStyle.gd")
 	role_menu = PopupPanel.new()
 	role_menu.name = "RoleMenu"
+	role_menu.theme = forged.get_theme()
 	role_menu.size = Vector2(200, 150)
 	
 	var vbox = VBoxContainer.new()
@@ -302,7 +297,7 @@ func _show_role_menu():
 	var title = Label.new()
 	title.text = "  ASIGNAR ROL A " + target_display
 	title.add_theme_font_size_override("font_size", 9)
-	title.add_theme_color_override("font_color", Color.CYAN)
+	title.add_theme_color_override("font_color", forged.TEXT_TITLE)
 	vbox.add_child(title)
 	
 	var sep = HSeparator.new()
@@ -344,16 +339,16 @@ func _show_role_menu():
 	role_menu.add_child(vbox)
 	
 	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.02, 0.02, 0.08, 0.96)
+	sb.bg_color = Color(0.045, 0.040, 0.035, 0.97)
 	sb.border_width_left = 1
 	sb.border_width_top = 1
 	sb.border_width_right = 1
 	sb.border_width_bottom = 1
-	sb.border_color = Color.CYAN.darkened(0.2)
-	sb.corner_radius_top_left = 4
-	sb.corner_radius_top_right = 4
-	sb.corner_radius_bottom_right = 4
-	sb.corner_radius_bottom_left = 4
+	sb.border_color = Color(0.64, 0.52, 0.34, 0.92)
+	sb.corner_radius_top_left = 3
+	sb.corner_radius_top_right = 3
+	sb.corner_radius_bottom_right = 3
+	sb.corner_radius_bottom_left = 3
 	sb.content_margin_left = 4
 	sb.content_margin_top = 4
 	sb.content_margin_right = 4

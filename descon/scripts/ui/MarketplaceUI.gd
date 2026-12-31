@@ -946,6 +946,9 @@ func _confirm_publish():
 	_hide_modal()
 
 func _hide_modal():
+	if is_instance_valid(_confirm_modal_layer):
+		_confirm_modal_layer.queue_free()
+		_confirm_modal_layer = null
 	if is_instance_valid(modal_overlay):
 		modal_overlay.queue_free()
 		modal_overlay = null
@@ -957,88 +960,20 @@ func _hide_modal():
 # MODAL DE CONFIRMACIÓN
 # ---------------------------------------------------------------------------
 var confirm_callback: Callable = Callable()
+var _confirm_modal_layer: CanvasLayer = null
 
 func _open_confirm(title: String, msg: String, on_confirm: Callable):
 	_hide_modal()
 	confirm_callback = on_confirm
-	
-	modal_overlay = ColorRect.new()
-	modal_overlay.color = Color(0.0, 0.0, 0.0, 0.6)
-	modal_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	modal_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	modal_root.add_child(modal_overlay)
-	
-	modal_panel = PanelContainer.new()
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.015, 0.015, 0.03, 0.98) # Fondo más profundo y premium
-	sb.border_width_top = 4
-	sb.border_width_bottom = 2
-	sb.border_width_left = 2
-	sb.border_width_right = 2
-	sb.border_color = BORDER_GOLD
-	sb.corner_radius_top_left = 8
-	sb.corner_radius_top_right = 8
-	sb.corner_radius_bottom_left = 8
-	sb.corner_radius_bottom_right = 8
-	sb.shadow_color = Color(0, 0, 0, 0.85)
-	sb.shadow_size = 25
-	modal_panel.add_theme_stylebox_override("panel", sb)
-	modal_panel.custom_minimum_size = Vector2(440, 220)
-	modal_root.add_child(modal_panel) # Agregado a modal_root para centrado reactivo y correcto orden de clics
-	
-	# Centrado dinámico nativo mediante anchors y offsets
-	modal_panel.set_anchors_preset(Control.PRESET_CENTER)
-	modal_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	modal_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	modal_panel.offset_left = -220
-	modal_panel.offset_right = 220
-	modal_panel.offset_top = -110
-	modal_panel.offset_bottom = 110
-	
-	var mg = MarginContainer.new()
-	mg.add_theme_constant_override("margin_top", 18)
-	mg.add_theme_constant_override("margin_bottom", 18)
-	mg.add_theme_constant_override("margin_left", 22)
-	mg.add_theme_constant_override("margin_right", 22)
-	modal_panel.add_child(mg)
-	
-	var vbox = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 12)
-	mg.add_child(vbox)
-	
-	var t = Label.new()
-	t.text = title
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_font_size_override("font_size", 15)
-	t.add_theme_color_override("font_color", BORDER_GOLD)
-	vbox.add_child(t)
-	
-	var m = Label.new()
-	m.text = msg
-	m.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	m.add_theme_font_size_override("font_size", 13)
-	vbox.add_child(m)
-	
-	var btn_row = HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 10)
-	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_child(btn_row)
-	
-	var btn_ok = Button.new()
-	btn_ok.text = "CONFIRMAR"
-	btn_ok.pressed.connect(func():
-		btn_ok.disabled = true  # Evita doble-click por lag de red
-		_hide_modal()
+	var on_ok := func():
+		_confirm_modal_layer = null
 		if confirm_callback.is_valid():
 			confirm_callback.call()
+	var on_close := func():
+		_confirm_modal_layer = null
+	_confirm_modal_layer = preload("res://scripts/ui/ForgedUIStyle.gd").create_confirm_modal(
+		self, title, msg, on_ok, null, null, on_close, 138
 	)
-	btn_row.add_child(btn_ok)
-
-	var btn_cancel = Button.new()
-	btn_cancel.text = "CANCELAR"
-	btn_cancel.pressed.connect(_hide_modal)
-	btn_row.add_child(btn_cancel)
 
 # ---------------------------------------------------------------------------
 # HELPERS

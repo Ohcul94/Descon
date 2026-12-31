@@ -1731,7 +1731,7 @@ func toggle_hud_editing(slot_index: int = -1):
 			panel.add_child(cancel_btn)
 			
 			var restore_btn = Button.new()
-			restore_btn.text = " ↺ VALORES DE FÁBRICA "
+			preload("res://scripts/ui/ForgedUIStyle.gd").style_reset_button(restore_btn, 24.0, "Restablecer HUD a valores de fábrica", "VALORES DE FÁBRICA")
 			restore_btn.modulate = Color.RED
 			restore_btn.custom_minimum_size = Vector2(170, 38)
 			restore_btn.pressed.connect(_restore_default_layout)
@@ -2297,6 +2297,93 @@ func _apply_sci_fi_frame(node: Control, invisible: bool = false, variant_type: S
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	node.add_child(frame)
 	node.move_child(frame, 0)
+
+	# Cabecera interactiva forjada (arrastre libre + hover/clic dorado) para Chat, Métricas y Escuadrón
+	if variant_type == "panel" and title_text != "":
+		if "show_header_plate" in frame:
+			frame.set("show_header_plate", false)
+		_attach_forged_hud_header(node, title_text)
+
+func _attach_forged_hud_header(node: Control, title_text: String):
+	if not is_instance_valid(node):
+		return
+	var old_overlay = node.get_node_or_null("ForgedHeaderOverlay")
+	if is_instance_valid(old_overlay):
+		old_overlay.queue_free()
+
+	var forged = preload("res://scripts/ui/ForgedUIStyle.gd")
+	var overlay = Control.new()
+	overlay.name = "ForgedHeaderOverlay"
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.add_child(overlay)
+
+	var header_bar = PanelContainer.new()
+	header_bar.name = "ForgedHeaderBar"
+	header_bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	header_bar.offset_left = 4.0
+	header_bar.offset_top = 3.0
+	header_bar.offset_right = -4.0
+	header_bar.offset_bottom = 26.0
+	header_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	header_bar.theme = forged.get_theme()
+	forged.bind_forged_header_feedback(header_bar)
+	overlay.add_child(header_bar)
+
+	var hbox = HBoxContainer.new()
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_theme_constant_override("separation", 6)
+	header_bar.add_child(hbox)
+
+	var icon_id := ""
+	if "Party" in node.name:
+		icon_id = "Squad"
+	elif node.name == "CombatMeter":
+		icon_id = "Stats"
+	elif "Chat" in node.name:
+		icon_id = "UIList"
+	if icon_id != "":
+		var ico = forged.make_header_icon(icon_id, 14.0)
+		hbox.add_child(ico)
+
+	var title_lbl = Label.new()
+	title_lbl.text = title_text.to_upper()
+	title_lbl.theme_type_variation = &"ForgedTitle"
+	title_lbl.add_theme_font_size_override("font_size", 10)
+	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_child(title_lbl)
+
+	header_bar.gui_input.connect(func(ev: InputEvent):
+		if is_editing_layout:
+			header_bar.set_meta("forged_drag_active", false)
+			return
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				header_bar.set_meta("forged_drag_active", true)
+				header_bar.set_meta("forged_drag_offset", node.global_position - node.get_global_mouse_position())
+			else:
+				header_bar.set_meta("forged_drag_active", false)
+			header_bar.accept_event()
+		elif ev is InputEventScreenTouch:
+			if ev.pressed:
+				header_bar.set_meta("forged_drag_active", true)
+				header_bar.set_meta("forged_drag_offset", node.global_position - ev.position)
+			else:
+				header_bar.set_meta("forged_drag_active", false)
+			header_bar.accept_event()
+		elif (ev is InputEventMouseMotion or ev is InputEventScreenDrag) and bool(header_bar.get_meta("forged_drag_active", false)):
+			var ptr_pos: Vector2 = node.get_global_mouse_position() if ev is InputEventMouseMotion else ev.position
+			var offset_v: Vector2 = header_bar.get_meta("forged_drag_offset", Vector2.ZERO)
+			var target_pos: Vector2 = ptr_pos + offset_v
+			var vp_size: Vector2 = node.get_viewport_rect().size
+			var scaled_sz: Vector2 = node.size * node.scale
+			target_pos.x = clampf(target_pos.x, 0.0, maxf(0.0, vp_size.x - scaled_sz.x))
+			target_pos.y = clampf(target_pos.y, 0.0, maxf(0.0, vp_size.y - scaled_sz.y))
+			node.global_position = target_pos
+			header_bar.accept_event()
+	)
 
 func _sync_scifi_frame_now(_node: Control):
 	pass

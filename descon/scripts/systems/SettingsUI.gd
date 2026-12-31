@@ -1363,13 +1363,10 @@ func _setup_ui():
 
 	vbox.add_child(HSeparator.new())
 	
-	var reset_btn = Button.new()
-	reset_btn.text = "REESTABLECER VALORES DE FÁBRICA"
-	reset_btn.modulate = Color.ORANGE
-	reset_btn.pressed.connect(func():
+	var reset_btn = preload("res://scripts/ui/ForgedUIStyle.gd").make_reset_button(func():
 		SettingsManager.reset_to_factory()
 		_setup_ui()
-	)
+	, 26.0, "Restablecer toda la configuración a valores de fábrica", "REESTABLECER VALORES DE FÁBRICA")
 	vbox.add_child(reset_btn)
 	
 	var close_btn = Button.new()
@@ -1448,98 +1445,15 @@ func _finish_rebind(action: String, new_event: InputEvent, label: Button):
 func _show_conflict_modal(conflicted: String, event: InputEvent):
 	var key_txt = event.as_text().replace(" (Physical)", "").replace(" - Physical", "").to_upper()
 	var conflicted_label = _action_labels.get(conflicted, conflicted)
-	
-	# Usar un CanvasLayer para garantizar que se renderice encima de toda la UI
-	var canvas_layer = CanvasLayer.new()
-	canvas_layer.name = "ConflictCanvasLayer"
-	
-	# Si el menú de configuración está dentro de un CanvasLayer, nos colocamos por encima
 	var parent_canvas = get_parent()
-	if parent_canvas is CanvasLayer:
-		canvas_layer.layer = parent_canvas.layer + 5
-	else:
-		canvas_layer.layer = 130
-		
-	get_tree().root.add_child(canvas_layer)
-	_conflict_modal = canvas_layer
-	
-	var overlay = Control.new()
-	overlay.name = "ConflictOverlay"
-	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	canvas_layer.add_child(overlay)
-	
-	var dim = ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.75)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	overlay.add_child(dim)
-	
-	var panel = PanelContainer.new()
-	panel.name = "Panel"
-	panel.custom_minimum_size = Vector2(420, 220)
-	overlay.add_child(panel)
-	
-	# Centrado dinámico robusto nativo con anchors
-	panel.anchor_left = 0.5
-	panel.anchor_right = 0.5
-	panel.anchor_top = 0.5
-	panel.anchor_bottom = 0.5
-	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	panel.offset_left = -panel.custom_minimum_size.x / 2.0
-	panel.offset_right = panel.custom_minimum_size.x / 2.0
-	panel.offset_top = -panel.custom_minimum_size.y / 2.0
-	panel.offset_bottom = panel.custom_minimum_size.y / 2.0
-	
-	# Estilo visual estándar del sistema (Borde cian, fondo azul profundo)
-	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.01, 0.04, 0.08, 1)
-	style.border_width_top = 3
-	style.border_color = Color.CYAN
-	style.set_corner_radius_all(4)
-	panel.add_theme_stylebox_override("panel", style)
-	
-	var margin = MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 20)
-	margin.add_theme_constant_override("margin_right", 20)
-	margin.add_theme_constant_override("margin_top", 20)
-	margin.add_theme_constant_override("margin_bottom", 20)
-	panel.add_child(margin)
-	
-	var vbox = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 20)
-	margin.add_child(vbox)
-	
-	var title = Label.new()
-	title.text = "⚠️ CONFLICTO DE TECLA"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.modulate = Color.CYAN
-	title.add_theme_font_size_override("font_size", 14)
-	vbox.add_child(title)
-	
-	var msg = RichTextLabel.new()
-	msg.bbcode_enabled = true
-	msg.text = "[center]La tecla [color=yellow]" + key_txt + "[/color] ya está asignada a:\n\n[color=cyan]" + conflicted_label + "[/color]\n\n¿Confirmás el cambio? (La acción anterior quedará vacía).[/center]"
-	msg.fit_content = true
-	vbox.add_child(msg)
-	
-	var btn_row = HBoxContainer.new()
-	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	btn_row.add_theme_constant_override("separation", 20)
-	vbox.add_child(btn_row)
-	
-	var confirm_btn = Button.new()
-	confirm_btn.text = "  CONFIRMAR  "
-	confirm_btn.custom_minimum_size = Vector2(120, 40)
-	confirm_btn.pressed.connect(_on_conflict_confirm)
-	btn_row.add_child(confirm_btn)
-	
-	var cancel_btn = Button.new()
-	cancel_btn.text = "  CANCELAR  "
-	cancel_btn.custom_minimum_size = Vector2(120, 40)
-	cancel_btn.pressed.connect(_on_conflict_cancel)
-	btn_row.add_child(cancel_btn)
+	var modal_layer: int = (parent_canvas.layer + 5) if (parent_canvas is CanvasLayer) else 140
+	var msg_txt: String = "La tecla [color=#f2cf70]" + str(key_txt) + "[/color] ya está asignada a:\n\n[color=#e6d4b0]" + str(conflicted_label) + "[/color]\n\n¿Confirmás el cambio? (La acción anterior quedará vacía)."
+	var on_closed := func():
+		if _pending_conflict_action != "":
+			_on_conflict_cancel()
+	_conflict_modal = preload("res://scripts/ui/ForgedUIStyle.gd").create_confirm_modal(
+		self, "CONFLICTO DE TECLA", msg_txt, _on_conflict_confirm, null, null, on_closed, modal_layer
+	)
 
 func _on_conflict_confirm():
 	if _pending_conflict_action == "" or _pending_conflict_event == null:

@@ -32,7 +32,13 @@ func _ready():
 		if NetworkManager.has_signal("config_updated") and not NetworkManager.config_updated.is_connected(_on_config_updated):
 			NetworkManager.config_updated.connect(_on_config_updated)
 	
+	if chat_window:
+		var forged = preload("res://scripts/ui/ForgedUIStyle.gd")
+		chat_window.theme = forged.get_theme()
+		var empty_sb = StyleBoxEmpty.new()
+		chat_window.add_theme_stylebox_override("panel", empty_sb)
 	if chat_input:
+		chat_input.flat = false
 		if not chat_input.text_submitted.is_connected(_send_msg):
 			chat_input.text_submitted.connect(_send_msg)
 		chat_input.max_length = _get_max_chat_length()
@@ -46,7 +52,7 @@ func _ready():
 	if not channel_selector and $Window/VBox/HBox:
 		channel_selector = OptionButton.new()
 		channel_selector.name = "ChannelSelect"
-		channel_selector.flat = true
+		channel_selector.flat = false
 		channel_selector.add_theme_font_size_override("font_size", 9)
 		$Window/VBox/HBox.add_child(channel_selector)
 		$Window/VBox/HBox.move_child(channel_selector, 0) # Poner antes del input

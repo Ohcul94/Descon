@@ -65,8 +65,7 @@ func _build_ui_structure():
 	)
 
 	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
-	window_panel.theme = _ForgedUI.get_theme()
-	window_panel.add_theme_stylebox_override("panel", _ForgedUI.make_window_stylebox())
+	_ForgedUI.apply_forged_chrome(window_panel, true, false)
 	add_child(window_panel)
 
 	_reposition_window()
@@ -85,7 +84,7 @@ func _build_ui_structure():
 	# Cabecera arrastrable
 	header_bar = PanelContainer.new()
 	header_bar.custom_minimum_size = Vector2(0, 34)
-	header_bar.add_theme_stylebox_override("panel", preload("res://scripts/ui/ForgedUIStyle.gd").make_header_stylebox())
+	preload("res://scripts/ui/ForgedUIStyle.gd").bind_forged_header_feedback(header_bar)
 	header_bar.gui_input.connect(_on_header_gui_input)
 	main_vbox.add_child(header_bar)
 
@@ -93,10 +92,7 @@ func _build_ui_structure():
 	h_box.add_theme_constant_override("separation", 8)
 	header_bar.add_child(h_box)
 
-	var icon_title = Label.new()
-	icon_title.text = " 📜 "
-	icon_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	h_box.add_child(icon_title)
+	h_box.add_child(preload("res://scripts/ui/ForgedUIStyle.gd").make_header_icon("Quests", 22.0))
 
 	var title_lbl = Label.new()
 	title_lbl.text = "DIARIO DE MISIONES GALÁCTICAS"

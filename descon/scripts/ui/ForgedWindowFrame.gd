@@ -1,7 +1,5 @@
 extends Control
 
-const ForgedUIStyle = preload("res://scripts/ui/ForgedUIStyle.gd")
-
 # ==============================================================================
 # ForgedWindowFrame.gd - Moldura de Hierro y Bronce Envejecido
 # ==============================================================================

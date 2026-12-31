@@ -245,8 +245,7 @@ func _build_ui_structure():
 	window_panel.gui_input.connect(_on_header_gui_input)
 
 	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
-	window_panel.theme = _ForgedUI.get_theme()
-	window_panel.add_theme_stylebox_override("panel", _ForgedUI.make_window_stylebox())
+	_ForgedUI.apply_forged_chrome(window_panel, true, false)
 	add_child(window_panel)
 
 	_reposition_window()
@@ -293,15 +292,10 @@ func _build_player_view(parent: Control):
 	player_view.add_theme_constant_override("separation", 10)
 	parent.add_child(player_view)
 
-	# Panel superior: Datos del Piloto y Barras de Estado
+	# Panel superior: Datos del Piloto y Barras de Estado (forjado)
+	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
 	var info_panel = PanelContainer.new()
-	var sb_info = StyleBoxFlat.new()
-	sb_info.bg_color = Color(0.015, 0.04, 0.07, 0.85)
-	sb_info.border_width_left = 1; sb_info.border_width_top = 1
-	sb_info.border_width_right = 1; sb_info.border_width_bottom = 1
-	sb_info.border_color = Color(0.0, 0.7, 0.9, 0.35)
-	sb_info.set_corner_radius_all(6)
-	info_panel.add_theme_stylebox_override("panel", sb_info)
+	info_panel.add_theme_stylebox_override("panel", _ForgedUI.make_card_style(_ForgedUI.GOLD_MUTED, _ForgedUI.BG_CARD, 2))
 	info_panel.gui_input.connect(_on_header_gui_input)
 	player_view.add_child(info_panel)
 
@@ -810,28 +804,32 @@ func _build_enemy_view(parent: Control):
 # CONSTRUCCIÓN DEL PANEL DE ESTADO/AVISO (HINT)
 # ==============================================================================
 func _build_hint_panel(parent: Control):
+	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
 	hint_panel = PanelContainer.new()
 	hint_panel.name = "HintPanel"
 	hint_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var sb_hint = StyleBoxFlat.new()
-	sb_hint.bg_color = Color(0.015, 0.035, 0.06, 0.85)
-	sb_hint.border_width_left = 1; sb_hint.border_width_top = 1
-	sb_hint.border_width_right = 1; sb_hint.border_width_bottom = 1
-	sb_hint.border_color = Color(0.0, 0.75, 0.9, 0.3)
-	sb_hint.set_corner_radius_all(6)
-	hint_panel.add_theme_stylebox_override("panel", sb_hint)
+	hint_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	parent.add_child(hint_panel)
 
 	var center = CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hint_panel.add_child(center)
 
+	var v_hint := VBoxContainer.new()
+	v_hint.alignment = BoxContainer.ALIGNMENT_CENTER
+	v_hint.add_theme_constant_override("separation", 10)
+	center.add_child(v_hint)
+
+	var icon_inspect = _ForgedUI.make_header_icon("Inspect", 40.0)
+	icon_inspect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v_hint.add_child(icon_inspect)
+
 	hint_label = Label.new()
 	hint_label.text = "Selecciona un objetivo para inspeccionar."
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.add_theme_font_size_override("font_size", 11)
-	hint_label.modulate = Color(0.4, 0.85, 1.0, 0.85)
-	center.add_child(hint_label)
+	hint_label.add_theme_color_override("font_color", _ForgedUI.TEXT_SECONDARY)
+	v_hint.add_child(hint_label)
 
 
 func _create_badge_panel(border_color: Color, bg_color: Color) -> PanelContainer:

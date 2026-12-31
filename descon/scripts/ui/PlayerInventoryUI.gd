@@ -185,8 +185,7 @@ func _build_ui_structure():
 	)
 	
 	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
-	window_panel.theme = _ForgedUI.get_theme()
-	window_panel.add_theme_stylebox_override("panel", _ForgedUI.make_window_stylebox())
+	_ForgedUI.apply_forged_chrome(window_panel, true, false)
 	add_child(window_panel)
 
 	_reposition_window()
@@ -207,7 +206,7 @@ func _build_ui_structure():
 	# ──────────────────────────────────────────────────────────────────────────
 	header_bar = PanelContainer.new()
 	header_bar.custom_minimum_size = Vector2(0, 34)
-	header_bar.add_theme_stylebox_override("panel", preload("res://scripts/ui/ForgedUIStyle.gd").make_header_stylebox())
+	preload("res://scripts/ui/ForgedUIStyle.gd").bind_forged_header_feedback(header_bar)
 	header_bar.gui_input.connect(_on_header_gui_input)
 	main_vbox.add_child(header_bar)
 
@@ -215,22 +214,21 @@ func _build_ui_structure():
 	h_box.add_theme_constant_override("separation", 8)
 	header_bar.add_child(h_box)
 
-	var icon_title = Label.new()
-	icon_title.text = " 🛡️ "
-	icon_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	h_box.add_child(icon_title)
+	const _ForgedUI_H = preload("res://scripts/ui/ForgedUIStyle.gd")
+	h_box.add_child(_ForgedUI_H.make_header_icon("Inventory", 22.0))
 
 	var title_lbl = Label.new()
 	title_lbl.text = "EQUIPAMIENTO"
+	title_lbl.theme_type_variation = &"ForgedTitle"
 	title_lbl.add_theme_font_size_override("font_size", 12)
-	title_lbl.add_theme_color_override("font_color", preload("res://scripts/ui/ForgedUIStyle.gd").TEXT_TITLE)
+	title_lbl.add_theme_color_override("font_color", _ForgedUI_H.TEXT_TITLE)
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h_box.add_child(title_lbl)
 
 	_inv_pilot_badge_lbl = Label.new()
 	_inv_pilot_badge_lbl.text = ""
-	_inv_pilot_badge_lbl.add_theme_font_size_override("font_size", 11)
-	_inv_pilot_badge_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+	_inv_pilot_badge_lbl.add_theme_font_size_override("font_size", 10)
+	_inv_pilot_badge_lbl.add_theme_color_override("font_color", _ForgedUI_H.GOLD_BRIGHT)
 	_inv_pilot_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h_box.add_child(_inv_pilot_badge_lbl)
 
@@ -243,16 +241,10 @@ func _build_ui_structure():
 	h_box.add_child(btn_close)
 
 	# ──────────────────────────────────────────────────────────────────────────
-	# B. PAPERDOLL DE EQUIPAMIENTO
+	# B. PAPERDOLL DE EQUIPAMIENTO (Forjado obsidiana cálida + bronce)
 	# ──────────────────────────────────────────────────────────────────────────
 	var equip_panel = PanelContainer.new()
-	var sb_equip = StyleBoxFlat.new()
-	sb_equip.bg_color = Color(0.018, 0.03, 0.045, 0.8)
-	sb_equip.border_width_left = 1; sb_equip.border_width_top = 1
-	sb_equip.border_width_right = 1; sb_equip.border_width_bottom = 1
-	sb_equip.border_color = Color(0.15, 0.28, 0.38, 0.5)
-	sb_equip.set_corner_radius_all(6)
-	equip_panel.add_theme_stylebox_override("panel", sb_equip)
+	equip_panel.add_theme_stylebox_override("panel", _ForgedUI_H.make_card_style(_ForgedUI_H.GOLD_MUTED, Color(0.044, 0.040, 0.036, 0.86), 2))
 	main_vbox.add_child(equip_panel)
 
 	var equip_vbox = VBoxContainer.new()
@@ -273,38 +265,26 @@ func _build_ui_structure():
 
 	var btn_prev = Button.new()
 	btn_prev.text = "◀"
+	btn_prev.focus_mode = Control.FOCUS_NONE
 	btn_prev.custom_minimum_size = Vector2(26, 26)
 	btn_prev.add_theme_font_size_override("font_size", 9)
-	var sb_arrow = StyleBoxFlat.new()
-	sb_arrow.bg_color = Color(0.08, 0.14, 0.2, 0.8)
-	sb_arrow.border_width_left = 1; sb_arrow.border_width_top = 1
-	sb_arrow.border_width_right = 1; sb_arrow.border_width_bottom = 1
-	sb_arrow.border_color = Color(0.0, 0.82, 0.96, 0.4)
-	sb_arrow.set_corner_radius_all(4)
-	btn_prev.add_theme_stylebox_override("normal", sb_arrow)
 	btn_prev.pressed.connect(_cycle_previous_ship)
 	ship_selector_hb.add_child(btn_prev)
 
-	# Menú desplegable con el nombre de la nave
+	# Menú desplegable con el nombre de la nave (hereda estilo forjado)
 	ship_dropdown_btn = MenuButton.new()
+	ship_dropdown_btn.focus_mode = Control.FOCUS_NONE
 	ship_dropdown_btn.custom_minimum_size = Vector2(170, 26)
 	ship_dropdown_btn.add_theme_font_size_override("font_size", 11)
-	ship_dropdown_btn.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
-	var sb_drop = StyleBoxFlat.new()
-	sb_drop.bg_color = Color(0.04, 0.08, 0.12, 0.9)
-	sb_drop.border_width_left = 1; sb_drop.border_width_top = 1
-	sb_drop.border_width_right = 1; sb_drop.border_width_bottom = 1
-	sb_drop.border_color = Color(0.2, 0.4, 0.6, 0.5)
-	sb_drop.set_corner_radius_all(4)
-	ship_dropdown_btn.add_theme_stylebox_override("normal", sb_drop)
+	ship_dropdown_btn.add_theme_color_override("font_color", preload("res://scripts/ui/ForgedUIStyle.gd").GOLD_BRIGHT)
 	ship_dropdown_btn.get_popup().id_pressed.connect(_on_ship_menu_selected)
 	ship_selector_hb.add_child(ship_dropdown_btn)
 
 	var btn_next = Button.new()
 	btn_next.text = "▶"
+	btn_next.focus_mode = Control.FOCUS_NONE
 	btn_next.custom_minimum_size = Vector2(26, 26)
 	btn_next.add_theme_font_size_override("font_size", 9)
-	btn_next.add_theme_stylebox_override("normal", sb_arrow)
 	btn_next.pressed.connect(_cycle_next_ship)
 	ship_selector_hb.add_child(btn_next)
 
@@ -312,26 +292,29 @@ func _build_ui_structure():
 	ship_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ship_selector_hb.add_child(ship_sp)
 
-	# Botón Activar (visible cuando se visualiza una nave no activa)
+	# Botón Activar (forjado esmeralda sobrio)
 	ship_activate_btn = Button.new()
 	ship_activate_btn.text = "ACTIVAR"
-	ship_activate_btn.custom_minimum_size = Vector2(80, 26)
+	ship_activate_btn.focus_mode = Control.FOCUS_NONE
+	ship_activate_btn.custom_minimum_size = Vector2(78, 26)
 	ship_activate_btn.add_theme_font_size_override("font_size", 9)
+	ship_activate_btn.add_theme_color_override("font_color", StatColors.POSITIVE)
 	var sb_act = StyleBoxFlat.new()
-	sb_act.bg_color = Color(0.05, 0.35, 0.25, 0.9)
+	sb_act.bg_color = Color(0.05, 0.16, 0.11, 0.94)
 	sb_act.border_width_left = 1; sb_act.border_width_top = 1
-	sb_act.border_width_right = 1; sb_act.border_width_bottom = 1
-	sb_act.border_color = Color.GREEN
-	sb_act.set_corner_radius_all(4)
+	sb_act.border_width_right = 1; sb_act.border_width_bottom = 2
+	sb_act.border_color = Color(StatColors.POSITIVE.r, StatColors.POSITIVE.g, StatColors.POSITIVE.b, 0.78)
+	sb_act.set_corner_radius_all(3)
 	ship_activate_btn.add_theme_stylebox_override("normal", sb_act)
 	ship_activate_btn.pressed.connect(_on_activate_ship_pressed)
 	ship_selector_hb.add_child(ship_activate_btn)
 
-	# Badge Activa (visible cuando la nave vista ya es la activa)
+	# Badge Activa
 	ship_status_label = Label.new()
 	ship_status_label.text = "● ACTIVA"
-	ship_status_label.add_theme_font_size_override("font_size", 10)
-	ship_status_label.add_theme_color_override("font_color", Color.GREEN)
+	ship_status_label.theme_type_variation = &"ForgedValue"
+	ship_status_label.add_theme_font_size_override("font_size", 9)
+	ship_status_label.add_theme_color_override("font_color", StatColors.POSITIVE)
 	ship_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ship_selector_hb.add_child(ship_status_label)
 
@@ -362,16 +345,10 @@ func _build_ui_structure():
 	left_slots_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left_v.add_child(left_slots_container)
 
-	# Centro: Visor 3D
+	# Centro: Visor 3D limpio sin contenedor ni bordes (solo GLB girando)
 	var center_panel = PanelContainer.new()
-	center_panel.custom_minimum_size = Vector2(182, 160)
-	var sb_center = StyleBoxFlat.new()
-	sb_center.bg_color = Color(0.0, 0.05, 0.08, 0.5)
-	sb_center.border_width_left = 1; sb_center.border_width_top = 1
-	sb_center.border_width_right = 1; sb_center.border_width_bottom = 1
-	sb_center.border_color = Color(0.0, 0.6, 0.8, 0.3)
-	sb_center.set_corner_radius_all(6)
-	center_panel.add_theme_stylebox_override("panel", sb_center)
+	center_panel.custom_minimum_size = Vector2(204, 174)
+	center_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	doll_hb.add_child(center_panel)
 
 	_setup_3d_ship_viewport(center_panel)
@@ -437,16 +414,16 @@ func _build_ui_structure():
 	bottom_extra_container.alignment = BoxContainer.ALIGNMENT_CENTER
 	ext_v.add_child(bottom_extra_container)
 
-	# Fila 4: Tarjetas Rápidas de Estadísticas Tácticas (ATK, ESC, VEL, HP)
+	# Fila 4: Tarjetas Rápidas de Estadísticas (mismo lenguaje AAA que Estadísticas, sin emojis)
 	var stats_hb = HBoxContainer.new()
 	stats_hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	stats_hb.add_theme_constant_override("separation", 6)
 	equip_vbox.add_child(stats_hb)
 
-	stat_atk_label = _create_stat_badge(stats_hb, "⚔️ ATQ", StatColors.ATTACK)
-	stat_def_label = _create_stat_badge(stats_hb, "🛡️ ESC", StatColors.SHIELD)
-	stat_vel_label = _create_stat_badge(stats_hb, "⚡ VEL", StatColors.SPEED)
-	stat_hp_label = _create_stat_badge(stats_hb, "❤️ HP", StatColors.HP)
+	stat_atk_label = _create_stat_badge(stats_hb, "ATQ", StatColors.ATTACK)
+	stat_def_label = _create_stat_badge(stats_hb, "ESC", StatColors.SHIELD)
+	stat_vel_label = _create_stat_badge(stats_hb, "VEL", StatColors.SPEED)
+	stat_hp_label = _create_stat_badge(stats_hb, "HP", StatColors.HP)
 
 	# Fila 5: Resumen de ranuras dinámicas + botón de Reconfiguración (Respec)
 	var slot_bar_hb = HBoxContainer.new()
@@ -457,36 +434,28 @@ func _build_ui_structure():
 	slot_summary_label = Label.new()
 	slot_summary_label.text = "RANURAS: 3/8"
 	slot_summary_label.add_theme_font_size_override("font_size", 9)
-	slot_summary_label.add_theme_color_override("font_color", Color(0.7, 0.88, 0.95, 0.85))
+	slot_summary_label.add_theme_color_override("font_color", _ForgedUI_H.TEXT_SECONDARY)
 	slot_bar_hb.add_child(slot_summary_label)
 
-	respec_slots_btn = Button.new()
-	respec_slots_btn.text = "🔄 RECONFIGURAR"
-	respec_slots_btn.custom_minimum_size = Vector2(108, 22)
+	respec_slots_btn = preload("res://scripts/ui/ForgedUIStyle.gd").make_reset_button(_on_respec_slots_pressed, 22.0, "Reconfigurar ranuras de chasis", "RECONFIGURAR")
+	respec_slots_btn.custom_minimum_size = Vector2(114, 24)
 	respec_slots_btn.add_theme_font_size_override("font_size", 8)
-	respec_slots_btn.add_theme_color_override("font_color", Color(0.85, 0.65, 1.0))
-	var sb_respec = StyleBoxFlat.new()
-	sb_respec.bg_color = Color(0.14, 0.08, 0.24, 0.85)
-	sb_respec.border_width_left = 1; sb_respec.border_width_top = 1
-	sb_respec.border_width_right = 1; sb_respec.border_width_bottom = 1
-	sb_respec.border_color = Color(0.66, 0.33, 0.97, 0.55)
-	sb_respec.set_corner_radius_all(4)
-	respec_slots_btn.add_theme_stylebox_override("normal", sb_respec)
-	respec_slots_btn.pressed.connect(_on_respec_slots_pressed)
 	respec_slots_btn.visible = false
 	slot_bar_hb.add_child(respec_slots_btn)
 
 	# ──────────────────────────────────────────────────────────────────────────
-	# C. SECCIÓN DE MOCHILA / BODEGA (REJILLA MU ONLINE)
+	# C. SECCIÓN DE MOCHILA / BODEGA
 	# ──────────────────────────────────────────────────────────────────────────
+	main_vbox.add_child(_ForgedUI_H.make_ornate_section_header("MOCHILA", _ForgedUI_H.GOLD_PRIMARY))
+
 	var bag_panel = PanelContainer.new()
 	bag_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var sb_bag = StyleBoxFlat.new()
-	sb_bag.bg_color = Color(0.015, 0.025, 0.04, 0.9)
+	sb_bag.bg_color = Color(0.036, 0.033, 0.029, 0.92)
 	sb_bag.border_width_left = 1; sb_bag.border_width_top = 1
 	sb_bag.border_width_right = 1; sb_bag.border_width_bottom = 1
-	sb_bag.border_color = Color(0.12, 0.22, 0.32, 0.6)
-	sb_bag.set_corner_radius_all(6)
+	sb_bag.border_color = Color(0.42, 0.34, 0.22, 0.65)
+	sb_bag.set_corner_radius_all(4)
 	bag_panel.add_theme_stylebox_override("panel", sb_bag)
 	main_vbox.add_child(bag_panel)
 
@@ -551,14 +520,9 @@ func _build_ui_structure():
 	footer_hb.add_child(foot_sp)
 
 	var btn_sort = Button.new()
-	btn_sort.text = " 🔄 ORDENAR "
+	btn_sort.text = "ORDENAR"
+	btn_sort.focus_mode = Control.FOCUS_NONE
 	btn_sort.add_theme_font_size_override("font_size", 9)
-	var sb_sort = StyleBoxFlat.new()
-	sb_sort.bg_color = Color(0.08, 0.15, 0.22, 0.8)
-	sb_sort.border_width_bottom = 1
-	sb_sort.border_color = Color.CYAN
-	sb_sort.set_corner_radius_all(4)
-	btn_sort.add_theme_stylebox_override("normal", sb_sort)
 	btn_sort.pressed.connect(_sort_inventory)
 	footer_hb.add_child(btn_sort)
 
@@ -566,33 +530,38 @@ func _build_ui_structure():
 
 
 func _create_stat_badge(parent: Control, title: String, color: Color) -> Label:
+	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
 	var p = PanelContainer.new()
-	p.custom_minimum_size = Vector2(92, 26)
+	p.custom_minimum_size = Vector2(86, 26)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(color.r, color.g, color.b, 0.08)
-	sb.border_width_left = 1; sb.border_width_top = 1
+	sb.bg_color = _ForgedUI.BG_CARD
+	sb.border_width_left = 3; sb.border_width_top = 1
 	sb.border_width_right = 1; sb.border_width_bottom = 1
-	sb.border_color = Color(color.r, color.g, color.b, 0.4)
-	sb.set_corner_radius_all(4)
+	sb.border_color = Color(color.r, color.g, color.b, 0.55)
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 6; sb.content_margin_right = 6
+	sb.content_margin_top = 3; sb.content_margin_bottom = 3
 	p.add_theme_stylebox_override("panel", sb)
 	parent.add_child(p)
 
 	var hb = HBoxContainer.new()
-	hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	hb.add_theme_constant_override("separation", 4)
 	p.add_child(hb)
 
 	var t = Label.new()
 	t.text = title
 	t.add_theme_font_size_override("font_size", 8)
-	t.add_theme_color_override("font_color", color)
+	t.add_theme_color_override("font_color", _ForgedUI.TEXT_SECONDARY)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(t)
 
 	var v = Label.new()
 	v.text = "0"
-	v.add_theme_font_size_override("font_size", 8)
-	v.add_theme_color_override("font_color", Color.WHITE)
+	v.theme_type_variation = &"ForgedValue"
+	v.add_theme_font_size_override("font_size", 10)
+	v.add_theme_color_override("font_color", color)
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hb.add_child(v)
 	return v
 
@@ -614,15 +583,13 @@ func _create_filter_tab(parent: Control, label_text: String, filter_key: String)
 
 
 func _update_filter_button_style(btn: Button, is_selected: bool):
-	var sb = StyleBoxFlat.new()
-	if is_selected:
-		sb.bg_color = Color(0.0, 0.6, 0.8, 0.4)
-		sb.border_width_bottom = 2
-		sb.border_color = Color.CYAN
-	else:
-		sb.bg_color = Color(0.05, 0.08, 0.12, 0.6)
-	sb.set_corner_radius_all(3)
-	btn.add_theme_stylebox_override("normal", sb)
+	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.add_theme_stylebox_override("normal", _ForgedUI.make_tab_button_style(is_selected, false))
+	btn.add_theme_stylebox_override("hover", _ForgedUI.make_tab_button_style(is_selected, true))
+	btn.add_theme_stylebox_override("pressed", _ForgedUI.make_tab_button_style(true, false))
+	btn.add_theme_color_override("font_color", _ForgedUI.GOLD_BRIGHT if is_selected else _ForgedUI.TEXT_SECONDARY)
+	btn.add_theme_color_override("font_hover_color", _ForgedUI.TEXT_TITLE)
 
 
 # ==============================================================================
@@ -656,10 +623,10 @@ func _setup_3d_ship_viewport(parent: Control):
 
 	var cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
-	cam.fov = 38.0
-	cam.position = Vector3(0, 1.2, 3.2)
+	cam.fov = 34.0
+	cam.position = Vector3(0, 0.78, 2.15)
 	node3d.add_child(cam)
-	cam.look_at_from_position(cam.position, Vector3(0, 0.1, 0))
+	cam.look_at_from_position(cam.position, Vector3(0, 0.0, 0))
 
 	var key_light = DirectionalLight3D.new()
 	key_light.light_energy = 1.9
@@ -677,7 +644,7 @@ func _setup_3d_ship_viewport(parent: Control):
 
 	ship_pivot = Node3D.new()
 	ship_pivot.name = "ShipPivot"
-	ship_pivot.scale = Vector3(1.15, 1.15, 1.15)
+	ship_pivot.scale = Vector3.ONE
 	node3d.add_child(ship_pivot)
 
 
@@ -726,6 +693,37 @@ func _update_3d_ship_model():
 			var ry = float(ship_data.get("rotY", 0))
 			var rz = float(ship_data.get("rotZ", 0))
 			instance.rotation_degrees = Vector3(rx, ry, rz)
+			_fit_ship_model_to_pivot(instance, 1.50)
+
+
+func _fit_ship_model_to_pivot(model_root: Node3D, target_extent: float) -> void:
+	var combined := AABB()
+	var has_any := false
+	var stack: Array = [[model_root, Transform3D.IDENTITY]]
+	while not stack.is_empty():
+		var pair: Array = stack.pop_back()
+		var cur: Node = pair[0]
+		var tr: Transform3D = pair[1]
+		var next_tr := tr
+		if cur is Node3D and cur != model_root:
+			next_tr = tr * cur.transform
+		if cur is MeshInstance3D and cur.mesh != null:
+			var a: AABB = next_tr * cur.mesh.get_aabb()
+			if not has_any:
+				combined = a
+				has_any = true
+			else:
+				combined = combined.merge(a)
+		for ch in cur.get_children():
+			stack.append([ch, next_tr])
+	if not has_any:
+		return
+	var max_dim := maxf(combined.size.x, maxf(combined.size.y, combined.size.z))
+	if max_dim <= 0.0001:
+		return
+	var s := target_extent / max_dim
+	model_root.scale = Vector3(s, s, s)
+	model_root.position = -(combined.get_center() * s)
 
 
 func _clean_internal_lights(node: Node):
@@ -984,7 +982,16 @@ func show_tooltip(item: Dictionary, target: Control, is_equipped_slot: bool = fa
 	if item.has("color") and str(item.get("color", "")) != "":
 		rarity_color = Color.from_string(str(item["color"]), rarity_color)
 
-	tooltip_panel.add_theme_stylebox_override("panel", StatColors.make_tooltip_style(rarity_color))
+	var sb_tip = StyleBoxFlat.new()
+	sb_tip.bg_color = Color(0.036, 0.033, 0.029, 0.98)
+	sb_tip.border_color = Color(rarity_color.r, rarity_color.g, rarity_color.b, 0.85)
+	sb_tip.border_width_left = 1; sb_tip.border_width_right = 1
+	sb_tip.border_width_bottom = 1; sb_tip.border_width_top = 2
+	sb_tip.set_corner_radius_all(4)
+	sb_tip.shadow_color = Color(0.0, 0.0, 0.0, 0.82)
+	sb_tip.shadow_size = 16
+	sb_tip.shadow_offset = Vector2(0, 4)
+	tooltip_panel.add_theme_stylebox_override("panel", sb_tip)
 
 	tooltip_title.text = str(item.get("name", "ÍTEM")).to_upper()
 	tooltip_title.add_theme_color_override("font_color", rarity_color)
@@ -1504,10 +1511,12 @@ func _create_slot_card(slot_type: String, slot_index: int, item_data, theme_colo
 			sb.border_width_right = 2; sb.border_width_bottom = 2
 			sb.border_color = r_color
 		else:
-			sb.bg_color = Color(0.02, 0.04, 0.06, 0.75)
+			sb.bg_color = Color(0.032, 0.030, 0.027, 0.92)
 			sb.border_width_left = 1; sb.border_width_top = 1
-			sb.border_width_right = 1; sb.border_width_bottom = 1
-			sb.border_color = Color(theme_color.r, theme_color.g, theme_color.b, 0.35)
+			sb.border_width_right = 1; sb.border_width_bottom = 2
+			sb.border_color = Color(lerpf(0.46, theme_color.r, 0.35), lerpf(0.37, theme_color.g, 0.35), lerpf(0.24, theme_color.b, 0.35), 0.72)
+			sb.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+			sb.shadow_size = 3
 		p.add_theme_stylebox_override("panel", sb)
 
 	var center = CenterContainer.new()
@@ -1539,17 +1548,13 @@ func _create_slot_card(slot_type: String, slot_index: int, item_data, theme_colo
 		)
 	else:
 		var placeholder = Label.new()
-		var glyph = "+"
-		match slot_type:
-			"w": glyph = "⚔"
-			"s": glyph = "🛡"
-			"e": glyph = "⚡"
-			"x": glyph = "💎"
+		var glyph = slot_type.to_upper()
 		placeholder.text = glyph
+		placeholder.theme_type_variation = &"ForgedSection"
 		placeholder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		placeholder.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		placeholder.add_theme_font_size_override("font_size", 12)
-		placeholder.modulate = Color(theme_color.r, theme_color.g, theme_color.b, 0.3)
+		placeholder.add_theme_font_size_override("font_size", 11)
+		placeholder.add_theme_color_override("font_color", Color(theme_color.r, theme_color.g, theme_color.b, 0.36))
 		placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		center.add_child(placeholder)
 
@@ -1670,11 +1675,11 @@ func _create_empty_bag_cell() -> PanelContainer:
 	var p = PanelContainer.new()
 	p.custom_minimum_size = Vector2(50, 50)
 	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.015, 0.03, 0.045, 0.5)
+	sb.bg_color = Color(0.030, 0.028, 0.025, 0.88)
 	sb.border_width_left = 1; sb.border_width_top = 1
-	sb.border_width_right = 1; sb.border_width_bottom = 1
-	sb.border_color = Color(0.1, 0.16, 0.22, 0.4)
-	sb.set_corner_radius_all(4)
+	sb.border_width_right = 1; sb.border_width_bottom = 2
+	sb.border_color = Color(0.34, 0.28, 0.19, 0.65)
+	sb.set_corner_radius_all(3)
 	p.add_theme_stylebox_override("panel", sb)
 	return p
 
@@ -2150,104 +2155,11 @@ func _input(event: InputEvent):
 # MODALES DE CONFIRMACIÓN
 # ==============================================================================
 func _show_confirm_modal(title: String, msg: String, on_confirm: Callable, custom_node: Control = null):
-	var canvas_layer = CanvasLayer.new()
-	canvas_layer.layer = 130
-	get_tree().root.add_child(canvas_layer)
-	active_modales.append(canvas_layer)
-
-	var overlay = Control.new()
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	canvas_layer.add_child(overlay)
-
-	var p = PanelContainer.new()
-	p.custom_minimum_size = Vector2(380, 180)
-	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.015, 0.03, 0.05, 0.98)
-	sb.border_width_top = 2
-	sb.border_color = Color.CYAN
-	sb.set_corner_radius_all(6)
-	p.add_theme_stylebox_override("panel", sb)
-	overlay.add_child(p)
-
-	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 15)
-	p.add_child(v)
-
-	var tl = Label.new(); tl.text = title; tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tl.add_theme_color_override("font_color", Color.CYAN); v.add_child(tl)
-
-	var rt = RichTextLabel.new(); rt.bbcode_enabled = true; rt.text = "[center]" + msg + "[/center]"
-	rt.fit_content = true; v.add_child(rt)
-
-	if custom_node: v.add_child(custom_node)
-
-	var hb = HBoxContainer.new(); hb.alignment = BoxContainer.ALIGNMENT_CENTER; hb.add_theme_constant_override("separation", 15)
-	v.add_child(hb)
-
-	var btn_ok = Button.new(); btn_ok.text = "CONFIRMAR"; btn_ok.custom_minimum_size = Vector2(100, 32)
-	btn_ok.pressed.connect(func():
-		on_confirm.call()
-		active_modales.erase(canvas_layer)
-		canvas_layer.queue_free()
-	)
-	hb.add_child(btn_ok)
-
-	var btn_cancel = Button.new(); btn_cancel.text = "CANCELAR"; btn_cancel.custom_minimum_size = Vector2(100, 32)
-	btn_cancel.pressed.connect(func():
-		active_modales.erase(canvas_layer)
-		canvas_layer.queue_free()
-	)
-	hb.add_child(btn_cancel)
+	preload("res://scripts/ui/ForgedUIStyle.gd").create_confirm_modal(self, title, msg, on_confirm, custom_node, active_modales, Callable(), 135)
 
 
 func _show_message_modal(title: String, msg: String):
-	var canvas_layer = CanvasLayer.new()
-	canvas_layer.layer = 131
-	get_tree().root.add_child(canvas_layer)
-	active_modales.append(canvas_layer)
-
-	var overlay = Control.new()
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	canvas_layer.add_child(overlay)
-
-	var p = PanelContainer.new()
-	p.custom_minimum_size = Vector2(340, 140)
-	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.02, 0.02, 0.04, 0.98)
-	sb.border_width_top = 2
-	sb.border_color = Color(1.0, 0.35, 0.35)
-	sb.set_corner_radius_all(6)
-	sb.content_margin_left = 16; sb.content_margin_right = 16
-	sb.content_margin_top = 14; sb.content_margin_bottom = 14
-	p.add_theme_stylebox_override("panel", sb)
-	overlay.add_child(p)
-
-	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	p.add_child(v)
-
-	var tl = Label.new(); tl.text = title; tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tl.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35)); v.add_child(tl)
-
-	var rt = RichTextLabel.new()
-	rt.bbcode_enabled = true
-	rt.fit_content = true
-	rt.scroll_active = false
-	rt.custom_minimum_size.x = 300
-	rt.text = "[center]" + msg + "[/center]"
-	v.add_child(rt)
-
-	var btn = Button.new(); btn.text = "ENTENDIDO"; btn.custom_minimum_size = Vector2(100, 30)
-	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	btn.pressed.connect(func():
-		active_modales.erase(canvas_layer)
-		canvas_layer.queue_free()
-	)
-	v.add_child(btn)
+	preload("res://scripts/ui/ForgedUIStyle.gd").create_alert_modal(self, title, msg, active_modales, Callable(), 136)
 
 
 func _close_all_modales():

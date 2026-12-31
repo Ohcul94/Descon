@@ -82,37 +82,36 @@ func _setup_ui():
 	main_panel.offset_top = -r_size.y / 2.0
 	main_panel.offset_bottom = r_size.y / 2.0
 	
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.02, 0.02, 0.05, 0.98)
-	sb.border_width_left = 2; sb.border_width_top = 2
-	sb.border_width_right = 2; sb.border_width_bottom = 2
-	sb.border_color = Color.CYAN
-	sb.set_corner_radius_all(8)
-	main_panel.add_theme_stylebox_override("panel", sb)
-	
+	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
+	_ForgedUI.apply_forged_chrome(main_panel, true, false)
+
 	var vbox = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 15)
-	vbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 20)
+	vbox.add_theme_constant_override("separation", 14)
+	vbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 18)
 	main_panel.add_child(vbox)
-	
-	# Header
+
+	# Header forjado
+	var header_panel = PanelContainer.new()
+	header_panel.add_theme_stylebox_override("panel", _ForgedUI.make_header_stylebox())
+	vbox.add_child(header_panel)
+
 	var header = HBoxContainer.new()
-	vbox.add_child(header)
-		
+	header.add_theme_constant_override("separation", 8)
+	header_panel.add_child(header)
+
+	header.add_child(_ForgedUI.make_header_icon("Housing", 24.0))
+
 	title_label = Label.new()
-	title_label.text = "TIENDA DE HANGAR PRIVADO" if is_in_housing_zone else "SISTEMA DE HANGAR DE JUGADOR (HOUSING)"
-	title_label.add_theme_color_override("font_color", Color.CYAN)
-	title_label.add_theme_font_size_override("font_size", 16)
+	title_label.text = "TIENDA DE HANGAR PRIVADO" if is_in_housing_zone else "HANGAR PRIVADO (HOUSING)"
+	title_label.theme_type_variation = &"ForgedTitle"
+	title_label.add_theme_color_override("font_color", _ForgedUI.TEXT_TITLE)
+	title_label.add_theme_font_size_override("font_size", 15)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(title_label)
-	
-	var close_x = Button.new()
-	close_x.text = " X "
-	close_x.custom_minimum_size = Vector2(40, 40)
-	close_x.pressed.connect(func(): toggle())
+
+	var close_x = _ForgedUI.make_close_button(func(): toggle(), 28.0, "Cerrar (F3 / ESC)")
 	header.add_child(close_x)
-	
-	vbox.add_child(HSeparator.new())
 	
 	# Cuerpo del panel
 	if not is_in_housing_zone:
@@ -401,75 +400,7 @@ func _clean_internal_lights_in_ui(node):
 			_clean_internal_lights_in_ui(child)
 
 func _show_confirm_modal(title: String, msg: String, on_confirm: Callable):
-	var inv = get_tree().get_first_node_in_group("main_inventory_ui")
-	if not is_instance_valid(inv):
-		for node in get_tree().get_nodes_in_group("inventory_ui"):
-			if node.has_method("_show_modal"):
-				inv = node
-				break
-	if inv and inv.has_method("_show_modal"):
-		inv._show_modal(title, msg, on_confirm)
-		return
-		
-	# Fallback si no está el inventario principal en escena
-	var canvas_layer = CanvasLayer.new()
-	canvas_layer.name = "HousingConfirmCanvas"
-	canvas_layer.layer = 120
-	get_tree().root.add_child(canvas_layer)
-	
-	var overlay = Control.new()
-	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	canvas_layer.add_child(overlay)
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	
-	var p = PanelContainer.new()
-	p.custom_minimum_size = Vector2(400, 200)
-	overlay.add_child(p)
-	p.anchor_left = 0.5; p.anchor_right = 0.5; p.anchor_top = 0.5; p.anchor_bottom = 0.5
-	p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.grow_vertical = Control.GROW_DIRECTION_BOTH
-	p.offset_left = -200; p.offset_right = 200; p.offset_top = -100; p.offset_bottom = 100
-	
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.01, 0.04, 0.08, 1)
-	sb.border_width_top = 3
-	sb.border_color = Color.CYAN
-	p.add_theme_stylebox_override("panel", sb)
-	
-	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 20)
-	p.add_child(v)
-	
-	var tl = Label.new()
-	tl.text = title
-	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tl.modulate = Color.CYAN
-	v.add_child(tl)
-	
-	var rt = RichTextLabel.new()
-	rt.bbcode_enabled = true
-	rt.text = "[center]" + msg + "[/center]"
-	rt.fit_content = true
-	v.add_child(rt)
-	
-	var hb = HBoxContainer.new()
-	hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("separation", 20)
-	v.add_child(hb)
-	
-	var bc = Button.new()
-	bc.text = "CONFIRMAR"
-	bc.pressed.connect(func():
-		on_confirm.call()
-		canvas_layer.queue_free()
-	)
-	hb.add_child(bc)
-	
-	var bx = Button.new()
-	bx.text = "CANCELAR"
-	bx.pressed.connect(func():
-		canvas_layer.queue_free()
-	)
-	hb.add_child(bx)
+	preload("res://scripts/ui/ForgedUIStyle.gd").create_confirm_modal(self, title, msg, on_confirm, null, null, Callable(), 135)
 
 func toggle():
 	is_open = !is_open

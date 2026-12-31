@@ -42,6 +42,7 @@ const DANGER_TEXT     := Color(0.94, 0.48, 0.42, 1.0)
 
 # --- ASSETS PROPIOS DEL PROYECTO ---
 const TEX_CLOSE_BTN      := "res://assets/UI/btn_close_forged.png"
+const TEX_RESET_BTN      := "res://assets/UI/btn_reset_forged.png"
 const TEX_FRAME_GOLD     := "res://assets/Skills/Marco Contenedor Dorado.png"
 const TEX_FRAME_STEEL    := "res://assets/Skills/Marco Contenedor.png"
 const TEX_RING_KEYSTONE  := "res://assets/Talentos/Marcos/MarcoKeystone.png"
@@ -154,6 +155,81 @@ static func style_close_button(btn: Button, size_px: float = 26.0, tip: String =
 static func make_close_button(on_pressed: Callable = Callable(), size_px: float = 26.0, tip: String = "Cerrar (ESC)") -> Button:
 	var btn := Button.new()
 	style_close_button(btn, size_px, tip)
+	if on_pressed.is_valid():
+		btn.pressed.connect(on_pressed)
+	return btn
+
+
+# --- BOTÓN 'RESET' UNIFICADO FORJADO (Hermano gemelo de la X forjada) ---
+static func style_reset_button(btn: Button, size_px: float = 26.0, tip: String = "Restablecer", label_text: String = "") -> Button:
+	if not is_instance_valid(btn):
+		return btn
+	btn.tooltip_text = tip
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.modulate = Color.WHITE
+	var tex := get_texture(TEX_RESET_BTN)
+
+	if label_text == "":
+		btn.text = ""
+		btn.custom_minimum_size = Vector2(size_px, size_px)
+		btn.expand_icon = true
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if tex != null:
+			btn.icon = tex
+			var sb_n := StyleBoxEmpty.new()
+			btn.add_theme_stylebox_override("normal", sb_n)
+			btn.add_theme_stylebox_override("focus", sb_n)
+			var sb_h := StyleBoxFlat.new()
+			sb_h.bg_color = Color(0.95, 0.78, 0.42, 0.18)
+			sb_h.border_color = Color(0.92, 0.78, 0.48, 0.75)
+			sb_h.set_border_width_all(1)
+			sb_h.set_corner_radius_all(2)
+			btn.add_theme_stylebox_override("hover", sb_h)
+			var sb_p := StyleBoxFlat.new()
+			sb_p.bg_color = Color(0.0, 0.0, 0.0, 0.35)
+			sb_p.border_color = GOLD_BRIGHT
+			sb_p.set_border_width_all(1)
+			sb_p.set_corner_radius_all(2)
+			btn.add_theme_stylebox_override("pressed", sb_p)
+		else:
+			btn.text = "R"
+	else:
+		btn.text = label_text
+		btn.flat = false
+		if tex != null:
+			btn.icon = tex
+			btn.expand_icon = false
+			btn.add_theme_constant_override("icon_max_width", int(maxf(14.0, size_px - 6.0)))
+			btn.add_theme_constant_override("h_separation", 6)
+		btn.add_theme_color_override("font_color", TEXT_TITLE)
+		btn.add_theme_color_override("font_hover_color", GOLD_BRIGHT)
+		btn.add_theme_stylebox_override("normal", make_icon_button_style(false, false, false))
+		btn.add_theme_stylebox_override("hover", make_icon_button_style(false, true, false))
+		btn.add_theme_stylebox_override("pressed", make_icon_button_style(false, true, true))
+	return btn
+
+
+static func make_header_icon(icon_id: String, size_px: float = 22.0) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.custom_minimum_size = Vector2(size_px, size_px)
+	tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lookup := icon_id
+	if lookup == "Party":
+		lookup = "Squad"
+	var tex := get_texture("res://assets/UI/MiniIcons/icon_%s.png" % lookup)
+	if tex != null:
+		tr.texture = tex
+	return tr
+
+
+static func make_reset_button(on_pressed: Callable = Callable(), size_px: float = 26.0, tip: String = "Restablecer", label_text: String = "") -> Button:
+	var btn := Button.new()
+	style_reset_button(btn, size_px, tip, label_text)
 	if on_pressed.is_valid():
 		btn.pressed.connect(on_pressed)
 	return btn
@@ -371,12 +447,20 @@ static func make_window_stylebox() -> StyleBoxFlat:
 	return sb
 
 
-static func make_header_stylebox() -> StyleBoxFlat:
+static func make_header_stylebox(state: String = "normal") -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = BG_HEADER
+	match state:
+		"hover":
+			sb.bg_color = Color(0.095, 0.082, 0.066, 0.99)
+			sb.border_color = Color(GOLD_BRIGHT.r, GOLD_BRIGHT.g, GOLD_BRIGHT.b, 0.78)
+		"pressed":
+			sb.bg_color = Color(0.135, 0.112, 0.080, 1.0)
+			sb.border_color = Color(0.96, 0.84, 0.56, 0.96)
+		_:
+			sb.bg_color = BG_HEADER
+			sb.border_color = Color(GOLD_PRIMARY.r, GOLD_PRIMARY.g, GOLD_PRIMARY.b, 0.55)
 	sb.border_width_bottom = 1
 	sb.border_width_top = 1
-	sb.border_color = Color(GOLD_PRIMARY.r, GOLD_PRIMARY.g, GOLD_PRIMARY.b, 0.55)
 	sb.corner_radius_top_left = 4
 	sb.corner_radius_top_right = 4
 	sb.content_margin_left = 10
@@ -386,15 +470,270 @@ static func make_header_stylebox() -> StyleBoxFlat:
 	return sb
 
 
+static func bind_forged_header_feedback(header_bar: Control) -> void:
+	if not is_instance_valid(header_bar):
+		return
+	header_bar.add_theme_stylebox_override("panel", make_header_stylebox("normal"))
+	header_bar.mouse_default_cursor_shape = Control.CURSOR_ARROW
+	if header_bar.get_meta("forged_header_bound", false):
+		return
+	header_bar.set_meta("forged_header_bound", true)
+	header_bar.set_meta("forged_hdr_hovered", false)
+	header_bar.set_meta("forged_hdr_pressed", false)
+
+	var refresh_fn := func():
+		if not is_instance_valid(header_bar):
+			return
+		var is_p := bool(header_bar.get_meta("forged_hdr_pressed", false))
+		var is_h := bool(header_bar.get_meta("forged_hdr_hovered", false))
+		if is_p:
+			header_bar.add_theme_stylebox_override("panel", make_header_stylebox("pressed"))
+			header_bar.mouse_default_cursor_shape = Control.CURSOR_DRAG
+		elif is_h:
+			header_bar.add_theme_stylebox_override("panel", make_header_stylebox("hover"))
+			header_bar.mouse_default_cursor_shape = Control.CURSOR_ARROW
+		else:
+			header_bar.add_theme_stylebox_override("panel", make_header_stylebox("normal"))
+			header_bar.mouse_default_cursor_shape = Control.CURSOR_ARROW
+
+	header_bar.mouse_entered.connect(func():
+		header_bar.set_meta("forged_hdr_hovered", true)
+		refresh_fn.call()
+	)
+	header_bar.mouse_exited.connect(func():
+		header_bar.set_meta("forged_hdr_hovered", false)
+		refresh_fn.call()
+	)
+	header_bar.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			header_bar.set_meta("forged_hdr_pressed", ev.pressed)
+			refresh_fn.call()
+		elif ev is InputEventScreenTouch:
+			header_bar.set_meta("forged_hdr_pressed", ev.pressed)
+			refresh_fn.call()
+	)
+
+
+static func apply_forged_chrome(window_panel: Control, show_crest: bool = true, show_resize_hint: bool = false) -> void:
+	if not is_instance_valid(window_panel):
+		return
+	window_panel.theme = get_theme()
+	if window_panel is PanelContainer:
+		var sb_empty := StyleBoxEmpty.new()
+		window_panel.add_theme_stylebox_override("panel", sb_empty)
+
+	# Capa 1: Fondo orgánico obsidiana ahumada con shader (siempre detrás del contenido)
+	var bg_rect := window_panel.get_node_or_null("ForgedSurface") as ColorRect
+	if bg_rect == null:
+		bg_rect = ColorRect.new()
+		bg_rect.name = "ForgedSurface"
+		bg_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var mat := make_panel_shader_material()
+		if mat != null:
+			bg_rect.color = Color.WHITE
+			bg_rect.material = mat
+		else:
+			bg_rect.color = BG_PLATE
+		window_panel.add_child(bg_rect)
+	window_panel.move_child(bg_rect, 0)
+	window_panel.call_deferred("move_child", bg_rect, 0)
+
+	# Capa 2: Marco tallado de hierro pavonado y bronce envejecido (siempre al frente)
+	var frame_node := window_panel.get_node_or_null("ForgedFrameOverlay")
+	if frame_node == null:
+		var frame_script = load("res://scripts/ui/ForgedWindowFrame.gd")
+		if frame_script != null:
+			frame_node = frame_script.new()
+			frame_node.name = "ForgedFrameOverlay"
+			frame_node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			frame_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			frame_node.show_top_crest = show_crest
+			frame_node.show_resize_hint = show_resize_hint
+			window_panel.add_child(frame_node)
+	if frame_node != null:
+		window_panel.call_deferred("move_child", frame_node, -1)
+
+
 static func apply_window_theme(window_panel: Control, header_bar: Control = null, title_lbl: Label = null) -> void:
 	if is_instance_valid(window_panel):
-		window_panel.theme = get_theme()
-		window_panel.add_theme_stylebox_override("panel", make_window_stylebox())
+		apply_forged_chrome(window_panel, true, false)
 	if is_instance_valid(header_bar):
 		header_bar.add_theme_stylebox_override("panel", make_header_stylebox())
 	if is_instance_valid(title_lbl):
 		title_lbl.theme_type_variation = &"ForgedTitle"
 		title_lbl.add_theme_color_override("font_color", TEXT_TITLE)
+
+
+# ==============================================================================
+# FÁBRICA UNIFICADA DE CARTELES DE CONFIRMACIÓN Y AVISO (AAA — Todos iguales)
+# ==============================================================================
+static func _modal_title_color(title_str: String) -> Color:
+	const SC = preload("res://scripts/ui/StatColors.gd")
+	var up := title_str.to_upper()
+	if "ERROR" in up or "BLOQUEAD" in up or "FALLO" in up or "PELIGRO" in up or "ELIMINAR" in up or "EXPULSAR" in up or "ABANDONAR" in up or "CONFLICTO" in up:
+		return SC.NEGATIVE
+	if "ÉXITO" in up or "EXITO" in up or "COMPLETAD" in up or "DESBLOQUEAD" in up or "ADQUIRID" in up:
+		return SC.POSITIVE
+	return TEXT_TITLE
+
+
+static func _build_modal_shell(host: Node, title: String, msg: String, custom_node: Control, active_list, on_closed: Callable, layer: int) -> Dictionary:
+	var canvas_layer := CanvasLayer.new()
+	canvas_layer.name = "ForgedModalLayer"
+	canvas_layer.layer = layer
+	var root_target: Node = host.get_tree().root if (is_instance_valid(host) and host.get_tree() != null) else host
+	root_target.add_child(canvas_layer)
+	if active_list is Array:
+		active_list.append(canvas_layer)
+
+	var close_fn := func():
+		if active_list is Array and canvas_layer in active_list:
+			active_list.erase(canvas_layer)
+		if is_instance_valid(canvas_layer):
+			canvas_layer.queue_free()
+		if on_closed.is_valid():
+			on_closed.call()
+
+	var overlay := ColorRect.new()
+	overlay.name = "ModalDimOverlay"
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.color = Color(0.0, 0.0, 0.0, 0.62)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	canvas_layer.add_child(overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.name = "ForgedModalPanel"
+	panel.custom_minimum_size = Vector2(400, 175)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	apply_forged_chrome(panel, true, false)
+	center.add_child(panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 16)
+	panel.add_child(margin)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	margin.add_child(v)
+
+	# Cabecera unificada con título y botón X forjado
+	var head_panel := PanelContainer.new()
+	head_panel.add_theme_stylebox_override("panel", make_header_stylebox())
+	v.add_child(head_panel)
+
+	var head_hb := HBoxContainer.new()
+	head_hb.add_theme_constant_override("separation", 8)
+	head_panel.add_child(head_hb)
+
+	var title_lbl := Label.new()
+	title_lbl.text = title.strip_edges().to_upper()
+	title_lbl.theme_type_variation = &"ForgedTitle"
+	title_lbl.add_theme_font_size_override("font_size", 12)
+	title_lbl.add_theme_color_override("font_color", _modal_title_color(title))
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	head_hb.add_child(title_lbl)
+
+	var close_btn := make_close_button(close_fn, 24.0, "Cerrar (ESC)")
+	head_hb.add_child(close_btn)
+
+	# Cuerpo unificado
+	var rtl := RichTextLabel.new()
+	rtl.bbcode_enabled = true
+	rtl.fit_content = true
+	rtl.scroll_active = false
+	rtl.selection_enabled = false
+	rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rtl.custom_minimum_size = Vector2(340, 0)
+	rtl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rtl.add_theme_font_size_override("normal_font_size", 11)
+	rtl.add_theme_font_size_override("bold_font_size", 11)
+	rtl.add_theme_color_override("default_color", TEXT_PRIMARY)
+	rtl.text = "[center]" + msg + "[/center]"
+	v.add_child(rtl)
+
+	if is_instance_valid(custom_node):
+		v.add_child(custom_node)
+
+	var btn_hb := HBoxContainer.new()
+	btn_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_hb.add_theme_constant_override("separation", 14)
+	v.add_child(btn_hb)
+
+	return {"layer": canvas_layer, "buttons": btn_hb, "close": close_fn}
+
+
+static func create_confirm_modal(
+	host: Node,
+	title: String,
+	msg: String,
+	on_confirm: Callable,
+	custom_node: Control = null,
+	active_list = null,
+	on_closed: Callable = Callable(),
+	layer: int = 135
+) -> CanvasLayer:
+	var shell := _build_modal_shell(host, title, msg, custom_node, active_list, on_closed, layer)
+	var btn_hb: HBoxContainer = shell["buttons"]
+	var close_fn: Callable = shell["close"]
+
+	var btn_ok := Button.new()
+	btn_ok.text = "CONFIRMAR"
+	btn_ok.focus_mode = Control.FOCUS_NONE
+	btn_ok.custom_minimum_size = Vector2(124, 32)
+	btn_ok.add_theme_font_size_override("font_size", 10)
+	btn_ok.add_theme_color_override("font_color", GOLD_BRIGHT)
+	btn_ok.pressed.connect(func():
+		btn_ok.disabled = true
+		close_fn.call()
+		if on_confirm.is_valid():
+			on_confirm.call()
+	)
+	btn_hb.add_child(btn_ok)
+
+	var btn_cancel := Button.new()
+	btn_cancel.text = "CANCELAR"
+	btn_cancel.focus_mode = Control.FOCUS_NONE
+	btn_cancel.custom_minimum_size = Vector2(124, 32)
+	btn_cancel.add_theme_font_size_override("font_size", 10)
+	btn_cancel.add_theme_color_override("font_color", TEXT_SECONDARY)
+	btn_cancel.pressed.connect(close_fn)
+	btn_hb.add_child(btn_cancel)
+
+	return shell["layer"]
+
+
+static func create_alert_modal(
+	host: Node,
+	title: String,
+	msg: String,
+	active_list = null,
+	on_closed: Callable = Callable(),
+	layer: int = 136
+) -> CanvasLayer:
+	var shell := _build_modal_shell(host, title, msg, null, active_list, on_closed, layer)
+	var btn_hb: HBoxContainer = shell["buttons"]
+	var close_fn: Callable = shell["close"]
+
+	var btn_ok := Button.new()
+	btn_ok.text = "ENTENDIDO"
+	btn_ok.focus_mode = Control.FOCUS_NONE
+	btn_ok.custom_minimum_size = Vector2(130, 32)
+	btn_ok.add_theme_font_size_override("font_size", 10)
+	btn_ok.add_theme_color_override("font_color", GOLD_BRIGHT)
+	btn_ok.pressed.connect(close_fn)
+	btn_hb.add_child(btn_ok)
+
+	return shell["layer"]
 
 
 static func make_card_style(accent: Color = GOLD_MUTED, bg: Color = BG_CARD, left_accent_width: int = 2) -> StyleBoxFlat:

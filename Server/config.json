@@ -21891,6 +21891,21 @@
       "rotX": 0,
       "rotY": 0,
       "rotZ": 0
+    },
+    {
+      "assetPath": "res://assets/Personajes/3D/Nave13/Nave13.glb",
+      "icon": "res://assets/Personajes/2D/Nave13/Nave13.png",
+      "id": 13,
+      "inheritsBase": true,
+      "isBase": false,
+      "name": "Vanguardia 13",
+      "prices": {
+        "hubs": 100000,
+        "ohcu": 10000
+      },
+      "rotX": 0,
+      "rotY": 0,
+      "rotZ": 0
     }
   ],
   "shopItems": {

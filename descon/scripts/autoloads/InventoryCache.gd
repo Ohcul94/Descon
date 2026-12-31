@@ -25,7 +25,8 @@ static var SHIP_MODEL_PATHS = [
 	"res://assets/Personajes/3D/Nave9/Nave9.glb",
 	"res://assets/Personajes/3D/Nave10/Nave10.glb",
 	"res://assets/Personajes/3D/Nave11/Nave11.glb",
-	"res://assets/Personajes/3D/Nave12/Nave12.glb"
+	"res://assets/Personajes/3D/Nave12/Nave12.glb",
+	"res://assets/Personajes/3D/Nave13/Nave13.glb"
 ]
 
 # Modelos 3D de esferas orbitales

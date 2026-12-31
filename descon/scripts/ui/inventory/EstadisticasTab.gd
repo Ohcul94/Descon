@@ -436,36 +436,25 @@ func _build_pilot_hero_banner(player, final_stats: Dictionary) -> Control:
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(h)
 
-	# Visor 3D con MarcoKeystone.png + modelo GLB real de la nave girando + placa Nivel
+	# Visor 3D limpio sin contenedor ni marco: solo el GLB girando + placa Nivel abajo
 	var medal_wrap := Control.new()
-	medal_wrap.custom_minimum_size = Vector2(92, 92)
+	medal_wrap.custom_minimum_size = Vector2(116, 94)
 	medal_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	medal_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(medal_wrap)
 
 	var ship_icon_holder := Control.new()
-	ship_icon_holder.position = Vector2(9, 4)
-	ship_icon_holder.size = Vector2(74, 74)
+	ship_icon_holder.position = Vector2(0, 0)
+	ship_icon_holder.size = Vector2(116, 82)
 	ship_icon_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	medal_wrap.add_child(ship_icon_holder)
 
 	_setup_3d_ship_viewport(ship_icon_holder)
 	_update_3d_ship_model(int(player.current_ship_id))
 
-	var ring_tex := ForgedUIStyle.get_texture(ForgedUIStyle.TEX_RING_KEYSTONE)
-	if ring_tex != null:
-		var ring := TextureRect.new()
-		ring.position = Vector2(3, -1)
-		ring.size = Vector2(86, 86)
-		ring.texture = ring_tex
-		ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ring.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		medal_wrap.add_child(ring)
-
-	# Placa de nivel en oro envejecido en la base del medallón (único lugar donde se muestra el nivel)
+	# Placa de nivel en oro envejecido debajo de la nave (único lugar donde se muestra el nivel)
 	var lvl_badge := PanelContainer.new()
-	lvl_badge.position = Vector2(20, 72)
+	lvl_badge.position = Vector2(32, 74)
 	lvl_badge.custom_minimum_size = Vector2(52, 18)
 	var sb_lvl := StyleBoxFlat.new()
 	sb_lvl.bg_color = Color(0.06, 0.05, 0.03, 0.98)
@@ -628,10 +617,10 @@ func _setup_3d_ship_viewport(parent: Control) -> void:
 
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
-	cam.fov = 38.0
-	cam.position = Vector3(0, 1.2, 3.2)
+	cam.fov = 34.0
+	cam.position = Vector3(0, 0.72, 2.05)
 	node3d.add_child(cam)
-	cam.look_at_from_position(cam.position, Vector3(0, 0.1, 0))
+	cam.look_at_from_position(cam.position, Vector3(0, 0.0, 0))
 
 	var key_light := DirectionalLight3D.new()
 	key_light.light_energy = 1.9
@@ -649,7 +638,7 @@ func _setup_3d_ship_viewport(parent: Control) -> void:
 
 	_ship_pivot = Node3D.new()
 	_ship_pivot.name = "StatsShipPivot"
-	_ship_pivot.scale = Vector3(1.15, 1.15, 1.15)
+	_ship_pivot.scale = Vector3.ONE
 	node3d.add_child(_ship_pivot)
 
 
@@ -697,6 +686,43 @@ func _update_3d_ship_model(ship_id: int) -> void:
 			var ry := float(ship_data.get("rotY", 0))
 			var rz := float(ship_data.get("rotZ", 0))
 			instance.rotation_degrees = Vector3(rx, ry, rz)
+			_fit_ship_model_to_pivot(instance, 1.38)
+
+
+func _fit_ship_model_to_pivot(model_root: Node3D, target_extent: float) -> void:
+	var bounds := _compute_mesh_aabb(model_root)
+	if bounds.size.length_squared() <= 0.0001:
+		return
+	var max_dim := maxf(bounds.size.x, maxf(bounds.size.y, bounds.size.z))
+	if max_dim <= 0.0001:
+		return
+	var s := target_extent / max_dim
+	model_root.scale = Vector3(s, s, s)
+	var center := bounds.get_center() * s
+	model_root.position = -center
+
+
+func _compute_mesh_aabb(node: Node) -> AABB:
+	var combined := AABB()
+	var has_any := false
+	var stack: Array = [[node, Transform3D.IDENTITY]]
+	while not stack.is_empty():
+		var pair: Array = stack.pop_back()
+		var cur: Node = pair[0]
+		var tr: Transform3D = pair[1]
+		var next_tr := tr
+		if cur is Node3D and cur != node:
+			next_tr = tr * cur.transform
+		if cur is MeshInstance3D and cur.mesh != null:
+			var a: AABB = next_tr * cur.mesh.get_aabb()
+			if not has_any:
+				combined = a
+				has_any = true
+			else:
+				combined = combined.merge(a)
+		for ch in cur.get_children():
+			stack.append([ch, next_tr])
+	return combined
 
 
 func _clean_internal_lights(node: Node) -> void:

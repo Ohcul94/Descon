@@ -120,14 +120,9 @@ func _setup_ui():
 	_btn_zoom_out.pressed.connect(_on_zoom_out_pressed)
 	hbox.add_child(_btn_zoom_out)
 	
-	# Botón Reset (↺)
-	_btn_reset = Button.new()
+	# Botón Reset forjado
+	_btn_reset = preload("res://scripts/ui/ForgedUIStyle.gd").make_reset_button(_on_reset_pressed, 40.0, "Restablecer ángulo por defecto")
 	_btn_reset.name = "ResetBtn"
-	_btn_reset.text = "↺"
-	_btn_reset.tooltip_text = "Restablecer ángulo por defecto"
-	_btn_reset.custom_minimum_size = Vector2(50, 40)
-	_style_button(_btn_reset, Color(0.05, 0.14, 0.24, 0.9))
-	_btn_reset.pressed.connect(_on_reset_pressed)
 	hbox.add_child(_btn_reset)
 
 func _style_button(btn: Button, bg: Color):

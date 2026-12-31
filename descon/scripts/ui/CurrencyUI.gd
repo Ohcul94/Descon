@@ -4,16 +4,19 @@ extends RefCounted
 # Muestra únicamente el ícono + cantidad y revela el nombre de la moneda al pasar el mouse o hacer click.
 
 const StatColors = preload("res://scripts/ui/StatColors.gd")
+const ForgedUIStyle = preload("res://scripts/ui/ForgedUIStyle.gd")
 
 const CURRENCIES := {
 	"hubs": {
 		"name": "HUBS",
 		"icon": "🟡",
+		"tex": "res://assets/UI/icon_currency_hubs.png",
 		"color": StatColors.HUBS,
 	},
 	"ohcu": {
 		"name": "OHCU",
 		"icon": "💎",
+		"tex": "res://assets/UI/icon_currency_ohcu.png",
 		"color": StatColors.OHCU,
 	},
 }
@@ -57,16 +60,49 @@ static func format_number(value: int) -> String:
 	return ("-" + res) if is_neg else res
 
 
+static func get_currency_texture(currency_id: String) -> Texture2D:
+	var cid := normalize_currency(currency_id)
+	return ForgedUIStyle.get_texture(str(CURRENCIES[cid].get("tex", "")))
+
+
+static func _make_currency_icon_node(currency_id: String, font_size: int) -> Control:
+	var tex := get_currency_texture(currency_id)
+	if tex != null:
+		var sz := clampf(float(font_size) + 5.0, 14.0, 24.0)
+		var tr := TextureRect.new()
+		tr.name = "IconTex"
+		tr.texture = tex
+		tr.custom_minimum_size = Vector2(sz, sz)
+		tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return tr
+	var icon_lbl := Label.new()
+	icon_lbl.name = "IconLabel"
+	icon_lbl.text = get_currency_icon(currency_id)
+	icon_lbl.add_theme_font_size_override("font_size", font_size)
+	icon_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	icon_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return icon_lbl
+
+
 static func _make_badge_style(accent: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(accent.r * 0.14, accent.g * 0.12, accent.b * 0.16, 0.72)
-	sb.border_color = Color(accent.r, accent.g, accent.b, 0.55)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(6)
+	sb.bg_color = Color(0.036, 0.033, 0.029, 0.94)
+	sb.border_color = Color(lerpf(0.56, accent.r, 0.45), lerpf(0.45, accent.g, 0.45), lerpf(0.28, accent.b, 0.45), 0.85)
+	sb.border_width_left = 1
+	sb.border_width_right = 1
+	sb.border_width_top = 1
+	sb.border_width_bottom = 2
+	sb.set_corner_radius_all(3)
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+	sb.shadow_size = 4
+	sb.shadow_offset = Vector2(0, 1)
 	sb.content_margin_left = 7
-	sb.content_margin_right = 8
-	sb.content_margin_top = 2
-	sb.content_margin_bottom = 2
+	sb.content_margin_right = 9
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
 	return sb
 
 
@@ -99,17 +135,12 @@ static func create_badge(
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.add_child(inner)
 
-	var icon_lbl := Label.new()
-	icon_lbl.name = "IconLabel"
-	icon_lbl.text = get_currency_icon(cid)
-	icon_lbl.add_theme_font_size_override("font_size", font_size)
-	icon_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	icon_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner.add_child(icon_lbl)
+	inner.add_child(_make_currency_icon_node(cid, font_size))
 
 	var amount_lbl := Label.new()
 	amount_lbl.name = "AmountLabel"
 	amount_lbl.text = prefix + format_number(amount)
+	amount_lbl.theme_type_variation = &"ForgedValue"
 	amount_lbl.add_theme_font_size_override("font_size", font_size)
 	amount_lbl.add_theme_color_override("font_color", accent)
 	amount_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -137,6 +168,11 @@ static func update_badge(
 		badge.set_meta("currency_tooltip_text", get_currency_name(cid))
 		badge.set_meta("currency_tooltip_color", get_currency_color(cid))
 		badge.tooltip_text = get_currency_name(cid)
+		var icon_tex_node := badge.find_child("IconTex", true, false) as TextureRect
+		if is_instance_valid(icon_tex_node):
+			var new_tex := get_currency_texture(cid)
+			if new_tex != null:
+				icon_tex_node.texture = new_tex
 		var icon_lbl := badge.find_child("IconLabel", true, false) as Label
 		if is_instance_valid(icon_lbl):
 			icon_lbl.text = get_currency_icon(cid)
@@ -240,15 +276,11 @@ static func setup_multi_currency_button(
 		pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hbox.add_child(pair)
 
-		var icon_lbl := Label.new()
-		icon_lbl.text = get_currency_icon(cid)
-		icon_lbl.add_theme_font_size_override("font_size", font_size)
-		icon_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		icon_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pair.add_child(icon_lbl)
+		pair.add_child(_make_currency_icon_node(cid, font_size))
 
 		var amt_lbl := Label.new()
 		amt_lbl.text = str(e.get("prefix", "")) + format_number(int(e.get("amount", 0)))
+		amt_lbl.theme_type_variation = &"ForgedValue"
 		amt_lbl.add_theme_font_size_override("font_size", font_size)
 		amt_lbl.add_theme_color_override("font_color", get_currency_color(cid))
 		amt_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -438,15 +470,15 @@ class CurrencyTooltipLayer extends CanvasLayer:
 			click_expire_time_ms = Time.get_ticks_msec() + 2200
 
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.015, 0.028, 0.045, 0.96)
+		sb.bg_color = Color(0.036, 0.033, 0.029, 0.97)
 		sb.border_width_left = 1
-		sb.border_width_top = 1
+		sb.border_width_top = 2
 		sb.border_width_right = 1
 		sb.border_width_bottom = 1
 		sb.border_color = Color(accent_color.r, accent_color.g, accent_color.b, 0.85)
-		sb.set_corner_radius_all(4)
-		sb.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
-		sb.shadow_size = 6
+		sb.set_corner_radius_all(3)
+		sb.shadow_color = Color(0.0, 0.0, 0.0, 0.72)
+		sb.shadow_size = 10
 		panel.add_theme_stylebox_override("panel", sb)
 
 		lbl.text = text

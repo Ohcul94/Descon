@@ -23,6 +23,8 @@ func _ready():
 	custom_minimum_size = Vector2(350, 220)
 	size = Vector2(350, 220)
 	modulate = Color(1, 1, 1, 1) # 100% sólido por defecto
+	theme = preload("res://scripts/ui/ForgedUIStyle.gd").get_theme()
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	
 	# Contenedor con márgenes para que la tabla comience debajo del título y dentro de los chaflanes
 	var margin_box = MarginContainer.new()
@@ -65,23 +67,24 @@ func _build_columns():
 	_columns_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	
 	var header_sb = StyleBoxFlat.new()
-	header_sb.bg_color = Color(0.02, 0.08, 0.15, 1.0) # Sólido 100%
+	header_sb.bg_color = Color(0.055, 0.048, 0.040, 0.98)
 	header_sb.border_width_right = 1
 	header_sb.border_width_bottom = 1
-	header_sb.border_color = Color(0.0, 0.85, 1.0, 0.6) # Línea divisoria nítida tipo Excel
+	header_sb.border_color = Color(0.54, 0.44, 0.27, 0.68)
 	header_sb.content_margin_left = 4
 	header_sb.content_margin_right = 4
 	
 	var header_sb_hover = header_sb.duplicate()
-	header_sb_hover.bg_color = Color(0.04, 0.12, 0.22, 1.0)
+	header_sb_hover.bg_color = Color(0.11, 0.095, 0.076, 0.98)
+	header_sb_hover.border_color = Color(0.84, 0.72, 0.48, 0.88)
 	
 	_dps_toggle_btn = Button.new()
 	_dps_toggle_btn.text = "TOTAL"
 	_dps_toggle_btn.add_theme_font_size_override("font_size", 10)
-	_dps_toggle_btn.add_theme_color_override("font_color", Color(0.0, 1.0, 0.65, 1.0))
-	_dps_toggle_btn.add_theme_color_override("font_hover_color", Color(0.3, 1.0, 0.8, 1.0))
-	_dps_toggle_btn.add_theme_color_override("font_pressed_color", Color(0.0, 0.8, 0.5, 1.0))
-	_dps_toggle_btn.add_theme_color_override("font_focus_color", Color(0.0, 1.0, 0.65, 1.0))
+	_dps_toggle_btn.add_theme_color_override("font_color", Color(0.92, 0.76, 0.42, 1.0))
+	_dps_toggle_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.90, 0.64, 1.0))
+	_dps_toggle_btn.add_theme_color_override("font_pressed_color", Color(0.78, 0.62, 0.34, 1.0))
+	_dps_toggle_btn.add_theme_color_override("font_focus_color", Color(0.92, 0.76, 0.42, 1.0))
 	_dps_toggle_btn.add_theme_stylebox_override("normal", header_sb)
 	_dps_toggle_btn.add_theme_stylebox_override("hover", header_sb_hover)
 	_dps_toggle_btn.add_theme_stylebox_override("pressed", header_sb_hover)
@@ -101,10 +104,10 @@ func _build_columns():
 		var btn = Button.new()
 		btn.text = info.name
 		btn.add_theme_font_size_override("font_size", 10)
-		btn.add_theme_color_override("font_color", Color(0.0, 0.92, 1.0, 1.0))
-		btn.add_theme_color_override("font_hover_color", Color(0.5, 1.0, 1.0, 1.0))
-		btn.add_theme_color_override("font_pressed_color", Color(0.0, 0.75, 0.9, 1.0))
-		btn.add_theme_color_override("font_focus_color", Color(0.0, 0.92, 1.0, 1.0))
+		btn.add_theme_color_override("font_color", Color(0.90, 0.83, 0.69, 1.0))
+		btn.add_theme_color_override("font_hover_color", Color(1.0, 0.94, 0.80, 1.0))
+		btn.add_theme_color_override("font_pressed_color", Color(0.78, 0.68, 0.50, 1.0))
+		btn.add_theme_color_override("font_focus_color", Color(0.90, 0.83, 0.69, 1.0))
 		btn.add_theme_stylebox_override("normal", header_sb)
 		btn.add_theme_stylebox_override("hover", header_sb_hover)
 		btn.add_theme_stylebox_override("pressed", header_sb_hover)
@@ -120,9 +123,9 @@ func _build_columns():
 
 func _build_footer():
 	var footer_sb = StyleBoxFlat.new()
-	footer_sb.bg_color = Color(0.015, 0.04, 0.08, 1.0) # Sólido 100%
+	footer_sb.bg_color = Color(0.035, 0.031, 0.027, 0.98)
 	footer_sb.border_width_top = 1
-	footer_sb.border_color = Color(0.0, 0.85, 1.0, 0.5)
+	footer_sb.border_color = Color(0.54, 0.44, 0.27, 0.62)
 	footer_sb.content_margin_top = 4
 	
 	var footer_panel = PanelContainer.new()
@@ -133,13 +136,8 @@ func _build_footer():
 	_footer_hbox.custom_minimum_size.y = 20
 	_footer_hbox.add_theme_constant_override("separation", 10)
 	
-	_reset_btn = Button.new()
-	_reset_btn.text = "⟳ RESET"
-	_reset_btn.flat = true
-	_reset_btn.add_theme_font_size_override("font_size", 10)
-	_reset_btn.add_theme_color_override("font_color", Color(1.0, 0.7, 0.2, 1.0))
-	_reset_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.85, 0.4, 1.0))
-	_reset_btn.pressed.connect(_reset_data)
+	_reset_btn = preload("res://scripts/ui/ForgedUIStyle.gd").make_reset_button(_reset_data, 20.0, "Reiniciar métricas de combate", "RESET")
+	_reset_btn.add_theme_font_size_override("font_size", 9)
 	_footer_hbox.add_child(_reset_btn)
 	
 	var spacer = Control.new()
@@ -149,7 +147,7 @@ func _build_footer():
 	_time_lbl = Label.new()
 	_time_lbl.text = "--:--"
 	_time_lbl.add_theme_font_size_override("font_size", 10)
-	_time_lbl.add_theme_color_override("font_color", Color(0.7, 0.88, 1.0, 1.0))
+	_time_lbl.add_theme_color_override("font_color", Color(0.76, 0.71, 0.62, 1.0))
 	_footer_hbox.add_child(_time_lbl)
 	
 	footer_panel.add_child(_footer_hbox)
@@ -192,7 +190,7 @@ func _refresh_rows():
 		var row = HBoxContainer.new()
 		row.custom_minimum_size.y = 24
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var empty_cell = _create_table_cell("  SIN DATOS DE COMBATE REGISTRADOS", 304, true, HORIZONTAL_ALIGNMENT_LEFT, Color(0.45, 0.65, 0.8, 1.0), true, false)
+		var empty_cell = _create_table_cell("  SIN DATOS DE COMBATE REGISTRADOS", 304, true, HORIZONTAL_ALIGNMENT_LEFT, Color(0.62, 0.57, 0.49, 1.0), true, false)
 		row.add_child(empty_cell)
 		_rows_container.add_child(row)
 		_time_lbl.text = "--:--"
@@ -229,12 +227,12 @@ func _refresh_rows():
 		
 		# Celda 1: Rango (#1, #2, etc.) alineado con TOTAL/DPS
 		var rank_str = "#%d" % (idx + 1)
-		var rank_cell = _create_table_cell(rank_str, 48, false, HORIZONTAL_ALIGNMENT_CENTER, Color(0.7, 0.85, 1.0, 1.0), is_even, is_me)
+		var rank_cell = _create_table_cell(rank_str, 48, false, HORIZONTAL_ALIGNMENT_CENTER, Color(0.76, 0.70, 0.58, 1.0), is_even, is_me)
 		row.add_child(rank_cell)
 		
 		# Celda 2: Nombre del Piloto
 		var name_str = m.get("n", "---")
-		var name_col = Color(0.0, 1.0, 0.6, 1.0) if is_me else Color(1.0, 1.0, 1.0, 1.0)
+		var name_col = Color(0.96, 0.84, 0.52, 1.0) if is_me else Color(0.89, 0.86, 0.80, 1.0)
 		var name_cell = _create_table_cell(name_str, 76, true, HORIZONTAL_ALIGNMENT_LEFT, name_col, is_even, is_me)
 		row.add_child(name_cell)
 		
@@ -272,15 +270,15 @@ func _create_table_cell(text: String, min_w: float, expand: bool, align: Horizon
 		
 	var sb = StyleBoxFlat.new()
 	if is_me:
-		sb.bg_color = Color(0.0, 0.22, 0.14, 1.0) # Sólido 100%
+		sb.bg_color = Color(0.11, 0.092, 0.058, 0.98)
 	elif is_even:
-		sb.bg_color = Color(0.015, 0.035, 0.065, 1.0) # Sólido 100%
+		sb.bg_color = Color(0.032, 0.029, 0.026, 0.96)
 	else:
-		sb.bg_color = Color(0.022, 0.05, 0.085, 1.0) # Sólido 100%
+		sb.bg_color = Color(0.048, 0.043, 0.037, 0.96)
 		
 	sb.border_width_right = 1
 	sb.border_width_bottom = 1
-	sb.border_color = Color(0.0, 0.85, 1.0, 0.4) # Borde nítido tipo Excel
+	sb.border_color = Color(0.42, 0.34, 0.22, 0.42)
 	sb.content_margin_left = 6
 	sb.content_margin_right = 6
 	sb.content_margin_top = 2

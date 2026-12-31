@@ -417,30 +417,36 @@ func _build_ui():
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
 
-	# Botón de resumen de beneficios (texto compacto para no desbordar)
+	# Botón de resumen de beneficios (icono forjado, sin emoji)
+	const _ForgedT = preload("res://scripts/ui/ForgedUIStyle.gd")
 	summary_btn = Button.new()
-	summary_btn.text = "📊 RESUMEN"
+	summary_btn.text = "RESUMEN"
+	summary_btn.focus_mode = Control.FOCUS_NONE
+	var sum_tex = _ForgedT.get_texture("res://assets/UI/MiniIcons/icon_Stats.png")
+	if sum_tex != null:
+		summary_btn.icon = sum_tex
+		summary_btn.add_theme_constant_override("icon_max_width", 18)
+		summary_btn.add_theme_constant_override("h_separation", 6)
 	summary_btn.tooltip_text = "Ver desglose detallado de bonificaciones activas del árbol"
 	summary_btn.pressed.connect(_toggle_summary_panel)
 	header.add_child(summary_btn)
 
 	# Botones de acción
 	save_btn = Button.new()
-	save_btn.text = "💾 GUARDAR"
+	save_btn.text = "GUARDAR"
+	save_btn.focus_mode = Control.FOCUS_NONE
 	save_btn.visible = false
 	save_btn.pressed.connect(_on_save_pressed)
 	header.add_child(save_btn)
 
 	cancel_btn = Button.new()
-	cancel_btn.text = "❌ CANCELAR"
+	cancel_btn.text = "CANCELAR"
+	cancel_btn.focus_mode = Control.FOCUS_NONE
 	cancel_btn.visible = false
 	cancel_btn.pressed.connect(_on_cancel_pressed)
 	header.add_child(cancel_btn)
 
-	reset_btn = Button.new()
-	reset_btn.text = "🔄 RESET (5K)"
-	reset_btn.tooltip_text = "Restablecer todos los talentos por 5.000 OHCU"
-	reset_btn.pressed.connect(_on_reset_pressed)
+	reset_btn = _ForgedT.make_reset_button(_on_reset_pressed, 24.0, "Restablecer todos los talentos", "RESET")
 	header.add_child(reset_btn)
 
 	# ═══ Contenedor Horizontal para Canvas + Panel Lateral (evita overflow fuera de ventana) ═══
@@ -649,10 +655,7 @@ func _build_ui():
 	sum_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sum_top.add_child(sum_title)
 
-	var sum_close_btn = Button.new()
-	sum_close_btn.text = "✕"
-	sum_close_btn.custom_minimum_size = Vector2(28, 24)
-	sum_close_btn.pressed.connect(func(): _set_summary_panel_visible(false))
+	var sum_close_btn = preload("res://scripts/ui/ForgedUIStyle.gd").make_close_button(func(): _set_summary_panel_visible(false), 24.0, "Cerrar resumen")
 	sum_top.add_child(sum_close_btn)
 
 	summary_header_label = Label.new()
@@ -723,12 +726,13 @@ func _set_summary_panel_visible(v: bool):
 		return
 	summary_panel.visible = v
 	if summary_btn:
+		const _ForgedT2 = preload("res://scripts/ui/ForgedUIStyle.gd")
 		if v:
-			summary_btn.text = "📊 CERRAR"
-			summary_btn.modulate = Color(0, 0.82, 1)
+			summary_btn.text = "CERRAR"
+			summary_btn.add_theme_color_override("font_color", _ForgedT2.GOLD_BRIGHT)
 		else:
-			summary_btn.text = "📊 RESUMEN"
-			summary_btn.modulate = Color.WHITE
+			summary_btn.text = "RESUMEN"
+			summary_btn.add_theme_color_override("font_color", _ForgedT2.TEXT_TITLE)
 	if v:
 		_update_summary_display()
 	call_deferred("_clamp_pan")

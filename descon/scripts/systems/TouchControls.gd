@@ -116,24 +116,14 @@ func _setup_collapse_button():
 	collapse_btn = Button.new()
 	collapse_btn.name = "IconCollapse"
 	collapse_btn.text = "◀"
+	collapse_btn.focus_mode = Control.FOCUS_NONE
 	collapse_btn.custom_minimum_size = Vector2(36, 36)
 	collapse_btn.tooltip_text = "Colapsar iconos de control"
-	
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.1, 0.1, 0.1, 0.6)
-	sb.set_corner_radius_all(6)
-	collapse_btn.add_theme_stylebox_override("normal", sb)
-	
-	var h_sb = sb.duplicate()
-	h_sb.bg_color = Color(0.3, 0.5, 0.6, 0.8)
-	h_sb.border_width_bottom = 2
-	h_sb.border_color = Color.CYAN
-	collapse_btn.add_theme_stylebox_override("hover", h_sb)
-	
-	var p_sb = sb.duplicate()
-	p_sb.bg_color = Color(0.2, 0.4, 0.5, 0.9)
-	collapse_btn.add_theme_stylebox_override("pressed", p_sb)
-	
+	collapse_btn.add_theme_color_override("font_color", preload("res://scripts/ui/ForgedUIStyle.gd").TEXT_TITLE)
+	collapse_btn.add_theme_color_override("font_hover_color", preload("res://scripts/ui/ForgedUIStyle.gd").GOLD_BRIGHT)
+	collapse_btn.add_theme_stylebox_override("normal", preload("res://scripts/ui/ForgedUIStyle.gd").make_icon_button_style(false, false, false))
+	collapse_btn.add_theme_stylebox_override("hover", preload("res://scripts/ui/ForgedUIStyle.gd").make_icon_button_style(false, true, false))
+	collapse_btn.add_theme_stylebox_override("pressed", preload("res://scripts/ui/ForgedUIStyle.gd").make_icon_button_style(false, true, true))
 	collapse_btn.pressed.connect(_on_collapse_pressed)
 	add_child(collapse_btn)
 	_apply_bar_size()
@@ -376,37 +366,59 @@ func _update_icon_tooltips():
 	else:
 		buttons = get_children()
 		
+	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
 	for btn in buttons:
 		if not btn is Button: continue
-		
-		# Unificar tamaño y estilos visuales para que todos luzcan y se comporten igual a Housing
-		btn.custom_minimum_size = Vector2(36, 36)
-		
-		var sb = StyleBoxFlat.new()
-		sb.bg_color = Color(0.1, 0.1, 0.1, 0.6)
-		sb.set_corner_radius_all(6)
-		btn.add_theme_stylebox_override("normal", sb)
-		
-		var h_sb = sb.duplicate()
-		h_sb.bg_color = Color(0.3, 0.5, 0.6, 0.8)
-		h_sb.border_width_bottom = 2
-		h_sb.border_color = Color.CYAN
-		btn.add_theme_stylebox_override("hover", h_sb)
-		
-		var p_sb = sb.duplicate()
-		p_sb.bg_color = Color(0.2, 0.4, 0.5, 0.9)
-		btn.add_theme_stylebox_override("pressed", p_sb)
-		
 		var b_name = btn.name.replace("Icon", "")
+		_apply_forged_mini_icon(btn, b_name, _ForgedUI)
+
 		var final_name = names.get(b_name, b_name)
 		btn.tooltip_text = ""
-		
+
 		if not btn.mouse_entered.is_connected(_on_icon_hover.bind(btn, final_name)):
 			btn.mouse_entered.connect(_on_icon_hover.bind(btn, final_name))
 			btn.mouse_exited.connect(_on_icon_unhover)
-		
+
 		if not btn.pressed.is_connected(_on_icon_pressed.bind(b_name)):
 			btn.pressed.connect(_on_icon_pressed.bind(b_name))
+
+
+func _apply_forged_mini_icon(btn: Button, icon_id: String, forged_ui) -> void:
+	btn.custom_minimum_size = Vector2(36, 36)
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+	var lookup_id := icon_id
+	if lookup_id == "Party":
+		lookup_id = "Squad"
+	var tex_path := "res://assets/UI/MiniIcons/icon_%s.png" % lookup_id
+	var tex: Texture2D = forged_ui.get_texture(tex_path)
+	if tex != null:
+		btn.text = ""
+		btn.icon = tex
+		btn.expand_icon = true
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var sb_n := StyleBoxEmpty.new()
+		btn.add_theme_stylebox_override("normal", sb_n)
+		btn.add_theme_stylebox_override("focus", sb_n)
+
+		var sb_h := StyleBoxFlat.new()
+		sb_h.bg_color = Color(0.95, 0.78, 0.42, 0.16)
+		sb_h.border_color = Color(0.88, 0.74, 0.46, 0.85)
+		sb_h.set_border_width_all(1)
+		sb_h.set_corner_radius_all(3)
+		btn.add_theme_stylebox_override("hover", sb_h)
+
+		var sb_p := StyleBoxFlat.new()
+		sb_p.bg_color = Color(0.0, 0.0, 0.0, 0.35)
+		sb_p.border_color = forged_ui.GOLD_BRIGHT
+		sb_p.set_border_width_all(1)
+		sb_p.set_corner_radius_all(3)
+		btn.add_theme_stylebox_override("pressed", sb_p)
+	else:
+		btn.add_theme_stylebox_override("normal", forged_ui.make_icon_button_style(false, false, false))
+		btn.add_theme_stylebox_override("hover", forged_ui.make_icon_button_style(false, true, false))
+		btn.add_theme_stylebox_override("pressed", forged_ui.make_icon_button_style(false, true, true))
 
 func _get_key_text_for_action(action: String) -> String:
 	if not InputMap.has_action(action): return ""
@@ -458,30 +470,15 @@ func _setup_ui_list_button():
 
 	ui_list_btn = Button.new()
 	ui_list_btn.name = "IconUIList"
-	ui_list_btn.text = "👁️"
+	ui_list_btn.text = ""
 	ui_list_btn.tooltip_text = "Mostrar / Ocultar paneles"
-	ui_list_btn.custom_minimum_size = Vector2(36, 36)
-
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.1, 0.1, 0.1, 0.6)
-	sb.set_corner_radius_all(6)
-	ui_list_btn.add_theme_stylebox_override("normal", sb)
-
-	var h_sb = sb.duplicate()
-	h_sb.bg_color = Color(0.3, 0.5, 0.6, 0.8)
-	h_sb.border_width_bottom = 2
-	h_sb.border_color = Color.CYAN
-	ui_list_btn.add_theme_stylebox_override("hover", h_sb)
-
-	var p_sb = sb.duplicate()
-	p_sb.bg_color = Color(0.2, 0.4, 0.5, 0.9)
-	ui_list_btn.add_theme_stylebox_override("pressed", p_sb)
-
+	_apply_forged_mini_icon(ui_list_btn, "UIList", preload("res://scripts/ui/ForgedUIStyle.gd"))
 	ui_list_btn.pressed.connect(_on_icon_pressed.bind("UIList"))
 	grid_container.add_child(ui_list_btn)
 
 	set_process_input(true)
 	_reorder_icons_by_category()
+	_update_icon_tooltips()
 
 func _ensure_ui_list_panel():
 	if is_instance_valid(ui_list_panel): return
@@ -494,40 +491,36 @@ func _ensure_ui_list_panel():
 	ui_list_layer.visible = false
 	main_hud.add_child(ui_list_layer)
 
-	# Estética táctil cian coherente con los marcos Sci-Fi del HUD
+	# Estética forjada hierro pavonado + bronce envejecido
+	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
 	ui_list_panel = PanelContainer.new()
 	ui_list_panel.name = "UIListPanel"
 	ui_list_panel.z_index = 300
 	ui_list_panel.visible = false
 	ui_list_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-
-	var psb = StyleBoxFlat.new()
-	psb.bg_color = Color(0.02, 0.05, 0.08, 0.97)
-	psb.border_width_left = 1
-	psb.border_width_top = 1
-	psb.border_width_right = 1
-	psb.border_width_bottom = 1
-	psb.border_color = Color(0.0, 0.82, 0.96, 0.85)
-	psb.set_corner_radius_all(6)
-	psb.content_margin_left = 14
-	psb.content_margin_right = 14
-	psb.content_margin_top = 10
-	psb.content_margin_bottom = 10
-	ui_list_panel.add_theme_stylebox_override("panel", psb)
+	_ForgedUI.apply_forged_chrome(ui_list_panel, false, false)
 
 	ui_list_layer.add_child(ui_list_panel)
-	ui_list_panel.custom_minimum_size = Vector2(230, 0)
+	ui_list_panel.custom_minimum_size = Vector2(236, 0)
+
+	var list_margin := MarginContainer.new()
+	list_margin.add_theme_constant_override("margin_left", 14)
+	list_margin.add_theme_constant_override("margin_right", 14)
+	list_margin.add_theme_constant_override("margin_top", 10)
+	list_margin.add_theme_constant_override("margin_bottom", 10)
+	ui_list_panel.add_child(list_margin)
 
 	var vbox = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 4)
-	ui_list_panel.add_child(vbox)
+	list_margin.add_child(vbox)
 
 	var title = Label.new()
 	title.name = "Title"
 	title.text = "PANELES DE UI"
+	title.theme_type_variation = &"ForgedTitle"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", Color(0.0, 0.85, 1.0))
-	title.add_theme_font_size_override("font_size", 13)
+	title.add_theme_color_override("font_color", _ForgedUI.TEXT_TITLE)
+	title.add_theme_font_size_override("font_size", 12)
 	vbox.add_child(title)
 
 	vbox.add_child(HSeparator.new())
@@ -535,17 +528,17 @@ func _ensure_ui_list_panel():
 	for item in UI_PANEL_ITEMS:
 		var cb = CheckBox.new()
 		cb.name = "Chk_" + item.id
-		cb.text = str(item.icon) + "  " + str(item.label)
-		cb.add_theme_font_size_override("font_size", 13)
+		cb.text = str(item.label)
+		cb.add_theme_font_size_override("font_size", 12)
 		cb.add_theme_constant_override("h_separation", 8)
-		cb.add_theme_color_override("font_color", Color(0.85, 0.9, 0.95))
-		cb.add_theme_color_override("font_hover_color", Color.CYAN)
-		cb.add_theme_color_override("font_pressed_color", Color(0.0, 0.85, 1.0))
-		cb.add_theme_color_override("font_hover_pressed_color", Color.CYAN)
-		cb.add_theme_color_override("icon_normal_color", Color(0.55, 0.65, 0.7))
-		cb.add_theme_color_override("icon_hover_color", Color.CYAN)
-		cb.add_theme_color_override("icon_pressed_color", Color(0.0, 0.85, 1.0))
-		cb.add_theme_color_override("icon_hover_pressed_color", Color.CYAN)
+		cb.add_theme_color_override("font_color", _ForgedUI.TEXT_PRIMARY)
+		cb.add_theme_color_override("font_hover_color", _ForgedUI.GOLD_BRIGHT)
+		cb.add_theme_color_override("font_pressed_color", _ForgedUI.GOLD_BRIGHT)
+		cb.add_theme_color_override("font_hover_pressed_color", _ForgedUI.GOLD_BRIGHT)
+		cb.add_theme_color_override("icon_normal_color", _ForgedUI.TEXT_SECONDARY)
+		cb.add_theme_color_override("icon_hover_color", _ForgedUI.GOLD_BRIGHT)
+		cb.add_theme_color_override("icon_pressed_color", _ForgedUI.GOLD_BRIGHT)
+		cb.add_theme_color_override("icon_hover_pressed_color", _ForgedUI.GOLD_BRIGHT)
 		cb.toggled.connect(_on_ui_panel_toggled.bind(item.id))
 		vbox.add_child(cb)
 		ui_list_checks[item.id] = cb

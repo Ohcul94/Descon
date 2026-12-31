@@ -259,25 +259,40 @@ func _draw():
 	HUDFrame.draw_tactical_modal(self, r_pos, r_size, "CENTRO DE COMANDO Y FLOTA", true, _format_val(hubs), _format_val(ohcu))
 
 func _setup_header_currencies(win: Control) -> void:
-	if win.get_node_or_null("CurrencyHeaderBox"):
-		return
-	var hb := HBoxContainer.new()
-	hb.name = "CurrencyHeaderBox"
-	hb.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	hb.offset_left = -360.0
-	hb.offset_right = -70.0
-	hb.offset_top = 6.0
-	hb.offset_bottom = 32.0
-	hb.alignment = BoxContainer.ALIGNMENT_END
-	hb.add_theme_constant_override("separation", 14)
-	hb.mouse_filter = Control.MOUSE_FILTER_PASS
-	win.add_child(hb)
+	if not win.get_node_or_null("CurrencyHeaderBox"):
+		var hb := HBoxContainer.new()
+		hb.name = "CurrencyHeaderBox"
+		hb.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		hb.offset_left = -360.0
+		hb.offset_right = -52.0
+		hb.offset_top = 6.0
+		hb.offset_bottom = 32.0
+		hb.alignment = BoxContainer.ALIGNMENT_END
+		hb.add_theme_constant_override("separation", 14)
+		hb.mouse_filter = Control.MOUSE_FILTER_PASS
+		win.add_child(hb)
 
-	_header_hubs_badge = CurrencyUI.create_badge("hubs", hubs, 12)
-	hb.add_child(_header_hubs_badge)
+		_header_hubs_badge = CurrencyUI.create_badge("hubs", hubs, 12)
+		hb.add_child(_header_hubs_badge)
 
-	_header_ohcu_badge = CurrencyUI.create_badge("ohcu", ohcu, 12)
-	hb.add_child(_header_ohcu_badge)
+		_header_ohcu_badge = CurrencyUI.create_badge("ohcu", ohcu, 12)
+		hb.add_child(_header_ohcu_badge)
+
+	if not win.get_node_or_null("BtnCloseF1"):
+		var btn_close := preload("res://scripts/ui/ForgedUIStyle.gd").make_close_button(func():
+			if has_method("toggle"):
+				toggle()
+			else:
+				visible = false
+				is_open = false
+		, 26.0, "Cerrar (F1 / ESC)")
+		btn_close.name = "BtnCloseF1"
+		btn_close.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		btn_close.offset_left = -36.0
+		btn_close.offset_right = -10.0
+		btn_close.offset_top = 6.0
+		btn_close.offset_bottom = 32.0
+		win.add_child(btn_close)
 
 func _update_header_currencies() -> void:
 	CurrencyUI.update_badge(_header_hubs_badge, hubs)
@@ -744,88 +759,19 @@ func _on_game_notification(data: Dictionary):
 
 func _show_modal(title, msg, on_confirm, custom_node = null):
 	modal_active = true
-	var canvas_layer = CanvasLayer.new()
-	canvas_layer.name = "ModalCanvasLayer"
-	canvas_layer.layer = 120
-	get_tree().root.add_child(canvas_layer)
-	active_modales.append(canvas_layer)
-	
-	var overlay = Control.new()
-	overlay.name = "ModalOverlay"
-	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	canvas_layer.add_child(overlay)
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	
-	var p = PanelContainer.new(); p.custom_minimum_size = Vector2(420, 220)
-	overlay.add_child(p)
-	
-	# Centrado dinámico robusto
-	p.anchor_left = 0.5
-	p.anchor_right = 0.5
-	p.anchor_top = 0.5
-	p.anchor_bottom = 0.5
-	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	p.grow_vertical = Control.GROW_DIRECTION_BOTH
-	p.offset_left = -p.custom_minimum_size.x / 2.0
-	p.offset_right = p.custom_minimum_size.x / 2.0
-	p.offset_top = -p.custom_minimum_size.y / 2.0
-	p.offset_bottom = p.custom_minimum_size.y / 2.0
-	
-	var sb = StyleBoxFlat.new(); sb.bg_color = Color(0.01, 0.04, 0.08, 1); sb.border_width_top = 3; sb.border_color = Color.CYAN; p.add_theme_stylebox_override("panel", sb)
-	var v = VBoxContainer.new(); v.add_theme_constant_override("separation", 20); p.add_child(v)
-	var tl = Label.new(); tl.text = title; tl.horizontal_alignment = 1; tl.modulate = Color.CYAN; tl.add_theme_font_size_override("font_size", 14); v.add_child(tl)
-	var rt = RichTextLabel.new(); rt.bbcode_enabled = true; rt.text = "[center]" + msg + "[/center]"; rt.fit_content = true; v.add_child(rt)
-	if custom_node: v.add_child(custom_node)
-	var hb = HBoxContainer.new(); hb.alignment = BoxContainer.ALIGNMENT_CENTER; hb.add_theme_constant_override("separation", 20); v.add_child(hb)
-	var bc = Button.new(); bc.text = "  CONFIRMAR  "; bc.custom_minimum_size = Vector2(120, 40); bc.pressed.connect(func(): 
-		on_confirm.call()
-		if canvas_layer in active_modales: active_modales.erase(canvas_layer)
-		canvas_layer.queue_free()
-		modal_active = active_modales.size() > 0
-	); hb.add_child(bc)
-	var bx = Button.new(); bx.text = "   CANCELAR   "; bx.custom_minimum_size = Vector2(120, 40); bx.pressed.connect(func(): 
-		if canvas_layer in active_modales: active_modales.erase(canvas_layer)
-		canvas_layer.queue_free()
-		modal_active = active_modales.size() > 0
-	); hb.add_child(bx)
+	preload("res://scripts/ui/ForgedUIStyle.gd").create_confirm_modal(
+		self, str(title), str(msg), on_confirm, custom_node, active_modales,
+		func(): modal_active = active_modales.size() > 0,
+		135
+	)
 
 func _show_result_modal(title, msg):
-	var canvas_layer = CanvasLayer.new()
-	canvas_layer.name = "ResultCanvasLayer"
-	canvas_layer.layer = 121
-	get_tree().root.add_child(canvas_layer)
-	active_modales.append(canvas_layer)
-	
-	var overlay = Control.new()
-	overlay.name = "ResultOverlay"
-	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	canvas_layer.add_child(overlay)
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	
-	var p = PanelContainer.new(); p.custom_minimum_size = Vector2(380, 160)
-	overlay.add_child(p)
-	
-	# Centrado dinámico robusto
-	p.anchor_left = 0.5
-	p.anchor_right = 0.5
-	p.anchor_top = 0.5
-	p.anchor_bottom = 0.5
-	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	p.grow_vertical = Control.GROW_DIRECTION_BOTH
-	p.offset_left = -p.custom_minimum_size.x / 2.0
-	p.offset_right = p.custom_minimum_size.x / 2.0
-	p.offset_top = -p.custom_minimum_size.y / 2.0
-	p.offset_bottom = p.custom_minimum_size.y / 2.0
-	
-	var sb = StyleBoxFlat.new(); sb.bg_color = Color(0,0.08,0.04, 1); sb.border_width_top = 2; sb.border_color = Color.GREEN; p.add_theme_stylebox_override("panel", sb)
-	var v = VBoxContainer.new(); v.add_theme_constant_override("separation", 15); p.add_child(v)
-	var tl = Label.new(); tl.text = title; tl.modulate = Color.GREEN; tl.horizontal_alignment = 1; v.add_child(tl)
-	var m = Label.new(); m.text = msg; m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; m.horizontal_alignment = 1; v.add_child(m)
-	var b = Button.new(); b.text = "ENTENDIDO"; b.custom_minimum_size = Vector2(100, 35); b.pressed.connect(func(): 
-		if canvas_layer in active_modales: active_modales.erase(canvas_layer)
-		canvas_layer.queue_free()
-		modal_active = active_modales.size() > 0
-	); v.add_child(b)
+	modal_active = true
+	preload("res://scripts/ui/ForgedUIStyle.gd").create_alert_modal(
+		self, str(title), str(msg), active_modales,
+		func(): modal_active = active_modales.size() > 0,
+		136
+	)
 
 func _update_quests_ui():
 	var qt = get_node_or_null("Window/TabContainer/Misiones")
