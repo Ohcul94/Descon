@@ -19,6 +19,7 @@ const MINIMAP_REDRAW_INTERVAL: float = 1.0 / 60.0 # Máximo 60 FPS en minimapa p
 const WORLD_MAP_SCRIPT = preload("res://scripts/ui/WorldMapDialog.gd")
 var world_map_dialog: WorldMapDialog = null
 var btn_world_map: Button = null
+var btn_close_radar: Button = null
 
 # Zoom fijo del minimapa (sin rueda del ratón)
 const MINIMAP_ZOOM: float = 2.5
@@ -217,6 +218,24 @@ func _ready():
 	btn_world_map.pressed.connect(toggle_world_map)
 	add_child(btn_world_map)
 
+	# Botón X forjado para ocultar el minimapa sincronizado con la lista de paneles
+	var forged = preload("res://scripts/ui/ForgedUIStyle.gd")
+	var close_radar_cb := func():
+		var rw = get_parent()
+		if not is_instance_valid(rw):
+			return
+		var main_hud = rw.get_parent()
+		if is_instance_valid(main_hud) and main_hud.get("is_editing_layout"):
+			return
+		if is_instance_valid(main_hud) and main_hud.has_method("_hide_hud_panel_synced"):
+			main_hud._hide_hud_panel_synced("RadarWindow")
+		else:
+			rw.visible = false
+	btn_close_radar = forged.make_close_button(close_radar_cb, 20.0, "Ocultar minimapa")
+	btn_close_radar.name = "BtnCloseRadar"
+	btn_close_radar.top_level = true
+	add_child(btn_close_radar)
+
 	# v906.0: Precarga de mapas grandes al entrar al mundo:
 	# 1) Instanciar ya el diálogo del mapa grande (evita el coste de _build_ui en la
 	#    primera pulsación de TAB) y 2) precalentar su textura de terreno de la zona
@@ -316,17 +335,31 @@ func _update_info_label():
 	if is_instance_valid(btn_world_map) and btn_world_map.visible:
 		btn_world_map.reset_size()
 		btn_world_map.scale = Vector2(_p_sx, _p_sy)
-		var total_top_w = (info_label.size.x + btn_world_map.size.x + 4.0) * _p_sx
+		var close_w := 0.0
+		if is_instance_valid(btn_close_radar) and btn_close_radar.visible:
+			btn_close_radar.reset_size()
+			btn_close_radar.scale = Vector2(_p_sx, _p_sy)
+			close_w = btn_close_radar.size.x + 4.0
+		var total_top_w = (info_label.size.x + btn_world_map.size.x + 4.0 + close_w) * _p_sx
 		var start_x = global_position.x + (_vis_w - total_top_w) / 2.0
 		info_label.global_position.x = start_x
 		info_label.global_position.y = global_position.y + _y_offset
 		
 		btn_world_map.global_position.x = start_x + info_label.size.x * _p_sx + 4.0 * _p_sx
 		btn_world_map.global_position.y = global_position.y + _y_offset
+
+		if is_instance_valid(btn_close_radar) and btn_close_radar.visible:
+			btn_close_radar.global_position.x = btn_world_map.global_position.x + (btn_world_map.size.x + 4.0) * _p_sx
+			btn_close_radar.global_position.y = global_position.y + _y_offset
 	else:
 		var total_w = info_label.size.x * _p_sx
 		info_label.global_position.x = global_position.x + (_vis_w - total_w) / 2.0
 		info_label.global_position.y = global_position.y + _y_offset
+		if is_instance_valid(btn_close_radar) and btn_close_radar.visible:
+			btn_close_radar.reset_size()
+			btn_close_radar.scale = Vector2(_p_sx, _p_sy)
+			btn_close_radar.global_position.x = info_label.global_position.x + (info_label.size.x + 4.0) * _p_sx
+			btn_close_radar.global_position.y = global_position.y + _y_offset
 
 func _draw():
 	var player = get_tree().get_first_node_in_group("player")

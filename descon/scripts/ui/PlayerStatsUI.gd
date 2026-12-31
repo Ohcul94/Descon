@@ -205,12 +205,7 @@ func update_ui() -> void:
 	if not is_open:
 		return
 	if is_instance_valid(_pilot_info_lbl):
-		var p = get_tree().get_first_node_in_group("player")
-		if is_instance_valid(p):
-			var clan_txt := ("[" + str(p.clan_tag) + "] ") if str(p.get("clan_tag")) != "" else ""
-			_pilot_info_lbl.text = "•  %s%s" % [clan_txt, str(p.username)]
-		else:
-			_pilot_info_lbl.text = ""
+		_pilot_info_lbl.text = ""
 	if is_instance_valid(stats_tab_instance) and stats_tab_instance.has_method("update_ui"):
 		stats_tab_instance.update_ui()
 

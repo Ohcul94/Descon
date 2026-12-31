@@ -38,11 +38,13 @@ func _ready():
 	_build_ui()
 
 func _build_ui():
-	# 1. Overlay semi-transparente de fondo para oscurecer la vista
+	var forged = preload("res://scripts/ui/ForgedUIStyle.gd")
+
+	# 1. Overlay semi-transparente oscuro cálido de fondo
 	var overlay = ColorRect.new()
 	overlay.name = "Backdrop"
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.color = Color(0.0, 0.02, 0.05, 0.75)
+	overlay.color = Color(0.015, 0.012, 0.010, 0.78)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(overlay)
 	
@@ -52,89 +54,73 @@ func _build_ui():
 			close()
 	)
 
-	# 2. Panel principal de la ventana (Estilo Sci-Fi Holo responsivo)
+	# 2. Panel principal de la ventana (Estética forjada hierro pavonado + bronce envejecido)
 	main_panel = PanelContainer.new()
 	main_panel.name = "MainPanel"
+	main_panel.theme = forged.get_theme()
 	main_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	
-	var panel_sb = StyleBoxFlat.new()
-	panel_sb.bg_color = Color(0.015, 0.04, 0.08, 0.96)
-	panel_sb.border_width_left = 2
-	panel_sb.border_width_top = 2
-	panel_sb.border_width_right = 2
-	panel_sb.border_width_bottom = 2
-	panel_sb.border_color = Color(0.0, 0.85, 1.0, 0.8)
-	panel_sb.set_corner_radius_all(4)
-	panel_sb.shadow_color = Color(0.0, 0.85, 1.0, 0.25)
-	panel_sb.shadow_size = 12
-	main_panel.add_theme_stylebox_override("panel", panel_sb)
+	forged.apply_forged_chrome(main_panel, true, false)
 	add_child(main_panel)
 
 	var v_box = VBoxContainer.new()
 	v_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	v_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v_box.add_theme_constant_override("separation", 6)
+	v_box.add_theme_constant_override("separation", 0)
 	main_panel.add_child(v_box)
 
-	# 3. Header de la ventana
-	var header_bar = HBoxContainer.new()
-	header_bar.custom_minimum_size.y = 36
-	v_box.add_child(header_bar)
+	# 3. Cabecera unificada forjada: [Ícono] + [MAPA CARTOGRÁFICO] + [COORDENADAS] + [X]
+	var header_panel = PanelContainer.new()
+	header_panel.name = "HeaderBar"
+	header_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	forged.bind_forged_header_feedback(header_panel)
+	v_box.add_child(header_panel)
 
-	var spacer_h = Control.new()
-	spacer_h.custom_minimum_size.x = 12
-	header_bar.add_child(spacer_h)
+	var header_bar = HBoxContainer.new()
+	header_bar.custom_minimum_size.y = 30
+	header_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header_bar.add_theme_constant_override("separation", 10)
+	header_panel.add_child(header_bar)
+
+	var hdr_ico = forged.make_header_icon("Map", 20.0)
+	header_bar.add_child(hdr_ico)
 
 	title_lbl = Label.new()
-	title_lbl.text = "🗺️ MAPA CARTOGRÁFICO COMPLETO"
-	title_lbl.add_theme_font_size_override("font_size", 14)
-	title_lbl.add_theme_color_override("font_color", Color(0.0, 1.0, 1.0))
+	title_lbl.text = "MAPA CARTOGRÁFICO COMPLETO"
+	title_lbl.theme_type_variation = &"ForgedTitle"
+	title_lbl.add_theme_font_size_override("font_size", 13)
+	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header_bar.add_child(title_lbl)
 
 	coord_lbl = Label.new()
 	coord_lbl.text = "COORDENADAS"
 	coord_lbl.add_theme_font_size_override("font_size", 11)
-	coord_lbl.add_theme_color_override("font_color", Color(0.8, 0.9, 1.0, 0.8))
+	coord_lbl.add_theme_color_override("font_color", forged.TEXT_SECONDARY)
+	coord_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	coord_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header_bar.add_child(coord_lbl)
 
-	var spacer_btn = Control.new()
-	spacer_btn.custom_minimum_size.x = 12
-	header_bar.add_child(spacer_btn)
-
-	# Botón de cerrar estilizado
-	var btn_close = Button.new()
+	var btn_close = forged.make_close_button(close, 24.0, "Cerrar mapa (TAB / ESC)")
 	btn_close.name = "BtnClose"
-	btn_close.text = " ✕ CERRAR "
-	btn_close.custom_minimum_size = Vector2(90, 28)
-	var btn_sb = StyleBoxFlat.new()
-	btn_sb.bg_color = Color(0.12, 0.03, 0.05, 0.8)
-	btn_sb.border_width_left = 1
-	btn_sb.border_width_top = 1
-	btn_sb.border_width_right = 1
-	btn_sb.border_width_bottom = 1
-	btn_sb.border_color = Color(1.0, 0.3, 0.3, 0.8)
-	btn_sb.set_corner_radius_all(3)
-	btn_close.add_theme_stylebox_override("normal", btn_sb)
-	
-	var btn_sb_h = btn_sb.duplicate()
-	btn_sb_h.bg_color = Color(0.35, 0.05, 0.08, 0.95)
-	btn_sb_h.border_color = Color(1.0, 0.5, 0.5, 1.0)
-	btn_close.add_theme_stylebox_override("hover", btn_sb_h)
-	btn_close.add_theme_font_size_override("font_size", 10)
-	btn_close.pressed.connect(close)
 	header_bar.add_child(btn_close)
 
-	var spacer_end = Control.new()
-	spacer_end.custom_minimum_size.x = 10
-	header_bar.add_child(spacer_end)
+	# Cuerpo con márgenes interiores
+	var body_margin = MarginContainer.new()
+	body_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_margin.add_theme_constant_override("margin_left", 10)
+	body_margin.add_theme_constant_override("margin_right", 10)
+	body_margin.add_theme_constant_override("margin_top", 8)
+	body_margin.add_theme_constant_override("margin_bottom", 8)
+	v_box.add_child(body_margin)
 
-	# Separador sutil
-	var sep = ColorRect.new()
-	sep.custom_minimum_size.y = 1
-	sep.color = Color(0.0, 0.85, 1.0, 0.3)
-	v_box.add_child(sep)
+	var body_vbox = VBoxContainer.new()
+	body_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_vbox.add_theme_constant_override("separation", 6)
+	body_margin.add_child(body_vbox)
 
 	# 4. Contenedor del mapa con RECORTE ESTRICTO (El zoom nunca se sale del marco)
 	map_container = PanelContainer.new()
@@ -144,15 +130,15 @@ func _build_ui():
 	map_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	
 	var mc_sb = StyleBoxFlat.new()
-	mc_sb.bg_color = Color(0.01, 0.025, 0.04, 1.0)
+	mc_sb.bg_color = Color(0.025, 0.023, 0.020, 1.0)
 	mc_sb.border_width_left = 1
 	mc_sb.border_width_top = 1
 	mc_sb.border_width_right = 1
 	mc_sb.border_width_bottom = 1
-	mc_sb.border_color = Color(0.0, 0.85, 1.0, 0.35)
+	mc_sb.border_color = Color(0.54, 0.44, 0.27, 0.65)
 	mc_sb.set_corner_radius_all(3)
 	map_container.add_theme_stylebox_override("panel", mc_sb)
-	v_box.add_child(map_container)
+	body_vbox.add_child(map_container)
 
 	map_canvas = Control.new()
 	map_canvas.name = "MapCanvas"
@@ -165,20 +151,20 @@ func _build_ui():
 	map_canvas.draw.connect(_on_canvas_draw)
 	map_canvas.gui_input.connect(_on_canvas_gui_input)
 
-	# 5. Barra inferior con leyenda responsiva
+	# 5. Barra inferior con leyenda limpia y colores semánticos
 	var footer_bar = HBoxContainer.new()
-	footer_bar.custom_minimum_size.y = 26
+	footer_bar.custom_minimum_size.y = 24
 	footer_bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	footer_bar.add_theme_constant_override("separation", 16)
-	v_box.add_child(footer_bar)
+	body_vbox.add_child(footer_bar)
 
-	_add_legend_item(footer_bar, "⚪ Tu Nave", Color.WHITE)
-	_add_legend_item(footer_bar, "🟢 Clan / 🔵 Escuadrón", Color(0.0, 1.0, 0.8))
-	_add_legend_item(footer_bar, "💠 [P] Portales", Color(0.0, 0.9, 1.0))
-	_add_legend_item(footer_bar, "✨ [A] Altares", Color(0.0, 1.0, 0.5))
-	_add_legend_item(footer_bar, "🟡 [B] Baúles", Color(1.0, 0.85, 0.0))
-	_add_legend_item(footer_bar, "🔴 [N] Nexos / Pilares", Color(1.0, 0.3, 0.3))
-	_add_legend_item(footer_bar, "🔍 Zoom: Rueda | Mover: Arrastre | Rumbo: Clic Der", Color(0.7, 0.9, 1.0, 0.85))
+	_add_legend_item(footer_bar, "● Tu Nave", Color(0.95, 0.93, 0.88))
+	_add_legend_item(footer_bar, "● Clan / Escuadrón", Color(0.20, 0.83, 0.60))
+	_add_legend_item(footer_bar, "◆ [P] Portales", Color(0.22, 0.74, 0.97))
+	_add_legend_item(footer_bar, "◆ [A] Altares", Color(0.34, 0.88, 0.56))
+	_add_legend_item(footer_bar, "● [B] Baúles", Color(0.92, 0.74, 0.30))
+	_add_legend_item(footer_bar, "● [N] Nexos / Pilares", Color(0.94, 0.36, 0.34))
+	_add_legend_item(footer_bar, "Zoom: Rueda  |  Mover: Arrastre  |  Rumbo: Clic Der", forged.TEXT_SECONDARY)
 
 	get_viewport().size_changed.connect(_update_dialog_layout)
 	_update_dialog_layout.call_deferred()
@@ -277,7 +263,7 @@ func _update_header():
 	else:
 		z_name = "SECTOR " + str(target_zone_id).pad_zeros(2)
 
-	title_lbl.text = "🗺️ MAPA CARTOGRÁFICO COMPLETO — %s" % z_name.to_upper()
+	title_lbl.text = "MAPA CARTOGRÁFICO COMPLETO — %s" % z_name.to_upper()
 	
 	var player = get_tree().get_first_node_in_group("player")
 	if is_instance_valid(player):

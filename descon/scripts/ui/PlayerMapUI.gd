@@ -191,8 +191,9 @@ func update_ui():
 
 	var l_title = Label.new()
 	l_title.text = " SECTORES CONOCIDOS"
-	l_title.add_theme_font_size_override("font_size", 11)
-	l_title.add_theme_color_override("font_color", Color(0.0, 0.9, 1.0))
+	l_title.add_theme_font_size_override("font_size", 12)
+	var forged_m = preload("res://scripts/ui/ForgedUIStyle.gd")
+	l_title.add_theme_color_override("font_color", forged_m.TEXT_TITLE)
 	l_col.add_child(l_title)
 
 	var s_scroll = ScrollContainer.new()
@@ -261,21 +262,25 @@ func update_ui():
 				is_locked = true
 
 		var p = PanelContainer.new()
-		p.custom_minimum_size = Vector2(0, 68)
+		p.custom_minimum_size = Vector2(0, 50)
 		s_list.add_child(p)
 
+		var forged_card = preload("res://scripts/ui/ForgedUIStyle.gd")
 		var sb = StyleBoxFlat.new()
-		sb.set_corner_radius_all(5)
+		sb.set_corner_radius_all(3)
+		sb.border_width_top = 1; sb.border_width_right = 1; sb.border_width_bottom = 1
 		if is_selected:
-			sb.bg_color = Color(0, 0.8, 1, 0.16)
-			sb.border_width_left = 4; sb.border_width_top = 1; sb.border_width_right = 1; sb.border_width_bottom = 1
-			sb.border_color = Color.CYAN
+			sb.bg_color = Color(0.135, 0.112, 0.080, 0.96)
+			sb.border_width_left = 3
+			sb.border_color = forged_card.GOLD_BRIGHT
 		elif is_current:
-			sb.bg_color = Color(1, 0.8, 0, 0.12)
-			sb.border_width_left = 4; sb.border_color = Color.GOLD
+			sb.bg_color = Color(0.095, 0.082, 0.062, 0.94)
+			sb.border_width_left = 3
+			sb.border_color = forged_card.GOLD_PRIMARY
 		else:
-			sb.bg_color = Color(0.02, 0.04, 0.06, 0.75)
-			sb.border_width_left = 3; sb.border_color = Color.from_string(str(s.get("color", "#ffffff")), Color.WHITE)
+			sb.bg_color = forged_card.BG_CARD
+			sb.border_width_left = 2
+			sb.border_color = Color(0.42, 0.34, 0.22, 0.58)
 
 		p.add_theme_stylebox_override("panel", sb)
 
@@ -298,55 +303,52 @@ func update_ui():
 
 		var n = Label.new()
 		n.text = str(s.get("name", "SECTOR")).to_upper()
-		n.add_theme_font_size_override("font_size", 10)
-		if is_current: n.modulate = Color.GOLD
+		n.add_theme_font_size_override("font_size", 12)
+		n.add_theme_color_override("font_color", forged_card.GOLD_BRIGHT if is_current else forged_card.TEXT_TITLE)
 		v.add_child(n)
 
-		var d = Label.new()
-		d.text = str(s.get("desc", ""))
-		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.add_theme_font_size_override("font_size", 8)
-		d.modulate.a = 0.65
-		v.add_child(d)
-
 		var pvp_lbl = Label.new()
-		pvp_lbl.add_theme_font_size_override("font_size", 8)
+		pvp_lbl.add_theme_font_size_override("font_size", 10)
 		var pvp_mode = str(s.get("pvpMode", ""))
 		if pvp_mode == "":
 			pvp_mode = "safe_zone" if GameConstants.is_safe_zone(s.get("id", 0)) else "tranquila"
 		match pvp_mode:
 			"safe_zone":
-				pvp_lbl.text = "🛡️ Zona Segura (Crafteo · Sin Combate)"
-				pvp_lbl.modulate = Color(0.35, 0.85, 1.0)
+				pvp_lbl.text = "Zona Segura · Sin Combate"
+				pvp_lbl.add_theme_color_override("font_color", Color(0.56, 0.78, 0.68))
 			"tranquila":
-				pvp_lbl.text = "🕊️ Zona Tranquila"
-				pvp_lbl.modulate = Color(0.2, 0.9, 0.4)
+				pvp_lbl.text = "Zona Tranquila"
+				pvp_lbl.add_theme_color_override("font_color", Color(0.52, 0.78, 0.56))
 			"mandatory":
-				pvp_lbl.text = "⚔️ PvP Obligatorio"
-				pvp_lbl.modulate = Color(1.0, 0.6, 0.1)
+				pvp_lbl.text = "PvP Obligatorio"
+				pvp_lbl.add_theme_color_override("font_color", Color(0.86, 0.64, 0.36))
 			"partial_drop":
-				pvp_lbl.text = "🎒 PvP + Loot Parcial"
-				pvp_lbl.modulate = Color(1.0, 0.8, 0.2)
+				pvp_lbl.text = "PvP + Loot Parcial"
+				pvp_lbl.add_theme_color_override("font_color", Color(0.88, 0.58, 0.34))
 			"full_drop":
-				pvp_lbl.text = "💀 PvP + Loot Total"
-				pvp_lbl.modulate = Color(1.0, 0.2, 0.2)
+				pvp_lbl.text = "PvP + Loot Total"
+				pvp_lbl.add_theme_color_override("font_color", Color(0.86, 0.38, 0.36))
 			"inferno":
-				pvp_lbl.text = "🔥 INFIERNO - Nave Destruida"
-				pvp_lbl.modulate = Color(1.0, 0.0, 0.0)
+				pvp_lbl.text = "INFIERNO · Nave Destruida"
+				pvp_lbl.add_theme_color_override("font_color", Color(0.92, 0.32, 0.30))
 			_:
-				pvp_lbl.text = "🕊️ Zona Neutral"
-				pvp_lbl.modulate = Color(0.3, 0.9, 0.5)
+				pvp_lbl.text = "Zona Neutral"
+				pvp_lbl.add_theme_color_override("font_color", forged_card.TEXT_SECONDARY)
 		v.add_child(pvp_lbl)
 
 		if is_locked:
 			var lock_lbl = Label.new()
-			lock_lbl.text = "🔒 PORTAL SELLADO" if gate_quest_name != "" else "🔒 SECTOR SELLADO"
-			lock_lbl.modulate = Color(1.0, 0.35, 0.35)
-			lock_lbl.add_theme_font_size_override("font_size", 8)
+			lock_lbl.text = "PORTAL SELLADO" if gate_quest_name != "" else "SECTOR SELLADO"
+			lock_lbl.add_theme_color_override("font_color", forged_card.DANGER_TEXT)
+			lock_lbl.add_theme_font_size_override("font_size", 10)
 			v.add_child(lock_lbl)
 
 		if is_current:
-			var st = Label.new(); st.text = "📍 ESTÁS AQUÍ"; st.modulate = Color.GOLD; st.add_theme_font_size_override("font_size", 8); v.add_child(st)
+			var st = Label.new()
+			st.text = "ESTÁS AQUÍ"
+			st.add_theme_color_override("font_color", forged_card.GOLD_BRIGHT)
+			st.add_theme_font_size_override("font_size", 10)
+			v.add_child(st)
 
 		var raw_cost = s.get("warpCost")
 		var cost = int(raw_cost) if raw_cost != null and (typeof(raw_cost) == TYPE_INT or typeof(raw_cost) == TYPE_FLOAT or (typeof(raw_cost) == TYPE_STRING and raw_cost.is_valid_int())) else 10
@@ -366,19 +368,19 @@ func update_ui():
 
 		var btn_travel = Button.new()
 		if is_locked:
-			btn_travel.text = "🔒 BLOQUEADO"
-			btn_travel.modulate = Color(1.0, 0.3, 0.3)
+			btn_travel.text = "BLOQUEADO"
+			btn_travel.add_theme_color_override("font_color", forged_card.DANGER_TEXT)
 			btn_travel.disabled = true
 		elif not can_enter:
 			btn_travel.text = "NIVEL " + str(min_level)
-			btn_travel.modulate = Color.RED
+			btn_travel.add_theme_color_override("font_color", forged_card.DANGER_TEXT)
 			btn_travel.disabled = true
 		else:
 			btn_travel.text = ("SPAWN (" + str(cost) + ")") if is_current else ("VIAJAR (" + str(cost) + ")")
 			btn_travel.disabled = false
 
-		btn_travel.add_theme_font_size_override("font_size", 8)
-		btn_travel.custom_minimum_size = Vector2(76, 24)
+		btn_travel.add_theme_font_size_override("font_size", 10)
+		btn_travel.custom_minimum_size = Vector2(88, 28)
 		btns_vbox.add_child(btn_travel)
 
 		var margin_r = Control.new(); margin_r.custom_minimum_size.x = 4; hb.add_child(margin_r)
@@ -401,28 +403,32 @@ func update_ui():
 			sel_zone_data = s; break
 
 	var top_r_hb = HBoxContainer.new()
-	top_r_hb.custom_minimum_size.y = 30
+	top_r_hb.custom_minimum_size.y = 34
 	r_col.add_child(top_r_hb)
 
-	var sel_title = Label.new()
-	sel_title.text = "DETALLES TÁCTICOS: " + str(sel_zone_data.get("name", "SECTOR")).to_upper()
-	sel_title.add_theme_color_override("font_color", Color.CYAN)
-	sel_title.add_theme_font_size_override("font_size", 12)
-	sel_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sel_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	top_r_hb.add_child(sel_title)
-
+	var forged = preload("res://scripts/ui/ForgedUIStyle.gd")
+	var top_r_spacer = Control.new()
+	top_r_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_r_hb.add_child(top_r_spacer)
 	var btn_view_full = Button.new()
-	btn_view_full.text = " 🗺️ VER MAPA COMPLETO "
-	btn_view_full.custom_minimum_size = Vector2(165, 26)
-	btn_view_full.add_theme_font_size_override("font_size", 9)
+	btn_view_full.text = "VER MAPA COMPLETO"
+	btn_view_full.custom_minimum_size = Vector2(180, 30)
+	btn_view_full.focus_mode = Control.FOCUS_NONE
+	btn_view_full.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn_view_full.add_theme_font_size_override("font_size", 11)
 	var vf_sb = StyleBoxFlat.new()
-	vf_sb.bg_color = Color(0.02, 0.12, 0.18, 0.9)
+	vf_sb.bg_color = Color(0.088, 0.080, 0.070, 0.96)
 	vf_sb.border_width_left = 1; vf_sb.border_width_top = 1
-	vf_sb.border_width_right = 1; vf_sb.border_width_bottom = 1
-	vf_sb.border_color = Color(0.0, 0.85, 1.0, 0.8)
-	vf_sb.set_corner_radius_all(4)
+	vf_sb.border_width_right = 1; vf_sb.border_width_bottom = 2
+	vf_sb.border_color = Color(0.56, 0.45, 0.28, 0.90)
+	vf_sb.set_corner_radius_all(3)
 	btn_view_full.add_theme_stylebox_override("normal", vf_sb)
+	var vf_sb_h = vf_sb.duplicate()
+	vf_sb_h.bg_color = Color(0.145, 0.125, 0.098, 0.98)
+	vf_sb_h.border_color = forged.GOLD_BRIGHT
+	btn_view_full.add_theme_stylebox_override("hover", vf_sb_h)
+	btn_view_full.add_theme_color_override("font_color", forged.TEXT_TITLE)
+	btn_view_full.add_theme_color_override("font_hover_color", forged.GOLD_BRIGHT)
 	btn_view_full.pressed.connect(_open_full_map_view)
 	top_r_hb.add_child(btn_view_full)
 
@@ -438,8 +444,8 @@ func update_ui():
 
 	var t_enem = Label.new()
 	t_enem.text = "ENEMIGOS Y BOTÍN (DROPS)"
-	t_enem.add_theme_color_override("font_color", Color(1.0, 0.45, 0.45))
-	t_enem.add_theme_font_size_override("font_size", 10)
+	t_enem.add_theme_color_override("font_color", forged.TEXT_TITLE)
+	t_enem.add_theme_font_size_override("font_size", 12)
 	col_enem.add_child(t_enem)
 
 	var scroll_enem = ScrollContainer.new()
@@ -458,7 +464,7 @@ func update_ui():
 	if spawns.is_empty():
 		var no_enem = Label.new(); no_enem.text = "No se detecta presencia enemiga hostil."
 		no_enem.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		no_enem.add_theme_font_size_override("font_size", 9); no_enem.modulate.a = 0.5
+		no_enem.add_theme_font_size_override("font_size", 11); no_enem.modulate.a = 0.65
 		list_enem.add_child(no_enem)
 	else:
 		var processed_types = []
@@ -474,7 +480,7 @@ func update_ui():
 				elif GameConstants.ENEMY_MODELS.has(base_type): enemy_cfg = GameConstants.ENEMY_MODELS[base_type]
 
 			var e_panel = PanelContainer.new(); e_panel.custom_minimum_size.y = 76; list_enem.add_child(e_panel)
-			var esb = StyleBoxFlat.new(); esb.bg_color = Color(1.0, 0.2, 0.2, 0.04); esb.set_border_width_all(1); esb.border_color = Color(1.0, 0.2, 0.2, 0.25); esb.set_corner_radius_all(4); e_panel.add_theme_stylebox_override("panel", esb)
+			var esb = StyleBoxFlat.new(); esb.bg_color = forged.BG_CARD; esb.set_border_width_all(1); esb.border_color = Color(0.46, 0.37, 0.24, 0.62); esb.set_corner_radius_all(3); e_panel.add_theme_stylebox_override("panel", esb)
 			var e_margin = MarginContainer.new()
 			e_margin.add_theme_constant_override("margin_left", 6)
 			e_margin.add_theme_constant_override("margin_right", 6)
@@ -493,14 +499,14 @@ func update_ui():
 			var e_hp = int(enemy_cfg.get("hp", 100))
 			var e_sh = int(enemy_cfg.get("shield", 0))
 
-			var e_title = Label.new(); e_title.text = e_name.to_upper() + " [HP: " + str(e_hp) + " | SH: " + str(e_sh) + "]"
+			var e_title = Label.new(); e_title.text = e_name.to_upper() + "  ·  HP: " + str(e_hp) + " | SH: " + str(e_sh)
 			e_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			e_title.add_theme_font_size_override("font_size", 9); e_title.modulate = Color(1.0, 0.6, 0.6); ev.add_child(e_title)
+			e_title.add_theme_font_size_override("font_size", 11); e_title.add_theme_color_override("font_color", forged.TEXT_PRIMARY); ev.add_child(e_title)
 
 			var c_chance = float(enemy_cfg.get("chestDropChance", 0.1)) * drop_mult
 			var c_chance_pct = int(c_chance * 100)
 			var e_chance_lbl = Label.new(); e_chance_lbl.text = "Probabilidad de Cofre: " + str(c_chance_pct) + "%"
-			e_chance_lbl.add_theme_font_size_override("font_size", 8); e_chance_lbl.modulate = Color.DARK_GRAY; ev.add_child(e_chance_lbl)
+			e_chance_lbl.add_theme_font_size_override("font_size", 10); e_chance_lbl.add_theme_color_override("font_color", forged.TEXT_SECONDARY); ev.add_child(e_chance_lbl)
 
 			var drops = enemy_cfg.get("lootDrops", [])
 			if not drops.is_empty():
@@ -510,9 +516,9 @@ func update_ui():
 					var item_amount = int(d.get("amount", 1))
 					var item_name = _get_cached_item_name(item_id)
 					var drop_qty = (" x" + str(item_amount)) if item_amount > 1 else ""
-					var drop_lbl = Label.new(); drop_lbl.text = "  - " + item_name + drop_qty + " (" + str(item_chance) + "%)"
+					var drop_lbl = Label.new(); drop_lbl.text = "  · " + item_name + drop_qty + " (" + str(item_chance) + "%)"
 					drop_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-					drop_lbl.add_theme_font_size_override("font_size", 8); drop_lbl.modulate.a = 0.85; ev.add_child(drop_lbl)
+					drop_lbl.add_theme_font_size_override("font_size", 10); drop_lbl.add_theme_color_override("font_color", forged.TEXT_SECONDARY); ev.add_child(drop_lbl)
 
 			# Miniatura 3D frontal del modelo GLB cacheada vía ModelIconGenerator (1 solo SubViewport off-screen, 0 impacto en FPS)
 			var glb_path = _resolve_enemy_glb_path(raw_type, base_type, enemy_cfg)
@@ -530,10 +536,10 @@ func update_ui():
 					preview_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 					preview_frame.size_flags_horizontal = Control.SIZE_SHRINK_END
 					var psb = StyleBoxFlat.new()
-					psb.bg_color = Color(0.015, 0.025, 0.04, 0.85)
+					psb.bg_color = Color(0.028, 0.025, 0.022, 0.90)
 					psb.set_border_width_all(1)
-					psb.border_color = Color(1.0, 0.3, 0.3, 0.35)
-					psb.set_corner_radius_all(4)
+					psb.border_color = Color(0.46, 0.37, 0.24, 0.65)
+					psb.set_corner_radius_all(3)
 					preview_frame.add_theme_stylebox_override("panel", psb)
 					preview_frame.add_child(preview_rect)
 					e_hbox.add_child(preview_frame)
@@ -545,8 +551,8 @@ func update_ui():
 
 	var t_amb = Label.new()
 	t_amb.text = "MECÁNICAS AMBIENTALES"
-	t_amb.add_theme_color_override("font_color", Color.YELLOW)
-	t_amb.add_theme_font_size_override("font_size", 10)
+	t_amb.add_theme_color_override("font_color", forged.TEXT_TITLE)
+	t_amb.add_theme_font_size_override("font_size", 12)
 	col_amb.add_child(t_amb)
 
 	var scroll_amb = ScrollContainer.new()
@@ -563,33 +569,31 @@ func update_ui():
 	if ambience.is_empty():
 		var no_amb = Label.new(); no_amb.text = "Entorno estable. No se detectan anomalías climáticas."
 		no_amb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		no_amb.add_theme_font_size_override("font_size", 9); no_amb.modulate.a = 0.5
+		no_amb.add_theme_font_size_override("font_size", 11); no_amb.add_theme_color_override("font_color", forged.TEXT_SECONDARY)
 		list_amb.add_child(no_amb)
 	else:
 		for a in ambience:
 			var a_type = str(a.get("type", ""))
 			var a_panel = PanelContainer.new(); a_panel.custom_minimum_size.y = 48; list_amb.add_child(a_panel)
-			var asb = StyleBoxFlat.new(); asb.bg_color = Color(1.0, 0.8, 0, 0.04); asb.set_border_width_all(1); asb.border_color = Color(1.0, 0.8, 0, 0.25); asb.set_corner_radius_all(4); a_panel.add_theme_stylebox_override("panel", asb)
+			var asb = StyleBoxFlat.new(); asb.bg_color = forged.BG_CARD; asb.set_border_width_all(1); asb.border_color = Color(0.46, 0.37, 0.24, 0.62); asb.set_corner_radius_all(3); asb.content_margin_left = 8; asb.content_margin_right = 8; asb.content_margin_top = 6; asb.content_margin_bottom = 6; a_panel.add_theme_stylebox_override("panel", asb)
 			var av = VBoxContainer.new(); av.size_flags_horizontal = Control.SIZE_EXPAND_FILL; av.add_theme_constant_override("separation", 2); a_panel.add_child(av)
 
 			var a_title_lbl = Label.new()
 			var a_desc_lbl = Label.new()
 			a_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			a_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			a_title_lbl.add_theme_font_size_override("font_size", 9); a_title_lbl.modulate = Color.YELLOW
-			a_desc_lbl.add_theme_font_size_override("font_size", 8); a_desc_lbl.modulate.a = 0.85
+			a_title_lbl.add_theme_font_size_override("font_size", 11); a_title_lbl.add_theme_color_override("font_color", forged.TEXT_TITLE)
+			a_desc_lbl.add_theme_font_size_override("font_size", 10); a_desc_lbl.add_theme_color_override("font_color", forged.TEXT_SECONDARY)
 
 			var a_label = a_type.to_upper().replace("_", " ")
-			var a_icon = "⚡"
 
 			if GameConstants and "FULL_CONFIG" in GameConstants and GameConstants.FULL_CONFIG.has("ambienceLib"):
 				var ambience_lib = GameConstants.FULL_CONFIG["ambienceLib"]
 				if ambience_lib.has(a_type):
 					var lib_entry = ambience_lib[a_type]
 					if lib_entry.has("label"): a_label = lib_entry["label"]
-					if lib_entry.has("icon"): a_icon = lib_entry["icon"]
 
-			a_title_lbl.text = a_icon + " " + a_label.to_upper()
+			a_title_lbl.text = a_label.to_upper()
 
 			match a_type:
 				"freeze_hazard":
@@ -649,10 +653,10 @@ func _request_warp_to_sector(sector: Dictionary, is_current: bool, cost: int):
 	var sector_name = str(sector.get("name", "Sector"))
 	var msg = ""
 	if is_current:
-		msg = "¿Deseas teletransportarte al punto de inicio (Spawn) de [color=cyan]" + sector_name + "[/color]?"
+		msg = "¿Deseas teletransportarte al punto de inicio (Spawn) de [b]" + sector_name + "[/b]?"
 	else:
-		msg = "¿Confirmas salto hiperespacial a [color=cyan]" + sector_name + "[/color]?"
-	if cost > 0: msg += "\nCosto: [color=yellow]" + str(cost) + " OHCU[/color]"
+		msg = "¿Confirmas salto hiperespacial a [b]" + sector_name + "[/b]?"
+	if cost > 0: msg += "\nCosto: [color=" + preload("res://scripts/ui/StatColors.gd").hex(preload("res://scripts/ui/StatColors.gd").OHCU) + "]" + str(cost) + " OHCU[/color]"
 
 	_show_confirm_modal("CONFIRMAR SALTO", msg, func():
 		if NetworkManager:

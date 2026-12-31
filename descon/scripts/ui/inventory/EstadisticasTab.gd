@@ -425,83 +425,55 @@ func _build_ui(player) -> void:
 	_update_hero_tooltips(ship_base, equip_mods, sphere_mods, talent_bonuses, final_stats)
 
 
-# --- 1. HERO BANNER: MEDALLÓN DE NAVE + EXP + VITALES ---
+# --- 1. HERO BANNER: NICK + NIVEL + EXP + VITALES (Sin nave 3D ni tipo de nave) ---
 func _build_pilot_hero_banner(player, final_stats: Dictionary) -> Control:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.add_theme_stylebox_override("panel", ForgedUIStyle.make_card_style(ForgedUIStyle.GOLD_PRIMARY, Color(0.052, 0.064, 0.086, 0.94), 3))
 
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(h)
+	var right_v := VBoxContainer.new()
+	right_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	right_v.add_theme_constant_override("separation", 6)
+	right_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(right_v)
 
-	# Visor 3D limpio sin contenedor ni marco: solo el GLB girando + placa Nivel abajo
-	var medal_wrap := Control.new()
-	medal_wrap.custom_minimum_size = Vector2(116, 94)
-	medal_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	medal_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(medal_wrap)
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 8)
+	right_v.add_child(top_row)
 
-	var ship_icon_holder := Control.new()
-	ship_icon_holder.position = Vector2(0, 0)
-	ship_icon_holder.size = Vector2(116, 82)
-	ship_icon_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	medal_wrap.add_child(ship_icon_holder)
+	var clan_txt := ("[" + str(player.clan_tag) + "] ") if str(player.get("clan_tag")) != "" else ""
+	var nick_lbl := Label.new()
+	nick_lbl.text = ("%s%s" % [clan_txt, str(player.username)]).to_upper()
+	nick_lbl.theme_type_variation = &"ForgedTitle"
+	nick_lbl.add_theme_font_size_override("font_size", 13)
+	nick_lbl.add_theme_color_override("font_color", ForgedUIStyle.TEXT_TITLE)
+	nick_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nick_lbl.clip_text = true
+	top_row.add_child(nick_lbl)
 
-	_setup_3d_ship_viewport(ship_icon_holder)
-	_update_3d_ship_model(int(player.current_ship_id))
-
-	# Placa de nivel en oro envejecido debajo de la nave (único lugar donde se muestra el nivel)
+	# Placa de nivel en oro envejecido junto al nick
 	var lvl_badge := PanelContainer.new()
-	lvl_badge.position = Vector2(32, 74)
-	lvl_badge.custom_minimum_size = Vector2(52, 18)
+	lvl_badge.custom_minimum_size = Vector2(56, 20)
 	var sb_lvl := StyleBoxFlat.new()
 	sb_lvl.bg_color = Color(0.06, 0.05, 0.03, 0.98)
 	sb_lvl.border_color = ForgedUIStyle.GOLD_BRIGHT
 	sb_lvl.set_border_width_all(1)
 	sb_lvl.set_corner_radius_all(3)
-	sb_lvl.content_margin_left = 4
-	sb_lvl.content_margin_right = 4
+	sb_lvl.content_margin_left = 6
+	sb_lvl.content_margin_right = 6
 	sb_lvl.content_margin_top = 1
 	sb_lvl.content_margin_bottom = 1
 	lvl_badge.add_theme_stylebox_override("panel", sb_lvl)
-	medal_wrap.add_child(lvl_badge)
+	top_row.add_child(lvl_badge)
 
 	_lbl_level = Label.new()
 	_lbl_level.text = "NV. %d" % int(player.level)
 	_lbl_level.theme_type_variation = &"ForgedValue"
 	_lbl_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_level.add_theme_font_size_override("font_size", 9)
+	_lbl_level.add_theme_font_size_override("font_size", 10)
 	_lbl_level.add_theme_color_override("font_color", ForgedUIStyle.GOLD_BRIGHT)
 	lvl_badge.add_child(_lbl_level)
-
-	# Columna derecha: Nombre de nave + Vitales en vivo + Barra de EXP
-	var right_v := VBoxContainer.new()
-	right_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	right_v.add_theme_constant_override("separation", 5)
-	right_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(right_v)
-
-	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 6)
-	right_v.add_child(top_row)
-
-	var ship_name_lbl := Label.new()
-	ship_name_lbl.text = _get_ship_name(player.current_ship_id).to_upper()
-	ship_name_lbl.theme_type_variation = &"ForgedTitle"
-	ship_name_lbl.add_theme_font_size_override("font_size", 12)
-	ship_name_lbl.add_theme_color_override("font_color", ForgedUIStyle.TEXT_TITLE)
-	ship_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ship_name_lbl.clip_text = true
-	top_row.add_child(ship_name_lbl)
-
-	var ship_id_lbl := Label.new()
-	ship_id_lbl.text = "CHASIS #%s" % str(player.current_ship_id)
-	ship_id_lbl.add_theme_font_size_override("font_size", 9)
-	ship_id_lbl.add_theme_color_override("font_color", ForgedUIStyle.TEXT_MUTED)
-	top_row.add_child(ship_id_lbl)
 
 	# Vitales: Casco (HP) y Escudo
 	var vitals_row := HBoxContainer.new()

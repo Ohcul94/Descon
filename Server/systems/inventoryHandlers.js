@@ -676,11 +676,17 @@ function registerInventoryHandlers(socket, io, state) {
 
             // Recalcular Stats en RAM e informar al cliente
             calculateFinalStats(p, state.SERVER_CONFIG);
+            const _vl1 = {
+                w: (p.equipped && Array.isArray(p.equipped.w)) ? p.equipped.w.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : [],
+                s: (p.equipped && Array.isArray(p.equipped.s)) ? p.equipped.s.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : [],
+                e: (p.equipped && Array.isArray(p.equipped.e)) ? p.equipped.e.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : []
+            };
             io.to(`zone_${p.zone}`).emit('playerStatSync', { 
                 id: socket.id, 
                 hp: p.hp, shield: p.shield, 
                 maxHp: p.maxHp, maxShield: p.maxShield,
-                speed: p.speed || 300
+                speed: p.speed || 300,
+                visualLoadout: _vl1
             });
 
             sendInventoryData(socket, user);
@@ -747,13 +753,19 @@ function registerInventoryHandlers(socket, io, state) {
                 p.hp = Math.min(p.hp, p.maxHp);
                 p.shield = Math.min(p.shield, p.maxShield);
 
-                io.to(`zone_${p.zone}`).emit('playerStatSync', { id: socket.id, hp: p.hp, shield: p.shield, maxHp: p.maxHp, maxShield: p.maxShield, speed: p.speed || 300 });
+                const _vlSw = {
+                    w: (p.equipped && Array.isArray(p.equipped.w)) ? p.equipped.w.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : [],
+                    s: (p.equipped && Array.isArray(p.equipped.s)) ? p.equipped.s.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : [],
+                    e: (p.equipped && Array.isArray(p.equipped.e)) ? p.equipped.e.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : []
+                };
+                io.to(`zone_${p.zone}`).emit('playerStatSync', { id: socket.id, hp: p.hp, shield: p.shield, maxHp: p.maxHp, maxShield: p.maxShield, speed: p.speed || 300, visualLoadout: _vlSw });
                 
                 // v315.0: Emitir el payload completo de presentación a la zona para evitar desincronías y el bug de UNKNOWN
                 const shipUpdatePayload = {
                     id:             socket.id,
                     type:           p.type,
                     currentShipId:  p.currentShipId,
+                    visualLoadout:  _vlSw,
                     pvpEnabled:     !!p.pvpEnabled,
                     user:           p.user || 'Unknown',
                     username:       p.user || 'Unknown',
@@ -844,11 +856,17 @@ function registerInventoryHandlers(socket, io, state) {
             p.equipped = shipEquip;
             
             calculateFinalStats(p, state.SERVER_CONFIG);
+            const _vl1 = {
+                w: (p.equipped && Array.isArray(p.equipped.w)) ? p.equipped.w.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : [],
+                s: (p.equipped && Array.isArray(p.equipped.s)) ? p.equipped.s.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : [],
+                e: (p.equipped && Array.isArray(p.equipped.e)) ? p.equipped.e.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : []
+            };
             io.to(`zone_${p.zone}`).emit('playerStatSync', { 
                 id: socket.id, 
                 hp: p.hp, shield: p.shield, 
                 maxHp: p.maxHp, maxShield: p.maxShield,
-                speed: p.speed || 300
+                speed: p.speed || 300,
+                visualLoadout: _vl1
             });
 
             sendInventoryData(socket, user);

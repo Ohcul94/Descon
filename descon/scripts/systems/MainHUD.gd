@@ -1222,6 +1222,7 @@ func _restore_default_layout():
 			handle.global_position = skills_hud.global_position + Vector2(260, -30)
 
 func _create_esc_menu():
+	var forged = preload("res://scripts/ui/ForgedUIStyle.gd")
 	var canvas = CanvasLayer.new()
 	canvas.name = "EscCanvas"
 	canvas.layer = 100
@@ -1229,59 +1230,119 @@ func _create_esc_menu():
 	
 	_esc_menu = PanelContainer.new()
 	_esc_menu.name = "EscMenu"
+	_esc_menu.theme = forged.get_theme()
+	_esc_menu.custom_minimum_size = Vector2(280, 0)
+	_esc_menu.mouse_filter = Control.MOUSE_FILTER_STOP
+	forged.apply_forged_chrome(_esc_menu, true, false)
 	canvas.add_child(_esc_menu)
 	
-	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0, 0, 0, 0.9)
-	style.border_width_left = 2; style.border_width_top = 2
-	style.border_width_right = 2; style.border_width_bottom = 2
-	style.border_color = Color.CYAN
-	style.set_corner_radius_all(10)
-	_esc_menu.add_theme_stylebox_override("panel", style)
-	_esc_menu.custom_minimum_size = Vector2(250, 150)
+	var outer_vbox = VBoxContainer.new()
+	outer_vbox.add_theme_constant_override("separation", 0)
+	_esc_menu.add_child(outer_vbox)
 	
-	var vbox = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 20)
-	_esc_menu.add_child(vbox)
+	# Cabecera unificada forjada: [Ícono] + [MENÚ DE SISTEMA] + [X]
+	var header_bar = PanelContainer.new()
+	header_bar.name = "HeaderBar"
+	header_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	forged.bind_forged_header_feedback(header_bar)
+	outer_vbox.add_child(header_bar)
+	
+	var hdr_hbox = HBoxContainer.new()
+	hdr_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hdr_hbox.add_theme_constant_override("separation", 8)
+	header_bar.add_child(hdr_hbox)
+	
+	var hdr_ico = forged.make_header_icon("EscMenu", 18.0)
+	hdr_hbox.add_child(hdr_ico)
 	
 	var title = Label.new()
 	title.text = "MENÚ DE SISTEMA"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(title)
+	title.theme_type_variation = &"ForgedTitle"
+	title.add_theme_font_size_override("font_size", 12)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hdr_hbox.add_child(title)
 	
-	var pvp_btn = Button.new()
-	pvp_btn.name = "PvPButton"
-	pvp_btn.text = "MODO COMBATE: " + ("ACTIVO" if _pvp_status else "SEGURO")
-	pvp_btn.modulate = Color.RED if _pvp_status else Color.GREEN
-	pvp_btn.pressed.connect(func():
-		var requested_status = !_pvp_status
-		NetworkManager.send_event("togglePvP", requested_status)
+	var x_btn = forged.make_close_button(func():
+		_esc_menu.visible = false
+		_update_icon_state("EscMenu", false)
+	, 22.0, "Cerrar (ESC)")
+	hdr_hbox.add_child(x_btn)
+	
+	# Arrastre desde la cabecera
+	header_bar.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				header_bar.set_meta("esc_drag_active", true)
+				header_bar.set_meta("esc_drag_offset", _esc_menu.global_position - _esc_menu.get_global_mouse_position())
+			else:
+				header_bar.set_meta("esc_drag_active", false)
+			header_bar.accept_event()
+		elif ev is InputEventMouseMotion and bool(header_bar.get_meta("esc_drag_active", false)):
+			var vp_sz: Vector2 = _esc_menu.get_viewport_rect().size
+			var off: Vector2 = header_bar.get_meta("esc_drag_offset", Vector2.ZERO)
+			var tgt: Vector2 = _esc_menu.get_global_mouse_position() + off
+			tgt.x = clampf(tgt.x, 0.0, maxf(0.0, vp_sz.x - _esc_menu.size.x))
+			tgt.y = clampf(tgt.y, 0.0, maxf(0.0, vp_sz.y - _esc_menu.size.y))
+			_esc_menu.global_position = tgt
+			header_bar.accept_event()
 	)
-	var config_btn = Button.new()
-	config_btn.text = "CONFIGURACIONES"
+	
+	var body_margin = MarginContainer.new()
+	body_margin.add_theme_constant_override("margin_left", 16)
+	body_margin.add_theme_constant_override("margin_right", 16)
+	body_margin.add_theme_constant_override("margin_top", 14)
+	body_margin.add_theme_constant_override("margin_bottom", 16)
+	outer_vbox.add_child(body_margin)
+	
+	var vbox = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	body_margin.add_child(vbox)
+	
+	var make_esc_btn := func(label_txt: String, col_accent: Color = Color(0, 0, 0, 0), is_danger: bool = false) -> Button:
+		var b = Button.new()
+		b.text = label_txt
+		b.custom_minimum_size = Vector2(0, 32)
+		b.focus_mode = Control.FOCUS_NONE
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.add_theme_font_size_override("font_size", 11)
+		if is_danger:
+			var sb_n = StyleBoxFlat.new()
+			sb_n.bg_color = forged.DANGER_BG
+			sb_n.border_color = forged.DANGER_BORDER
+			sb_n.set_border_width_all(1)
+			sb_n.set_corner_radius_all(3)
+			var sb_h = sb_n.duplicate()
+			sb_h.bg_color = forged.DANGER_BG.lightened(0.18)
+			sb_h.border_color = forged.DANGER_TEXT
+			b.add_theme_stylebox_override("normal", sb_n)
+			b.add_theme_stylebox_override("hover", sb_h)
+			b.add_theme_stylebox_override("pressed", sb_h)
+			b.add_theme_color_override("font_color", forged.DANGER_TEXT)
+			b.add_theme_color_override("font_hover_color", Color(1.0, 0.72, 0.68, 1.0))
+		elif col_accent.a > 0.0:
+			b.add_theme_color_override("font_color", col_accent)
+		return b
+	
+	var config_btn: Button = make_esc_btn.call("CONFIGURACIONES")
 	config_btn.pressed.connect(func():
 		_esc_menu.visible = false
 		_open_settings()
 	)
 	vbox.add_child(config_btn)
 	
-	var trade_btn = Button.new()
-	trade_btn.text = "INVITAR A COMERCIAR (CLIC)"
-	trade_btn.modulate = Color.CYAN
+	var trade_btn: Button = make_esc_btn.call("INVITAR A COMERCIAR (CLIC)")
 	trade_btn.pressed.connect(_on_esc_trade_pressed)
 	vbox.add_child(trade_btn)
 	
-	var bug_btn = Button.new()
+	var bug_btn: Button = make_esc_btn.call("REPORTAR BUGS")
 	bug_btn.name = "BugReportButton"
-	bug_btn.text = "🐛 REPORTAR BUGS"
-	bug_btn.modulate = Color(1.0, 0.6, 0.1)
 	bug_btn.pressed.connect(_open_bug_report)
 	vbox.add_child(bug_btn)
 	
-	var mail_btn = Button.new()
+	var mail_btn: Button = make_esc_btn.call("BUZÓN DE SOPORTE")
 	mail_btn.name = "SupportMailboxButton"
-	mail_btn.text = "✉️ BUZÓN DE SOPORTE"
-	mail_btn.modulate = Color(0.0, 0.85, 1.0)
 	mail_btn.pressed.connect(_open_support_mailbox)
 	vbox.add_child(mail_btn)
 
@@ -1290,15 +1351,15 @@ func _create_esc_menu():
 	if is_instance_valid(constants) and "TUTORIAL_CONFIG" in constants and typeof(constants.TUTORIAL_CONFIG) == TYPE_DICTIONARY:
 		allow_replay = bool(constants.TUTORIAL_CONFIG.get("allowReplayFromMenu", true))
 	if allow_replay:
-		var tut_btn = Button.new()
+		var tut_btn: Button = make_esc_btn.call("GUÍA / TUTORIAL")
 		tut_btn.name = "TutorialReplayButton"
-		tut_btn.text = "🎓 GUÍA / TUTORIAL"
-		tut_btn.modulate = Color(0.3, 0.95, 0.75)
 		tut_btn.pressed.connect(_on_esc_tutorial_pressed)
 		vbox.add_child(tut_btn)
 	
-	var logout_btn = Button.new()
-	logout_btn.text = "CERRAR SESIÓN"
+	var sep = HSeparator.new()
+	vbox.add_child(sep)
+	
+	var logout_btn: Button = make_esc_btn.call("CERRAR SESIÓN", Color(0, 0, 0, 0), true)
 	logout_btn.pressed.connect(func():
 		if NetworkManager:
 			NetworkManager.logout()
@@ -1309,9 +1370,11 @@ func _create_esc_menu():
 	)
 	vbox.add_child(logout_btn)
 	
-	var close_btn = Button.new()
-	close_btn.text = "VOLVER AL JUEGO"
-	close_btn.pressed.connect(func(): _esc_menu.visible = false)
+	var close_btn: Button = make_esc_btn.call("VOLVER AL JUEGO", forged.TEXT_TITLE)
+	close_btn.pressed.connect(func():
+		_esc_menu.visible = false
+		_update_icon_state("EscMenu", false)
+	)
 	vbox.add_child(close_btn)
 	
 	_esc_menu.size = _esc_menu.get_combined_minimum_size()
@@ -2355,6 +2418,20 @@ func _attach_forged_hud_header(node: Control, title_text: String):
 	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hbox.add_child(title_lbl)
 
+	var close_panel_cb := func():
+		if is_editing_layout:
+			return
+		_hide_hud_panel_synced(node.name)
+	var x_btn = forged.make_close_button(close_panel_cb, 16.0, "Ocultar panel")
+	hbox.add_child(x_btn)
+
+	if not node.get_meta("forged_vis_sync_bound", false):
+		node.set_meta("forged_vis_sync_bound", true)
+		node.visibility_changed.connect(func():
+			if is_instance_valid(control_bar) and control_bar.has_method("_refresh_ui_list_state"):
+				control_bar._refresh_ui_list_state()
+		)
+
 	header_bar.gui_input.connect(func(ev: InputEvent):
 		if is_editing_layout:
 			header_bar.set_meta("forged_drag_active", false)
@@ -2384,6 +2461,18 @@ func _attach_forged_hud_header(node: Control, title_text: String):
 			node.global_position = target_pos
 			header_bar.accept_event()
 	)
+
+func _hide_hud_panel_synced(panel_id: String):
+	var n = _get_hud_node(panel_id)
+	if not is_instance_valid(n):
+		return
+	if panel_id == "CombatMeter" and "_user_closed" in n:
+		n._user_closed = true
+	n.visible = false
+	_update_icon_state(panel_id, false)
+	if is_instance_valid(control_bar) and control_bar.has_method("_refresh_ui_list_state"):
+		control_bar._refresh_ui_list_state()
+	_persist_hud_visibility()
 
 func _sync_scifi_frame_now(_node: Control):
 	pass
@@ -4172,11 +4261,15 @@ func _update_3d_target_preview(entity):
 			_last_previewed_glb = ""
 			return
 		
-	if glb_path == _last_previewed_glb:
+	var target_loadout_sig := ""
+	if is_instance_valid(entity) and "visual_loadout" in entity:
+		target_loadout_sig = EntityModularLoadout.loadout_signature(entity.visual_loadout)
+	var preview_key := "%s#%s" % [glb_path, target_loadout_sig]
+	if preview_key == _last_previewed_glb:
 		return
 		
 	_clear_3d_target_preview()
-	_last_previewed_glb = glb_path
+	_last_previewed_glb = preview_key
 	
 	# Reiniciar la rotación del holder al origen antes de cargar un nuevo modelo
 	_target_model_holder.rotation_degrees = Vector3.ZERO
@@ -4194,18 +4287,30 @@ func _update_3d_target_preview(entity):
 		# Limpieza de luces internas del GLB
 		for child in model.find_children("*", "Light3D", true):
 			child.queue_free()
+
+		# Aplicar equipamiento visual modular si el target tiene sockets y loadout
+		if is_instance_valid(entity) and "visual_loadout" in entity:
+			EntityModularLoadout.apply_to_model(model, entity.visual_loadout)
 			
 		_target_model_holder.add_child(model)
 		
-		# Auto-centrado y auto-escalado AAA del modelo
+		# Auto-centrado y auto-escalado AAA del modelo (en espacio local de `model`, respetando transforms de padres como scale/rotation)
 		var aabb = AABB()
 		var first = true
 		for mesh in model.find_children("*", "MeshInstance3D", true):
+			var local_aabb: AABB = mesh.get_aabb()
+			var rel_xform := Transform3D.IDENTITY
+			var cur: Node = mesh
+			while cur != null and cur != model:
+				if cur is Node3D:
+					rel_xform = (cur as Node3D).transform * rel_xform
+				cur = cur.get_parent()
+			var world_aabb: AABB = rel_xform * local_aabb
 			if first:
-				aabb = mesh.get_aabb()
+				aabb = world_aabb
 				first = false
 			else:
-				aabb = aabb.merge(mesh.get_aabb())
+				aabb = aabb.merge(world_aabb)
 				
 		var max_dim = max(aabb.size.x, max(aabb.size.y, aabb.size.z))
 		var scale_ui = 1.0

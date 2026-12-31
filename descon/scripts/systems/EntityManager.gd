@@ -243,6 +243,7 @@ func setup(world_ref):
 	NetworkManager.enemy_cast_cancelled.connect(_on_enemy_cast_cancelled)
 	NetworkManager.player_updated.connect(_on_player_updated)
 	NetworkManager.player_stat_sync.connect(_on_remote_stat_sync)
+	NetworkManager.inventory_data.connect(_on_local_inventory_visual_sync)
 	NetworkManager.player_disconnected.connect(_on_player_disconnected)
 	NetworkManager.enemy_updated.connect(_on_enemy_updated)
 	NetworkManager.remove_entity.connect(_on_remove_entity)
@@ -4028,6 +4029,13 @@ func _on_remote_stat_sync(data: Dictionary):
 	if id != "" and remote_players.has(id):
 		var p = remote_players[id]
 		if is_instance_valid(p): p.update_stats(data)
+
+func _on_local_inventory_visual_sync(data: Dictionary):
+	if typeof(data) != TYPE_DICTIONARY: return
+	if is_instance_valid(world) and is_instance_valid(world.local_player):
+		var eq = data.get("equipped", null)
+		if typeof(eq) == TYPE_DICTIONARY and world.local_player.has_method("apply_visual_loadout"):
+			world.local_player.apply_visual_loadout(eq)
 
 func _on_local_shoot(d): 
 	if is_instance_valid(world) and is_instance_valid(world.combat_system): 

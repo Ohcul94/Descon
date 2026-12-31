@@ -21688,10 +21688,10 @@
   },
   "shipModels": [
     {
-      "assetPath": "res://assets/Personajes/3D/Nave1/futuristic+jet+3d+model_Clone1.glb",
+      "assetPath": "res://assets/Personajes/3D/NaveBase/NaveBase.glb",
       "baseDmg": 5,
       "hp": 10,
-      "icon": "res://assets/Personajes/2D/Nave1/Nave1 (Lista).png",
+      "icon": "res://assets/Personajes/2D/NaveBase/NaveBase.png",
       "id": 1,
       "isBase": true,
       "name": "Roncorrorincus 1",
@@ -21720,7 +21720,8 @@
         "x": 1
       },
       "speed": 250,
-      "vision": 1300
+      "vision": 1300,
+      "isModular": true
     },
     {
       "assetPath": "res://assets/Personajes/3D/Nave2/Nave2.glb",
@@ -22203,7 +22204,8 @@
         "shieldMod": 5,
         "shieldModType": "flat",
         "speedMod": 0,
-        "speedModType": "percent"
+        "speedModType": "percent",
+        "assetPath": "res://assets/Motores/Motor1/Motor1.glb"
       },
       {
         "base": 40,
@@ -22228,7 +22230,8 @@
         "shieldMod": 20,
         "shieldModType": "flat",
         "speedMod": 0,
-        "speedModType": "percent"
+        "speedModType": "percent",
+        "assetPath": "res://assets/Motores/Motor2/Motor2.glb"
       },
       {
         "base": 60,
@@ -22254,7 +22257,8 @@
         "shieldMod": 25,
         "shieldModType": "flat",
         "speedMod": 0,
-        "speedModType": "percent"
+        "speedModType": "percent",
+        "assetPath": "res://assets/Motores/Motor3/Motor3.glb"
       }
     ],
     "extras": [
@@ -22951,7 +22955,8 @@
         "shieldMod": 0,
         "speedMod": 5,
         "speedModType": "flat",
-        "shieldModType": "percent"
+        "shieldModType": "percent",
+        "assetPath": "res://assets/Escudos/Escudo1/Escudo1.glb"
       },
       {
         "base": 20,
@@ -22976,7 +22981,8 @@
         "shieldMod": 0,
         "shieldModType": "percent",
         "dmgMod": 0,
-        "dmgModType": "percent"
+        "dmgModType": "percent",
+        "assetPath": "res://assets/Escudos/Escudo2/Escudo2.glb"
       },
       {
         "base": 35,
@@ -23002,7 +23008,8 @@
         "shieldMod": 0,
         "speedMod": 15,
         "speedModType": "flat",
-        "shieldModType": "percent"
+        "shieldModType": "percent",
+        "assetPath": "res://assets/Escudos/Escudo3/Escudo3.glb"
       }
     ],
     "slotExpanders": [
@@ -23159,7 +23166,8 @@
         "shieldMod": 0,
         "shieldModType": "percent",
         "dmgMod": 0,
-        "dmgModType": "percent"
+        "dmgModType": "percent",
+        "assetPath": "res://assets/Armas/Arma1/Arma1.glb"
       },
       {
         "base": 20,
@@ -23184,7 +23192,8 @@
         "shieldMod": 0,
         "shieldModType": "percent",
         "dmgMod": 0,
-        "dmgModType": "percent"
+        "dmgModType": "percent",
+        "assetPath": "res://assets/Armas/Arma2/Arma2.glb"
       },
       {
         "base": 35,
@@ -23209,7 +23218,8 @@
         "speedMod": 15,
         "speedModType": "flat",
         "shieldMod": 0,
-        "shieldModType": "percent"
+        "shieldModType": "percent",
+        "assetPath": "res://assets/Armas/Arma3/Arma3.glb"
       }
     ]
   },

@@ -186,7 +186,7 @@ func update_ui():
 		glb_path = ship_data.assetPath
 	else:
 		match ship_id:
-			1: glb_path = "res://assets/Personajes/3D/Nave1/futuristic+jet+3d+model_Clone1.glb"
+			1: glb_path = "res://assets/Personajes/3D/NaveBase/NaveBase.glb"
 			2: glb_path = "res://assets/Personajes/3D/Nave2/Nave2.glb"
 			3: glb_path = "res://assets/Personajes/3D/Nave3/Nave3.glb"
 			4: glb_path = "res://assets/Personajes/3D/Nave4/Nave4.glb"
@@ -214,9 +214,12 @@ func update_ui():
 		if model_scene and is_instance_valid(_ship_pivot):
 			var ship_model = model_scene.instantiate()
 			_clean_internal_lights_in_ui(ship_model)
+			var is_mod := false
+			if inv_main and "equipped_data" in inv_main:
+				is_mod = EntityModularLoadout.apply_to_model(ship_model, inv_main.equipped_data)
 			
-			# v390.0: Parche para que las naves 1 a 6 se mantengan siempre iluminadas (Unshaded)
-			if ship_id >= 1 and ship_id <= 6:
+			# v390.0: Parche para que las naves 1 a 6 (no modulares) se mantengan siempre iluminadas (Unshaded)
+			if not is_mod and ship_id >= 1 and ship_id <= 6:
 				_make_materials_unshaded_in_ui(ship_model)
 			
 			_ship_pivot.add_child(ship_model)

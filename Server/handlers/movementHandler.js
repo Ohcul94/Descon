@@ -87,6 +87,11 @@ function registerMovementHandlers(socket, io, state) {
         zone: p.zone,
         clanTag: p.clanTag || "",
         currentShipId: p.currentShipId || 1,
+        visualLoadout: {
+            w: (p.equipped && Array.isArray(p.equipped.w)) ? p.equipped.w.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : [],
+            s: (p.equipped && Array.isArray(p.equipped.s)) ? p.equipped.s.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : [],
+            e: (p.equipped && Array.isArray(p.equipped.e)) ? p.equipped.e.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : []
+        },
         pvpEnabled: !!p.pvpEnabled,
         isInvisible: !!p.isInvisible,
         isInvulnerable: !!p.isInvulnerable,
@@ -110,6 +115,11 @@ function registerMovementHandlers(socket, io, state) {
         zone: p.zone,
         clanTag: p.clanTag || "",
         currentShipId: p.currentShipId || 1,
+        visualLoadout: {
+            w: (p.equipped && Array.isArray(p.equipped.w)) ? p.equipped.w.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : [],
+            s: (p.equipped && Array.isArray(p.equipped.s)) ? p.equipped.s.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : [],
+            e: (p.equipped && Array.isArray(p.equipped.e)) ? p.equipped.e.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : []
+        },
         pvpEnabled: !!p.pvpEnabled,
         isDead: !!p.isDead,
         status_effects: Object.assign(getStatusEffects(p), p.status_effects || {})

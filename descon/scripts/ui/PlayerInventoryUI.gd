@@ -22,6 +22,7 @@ var extra_slots: Dictionary = {"w": 0, "s": 0, "e": 0}
 var equipped_by_ship: Dictionary = {}
 var owned_ships: Array = []
 var current_ship_id: int = 1   # Nave activa en el servidor
+var _last_rendered_loadout_sig: String = ""
 var viewing_ship_id: int = 1   # Nave siendo inspeccionada/configurada actualmente
 var hubs: int = 0
 var ohcu: int = 0
@@ -650,10 +651,20 @@ func _setup_3d_ship_viewport(parent: Control):
 
 func _update_3d_ship_model():
 	if not is_instance_valid(ship_pivot): return
+	var viewing_equip: Dictionary = _get_viewing_ship_equip()
+	var cur_loadout_sig: String = EntityModularLoadout.loadout_signature(viewing_equip)
 	if current_rendered_ship_id == viewing_ship_id and ship_pivot.get_child_count() > 0:
-		return
+		if _last_rendered_loadout_sig == cur_loadout_sig:
+			return
+		# Actualización en vivo de módulos 3D sobre el chasis girando sin reiniciar ni parpadear
+		_last_rendered_loadout_sig = cur_loadout_sig
+		var existing_model := ship_pivot.get_child(0)
+		if is_instance_valid(existing_model) and EntityModularLoadout.has_modular_sockets(existing_model):
+			EntityModularLoadout.apply_to_model(existing_model, viewing_equip)
+			return
 	
 	current_rendered_ship_id = viewing_ship_id
+	_last_rendered_loadout_sig = cur_loadout_sig
 	for c in ship_pivot.get_children():
 		ship_pivot.remove_child(c)
 		c.queue_free()
@@ -670,7 +681,7 @@ func _update_3d_ship_model():
 		glb_path = ship_data.assetPath
 	else:
 		match viewing_ship_id:
-			1: glb_path = "res://assets/Personajes/3D/Nave1/futuristic+jet+3d+model_Clone1.glb"
+			1: glb_path = "res://assets/Personajes/3D/NaveBase/NaveBase.glb"
 			2: glb_path = "res://assets/Personajes/3D/Nave2/Nave2.glb"
 			3: glb_path = "res://assets/Personajes/3D/Nave3/Nave3.glb"
 			4: glb_path = "res://assets/Personajes/3D/Nave4/Nave4.glb"
@@ -685,7 +696,8 @@ func _update_3d_ship_model():
 		if model_scene:
 			var instance = model_scene.instantiate()
 			_clean_internal_lights(instance)
-			if viewing_ship_id >= 1 and viewing_ship_id <= 6:
+			var is_modular := EntityModularLoadout.apply_to_model(instance, viewing_equip)
+			if not is_modular and viewing_ship_id >= 1 and viewing_ship_id <= 6:
 				_make_materials_unshaded(instance)
 			ship_pivot.add_child(instance)
 
@@ -1482,6 +1494,40 @@ func _on_respec_slots_pressed():
 	)
 
 
+func _make_item_slot_style(rarity: int, rarity_color: Color, theme_color: Color = Color(0.56, 0.45, 0.28), is_hovered: bool = false) -> StyleBoxFlat:
+	var sb = StyleBoxFlat.new()
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 3
+	sb.content_margin_top = 3
+	sb.content_margin_right = 3
+	sb.content_margin_bottom = 3
+	sb.border_width_left = 1
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 2
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+	sb.shadow_size = 3
+	var border_col: Color
+	if rarity > 0:
+		border_col = rarity_color.lightened(0.22) if is_hovered else rarity_color
+		sb.bg_color = Color(
+			lerpf(0.050, rarity_color.r, 0.14 if is_hovered else 0.08),
+			lerpf(0.046, rarity_color.g, 0.14 if is_hovered else 0.08),
+			lerpf(0.040, rarity_color.b, 0.14 if is_hovered else 0.08),
+			0.96
+		)
+	else:
+		border_col = Color(0.88, 0.74, 0.48, 0.98) if is_hovered else Color(
+			lerpf(0.52, theme_color.r, 0.25),
+			lerpf(0.42, theme_color.g, 0.25),
+			lerpf(0.26, theme_color.b, 0.25),
+			0.88
+		)
+		sb.bg_color = Color(0.115, 0.100, 0.080, 0.98) if is_hovered else Color(0.052, 0.047, 0.041, 0.96)
+	sb.border_color = border_col
+	return sb
+
+
 func _create_slot_card(slot_type: String, slot_index: int, item_data, theme_color: Color) -> PanelContainer:
 	var p = PanelContainer.new()
 	# Tamaño estrictamente CUADRADO (46x46) para que queden bonitos y uniformes
@@ -1491,11 +1537,19 @@ func _create_slot_card(slot_type: String, slot_index: int, item_data, theme_colo
 
 	var slot_icon_rect: TextureRect = null
 	if item_data != null:
-		slot_icon_rect = ModelIconGenerator.make_icon_rect(item_data, _resolve_item_icon(item_data), Vector2(46, 46))
+		slot_icon_rect = ModelIconGenerator.make_icon_rect(item_data, _resolve_item_icon(item_data), Vector2(40, 40))
 
-	if item_data != null and slot_icon_rect != null:
-		# Sin contenedor ni borde artificial: solo la imagen con su propio marco
-		p.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	if item_data != null:
+		var rarity = int(item_data.get("rarity", 0))
+		var r_color = ItemInfoHelper.rarity_color(rarity)
+		if item_data.has("color") and str(item_data.get("color", "")) != "":
+			r_color = Color.from_string(str(item_data["color"]), r_color)
+		var sb_normal = _make_item_slot_style(rarity, r_color, theme_color, false)
+		var sb_hover = _make_item_slot_style(rarity, r_color, theme_color, true)
+		p.add_theme_stylebox_override("panel", sb_normal)
+		p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		p.mouse_entered.connect(func(): p.add_theme_stylebox_override("panel", sb_hover))
+		p.mouse_exited.connect(func(): p.add_theme_stylebox_override("panel", sb_normal))
 	else:
 		var sb = StyleBoxFlat.new()
 		sb.set_corner_radius_all(4)
@@ -1503,29 +1557,23 @@ func _create_slot_card(slot_type: String, slot_index: int, item_data, theme_colo
 		sb.content_margin_top = 2
 		sb.content_margin_right = 2
 		sb.content_margin_bottom = 2
-		if item_data != null:
-			var rarity = int(item_data.get("rarity", 0))
-			var r_color = ItemInfoHelper.rarity_color(rarity)
-			sb.bg_color = Color(r_color.r, r_color.g, r_color.b, 0.12)
-			sb.border_width_left = 2; sb.border_width_top = 2
-			sb.border_width_right = 2; sb.border_width_bottom = 2
-			sb.border_color = r_color
-		else:
-			sb.bg_color = Color(0.032, 0.030, 0.027, 0.92)
-			sb.border_width_left = 1; sb.border_width_top = 1
-			sb.border_width_right = 1; sb.border_width_bottom = 2
-			sb.border_color = Color(lerpf(0.46, theme_color.r, 0.35), lerpf(0.37, theme_color.g, 0.35), lerpf(0.24, theme_color.b, 0.35), 0.72)
-			sb.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
-			sb.shadow_size = 3
+		sb.bg_color = Color(0.032, 0.030, 0.027, 0.92)
+		sb.border_width_left = 1; sb.border_width_top = 1
+		sb.border_width_right = 1; sb.border_width_bottom = 2
+		sb.border_color = Color(lerpf(0.46, theme_color.r, 0.35), lerpf(0.37, theme_color.g, 0.35), lerpf(0.24, theme_color.b, 0.35), 0.72)
+		sb.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+		sb.shadow_size = 3
 		p.add_theme_stylebox_override("panel", sb)
 
 	var center = CenterContainer.new()
-	center.custom_minimum_size = Vector2(46, 46) if (item_data != null and slot_icon_rect != null) else Vector2(42, 42)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(center)
 
 	if item_data != null:
 		if slot_icon_rect:
+			slot_icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			center.add_child(slot_icon_rect)
 		else:
 			var fallback_lbl = Label.new()
@@ -1603,34 +1651,38 @@ func _render_bag_grid():
 func _create_bag_slot_cell(item: Dictionary) -> PanelContainer:
 	var p = PanelContainer.new()
 	p.custom_minimum_size = Vector2(50, 50)
+	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	
 	var rarity = int(item.get("rarity", 0))
 	var rarity_color = ItemInfoHelper.rarity_color(rarity)
 	if item.has("color") and str(item.get("color", "")) != "":
 		rarity_color = Color.from_string(str(item["color"]), rarity_color)
 
+	var sb_normal = _make_item_slot_style(rarity, rarity_color, Color(0.56, 0.45, 0.28), false)
+	var sb_hover = _make_item_slot_style(rarity, rarity_color, Color(0.56, 0.45, 0.28), true)
+	p.add_theme_stylebox_override("panel", sb_normal)
+	p.mouse_entered.connect(func(): p.add_theme_stylebox_override("panel", sb_hover))
+	p.mouse_exited.connect(func(): p.add_theme_stylebox_override("panel", sb_normal))
+
 	var icon_path = _resolve_item_icon(item)
-	var icon_rect = ModelIconGenerator.make_icon_rect(item, icon_path, Vector2(50, 50))
+	var icon_rect = ModelIconGenerator.make_icon_rect(item, icon_path, Vector2(44, 44))
 	if icon_rect:
-		# Sin contenedor ni borde artificial: solo la imagen con su propio marco
-		p.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-		p.add_child(icon_rect)
+		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var center = CenterContainer.new()
+		center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		center.add_child(icon_rect)
+		p.add_child(center)
 	else:
-		var sb = StyleBoxFlat.new()
-		sb.bg_color = Color(rarity_color.r, rarity_color.g, rarity_color.b, 0.08)
-		sb.border_width_left = 2; sb.border_width_top = 2
-		sb.border_width_right = 2; sb.border_width_bottom = 2
-		sb.border_color = rarity_color
-		sb.set_corner_radius_all(4)
-		p.add_theme_stylebox_override("panel", sb)
 		if item.has("grantSlot") or str(item.get("id", "")).to_lower().begins_with("exp_slot_"):
 			var gs = str(item.get("grantSlot", "")).to_upper()
 			var badge_lbl = Label.new()
-			badge_lbl.text = "🧩\n+" + (gs if gs != "" else "S")
+			badge_lbl.text = "+" + (gs if gs != "" else "S")
 			badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			badge_lbl.add_theme_font_size_override("font_size", 10)
-			badge_lbl.modulate = rarity_color
+			badge_lbl.add_theme_font_size_override("font_size", 11)
+			badge_lbl.add_theme_color_override("font_color", rarity_color)
 			badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			p.add_child(badge_lbl)
 
@@ -1638,7 +1690,8 @@ func _create_bag_slot_cell(item: Dictionary) -> PanelContainer:
 	if amount > 1:
 		var amt_lbl = Label.new()
 		amt_lbl.text = "x" + str(amount)
-		amt_lbl.add_theme_font_size_override("font_size", 8)
+		amt_lbl.add_theme_font_size_override("font_size", 9)
+		amt_lbl.add_theme_color_override("font_color", Color(0.92, 0.88, 0.78, 1.0))
 		amt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		amt_lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		amt_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -1650,8 +1703,11 @@ func _create_bag_slot_cell(item: Dictionary) -> PanelContainer:
 		var req_check = NetworkManager.check_equip_requirements(str(item.get("id", "")))
 		if not req_check.get("ok", true):
 			var lock_lbl = Label.new()
-			lock_lbl.text = "🔒"
-			lock_lbl.add_theme_font_size_override("font_size", 8)
+			lock_lbl.text = "REQ"
+			lock_lbl.add_theme_font_size_override("font_size", 7)
+			lock_lbl.add_theme_color_override("font_color", Color(0.94, 0.36, 0.34, 1.0))
+			lock_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+			lock_lbl.add_theme_constant_override("outline_size", 2)
 			lock_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			lock_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 			lock_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE

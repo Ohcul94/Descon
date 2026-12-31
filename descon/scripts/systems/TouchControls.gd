@@ -113,17 +113,17 @@ func _defer_move_existing_children():
 # Los paneles que abren esos iconos (Chat, Stats, Radar, etc.) NO se ven afectados.
 func _setup_collapse_button():
 	if collapse_btn: return
+	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
 	collapse_btn = Button.new()
 	collapse_btn.name = "IconCollapse"
-	collapse_btn.text = "◀"
+	collapse_btn.text = ""
 	collapse_btn.focus_mode = Control.FOCUS_NONE
 	collapse_btn.custom_minimum_size = Vector2(36, 36)
+	collapse_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	collapse_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	collapse_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	collapse_btn.tooltip_text = "Colapsar iconos de control"
-	collapse_btn.add_theme_color_override("font_color", preload("res://scripts/ui/ForgedUIStyle.gd").TEXT_TITLE)
-	collapse_btn.add_theme_color_override("font_hover_color", preload("res://scripts/ui/ForgedUIStyle.gd").GOLD_BRIGHT)
-	collapse_btn.add_theme_stylebox_override("normal", preload("res://scripts/ui/ForgedUIStyle.gd").make_icon_button_style(false, false, false))
-	collapse_btn.add_theme_stylebox_override("hover", preload("res://scripts/ui/ForgedUIStyle.gd").make_icon_button_style(false, true, false))
-	collapse_btn.add_theme_stylebox_override("pressed", preload("res://scripts/ui/ForgedUIStyle.gd").make_icon_button_style(false, true, true))
+	_apply_forged_mini_icon(collapse_btn, "Collapse", _ForgedUI)
 	collapse_btn.pressed.connect(_on_collapse_pressed)
 	add_child(collapse_btn)
 	_apply_bar_size()
@@ -138,7 +138,8 @@ func set_collapsed(p_collapsed: bool):
 	if collapsed == p_collapsed: return
 	collapsed = p_collapsed
 	grid_container.visible = not collapsed
-	collapse_btn.text = "▶" if collapsed else "◀"
+	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
+	_apply_forged_mini_icon(collapse_btn, "Expand" if collapsed else "Collapse", _ForgedUI)
 	collapse_btn.tooltip_text = "Expandir iconos de control" if collapsed else "Colapsar iconos de control"
 	_apply_bar_size()
 
@@ -326,11 +327,23 @@ func _update_icon_tooltips():
 		tooltip_lbl = Label.new()
 		tooltip_lbl.name = "Label"
 		tooltip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tooltip_lbl.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-		tooltip_lbl.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		tooltip_lbl.add_theme_font_size_override("font_size", 12)
-		tooltip_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
-		tooltip_lbl.add_theme_constant_override("outline_size", 4)
+		tooltip_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		tooltip_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		tooltip_lbl.top_level = true
+		tooltip_lbl.z_index = 210
+		tooltip_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tooltip_lbl.add_theme_font_size_override("font_size", 11)
+		tooltip_lbl.add_theme_color_override("font_color", preload("res://scripts/ui/ForgedUIStyle.gd").TEXT_TITLE)
+		var tt_sb = StyleBoxFlat.new()
+		tt_sb.bg_color = Color(0.045, 0.040, 0.035, 0.96)
+		tt_sb.border_color = Color(0.60, 0.48, 0.30, 0.90)
+		tt_sb.set_border_width_all(1)
+		tt_sb.set_corner_radius_all(3)
+		tt_sb.content_margin_left = 8
+		tt_sb.content_margin_right = 8
+		tt_sb.content_margin_top = 3
+		tt_sb.content_margin_bottom = 3
+		tooltip_lbl.add_theme_stylebox_override("normal", tt_sb)
 		anchor.add_child(tooltip_lbl)
 		tooltip_lbl.visible = false
 
@@ -348,18 +361,30 @@ func _update_icon_tooltips():
 		"Housing": "Housing", "BattlePass": "Pase de Batalla", "CamEdit": "Cámara Libre",
 		"CombatMeter": "Métricas",
 		"TopLeft": "Diagnósticos",
-		"UIList": "Mostrar / Ocultar paneles"
+		"UIList": "Mostrar / Ocultar paneles",
+		"Stay": "Quedarse quieto"
 	}
-	
-	names["Stay"] = "Quedarse quieto"
-	var stay_key = _get_key_text_for_action("stay_still")
-	if stay_key != "":
-		names["Stay"] += " (" + stay_key + ")"
 
-	var combos_key = _get_key_text_for_action("ui_combos")
-	if combos_key != "":
-		names["Combos"] += " (" + combos_key + ")"
-	
+	var action_map = {
+		"EscMenu": "ui_menu",
+		"Stats": "ui_stats",
+		"Inspect": "ui_inspect",
+		"Squad": "ui_party",
+		"Party": "ui_party",
+		"Inventory": "ui_inventory",
+		"Talents": "ui_talents",
+		"Combos": "ui_combos",
+		"Clan": "ui_clan",
+		"Quests": "ui_quests",
+		"Map": "ui_galaxy_map",
+		"Logistics": "ui_logistics",
+		"Events": "ui_events",
+		"Housing": "ui_housing",
+		"BattlePass": "ui_battlepass",
+		"PvP": "ui_pvp_toggle",
+		"Stay": "stay_still"
+	}
+
 	var buttons = []
 	if is_instance_valid(grid_container):
 		buttons = grid_container.get_children()
@@ -372,11 +397,20 @@ func _update_icon_tooltips():
 		var b_name = btn.name.replace("Icon", "")
 		_apply_forged_mini_icon(btn, b_name, _ForgedUI)
 
-		var final_name = names.get(b_name, b_name)
+		var final_name: String = names.get(b_name, b_name)
+		var act: String = action_map.get(b_name, "")
+		if act != "":
+			var k_txt: String = _get_key_text_for_action(act)
+			if k_txt != "":
+				final_name += " [" + k_txt + "]"
 		btn.tooltip_text = ""
+		btn.set_meta("forged_tooltip", final_name)
 
-		if not btn.mouse_entered.is_connected(_on_icon_hover.bind(btn, final_name)):
-			btn.mouse_entered.connect(_on_icon_hover.bind(btn, final_name))
+		if not btn.get_meta("forged_hover_bound", false):
+			btn.set_meta("forged_hover_bound", true)
+			btn.mouse_entered.connect(func():
+				_on_icon_hover(btn, str(btn.get_meta("forged_tooltip", "")))
+			)
 			btn.mouse_exited.connect(_on_icon_unhover)
 
 		if not btn.pressed.is_connected(_on_icon_pressed.bind(b_name)):
@@ -421,21 +455,35 @@ func _apply_forged_mini_icon(btn: Button, icon_id: String, forged_ui) -> void:
 		btn.add_theme_stylebox_override("pressed", forged_ui.make_icon_button_style(false, true, true))
 
 func _get_key_text_for_action(action: String) -> String:
-	if not InputMap.has_action(action): return ""
-	var evs = InputMap.action_get_events(action)
-	if evs.size() > 0:
-		return evs[0].as_text().replace(" (Physical)", "").replace(" - Physical", "").to_upper()
+	if InputMap.has_action(action):
+		var evs = InputMap.action_get_events(action)
+		if evs.size() > 0:
+			return evs[0].as_text().replace(" (Physical)", "").replace(" - Physical", "").to_upper()
+	if SettingsManager and "DEFAULT_KEYBINDS" in SettingsManager and SettingsManager.DEFAULT_KEYBINDS.has(action):
+		var kcode: int = int(SettingsManager.DEFAULT_KEYBINDS[action])
+		var kstr := OS.get_keycode_string(kcode)
+		if kstr != "":
+			return kstr.to_upper()
 	return ""
 
 func _on_icon_hover(btn: Button, txt: String):
 	var main_hud = get_parent()
 	if not main_hud: return
-	var lbl = main_hud.get_node_or_null("ControlBarTooltipAnchor/Label")
+	var lbl: Label = main_hud.get_node_or_null("ControlBarTooltipAnchor/Label")
 	if lbl:
-		lbl.text = txt # v308.20: Removidos paréntesis según solicitud del usuario
+		lbl.top_level = true
+		lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		lbl.custom_minimum_size = Vector2.ZERO
+		lbl.text = txt
+		lbl.size = Vector2.ZERO
+		lbl.reset_size()
+		var min_sz: Vector2 = lbl.get_combined_minimum_size()
+		lbl.size = min_sz
 		lbl.visible = true
-		lbl.global_position.x = btn.global_position.x + (btn.size.x / 2.0) - (lbl.get_combined_minimum_size().x / 2.0)
-		lbl.global_position.y = btn.global_position.y - 25
+		var btn_rect: Rect2 = btn.get_global_rect()
+		var vp_w: float = get_viewport_rect().size.x
+		var target_x: float = clampf(btn_rect.position.x + (btn_rect.size.x - min_sz.x) * 0.5, 4.0, maxf(4.0, vp_w - min_sz.x - 4.0))
+		lbl.global_position = Vector2(round(target_x), round(btn_rect.position.y - min_sz.y - 6.0))
 
 func _on_icon_unhover():
 	var main_hud = get_parent()
@@ -567,28 +615,30 @@ func _ensure_ui_list_panel():
 	_apply_button_style(none_btn)
 
 func _apply_button_style(btn: Button):
+	var forged = preload("res://scripts/ui/ForgedUIStyle.gd")
 	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.1, 0.13, 0.95)
+	sb.bg_color = Color(0.088, 0.080, 0.070, 0.96)
 	sb.border_width_left = 1
 	sb.border_width_top = 1
 	sb.border_width_right = 1
-	sb.border_width_bottom = 1
-	sb.border_color = Color(0.0, 0.82, 0.96, 0.6)
-	sb.set_corner_radius_all(4)
+	sb.border_width_bottom = 2
+	sb.border_color = Color(0.56, 0.45, 0.28, 0.88)
+	sb.set_corner_radius_all(3)
 	btn.add_theme_stylebox_override("normal", sb)
 
 	var h_sb = sb.duplicate()
-	h_sb.border_color = Color.CYAN
-	h_sb.bg_color = Color(0.1, 0.25, 0.3, 0.95)
+	h_sb.border_color = forged.GOLD_BRIGHT
+	h_sb.bg_color = Color(0.145, 0.125, 0.098, 0.98)
 	btn.add_theme_stylebox_override("hover", h_sb)
 
 	var p_sb = sb.duplicate()
-	p_sb.bg_color = Color(0.15, 0.35, 0.4, 0.95)
+	p_sb.bg_color = Color(0.045, 0.040, 0.034, 0.98)
+	p_sb.border_color = forged.GOLD_BRIGHT
 	btn.add_theme_stylebox_override("pressed", p_sb)
 
-	btn.add_theme_color_override("font_color", Color(0.8, 0.9, 0.95))
-	btn.add_theme_color_override("font_hover_color", Color.CYAN)
-	btn.add_theme_color_override("font_pressed_color", Color.CYAN)
+	btn.add_theme_color_override("font_color", forged.TEXT_TITLE)
+	btn.add_theme_color_override("font_hover_color", forged.GOLD_BRIGHT)
+	btn.add_theme_color_override("font_pressed_color", forged.GOLD_BRIGHT)
 
 func _toggle_ui_list():
 	var main_hud = get_parent()

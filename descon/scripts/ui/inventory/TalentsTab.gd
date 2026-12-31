@@ -394,14 +394,24 @@ func _build_ui():
 	add_child(master_v)
 
 	# ═══ Header ═══
+	const _ForgedT = preload("res://scripts/ui/ForgedUIStyle.gd")
+	var header_margin = MarginContainer.new()
+	header_margin.name = "TalentsHeaderMargin"
+	header_margin.add_theme_constant_override("margin_left", 14)
+	header_margin.add_theme_constant_override("margin_right", 14)
+	header_margin.add_theme_constant_override("margin_top", 4)
+	header_margin.add_theme_constant_override("margin_bottom", 4)
+	master_v.add_child(header_margin)
+
 	var header = HBoxContainer.new()
 	header.name = "TalentsHeader"
 	header.mouse_filter = Control.MOUSE_FILTER_PASS
-	header.add_theme_constant_override("separation", 6)
-	master_v.add_child(header)
+	header.add_theme_constant_override("separation", 8)
+	header_margin.add_child(header)
 
 	points_label = Label.new()
 	points_label.add_theme_font_size_override("font_size", 13)
+	points_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(points_label)
 
 	var sep1 = VSeparator.new()
@@ -417,16 +427,47 @@ func _build_ui():
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
 
-	# Botón de resumen de beneficios (icono forjado, sin emoji)
-	const _ForgedT = preload("res://scripts/ui/ForgedUIStyle.gd")
+	# Estilo unificado para botones de la cabecera (RESUMEN y RESET idénticos)
+	var hdr_btn_n = StyleBoxFlat.new()
+	hdr_btn_n.bg_color = Color(0.088, 0.080, 0.070, 0.96)
+	hdr_btn_n.border_color = Color(0.56, 0.45, 0.28, 0.90)
+	hdr_btn_n.set_border_width_all(1)
+	hdr_btn_n.border_width_bottom = 2
+	hdr_btn_n.set_corner_radius_all(3)
+	hdr_btn_n.content_margin_left = 10
+	hdr_btn_n.content_margin_right = 12
+	hdr_btn_n.content_margin_top = 4
+	hdr_btn_n.content_margin_bottom = 4
+
+	var hdr_btn_h = hdr_btn_n.duplicate()
+	hdr_btn_h.bg_color = Color(0.145, 0.125, 0.098, 0.98)
+	hdr_btn_h.border_color = _ForgedT.GOLD_BRIGHT
+
+	var hdr_btn_p = hdr_btn_n.duplicate()
+	hdr_btn_p.bg_color = Color(0.045, 0.040, 0.034, 0.98)
+	hdr_btn_p.border_color = _ForgedT.GOLD_BRIGHT
+
+	var apply_hdr_btn_style := func(b: Button, tex: Texture2D):
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(0, 30)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.add_theme_font_size_override("font_size", 11)
+		b.add_theme_color_override("font_color", _ForgedT.TEXT_TITLE)
+		b.add_theme_color_override("font_hover_color", _ForgedT.GOLD_BRIGHT)
+		b.add_theme_color_override("font_pressed_color", _ForgedT.GOLD_BRIGHT)
+		b.add_theme_stylebox_override("normal", hdr_btn_n)
+		b.add_theme_stylebox_override("hover", hdr_btn_h)
+		b.add_theme_stylebox_override("pressed", hdr_btn_p)
+		if tex != null:
+			b.icon = tex
+			b.add_theme_constant_override("icon_max_width", 16)
+			b.add_theme_constant_override("h_separation", 6)
+
+	# Botón de resumen de beneficios
 	summary_btn = Button.new()
 	summary_btn.text = "RESUMEN"
-	summary_btn.focus_mode = Control.FOCUS_NONE
-	var sum_tex = _ForgedT.get_texture("res://assets/UI/MiniIcons/icon_Stats.png")
-	if sum_tex != null:
-		summary_btn.icon = sum_tex
-		summary_btn.add_theme_constant_override("icon_max_width", 18)
-		summary_btn.add_theme_constant_override("h_separation", 6)
+	apply_hdr_btn_style.call(summary_btn, _ForgedT.get_texture("res://assets/UI/MiniIcons/icon_Stats.png"))
 	summary_btn.tooltip_text = "Ver desglose detallado de bonificaciones activas del árbol"
 	summary_btn.pressed.connect(_toggle_summary_panel)
 	header.add_child(summary_btn)
@@ -446,7 +487,11 @@ func _build_ui():
 	cancel_btn.pressed.connect(_on_cancel_pressed)
 	header.add_child(cancel_btn)
 
-	reset_btn = _ForgedT.make_reset_button(_on_reset_pressed, 24.0, "Restablecer todos los talentos", "RESET")
+	reset_btn = Button.new()
+	reset_btn.text = "RESET"
+	apply_hdr_btn_style.call(reset_btn, _ForgedT.get_texture(_ForgedT.TEX_RESET_BTN))
+	reset_btn.tooltip_text = "Restablecer todos los talentos"
+	reset_btn.pressed.connect(_on_reset_pressed)
 	header.add_child(reset_btn)
 
 	# ═══ Contenedor Horizontal para Canvas + Panel Lateral (evita overflow fuera de ventana) ═══
@@ -490,53 +535,72 @@ func _build_ui():
 	zoom_bar.z_index = 20
 	tree_canvas.add_child(zoom_bar)
 
-	var make_zbtn = func(txt: String, tip: String, cb: Callable) -> Button:
+	var forged = preload("res://scripts/ui/ForgedUIStyle.gd")
+	var make_zbtn = func(icon_id: String, fallback_txt: String, tip: String, cb: Callable) -> Control:
+		var tex: Texture2D = forged.get_texture("res://assets/UI/MiniIcons/icon_%s.png" % icon_id)
+		if tex != null:
+			var tb = TextureButton.new()
+			tb.tooltip_text = tip
+			tb.texture_normal = tex
+			tb.ignore_texture_size = true
+			tb.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+			tb.custom_minimum_size = Vector2(36, 36)
+			tb.focus_mode = Control.FOCUS_NONE
+			tb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			tb.mouse_entered.connect(func(): tb.modulate = Color(1.22, 1.15, 1.0, 1.0))
+			tb.mouse_exited.connect(func(): tb.modulate = Color.WHITE)
+			tb.button_down.connect(func(): tb.modulate = Color(0.85, 0.78, 0.68, 1.0))
+			tb.button_up.connect(func(): tb.modulate = Color(1.22, 1.15, 1.0, 1.0))
+			tb.pressed.connect(cb)
+			return tb
 		var b = Button.new()
-		b.text = txt
 		b.tooltip_text = tip
-		b.custom_minimum_size = Vector2(38, 38)
+		b.text = fallback_txt
+		b.custom_minimum_size = Vector2(36, 36)
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 16)
-		b.add_theme_color_override("font_color", Color(0.88, 0.96, 1.0))
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_color_override("font_color", forged.TEXT_TITLE)
+		b.add_theme_color_override("font_hover_color", forged.GOLD_BRIGHT)
 		var sbn = StyleBoxFlat.new()
-		sbn.bg_color = Color(0.02, 0.05, 0.1, 0.86)
+		sbn.bg_color = Color(0.060, 0.054, 0.047, 0.94)
 		sbn.border_width_left = 1; sbn.border_width_top = 1
-		sbn.border_width_right = 1; sbn.border_width_bottom = 1
-		sbn.border_color = Color(0.0, 0.82, 1.0, 0.45)
-		sbn.set_corner_radius_all(8)
+		sbn.border_width_right = 1; sbn.border_width_bottom = 2
+		sbn.border_color = Color(0.56, 0.45, 0.28, 0.85)
+		sbn.set_corner_radius_all(3)
 		b.add_theme_stylebox_override("normal", sbn)
 		var sbh = sbn.duplicate()
-		sbh.bg_color = Color(0.0, 0.25, 0.38, 0.92)
-		sbh.border_color = Color(0.2, 0.92, 1.0, 0.85)
+		sbh.bg_color = Color(0.135, 0.118, 0.092, 0.98)
+		sbh.border_color = forged.GOLD_BRIGHT
 		b.add_theme_stylebox_override("hover", sbh)
 		b.pressed.connect(cb)
 		return b
 
-	zoom_bar.add_child(make_zbtn.call("+", "Acercar (Zoom In)", func(): _zoom_center_step(1.25)))
-	zoom_bar.add_child(make_zbtn.call("−", "Alejar (Zoom Out)", func(): _zoom_center_step(1.0 / 1.25)))
-	zoom_bar.add_child(make_zbtn.call("⌖", "Ajustar y centrar todo el árbol", func(): _fit_tree_to_view()))
+	zoom_bar.add_child(make_zbtn.call("ZoomIn", "+", "Acercar (Zoom In)", func(): _zoom_center_step(1.25)))
+	zoom_bar.add_child(make_zbtn.call("ZoomOut", "−", "Alejar (Zoom Out)", func(): _zoom_center_step(1.0 / 1.25)))
+	zoom_bar.add_child(make_zbtn.call("ZoomFit", "⌖", "Ajustar y centrar todo el árbol", func(): _fit_tree_to_view()))
 
-	# ═══ Tooltip estilo Tarjeta de Habilidad (hijo de tree_canvas) ═══
+	# ═══ Tooltip forjado estilo ARPG (hijo de tree_canvas) ═══
 	tooltip_panel = PanelContainer.new()
 	tooltip_panel.name = "TooltipPanel"
 	tooltip_panel.visible = false
 	tooltip_panel.z_index = 99
 	tooltip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tooltip_style_box = StyleBoxFlat.new()
-	tooltip_style_box.bg_color = Color(0.025, 0.036, 0.062, 0.96)
-	tooltip_style_box.border_width_left = 2
-	tooltip_style_box.border_width_right = 2
-	tooltip_style_box.border_width_top = 2
+	tooltip_style_box.bg_color = Color(0.042, 0.038, 0.034, 0.97)
+	tooltip_style_box.border_width_left = 1
+	tooltip_style_box.border_width_right = 1
+	tooltip_style_box.border_width_top = 1
 	tooltip_style_box.border_width_bottom = 2
-	tooltip_style_box.border_color = Color(0.0, 0.82, 1.0, 0.75)
-	tooltip_style_box.set_corner_radius_all(8)
+	tooltip_style_box.border_color = Color(0.56, 0.45, 0.28, 0.88)
+	tooltip_style_box.set_corner_radius_all(4)
 	tooltip_style_box.content_margin_left = 14
 	tooltip_style_box.content_margin_right = 14
 	tooltip_style_box.content_margin_top = 12
 	tooltip_style_box.content_margin_bottom = 12
-	tooltip_style_box.shadow_color = Color(0, 0, 0, 0.72)
-	tooltip_style_box.shadow_size = 18
-	tooltip_style_box.shadow_offset = Vector2(0, 6)
+	tooltip_style_box.shadow_color = Color(0, 0, 0, 0.78)
+	tooltip_style_box.shadow_size = 14
+	tooltip_style_box.shadow_offset = Vector2(0, 5)
 	tooltip_panel.add_theme_stylebox_override("panel", tooltip_style_box)
 	tree_canvas.add_child(tooltip_panel)
 
@@ -694,12 +758,14 @@ func _update_header_display():
 	if not points_label:
 		return
 
+	var forged_pts = preload("res://scripts/ui/ForgedUIStyle.gd")
 	var available = skill_points - total_pending_cost
-	points_label.text = "⚡ PUNTOS: " + str(skill_points) + (" (disp: " + str(available) + ")" if available < skill_points else "")
-	points_label.modulate = Color.GREEN if skill_points > 0 else Color.GRAY
+	points_label.text = "PUNTOS: " + str(skill_points) + (" (disp: " + str(available) + ")" if available < skill_points else "")
+	points_label.modulate = Color.WHITE
+	points_label.add_theme_color_override("font_color", forged_pts.GOLD_BRIGHT if skill_points > 0 else forged_pts.TEXT_SECONDARY)
 
 	if total_pending_cost > 0:
-		pending_label.text = "📝 Pend: " + str(total_pending_cost) + " pts"
+		pending_label.text = "Pend: " + str(total_pending_cost) + " pts"
 		pending_label.modulate = Color("ffd700")
 		pending_label.visible = true
 		save_btn.visible = true
@@ -2148,8 +2214,9 @@ func _update_tooltip(screen_pos: Vector2):
 	var max_lvl = talent.get("maxLevel", 5)
 	var is_locked = _is_node_locked(hovered_node_id)
 
+	var forged = preload("res://scripts/ui/ForgedUIStyle.gd")
 	var effect_meta_tip = _get_effect_meta_dict()
-	# Efectos aplicados actualmente (solo si tiene puntos asignados o pendientes)
+	# Efectos aplicados actualmente (colores solo para valores de stats; resto neutro plano)
 	var current_effects_text = ""
 	if (saved + pend) > 0:
 		var talent_effects_meta = talent.get("effectsMeta", {})
@@ -2159,7 +2226,7 @@ func _update_tooltip(screen_pos: Vector2):
 			if key.begins_with("unlock:"):
 				if current_effects_text != "":
 					current_effects_text += "\n"
-				current_effects_text += "  [color=#c084fc]🔓[/color] Desbloquea: [color=#a855f7][b]" + key.substr(7) + "[/b][/color]"
+				current_effects_text += "  · Desbloquea: [b]" + key.substr(7) + "[/b]"
 				continue
 			# Efectos dinámicos: skill, weapon, ammo, basic
 			if key.begins_with("skill:") or key.begins_with("weapon:") or key.begins_with("ammo:") or key.begins_with("basic:"):
@@ -2169,7 +2236,6 @@ func _update_tooltip(screen_pos: Vector2):
 				var fx_type = parts[0]
 				var fx_id = parts[1] if parts.size() > 1 else ""
 				var fx_attr = parts[2] if parts.size() > 2 else ""
-				var fx_icon = "🌀" if fx_type == "skill" else ("🔫" if fx_type == "weapon" else ("⚡" if fx_type == "basic" else "💥"))
 				var fx_type_label = "Habilidad" if fx_type == "skill" else ("Arma" if fx_type == "weapon" else ("Básico" if fx_type == "basic" else "Munición"))
 				var fx_target_label = _format_dynamic_id(fx_type, fx_id)
 				var fx_attr_label = _format_dynamic_attr(fx_attr)
@@ -2179,10 +2245,10 @@ func _update_tooltip(screen_pos: Vector2):
 				var dyn_pend_val = val * pend
 				var dyn_applied_str = _format_effect_by_key(key, dyn_applied_val, dyn_is_flat, true)
 				var dyn_col = _effect_value_color(key, val)
-				current_effects_text += "  " + fx_icon + " " + fx_type_label + " " + fx_target_label + " · " + fx_attr_label + ": [color=" + dyn_col + "][b]" + dyn_applied_str + "[/b][/color]"
+				current_effects_text += "  · " + fx_type_label + " " + fx_target_label + " · " + fx_attr_label + ": [color=" + dyn_col + "][b]" + dyn_applied_str + "[/b][/color]"
 				if pend > 0:
 					var dyn_p_str = _format_effect_by_key(key, dyn_pend_val, dyn_is_flat, true)
-					current_effects_text += " [color=#ffd700](" + dyn_p_str + " pend.)[/color]"
+					current_effects_text += " (" + dyn_p_str + " pend.)"
 				current_effects_text += "\n"
 				continue
 			var meta_entry = effect_meta_tip.get(key, {"name": key})
@@ -2193,21 +2259,21 @@ func _update_tooltip(screen_pos: Vector2):
 			var pend_val = val * pend
 			var applied_str = _format_effect_by_key(key, applied_val, is_flat, true)
 			var val_col = _effect_value_color(key, val)
-			var flat_tag = " [color=#ff9632](fijo)[/color]" if is_flat else ""
-			current_effects_text += "  [color=" + val_col + "]▸[/color] " + label + flat_tag + ": [color=" + val_col + "][b]" + applied_str + "[/b][/color]"
+			var flat_tag = " (fijo)" if is_flat else ""
+			current_effects_text += "  · " + label + flat_tag + ": [color=" + val_col + "][b]" + applied_str + "[/b][/color]"
 			if pend > 0:
 				var p_str = _format_effect_by_key(key, pend_val, is_flat, true)
-				current_effects_text += " [color=#ffd700](" + p_str + " pend.)[/color]"
+				current_effects_text += " (" + p_str + " pend.)"
 			current_effects_text += "\n"
 
-	var lock_text = "\n[color=#ff4444]🔒 BLOQUEADO[/color]" if is_locked else ""
+	var lock_text = "\n[color=#ef4444]BLOQUEADO[/color]" if is_locked else ""
 	var pend_text = ""
 	if pend > 0 and saved == 0:
-		pend_text = "\n[color=#ffd700]📝 Pendiente: +" + str(pend) + " punto(s)[/color]"
+		pend_text = "\n[color=#d6b87a]Pendiente: +" + str(pend) + " punto(s)[/color]"
 
-	# Cabecera visual de la tarjeta (borde + medallón + título)
+	# Cabecera visual forjada (borde bronce, título marfil/oro, sin arcoíris)
 	if tooltip_style_box:
-		tooltip_style_box.border_color = Color(1.0, 0.84, 0.22, 0.9) if ntype == "keystone" else Color(cc.r, cc.g, cc.b, 0.82)
+		tooltip_style_box.border_color = Color(0.88, 0.74, 0.46, 0.95) if ntype == "keystone" else Color(0.56, 0.45, 0.28, 0.88)
 	if tooltip_icon_rect:
 		var ic_path = str(talent.get("icon", ""))
 		tooltip_icon_rect.texture = _get_circular_talent_icon(ic_path) if ic_path.begins_with("res://") else null
@@ -2215,47 +2281,56 @@ func _update_tooltip(screen_pos: Vector2):
 		tooltip_frame_rect.texture = _get_frame_texture(ntype)
 	if tooltip_title_lbl:
 		tooltip_title_lbl.text = str(talent.get("name", ""))
-		tooltip_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45) if ntype == "keystone" else cc.lerp(Color.WHITE, 0.3))
+		tooltip_title_lbl.add_theme_color_override("font_color", forged.GOLD_BRIGHT if ntype == "keystone" else forged.TEXT_TITLE)
 	if tooltip_sub_lbl:
 		tooltip_sub_lbl.text = cat_label.to_upper() + "  ·  " + type_label.to_upper()
+		tooltip_sub_lbl.add_theme_color_override("font_color", forged.TEXT_SECONDARY)
 	if tooltip_lvl_lbl:
 		var lvl_txt = "Nivel " + str(int(saved)) + " / " + str(int(max_lvl))
 		if pend > 0:
 			lvl_txt += "  (+" + str(int(pend)) + " pendiente)"
 		tooltip_lvl_lbl.text = lvl_txt
-		tooltip_lvl_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.25) if pend > 0 else Color(0.82, 0.88, 0.96))
+		tooltip_lvl_lbl.add_theme_color_override("font_color", forged.GOLD_BRIGHT if pend > 0 else forged.TEXT_PRIMARY)
 
 	tooltip_rtl.clear()
-	tooltip_rtl.append_text("[color=#2a3a50]──────────────────────────[/color]")
+	tooltip_rtl.append_text("[color=#5c4a30]──────────────────────────[/color]")
 
-	# Sanitizar descripción eliminando cualquier tag residual de cursiva roto y resaltar stats
+	# Descripción en color neutro plano; solo los stats llevan su color semántico
 	var raw_desc = talent.get("desc", "Sin descripción").replace("[/i]", "").replace("[i]", "")
-	tooltip_rtl.append_text("\n[color=#b8c6d8]" + StatColors.highlight_description(raw_desc) + "[/color]")
+	tooltip_rtl.append_text("\n[color=#ded7c9]" + StatColors.highlight_description(raw_desc) + "[/color]")
 
 	if current_effects_text != "":
-		tooltip_rtl.append_text("\n[color=#2a3a50]──────────────────────────[/color]")
-		tooltip_rtl.append_text("\n[color=#7aa2c4][font_size=11][b]EFECTO APLICADO ACTUALMENTE[/b][/font_size][/color]")
-		tooltip_rtl.append_text("\n" + current_effects_text)
+		tooltip_rtl.append_text("\n[color=#5c4a30]──────────────────────────[/color]")
+		tooltip_rtl.append_text("\n[color=#c2ad87][font_size=11][b]EFECTO APLICADO ACTUALMENTE[/b][/font_size][/color]")
+		tooltip_rtl.append_text("\n[color=#ded7c9]" + current_effects_text + "[/color]")
 	tooltip_rtl.append_text(lock_text)
 	tooltip_rtl.append_text(pend_text)
 
 	tooltip_panel.custom_minimum_size = Vector2(310, 0)
+	tooltip_panel.reset_size()
 	tooltip_panel.size = Vector2.ZERO
 	tooltip_panel.visible = true
 	tooltip_rtl.visible = true
-	# Ajustar posición tras recalcular tamaño real del panel
+	# Esperar recálculo de RichTextLabel (fit_content) y posicionar sin recortarse
 	await get_tree().process_frame
 	if not is_instance_valid(tooltip_panel) or not tooltip_panel.visible:
 		return
-	var p_sz = tooltip_panel.size
-	var tip_pos = screen_pos + Vector2(22, -14)
+	tooltip_panel.reset_size()
+	await get_tree().process_frame
+	if not is_instance_valid(tooltip_panel) or not tooltip_panel.visible:
+		return
+	var min_sz: Vector2 = tooltip_panel.get_combined_minimum_size()
+	var p_sz := Vector2(maxf(tooltip_panel.size.x, min_sz.x), maxf(tooltip_panel.size.y, min_sz.y))
+	tooltip_panel.size = p_sz
+	var tip_pos := screen_pos + Vector2(22, -14)
 	if tree_canvas:
-		var c_sz = tree_canvas.size
+		var c_sz: Vector2 = tree_canvas.size
 		if tip_pos.x + p_sz.x > c_sz.x - 10.0:
-			tip_pos.x = max(10.0, screen_pos.x - p_sz.x - 22.0)
+			tip_pos.x = maxf(10.0, screen_pos.x - p_sz.x - 22.0)
+		tip_pos.x = clampf(tip_pos.x, 10.0, maxf(10.0, c_sz.x - p_sz.x - 10.0))
 		if tip_pos.y + p_sz.y > c_sz.y - 10.0:
-			tip_pos.y = max(10.0, c_sz.y - p_sz.y - 10.0)
-		tip_pos.y = max(10.0, tip_pos.y)
+			tip_pos.y = screen_pos.y - p_sz.y - 16.0
+		tip_pos.y = clampf(tip_pos.y, 10.0, maxf(10.0, c_sz.y - p_sz.y - 10.0))
 	tooltip_panel.position = tip_pos
 
 func _hide_tooltip():

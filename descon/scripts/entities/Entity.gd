@@ -308,6 +308,9 @@ var _prop_sparks: GPUParticles3D = null # Chispas premium solo en tier dorado (4
 var _prop_spark_mat: StandardMaterial3D = null # Alfa de las chispas
 var _3d_propulsion_extra: Array = [] # Emisores extra si el GLB trae varios Thruster
 var _prop_sparks_extra: Array = [] # Chispas extra a juego con cada Thruster
+var visual_loadout: Dictionary = {"w": [], "s": [], "e": []}
+var _last_visual_loadout_sig: String = ""
+var _last_engines_sig: String = ""
 var db_id: String = "" # v243.80: Identidad persistente (MongoDB ID)
 var username: String = "Unknown"
 var entity_type: int = 1
@@ -1816,6 +1819,11 @@ func update_stats(data):
 	if data.has("pvpEnabled") and name_tag:
 		pvp_status = !!data.pvpEnabled
 
+	if data.has("visualLoadout") and typeof(data.visualLoadout) == TYPE_DICTIONARY:
+		apply_visual_loadout(data.visualLoadout)
+	elif data.has("equipped") and typeof(data.equipped) == TYPE_DICTIONARY:
+		apply_visual_loadout(data.equipped)
+
 	
 	# v164.94: Sincronía de Popups de Daño (Antes de pisar los valores)
 	var is_enemy_ent: bool = is_in_group("enemies")
@@ -3112,7 +3120,7 @@ func _setup_ship_visuals():
 		glb_path = ship_data.assetPath
 	else:
 		match current_ship_id:
-			1: glb_path = "res://assets/Personajes/3D/Nave1/futuristic+jet+3d+model_Clone1.glb"
+			1: glb_path = "res://assets/Personajes/3D/NaveBase/NaveBase.glb"
 			2: glb_path = "res://assets/Personajes/3D/Nave2/Nave2.glb"
 			3: glb_path = "res://assets/Personajes/3D/Nave3/Nave3.glb"
 			4: glb_path = "res://assets/Personajes/3D/Nave4/Nave4.glb"
@@ -3136,6 +3144,8 @@ func _setup_ship_visuals():
 			
 			# Re-alinear el modelo con su rotación final
 			_align_model_center(_3d_model, actual_model)
+		# Aplicar equipamiento visual modular si el chasis tiene sockets Socket_*
+		apply_visual_loadout(visual_loadout, true)
 		_update_collision_size()
 		return # Salto al modo 3D pro
 	
@@ -5888,6 +5898,38 @@ func _find_anim_deep(node: Node) -> AnimationPlayer:
 
 func _find_thruster_anchors(root: Node) -> Array:
 	return _EntityMeshUtils.find_thruster_anchors(root)
+
+func apply_visual_loadout(raw_loadout, force: bool = false) -> void:
+	if is_in_group("enemies"):
+		return
+	var norm := EntityModularLoadout.normalize_loadout(raw_loadout)
+	var sig := EntityModularLoadout.loadout_signature(norm)
+	var eng_sig := ",".join(norm["e"])
+	visual_loadout = norm
+	if not force and sig == _last_visual_loadout_sig:
+		return
+	if not is_instance_valid(_3d_model):
+		return
+	var applied := EntityModularLoadout.apply_to_model(_3d_model, norm)
+	_last_visual_loadout_sig = sig
+	if applied and (force or eng_sig != _last_engines_sig):
+		_last_engines_sig = eng_sig
+		# Limpiar propulsiones previas antes de re-enganchar a los nuevos Thruster* de los motores equipados
+		for j in _3d_propulsion_jets:
+			if is_instance_valid(j):
+				if j.get_parent(): j.get_parent().remove_child(j)
+				j.queue_free()
+		for sp in _prop_sparks_extra:
+			if is_instance_valid(sp):
+				if sp.get_parent(): sp.get_parent().remove_child(sp)
+				sp.queue_free()
+		if is_instance_valid(_prop_sparks):
+			if _prop_sparks.get_parent(): _prop_sparks.get_parent().remove_child(_prop_sparks)
+			_prop_sparks.queue_free()
+		if is_instance_valid(_3d_propulsion):
+			if _3d_propulsion.get_parent(): _3d_propulsion.get_parent().remove_child(_3d_propulsion)
+			_3d_propulsion.queue_free()
+		_setup_propulsion_particles(_3d_model)
 
 func _collect_thrusters(n: Node, out: Array) -> void:
 	_EntityMeshUtils.collect_thrusters(n, out)

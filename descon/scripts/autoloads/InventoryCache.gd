@@ -14,7 +14,7 @@ static var _is_preloaded: bool = false
 
 # Modelos 3D de naves a precargar
 static var SHIP_MODEL_PATHS = [
-	"res://assets/Personajes/3D/Nave1/futuristic+jet+3d+model_Clone1.glb",
+	"res://assets/Personajes/3D/NaveBase/NaveBase.glb",
 	"res://assets/Personajes/3D/Nave2/Nave2.glb",
 	"res://assets/Personajes/3D/Nave3/Nave3.glb",
 	"res://assets/Personajes/3D/Nave4/Nave4.glb",
@@ -26,7 +26,16 @@ static var SHIP_MODEL_PATHS = [
 	"res://assets/Personajes/3D/Nave10/Nave10.glb",
 	"res://assets/Personajes/3D/Nave11/Nave11.glb",
 	"res://assets/Personajes/3D/Nave12/Nave12.glb",
-	"res://assets/Personajes/3D/Nave13/Nave13.glb"
+	"res://assets/Personajes/3D/Nave13/Nave13.glb",
+	"res://assets/Armas/Arma1/Arma1.glb",
+	"res://assets/Armas/Arma2/Arma2.glb",
+	"res://assets/Armas/Arma3/Arma3.glb",
+	"res://assets/Escudos/Escudo1/Escudo1.glb",
+	"res://assets/Escudos/Escudo2/Escudo2.glb",
+	"res://assets/Escudos/Escudo3/Escudo3.glb",
+	"res://assets/Motores/Motor1/Motor1.glb",
+	"res://assets/Motores/Motor2/Motor2.glb",
+	"res://assets/Motores/Motor3/Motor3.glb"
 ]
 
 # Modelos 3D de esferas orbitales
