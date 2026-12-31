@@ -491,7 +491,9 @@ func _build_ui_structure():
 	filters_hb.add_child(bag_capacity_label)
 
 	var scroll = ScrollContainer.new()
+	scroll.name = "BagScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	bag_vbox.add_child(scroll)
 
@@ -501,6 +503,7 @@ func _build_ui_structure():
 	bag_grid.add_theme_constant_override("h_separation", 6)
 	bag_grid.add_theme_constant_override("v_separation", 6)
 	scroll.add_child(bag_grid)
+	scroll.resized.connect(_resize_bag_cells)
 
 	# ──────────────────────────────────────────────────────────────────────────
 	# D. PIE DE VENTANA: SALDOS (HUBS / OHCU) Y ACCIONES RÁPIDAS
@@ -1642,11 +1645,43 @@ func _render_bag_grid():
 	for i in range(filtered_items.size(), total_slots_shown):
 		var empty_cell = _create_empty_bag_cell()
 		bag_grid.add_child(empty_cell)
+	call_deferred("_resize_bag_cells")
+
+
+func _get_bag_cell_size() -> float:
+	if not is_instance_valid(bag_grid):
+		return 56.0
+	var scroll := bag_grid.get_parent() as Control
+	var avail_w := scroll.size.x if is_instance_valid(scroll) else 370.0
+	if avail_w <= 60.0:
+		avail_w = 370.0
+	var cols := maxi(1, bag_grid.columns)
+	var sep := float(bag_grid.get_theme_constant("h_separation"))
+	# Reservar espacio para el scrollbar vertical
+	var usable_w := avail_w - 14.0 - sep * float(cols - 1)
+	return clampf(floorf(usable_w / float(cols)), 48.0, 96.0)
+
+
+func _resize_bag_cells():
+	if not is_instance_valid(bag_grid):
+		return
+	var sz := _get_bag_cell_size()
+	for ch in bag_grid.get_children():
+		if ch is Control:
+			ch.custom_minimum_size = Vector2(sz, sz)
+			var icon_r := ch.find_child("*", true, false)
+			for sub in ch.get_children():
+				if sub is CenterContainer:
+					for ico in sub.get_children():
+						if ico is TextureRect:
+							ico.custom_minimum_size = Vector2(sz - 8.0, sz - 8.0)
 
 
 func _create_bag_slot_cell(item: Dictionary) -> PanelContainer:
 	var p = PanelContainer.new()
-	p.custom_minimum_size = Vector2(50, 50)
+	var cell_sz := _get_bag_cell_size()
+	p.custom_minimum_size = Vector2(cell_sz, cell_sz)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	
 	var rarity = int(item.get("rarity", 0))
@@ -1725,7 +1760,9 @@ func _create_bag_slot_cell(item: Dictionary) -> PanelContainer:
 
 func _create_empty_bag_cell() -> PanelContainer:
 	var p = PanelContainer.new()
-	p.custom_minimum_size = Vector2(50, 50)
+	var cell_sz := _get_bag_cell_size()
+	p.custom_minimum_size = Vector2(cell_sz, cell_sz)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb = StyleBoxFlat.new()
 	sb.bg_color = Color(0.030, 0.028, 0.025, 0.88)
 	sb.border_width_left = 1; sb.border_width_top = 1
