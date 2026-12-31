@@ -95,7 +95,7 @@ func _ready():
 		server_date_label = Label.new()
 		server_date_label.name = "ServerDateLabel"
 		server_date_label.add_theme_color_override("font_color", Color(0.6, 0.8, 0.9, 0.8))
-		server_date_label.add_theme_font_size_override("font_size", 9)
+		server_date_label.add_theme_font_size_override("font_size", 13)
 		server_date_label.add_theme_constant_override("outline_size", 3)
 		server_date_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 		vbox.add_child(server_date_label)
@@ -1258,7 +1258,7 @@ func _create_esc_menu():
 	var title = Label.new()
 	title.text = "MENÚ DE SISTEMA"
 	title.theme_type_variation = &"ForgedTitle"
-	title.add_theme_font_size_override("font_size", 12)
+	title.add_theme_font_size_override("font_size", 14)
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1306,7 +1306,7 @@ func _create_esc_menu():
 		b.custom_minimum_size = Vector2(0, 32)
 		b.focus_mode = Control.FOCUS_NONE
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		b.add_theme_font_size_override("font_size", 11)
+		b.add_theme_font_size_override("font_size", 13)
 		if is_danger:
 			var sb_n = StyleBoxFlat.new()
 			sb_n.bg_color = forged.DANGER_BG
@@ -1926,7 +1926,7 @@ func _make_node_draggable(node: Control, _hud_id: String):
 				lbl.text = clean_name
 				lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-				lbl.add_theme_font_size_override("font_size", 9)
+				lbl.add_theme_font_size_override("font_size", 13)
 				lbl.add_theme_color_override("font_color", Color(0.0, 0.85, 1.0, 0.95))
 				lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 				lbl.add_theme_constant_override("outline_size", 2)
@@ -2412,7 +2412,7 @@ func _attach_forged_hud_header(node: Control, title_text: String):
 	var title_lbl = Label.new()
 	title_lbl.text = title_text.to_upper()
 	title_lbl.theme_type_variation = &"ForgedTitle"
-	title_lbl.add_theme_font_size_override("font_size", 10)
+	title_lbl.add_theme_font_size_override("font_size", 12)
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3041,7 +3041,7 @@ func _on_altar_defense_invitation(data: Dictionary):
 	info.text = leader_name + " quiere inscribir al grupo en Defensa del Altar."
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	info.add_theme_font_size_override("font_size", 11)
+	info.add_theme_font_size_override("font_size", 13)
 	vbox.add_child(info)
 
 	var count_lbl = Label.new()
@@ -3332,7 +3332,7 @@ func _update_or_create_status_box(key: String, emoji: String, text: String, colo
 		txt_lbl.text = text
 		txt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		txt_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		txt_lbl.add_theme_font_size_override("font_size", 10)
+		txt_lbl.add_theme_font_size_override("font_size", 12)
 		txt_lbl.add_theme_color_override("font_color", Color.WHITE)
 		txt_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 		txt_lbl.add_theme_constant_override("outline_size", 3)
@@ -3424,7 +3424,7 @@ func _add_status_box(emoji: String, text: String, color: Color, progress: float 
 	txt_lbl.text = text
 	txt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	txt_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	txt_lbl.add_theme_font_size_override("font_size", 10)
+	txt_lbl.add_theme_font_size_override("font_size", 12)
 	txt_lbl.add_theme_color_override("font_color", Color.WHITE)
 	txt_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	txt_lbl.add_theme_constant_override("outline_size", 3)
@@ -3438,34 +3438,33 @@ func _add_status_box(emoji: String, text: String, color: Color, progress: float 
 # --- SISTEMA DE TARGET FRAME (TARGET + DEBUFFS) ---
 func _setup_target_frame():
 	if _target_frame: return
+	var forged = preload("res://scripts/ui/ForgedUIStyle.gd")
 	
 	_target_frame = PanelContainer.new()
 	_target_frame.name = "TargetFrame"
-	_target_frame.custom_minimum_size = Vector2(250, 0)
-	_target_frame.pivot_offset = Vector2(125, 37.5)
-	
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.04, 0.04, 0.1, 0.88)
-	sb.border_width_left = 1; sb.border_width_top = 1
-	sb.border_width_right = 1; sb.border_width_bottom = 1
-	sb.border_color = Color(0.0, 0.85, 1.0, 0.35)
-	sb.set_corner_radius_all(6)
-	sb.content_margin_left = 8
-	sb.content_margin_top = 6
-	sb.content_margin_right = 8
-	sb.content_margin_bottom = 6
-	_target_frame.add_theme_stylebox_override("panel", sb)
+	_target_frame.theme = forged.get_theme()
+	_target_frame.custom_minimum_size = Vector2(276, 0)
+	_target_frame.pivot_offset = Vector2(138, 42.0)
+	forged.apply_forged_chrome(_target_frame, false, false)
+
+	var tf_margin = MarginContainer.new()
+	tf_margin.name = "TargetMargin"
+	tf_margin.add_theme_constant_override("margin_left", 10)
+	tf_margin.add_theme_constant_override("margin_right", 10)
+	tf_margin.add_theme_constant_override("margin_top", 8)
+	tf_margin.add_theme_constant_override("margin_bottom", 8)
+	_target_frame.add_child(tf_margin)
 	
 	# Contenedor Vertical Exterior: arriba avatar + barras de vida/escudo, abajo barras de casteo dinámicas
 	var outer_vbox = VBoxContainer.new()
 	outer_vbox.name = "OuterVBox"
-	outer_vbox.add_theme_constant_override("separation", 5)
-	_target_frame.add_child(outer_vbox)
+	outer_vbox.add_theme_constant_override("separation", 6)
+	tf_margin.add_child(outer_vbox)
 
 	# HBoxContainer principal para separar preview e información
 	var main_hbox = HBoxContainer.new()
 	main_hbox.name = "MainHBox"
-	main_hbox.add_theme_constant_override("separation", 6)
+	main_hbox.add_theme_constant_override("separation", 8)
 	outer_vbox.add_child(main_hbox)
 	
 	# 1. Viewport 3D directo (a la izquierda, sin contenedor de fondo)
@@ -3520,41 +3519,62 @@ func _setup_target_frame():
 	_target_vbox.add_child(header)
 	
 	_target_name_lbl = Label.new()
-	_target_name_lbl.add_theme_font_size_override("font_size", 12)
+	_target_name_lbl.theme_type_variation = &"ForgedTitle"
+	_target_name_lbl.add_theme_font_size_override("font_size", 14)
+	_target_name_lbl.add_theme_color_override("font_color", forged.TEXT_TITLE)
 	_target_name_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
-	_target_name_lbl.add_theme_constant_override("outline_size", 4)
+	_target_name_lbl.add_theme_constant_override("outline_size", 3)
 	_target_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_target_name_lbl.clip_text = true
 	header.add_child(_target_name_lbl)
 
 	_target_speed_lbl = Label.new()
 	_target_speed_lbl.text = ""
-	_target_speed_lbl.add_theme_font_size_override("font_size", 10)
-	_target_speed_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.2))
+	_target_speed_lbl.add_theme_font_size_override("font_size", 12)
+	_target_speed_lbl.add_theme_color_override("font_color", Color(0.98, 0.80, 0.08))
 	_target_speed_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	_target_speed_lbl.add_theme_constant_override("outline_size", 3)
 	_target_speed_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(_target_speed_lbl)
 	
-	var close_btn = preload("res://scripts/ui/ForgedUIStyle.gd").make_close_button(func():
+	var close_btn = forged.make_close_button(func():
 		if is_editing_layout:
 			return
 		clear_target()
 	, 18.0, "Soltar objetivo")
 	header.add_child(close_btn)
+
+	var make_bar_frame := func() -> PanelContainer:
+		var bf = PanelContainer.new()
+		bf.custom_minimum_size = Vector2(0, 16)
+		var bsb = StyleBoxFlat.new()
+		bsb.bg_color = Color(0.024, 0.022, 0.020, 0.96)
+		bsb.border_color = Color(0.46, 0.37, 0.24, 0.72)
+		bsb.set_border_width_all(1)
+		bsb.set_corner_radius_all(2)
+		bsb.content_margin_left = 1
+		bsb.content_margin_right = 1
+		bsb.content_margin_top = 1
+		bsb.content_margin_bottom = 1
+		bf.add_theme_stylebox_override("panel", bsb)
+		return bf
 	
 	# HP bar (Vida - arriba)
+	var hp_frame: PanelContainer = make_bar_frame.call()
+	_target_vbox.add_child(hp_frame)
+
 	var hp_container = Control.new()
-	hp_container.custom_minimum_size = Vector2(0, 15)
-	_target_vbox.add_child(hp_container)
+	hp_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hp_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hp_frame.add_child(hp_container)
 	
 	_target_hp_bg = ColorRect.new()
-	_target_hp_bg.color = Color(0, 0.4, 0, 0.2)
+	_target_hp_bg.color = Color(0.05, 0.12, 0.07, 0.75)
 	_target_hp_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hp_container.add_child(_target_hp_bg)
 	
 	_target_hp_bar = ColorRect.new()
-	_target_hp_bar.color = Color(0, 0.8, 0)
+	_target_hp_bar.color = Color(0.13, 0.77, 0.37, 0.96)
 	_target_hp_bar.anchor_top = 0.0
 	_target_hp_bar.anchor_bottom = 1.0
 	_target_hp_bar.anchor_left = 0.0
@@ -3562,27 +3582,31 @@ func _setup_target_frame():
 	hp_container.add_child(_target_hp_bar)
 	
 	_target_hp_lbl = Label.new()
-	_target_hp_lbl.add_theme_font_size_override("font_size", 10)
-	_target_hp_lbl.add_theme_color_override("font_color", Color.WHITE)
+	_target_hp_lbl.add_theme_font_size_override("font_size", 12)
+	_target_hp_lbl.add_theme_color_override("font_color", Color(0.96, 0.95, 0.92))
 	_target_hp_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
-	_target_hp_lbl.add_theme_constant_override("outline_size", 4)
+	_target_hp_lbl.add_theme_constant_override("outline_size", 3)
 	_target_hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_target_hp_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hp_container.add_child(_target_hp_lbl)
 	_target_hp_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	
 	# Shield bar (Escudo - abajo)
+	var sh_frame: PanelContainer = make_bar_frame.call()
+	_target_vbox.add_child(sh_frame)
+
 	var sh_container = Control.new()
-	sh_container.custom_minimum_size = Vector2(0, 15)
-	_target_vbox.add_child(sh_container)
+	sh_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sh_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sh_frame.add_child(sh_container)
 	
 	_target_sh_bg = ColorRect.new()
-	_target_sh_bg.color = Color(0, 0.5, 0.5, 0.2)
+	_target_sh_bg.color = Color(0.04, 0.10, 0.16, 0.75)
 	_target_sh_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sh_container.add_child(_target_sh_bg)
 	
 	_target_sh_bar = ColorRect.new()
-	_target_sh_bar.color = Color(0, 1, 1)
+	_target_sh_bar.color = Color(0.22, 0.74, 0.97, 0.96)
 	_target_sh_bar.anchor_top = 0.0
 	_target_sh_bar.anchor_bottom = 1.0
 	_target_sh_bar.anchor_left = 0.0
@@ -3590,10 +3614,10 @@ func _setup_target_frame():
 	sh_container.add_child(_target_sh_bar)
 	
 	_target_sh_lbl = Label.new()
-	_target_sh_lbl.add_theme_font_size_override("font_size", 10)
-	_target_sh_lbl.add_theme_color_override("font_color", Color.WHITE)
+	_target_sh_lbl.add_theme_font_size_override("font_size", 12)
+	_target_sh_lbl.add_theme_color_override("font_color", Color(0.96, 0.95, 0.92))
 	_target_sh_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
-	_target_sh_lbl.add_theme_constant_override("outline_size", 4)
+	_target_sh_lbl.add_theme_constant_override("outline_size", 3)
 	_target_sh_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_target_sh_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sh_container.add_child(_target_sh_lbl)
@@ -3773,7 +3797,7 @@ func _update_target_frame():
 	
 	_target_hp_bar.anchor_right = _hp_ratio
 	_target_hp_bar.offset_right = 0.0
-	_target_hp_bar.color = Color(0, 0.8, 0) if _hp_ratio > 0.3 else Color(1, 0, 0)
+	_target_hp_bar.color = Color(0.13, 0.77, 0.37, 0.96) if _hp_ratio > 0.3 else Color(0.94, 0.27, 0.27, 0.96)
 	_target_hp_lbl.text = "%d" % hp_text
 	
 	_target_sh_bar.anchor_right = _sh_ratio
@@ -3862,7 +3886,7 @@ func _update_target_casts():
 				lbl.add_theme_color_override("font_color", Color(1, 1, 1, 1))
 				lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
 				lbl.add_theme_constant_override("outline_size", 2)
-				lbl.add_theme_font_size_override("font_size", 10)
+				lbl.add_theme_font_size_override("font_size", 12)
 				bar_container.add_child(lbl)
 				
 				_target_casts_vbox.add_child(bar_container)
@@ -3999,7 +4023,7 @@ func _update_target_casts():
 			lbl.add_theme_color_override("font_color", Color(1, 1, 1, 1))
 			lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
 			lbl.add_theme_constant_override("outline_size", 2)
-			lbl.add_theme_font_size_override("font_size", 10)
+			lbl.add_theme_font_size_override("font_size", 12)
 			bar_container.add_child(lbl)
 			
 			_target_casts_vbox.add_child(bar_container)
@@ -4087,7 +4111,7 @@ func _add_target_debuff_icon(icon: String, time_left: float, total: float, color
 	txt_lbl.text = time_text
 	txt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	txt_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	txt_lbl.add_theme_font_size_override("font_size", 8)
+	txt_lbl.add_theme_font_size_override("font_size", 12)
 	txt_lbl.add_theme_color_override("font_color", Color.WHITE)
 	txt_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	txt_lbl.add_theme_constant_override("outline_size", 2)
@@ -4264,6 +4288,8 @@ func _update_3d_target_preview(entity):
 	var target_loadout_sig := ""
 	if is_instance_valid(entity) and "visual_loadout" in entity:
 		target_loadout_sig = EntityModularLoadout.loadout_signature(entity.visual_loadout)
+	if is_instance_valid(entity) and "visual_accessories" in entity:
+		target_loadout_sig += "|" + EntityModularLoadout.accessories_signature(entity.visual_accessories)
 	var preview_key := "%s#%s" % [glb_path, target_loadout_sig]
 	if preview_key == _last_previewed_glb:
 		return
@@ -4288,9 +4314,11 @@ func _update_3d_target_preview(entity):
 		for child in model.find_children("*", "Light3D", true):
 			child.queue_free()
 
-		# Aplicar equipamiento visual modular si el target tiene sockets y loadout
+		# Aplicar equipamiento visual modular y accesorios si el target tiene sockets
 		if is_instance_valid(entity) and "visual_loadout" in entity:
 			EntityModularLoadout.apply_to_model(model, entity.visual_loadout)
+		if is_instance_valid(entity) and "visual_accessories" in entity:
+			EntityModularLoadout.apply_accessories_to_model(model, entity.visual_accessories)
 			
 		_target_model_holder.add_child(model)
 		
@@ -4589,7 +4617,7 @@ func _setup_combat_timer_badge() -> void:
 	_combat_timer_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_combat_timer_lbl.text = "⚔️⏱ 0s"
 	_combat_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_combat_timer_lbl.add_theme_font_size_override("font_size", 11)
+	_combat_timer_lbl.add_theme_font_size_override("font_size", 13)
 	_combat_timer_lbl.add_theme_color_override("font_color", Color(1.0, 0.78, 0.35))
 	mc.add_child(_combat_timer_lbl)
 

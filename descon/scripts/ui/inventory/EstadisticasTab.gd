@@ -471,7 +471,7 @@ func _build_pilot_hero_banner(player, final_stats: Dictionary) -> Control:
 	_lbl_level.text = "NV. %d" % int(player.level)
 	_lbl_level.theme_type_variation = &"ForgedValue"
 	_lbl_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_level.add_theme_font_size_override("font_size", 10)
+	_lbl_level.add_theme_font_size_override("font_size", 12)
 	_lbl_level.add_theme_color_override("font_color", ForgedUIStyle.GOLD_BRIGHT)
 	lvl_badge.add_child(_lbl_level)
 
@@ -500,7 +500,7 @@ func _build_pilot_hero_banner(player, final_stats: Dictionary) -> Control:
 
 	_exp_lbl = Label.new()
 	_exp_lbl.text = "EXP %d%%  (%s / %s)" % [int(pct), _format_number(player.current_exp), _format_number(next_exp)]
-	_exp_lbl.add_theme_font_size_override("font_size", 9)
+	_exp_lbl.add_theme_font_size_override("font_size", 13)
 	_exp_lbl.add_theme_color_override("font_color", ForgedUIStyle.TEXT_SECONDARY)
 	exp_box.add_child(_exp_lbl)
 
@@ -529,7 +529,7 @@ func _make_vital_bar(tag: String, col: Color, cur_val: float, max_val: float) ->
 
 	var t_lbl := Label.new()
 	t_lbl.text = tag
-	t_lbl.add_theme_font_size_override("font_size", 8)
+	t_lbl.add_theme_font_size_override("font_size", 12)
 	t_lbl.add_theme_color_override("font_color", Color(col.r, col.g, col.b, 0.90))
 	head.add_child(t_lbl)
 
@@ -537,7 +537,7 @@ func _make_vital_bar(tag: String, col: Color, cur_val: float, max_val: float) ->
 	val_lbl.text = "%s / %s" % [_format_number(cur_val), _format_number(max_val)]
 	val_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	val_lbl.add_theme_font_size_override("font_size", 9)
+	val_lbl.add_theme_font_size_override("font_size", 13)
 	val_lbl.add_theme_color_override("font_color", ForgedUIStyle.TEXT_PRIMARY)
 	val_lbl.clip_text = true
 	head.add_child(val_lbl)
@@ -751,7 +751,7 @@ func _build_subtab_bar(equip_count: int, syn_count: int) -> Control:
 		btn.text = d[0]
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.add_theme_font_size_override("font_size", 10)
+		btn.add_theme_font_size_override("font_size", 12)
 		btn.pressed.connect(func(): _select_tab(idx))
 		bar.add_child(btn)
 		_tab_buttons.append(btn)
@@ -920,7 +920,7 @@ func _make_hero_stat_card(title_str: String, val_str: String, sub_str: String, a
 
 	var title_lbl := Label.new()
 	title_lbl.text = title_str
-	title_lbl.add_theme_font_size_override("font_size", 9)
+	title_lbl.add_theme_font_size_override("font_size", 13)
 	title_lbl.add_theme_color_override("font_color", ForgedUIStyle.TEXT_SECONDARY)
 	title_lbl.clip_text = true
 	v.add_child(title_lbl)
@@ -935,7 +935,7 @@ func _make_hero_stat_card(title_str: String, val_str: String, sub_str: String, a
 
 	var sub_lbl := Label.new()
 	sub_lbl.text = sub_str
-	sub_lbl.add_theme_font_size_override("font_size", 9)
+	sub_lbl.add_theme_font_size_override("font_size", 13)
 	sub_lbl.add_theme_color_override("font_color", ForgedUIStyle.TEXT_MUTED)
 	sub_lbl.clip_text = true
 	v.add_child(sub_lbl)
@@ -1063,7 +1063,7 @@ func _populate_equipment_section(parent: Control, equip_mods: Dictionary) -> voi
 		var tot_title := Label.new()
 		tot_title.text = "RESUMEN TOTAL DE EQUIPAMIENTO"
 		tot_title.theme_type_variation = &"ForgedSection"
-		tot_title.add_theme_font_size_override("font_size", 10)
+		tot_title.add_theme_font_size_override("font_size", 12)
 		tot_title.add_theme_color_override("font_color", ForgedUIStyle.GOLD_BRIGHT)
 		tot_v.add_child(tot_title)
 
@@ -1199,7 +1199,7 @@ func _make_equipment_item_card(item_name: String, raw_item: Dictionary, mods: Ar
 	var name_lbl := Label.new()
 	name_lbl.text = item_name
 	name_lbl.theme_type_variation = &"ForgedValue"
-	name_lbl.add_theme_font_size_override("font_size", 10)
+	name_lbl.add_theme_font_size_override("font_size", 12)
 	name_lbl.add_theme_color_override("font_color", ForgedUIStyle.TEXT_PRIMARY)
 	name_lbl.clip_text = true
 	right_v.add_child(name_lbl)
@@ -1293,7 +1293,7 @@ func _build_synergies_page(player, sphere_mods: Dictionary) -> VBoxContainer:
 		var st_lbl := Label.new()
 		st_lbl.text = "TOTAL BONIFICACIÓN DE ESFERAS"
 		st_lbl.theme_type_variation = &"ForgedSection"
-		st_lbl.add_theme_font_size_override("font_size", 10)
+		st_lbl.add_theme_font_size_override("font_size", 12)
 		st_lbl.add_theme_color_override("font_color", StatColors.SPECIAL)
 		sv.add_child(st_lbl)
 
@@ -1419,14 +1419,14 @@ func _make_sphere_card(slot_num: int, title_str: String, color_type: String, raw
 
 	var slot_lbl := Label.new()
 	slot_lbl.text = "SLOT %d" % slot_num
-	slot_lbl.add_theme_font_size_override("font_size", 8)
+	slot_lbl.add_theme_font_size_override("font_size", 12)
 	slot_lbl.add_theme_color_override("font_color", accent)
 	top.add_child(slot_lbl)
 
 	var name_lbl := Label.new()
 	name_lbl.text = title_str
 	name_lbl.theme_type_variation = &"ForgedValue"
-	name_lbl.add_theme_font_size_override("font_size", 10)
+	name_lbl.add_theme_font_size_override("font_size", 12)
 	name_lbl.add_theme_color_override("font_color", ForgedUIStyle.TEXT_PRIMARY)
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_lbl.clip_text = true
@@ -1528,7 +1528,7 @@ func _add_kv_cell(parent: Control, label_txt: String, val_txt: String, val_color
 
 	var l := Label.new()
 	l.text = label_txt
-	l.add_theme_font_size_override("font_size", 10)
+	l.add_theme_font_size_override("font_size", 12)
 	l.add_theme_color_override("font_color", ForgedUIStyle.TEXT_SECONDARY)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.clip_text = true
@@ -1537,7 +1537,7 @@ func _add_kv_cell(parent: Control, label_txt: String, val_txt: String, val_color
 	var v := Label.new()
 	v.text = val_txt
 	v.theme_type_variation = &"ForgedValue"
-	v.add_theme_font_size_override("font_size", 10)
+	v.add_theme_font_size_override("font_size", 12)
 	v.add_theme_color_override("font_color", val_color)
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	h.add_child(v)
@@ -1550,7 +1550,7 @@ func _make_stat_pill(txt: String, accent: Color) -> PanelContainer:
 	var lbl := Label.new()
 	lbl.text = txt
 	lbl.theme_type_variation = &"ForgedValue"
-	lbl.add_theme_font_size_override("font_size", 9)
+	lbl.add_theme_font_size_override("font_size", 13)
 	lbl.add_theme_color_override("font_color", Color(
 		lerpf(accent.r, 1.0, 0.22),
 		lerpf(accent.g, 1.0, 0.22),
@@ -1576,7 +1576,7 @@ func _add_category_label(parent: Control, txt: String, col: Color) -> void:
 	var l := Label.new()
 	l.text = txt
 	l.theme_type_variation = &"ForgedSection"
-	l.add_theme_font_size_override("font_size", 9)
+	l.add_theme_font_size_override("font_size", 13)
 	l.add_theme_color_override("font_color", col)
 	parent.add_child(l)
 
@@ -1584,7 +1584,7 @@ func _add_category_label(parent: Control, txt: String, col: Color) -> void:
 func _make_empty_notice(txt: String) -> Label:
 	var l := Label.new()
 	l.text = txt
-	l.add_theme_font_size_override("font_size", 10)
+	l.add_theme_font_size_override("font_size", 12)
 	l.add_theme_color_override("font_color", ForgedUIStyle.TEXT_MUTED)
 	return l
 

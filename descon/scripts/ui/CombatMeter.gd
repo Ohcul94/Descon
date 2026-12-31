@@ -80,7 +80,7 @@ func _build_columns():
 	
 	_dps_toggle_btn = Button.new()
 	_dps_toggle_btn.text = "TOTAL"
-	_dps_toggle_btn.add_theme_font_size_override("font_size", 10)
+	_dps_toggle_btn.add_theme_font_size_override("font_size", 12)
 	_dps_toggle_btn.add_theme_color_override("font_color", Color(0.92, 0.76, 0.42, 1.0))
 	_dps_toggle_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.90, 0.64, 1.0))
 	_dps_toggle_btn.add_theme_color_override("font_pressed_color", Color(0.78, 0.62, 0.34, 1.0))
@@ -103,7 +103,7 @@ func _build_columns():
 		var info = col_info[i]
 		var btn = Button.new()
 		btn.text = info.name
-		btn.add_theme_font_size_override("font_size", 10)
+		btn.add_theme_font_size_override("font_size", 12)
 		btn.add_theme_color_override("font_color", Color(0.90, 0.83, 0.69, 1.0))
 		btn.add_theme_color_override("font_hover_color", Color(1.0, 0.94, 0.80, 1.0))
 		btn.add_theme_color_override("font_pressed_color", Color(0.78, 0.68, 0.50, 1.0))
@@ -137,7 +137,7 @@ func _build_footer():
 	_footer_hbox.add_theme_constant_override("separation", 10)
 	
 	_reset_btn = preload("res://scripts/ui/ForgedUIStyle.gd").make_reset_button(_reset_data, 20.0, "Reiniciar métricas de combate", "RESET")
-	_reset_btn.add_theme_font_size_override("font_size", 9)
+	_reset_btn.add_theme_font_size_override("font_size", 13)
 	_footer_hbox.add_child(_reset_btn)
 	
 	var spacer = Control.new()
@@ -146,7 +146,7 @@ func _build_footer():
 	
 	_time_lbl = Label.new()
 	_time_lbl.text = "--:--"
-	_time_lbl.add_theme_font_size_override("font_size", 10)
+	_time_lbl.add_theme_font_size_override("font_size", 12)
 	_time_lbl.add_theme_color_override("font_color", Color(0.76, 0.71, 0.62, 1.0))
 	_footer_hbox.add_child(_time_lbl)
 	
@@ -287,7 +287,7 @@ func _create_table_cell(text: String, min_w: float, expand: bool, align: Horizon
 	
 	var lbl = Label.new()
 	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", 10)
+	lbl.add_theme_font_size_override("font_size", 12)
 	lbl.add_theme_color_override("font_color", text_color)
 	lbl.horizontal_alignment = align
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

@@ -176,7 +176,7 @@ func _build_ui():
 	var title_lbl = Label.new()
 	title_lbl.name = "TitleLabel"
 	title_lbl.text = "🎥 CÁMARA & GRABACIÓN (F7)"
-	title_lbl.add_theme_font_size_override("font_size", 12)
+	title_lbl.add_theme_font_size_override("font_size", 14)
 	title_lbl.add_theme_color_override("font_color", Color(0.0, 0.95, 1.0, 1.0))
 	title_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	title_lbl.add_theme_constant_override("outline_size", 2)
@@ -258,7 +258,7 @@ func _build_ui():
 	_pip_status_lbl = Label.new()
 	_pip_status_lbl.name = "PiPStatus"
 	_pip_status_lbl.text = "🔴 LIVE PiP"
-	_pip_status_lbl.add_theme_font_size_override("font_size", 9)
+	_pip_status_lbl.add_theme_font_size_override("font_size", 13)
 	_pip_status_lbl.add_theme_color_override("font_color", Color(0.0, 1.0, 0.6, 0.95))
 	_pip_status_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	monitor_top_bar.add_child(_pip_status_lbl)
@@ -271,7 +271,7 @@ func _build_ui():
 	_pip_format_badge = Label.new()
 	_pip_format_badge.name = "PiPFormatBadge"
 	_pip_format_badge.text = "▶ YOUTUBE (16:9)"
-	_pip_format_badge.add_theme_font_size_override("font_size", 9)
+	_pip_format_badge.add_theme_font_size_override("font_size", 13)
 	_pip_format_badge.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25, 1.0))
 	_pip_format_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	monitor_top_bar.add_child(_pip_format_badge)
@@ -279,7 +279,7 @@ func _build_ui():
 	_pip_res_badge = Label.new()
 	_pip_res_badge.name = "PiPResBadge"
 	_pip_res_badge.text = "1920×1080"
-	_pip_res_badge.add_theme_font_size_override("font_size", 9)
+	_pip_res_badge.add_theme_font_size_override("font_size", 13)
 	_pip_res_badge.add_theme_color_override("font_color", Color(0.4, 0.9, 1.0, 0.85))
 	_pip_res_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	monitor_top_bar.add_child(_pip_res_badge)
@@ -331,7 +331,7 @@ func _build_ui():
 	_mode_display = Label.new()
 	_mode_display.name = "ModeDisplay"
 	_mode_display.text = "MODO: LIBRE"
-	_mode_display.add_theme_font_size_override("font_size", 10)
+	_mode_display.add_theme_font_size_override("font_size", 12)
 	_mode_display.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2, 1.0))
 	_mode_display.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mode_display.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -340,7 +340,7 @@ func _build_ui():
 	_platform_display = Label.new()
 	_platform_display.name = "PlatformDisplay"
 	_platform_display.text = "YT 16:9 (1920×1080)"
-	_platform_display.add_theme_font_size_override("font_size", 10)
+	_platform_display.add_theme_font_size_override("font_size", 12)
 	_platform_display.add_theme_color_override("font_color", Color(0.3, 0.95, 0.55, 1.0))
 	_platform_display.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_platform_display.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -554,7 +554,7 @@ func _create_section(title: String) -> VBoxContainer:
 	
 	var lbl = Label.new()
 	lbl.text = title
-	lbl.add_theme_font_size_override("font_size", 10)
+	lbl.add_theme_font_size_override("font_size", 12)
 	lbl.add_theme_color_override("font_color", Color(0.0, 0.85, 1.0, 0.95))
 	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	lbl.add_theme_constant_override("outline_size", 1)
@@ -618,7 +618,7 @@ func _create_settings_panel() -> PanelContainer:
 	
 	_dynamic_settings_title = Label.new()
 	_dynamic_settings_title.text = "⚙ AJUSTES DEL MODO ACTIVO"
-	_dynamic_settings_title.add_theme_font_size_override("font_size", 10)
+	_dynamic_settings_title.add_theme_font_size_override("font_size", 12)
 	_dynamic_settings_title.add_theme_color_override("font_color", Color(0.5, 0.9, 1.0, 0.95))
 	_dynamic_settings_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(_dynamic_settings_title)
@@ -670,13 +670,13 @@ func _rebuild_dynamic_settings(mode: int):
 			
 			var h1 = Label.new()
 			h1.text = "🎮 CONTROLES DE CÁMARA LIBRE:"
-			h1.add_theme_font_size_override("font_size", 9)
+			h1.add_theme_font_size_override("font_size", 13)
 			h1.add_theme_color_override("font_color", Color(0.2, 1.0, 0.6, 1.0))
 			hint_vbox.add_child(h1)
 			
 			var h2 = Label.new()
 			h2.text = "• Moverse: Teclas W, A, S, D (o Flechas)\n• Subir / Bajar: Teclas Q / E (o Space / C)\n• Vuelo Rápido: Mantener Shift\n• Rotar Ángulo: Clic Derecho + Arrastrar\n• Zoom: Rueda del Mouse"
-			h2.add_theme_font_size_override("font_size", 8)
+			h2.add_theme_font_size_override("font_size", 12)
 			h2.add_theme_color_override("font_color", Color(0.85, 0.94, 1.0, 0.9))
 			hint_vbox.add_child(h2)
 			
@@ -730,7 +730,7 @@ func _rebuild_dynamic_settings(mode: int):
 	
 	var rec_title = Label.new()
 	rec_title.text = "🔴 PARÁMETROS DE VIDEO"
-	rec_title.add_theme_font_size_override("font_size", 9)
+	rec_title.add_theme_font_size_override("font_size", 13)
 	rec_title.add_theme_color_override("font_color", Color(1.0, 0.45, 0.45, 0.95))
 	_dynamic_settings_box.add_child(rec_title)
 	
@@ -745,7 +745,7 @@ func _create_slider_setting(label: String, min_val: float, max_val: float, defau
 	
 	var lbl = Label.new()
 	lbl.text = label
-	lbl.add_theme_font_size_override("font_size", 9)
+	lbl.add_theme_font_size_override("font_size", 13)
 	lbl.add_theme_color_override("font_color", Color(0.8, 0.9, 1.0, 0.9))
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.custom_minimum_size = Vector2(130, 0)
@@ -767,7 +767,7 @@ func _create_slider_setting(label: String, min_val: float, max_val: float, defau
 	var value_lbl = Label.new()
 	value_lbl.name = "ValueLabel"
 	value_lbl.text = str(int(default)) if config_key in ["recording_fps", "recording_quality"] else str(snappedf(default, 0.1))
-	value_lbl.add_theme_font_size_override("font_size", 9)
+	value_lbl.add_theme_font_size_override("font_size", 13)
 	value_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 0.5, 0.95))
 	value_lbl.custom_minimum_size = Vector2(35, 0)
 	value_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

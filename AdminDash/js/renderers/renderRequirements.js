@@ -6,7 +6,6 @@ const REQUIREMENTS_TYPES = [
     { value: 'ship', label: 'Nave requerida' },
     { value: 'quest_completed', label: 'Misión completada' },
     { value: 'unlock', label: 'Desbloqueo especial' },
-    { value: 'spheres', label: 'Esferas de colores' },
     { value: 'talent', label: 'Talento / Keystone' }
 ];
 const REQ_SECTIONS = {};

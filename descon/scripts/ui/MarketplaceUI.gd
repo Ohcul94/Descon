@@ -179,7 +179,7 @@ func _build_ui():
 		b.text = cat_name
 		b.toggle_mode = true
 		b.button_pressed = (cat_name == "TODAS")
-		b.add_theme_font_size_override("font_size", 11)
+		b.add_theme_font_size_override("font_size", 13)
 		b.pressed.connect(_on_category_pressed.bind(cat_name, b))
 		cat_bar.add_child(b)
 		if cat_name == "TODAS":
@@ -226,7 +226,7 @@ func _build_ui():
 
 	lbl_footer = Label.new()
 	lbl_footer.text = "Impuesto de venta aplicado al vendedor."
-	lbl_footer.add_theme_font_size_override("font_size", 11)
+	lbl_footer.add_theme_font_size_override("font_size", 13)
 	lbl_footer.add_theme_color_override("font_color", Color(0.6, 0.6, 0.65))
 	footer_hb.add_child(lbl_footer)
 
@@ -237,7 +237,7 @@ func _build_ui():
 	var footer_sep = Label.new()
 	footer_sep.name = "FooterSep"
 	footer_sep.text = "/"
-	footer_sep.add_theme_font_size_override("font_size", 11)
+	footer_sep.add_theme_font_size_override("font_size", 13)
 	footer_sep.add_theme_color_override("font_color", Color(0.6, 0.6, 0.65))
 	footer_sep.visible = false
 	footer_hb.add_child(footer_sep)
@@ -247,7 +247,7 @@ func _build_ui():
 	footer_hb.add_child(footer_ohcu_badge)
 
 	lbl_footer_dur = Label.new()
-	lbl_footer_dur.add_theme_font_size_override("font_size", 11)
+	lbl_footer_dur.add_theme_font_size_override("font_size", 13)
 	lbl_footer_dur.add_theme_color_override("font_color", Color(0.6, 0.6, 0.65))
 	lbl_footer_dur.visible = false
 	footer_hb.add_child(lbl_footer_dur)
@@ -599,14 +599,14 @@ func _create_listing_card(l: Dictionary) -> PanelContainer:
 	
 	var seller_lbl = Label.new()
 	seller_lbl.text = "Vendedor: " + str(l.get("sellerName", "?"))
-	seller_lbl.add_theme_font_size_override("font_size", 10)
+	seller_lbl.add_theme_font_size_override("font_size", 12)
 	seller_lbl.add_theme_color_override("font_color", Color(0.6, 0.6, 0.65))
 	vbox.add_child(seller_lbl)
 	
 	var time_lbl = Label.new()
 	var ms_left = int(l.get("expiresAt", 0)) - (NetworkManager.get_secure_server_time_ms() if NetworkManager else int(Time.get_unix_time_from_system() * 1000))
 	time_lbl.text = "Quedan " + _format_duration(ms_left)
-	time_lbl.add_theme_font_size_override("font_size", 10)
+	time_lbl.add_theme_font_size_override("font_size", 12)
 	time_lbl.add_theme_color_override("font_color", Color(0.85, 0.6, 0.2))
 	vbox.add_child(time_lbl)
 	
@@ -660,7 +660,7 @@ func _create_sell_card(item: Dictionary) -> PanelContainer:
 	var name_lbl = Label.new()
 	name_lbl.text = str(item.get("name", "?")).to_upper()
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_lbl.add_theme_font_size_override("font_size", 11)
+	name_lbl.add_theme_font_size_override("font_size", 13)
 	name_lbl.add_theme_color_override("font_color", _get_rarity_color(int(item.get("rarity", 0))))
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(name_lbl)
@@ -668,7 +668,7 @@ func _create_sell_card(item: Dictionary) -> PanelContainer:
 	var qty_lbl = Label.new()
 	qty_lbl.text = "Cantidad: " + str(int(item.get("amount", 1)))
 	qty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	qty_lbl.add_theme_font_size_override("font_size", 10)
+	qty_lbl.add_theme_font_size_override("font_size", 12)
 	qty_lbl.add_theme_color_override("font_color", Color(0.6, 0.6, 0.65))
 	vbox.add_child(qty_lbl)
 	
@@ -704,7 +704,7 @@ func _create_my_listing_row(l: Dictionary) -> PanelContainer:
 	var info = Label.new()
 	info.text = str(l.get("item", {}).get("name", "?")).to_upper() + " x" + str(l.get("amount", 1))
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_font_size_override("font_size", 12)
+	info.add_theme_font_size_override("font_size", 14)
 	hbox.add_child(info)
 
 	var price_badge = CurrencyUI.create_badge(str(l.get("currency", "hubs")), int(l.get("price", 0)), 12)
@@ -718,7 +718,7 @@ func _create_my_listing_row(l: Dictionary) -> PanelContainer:
 		"expired": status_lbl.text = "EXPIRADO"
 		"cancelled": status_lbl.text = "CANCELADO"
 		_: status_lbl.text = status.to_upper()
-	status_lbl.add_theme_font_size_override("font_size", 11)
+	status_lbl.add_theme_font_size_override("font_size", 13)
 	status_lbl.add_theme_color_override("font_color", Color(0.4, 0.9, 0.4) if status == "active" else (Color(0.9, 0.4, 0.4) if status == "sold" else Color(0.6, 0.6, 0.65)))
 	hbox.add_child(status_lbl)
 	
@@ -756,7 +756,7 @@ func _create_mailbox_row(entry: Dictionary) -> PanelContainer:
 	else:
 		info.text = str(entry.get("reason", ""))
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_font_size_override("font_size", 12)
+	info.add_theme_font_size_override("font_size", 14)
 	info.add_theme_color_override("font_color", Color(0.9, 0.85, 0.7))
 	hbox.add_child(info)
 
@@ -900,7 +900,7 @@ func _open_sell_modal(item: Dictionary):
 	vbox.add_child(spin_price)
 	
 	lbl_fee_preview = Label.new()
-	lbl_fee_preview.add_theme_font_size_override("font_size", 11)
+	lbl_fee_preview.add_theme_font_size_override("font_size", 13)
 	lbl_fee_preview.add_theme_color_override("font_color", Color(0.85, 0.6, 0.2))
 	vbox.add_child(lbl_fee_preview)
 	_update_fee_preview()

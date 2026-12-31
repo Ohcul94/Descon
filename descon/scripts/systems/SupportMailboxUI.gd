@@ -97,7 +97,7 @@ func _build_ui():
 	_no_mail_label.text = "NO TIENES RESPUESTAS DE SOPORTE ACTIVAS."
 	_no_mail_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_no_mail_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_no_mail_label.add_theme_font_size_override("font_size", 12)
+	_no_mail_label.add_theme_font_size_override("font_size", 14)
 	_no_mail_label.modulate = Color(0.5, 0.55, 0.6)
 	_no_mail_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_no_mail_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -159,7 +159,7 @@ func _create_mail_card(entry: Dictionary) -> PanelContainer:
 
 	var status_lbl = Label.new()
 	status_lbl.text = "🏁 FINALIZADO" if is_closed else ("✅ RESUELTO" if entry.get("status", "open") == "resolved" else "⏳ ABIERTO")
-	status_lbl.add_theme_font_size_override("font_size", 10)
+	status_lbl.add_theme_font_size_override("font_size", 12)
 	status_lbl.modulate = Color(1.0, 0.4, 0.4) if is_closed else (Color(0.3, 1.0, 0.4) if entry.get("status", "open") == "resolved" else Color(1.0, 0.65, 0.1))
 	header.add_child(status_lbl)
 
@@ -171,7 +171,7 @@ func _create_mail_card(entry: Dictionary) -> PanelContainer:
 	del_btn.text = "✕"
 	del_btn.custom_minimum_size = Vector2(24, 24)
 	del_btn.modulate = Color(1.0, 0.3, 0.3)
-	del_btn.add_theme_font_size_override("font_size", 10)
+	del_btn.add_theme_font_size_override("font_size", 12)
 	var mid = entry.get("id", "")
 	del_btn.pressed.connect(func():
 		if NetworkManager:
@@ -203,14 +203,14 @@ func _create_mail_card(entry: Dictionary) -> PanelContainer:
 	
 	var init_title = Label.new()
 	init_title.text = "TÚ (REPORTE ORIGINAL):"
-	init_title.add_theme_font_size_override("font_size", 9)
+	init_title.add_theme_font_size_override("font_size", 13)
 	init_title.modulate = Color(0.0, 0.85, 1.0)
 	init_vbox.add_child(init_title)
 	
 	var init_txt = Label.new()
 	init_txt.text = str(entry.get("bugDescription", ""))
 	init_txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	init_txt.add_theme_font_size_override("font_size", 11)
+	init_txt.add_theme_font_size_override("font_size", 13)
 	init_vbox.add_child(init_txt)
 	
 	chat_vbox.add_child(initial_bubble)
@@ -240,14 +240,14 @@ func _create_mail_card(entry: Dictionary) -> PanelContainer:
 			
 			var rep_title = Label.new()
 			rep_title.text = "SOPORTE:" if is_admin else "TÚ:"
-			rep_title.add_theme_font_size_override("font_size", 9)
+			rep_title.add_theme_font_size_override("font_size", 13)
 			rep_title.modulate = Color(0.3, 1.0, 0.4) if is_admin else Color(0.0, 0.85, 1.0)
 			rep_vbox.add_child(rep_title)
 			
 			var rep_txt = Label.new()
 			rep_txt.text = str(rep.get("text", ""))
 			rep_txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			rep_txt.add_theme_font_size_override("font_size", 11)
+			rep_txt.add_theme_font_size_override("font_size", 13)
 			rep_vbox.add_child(rep_txt)
 			
 			chat_vbox.add_child(bubble)
@@ -262,14 +262,14 @@ func _create_mail_card(entry: Dictionary) -> PanelContainer:
 		reply_input.placeholder_text = "Escribe tu respuesta para el Soporte..."
 		reply_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		reply_input.custom_minimum_size.y = 34
-		reply_input.add_theme_font_size_override("font_size", 12)
+		reply_input.add_theme_font_size_override("font_size", 14)
 		reply_row.add_child(reply_input)
 		
 		var send_btn = Button.new()
 		send_btn.text = "RESPONDER"
 		send_btn.custom_minimum_size = Vector2(100, 34)
 		send_btn.modulate = Color(0.0, 0.85, 1.0)
-		send_btn.add_theme_font_size_override("font_size", 11)
+		send_btn.add_theme_font_size_override("font_size", 13)
 		
 		var bug_id = entry.get("bugId", 0)
 		send_btn.pressed.connect(func():
@@ -287,7 +287,7 @@ func _create_mail_card(entry: Dictionary) -> PanelContainer:
 		var closed_lbl = Label.new()
 		closed_lbl.text = "🏁 ESTE REPORTE HA SIDO FINALIZADO Y CERRADO."
 		closed_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		closed_lbl.add_theme_font_size_override("font_size", 11)
+		closed_lbl.add_theme_font_size_override("font_size", 13)
 		closed_lbl.modulate = Color(1.0, 0.4, 0.4)
 		vbox.add_child(closed_lbl)
 

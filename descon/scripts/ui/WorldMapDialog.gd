@@ -96,7 +96,7 @@ func _build_ui():
 
 	coord_lbl = Label.new()
 	coord_lbl.text = "COORDENADAS"
-	coord_lbl.add_theme_font_size_override("font_size", 11)
+	coord_lbl.add_theme_font_size_override("font_size", 13)
 	coord_lbl.add_theme_color_override("font_color", forged.TEXT_SECONDARY)
 	coord_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	coord_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -204,7 +204,7 @@ func _update_dialog_layout() -> void:
 func _add_legend_item(parent: Container, label_text: String, col: Color):
 	var lbl = Label.new()
 	lbl.text = label_text
-	lbl.add_theme_font_size_override("font_size", 9)
+	lbl.add_theme_font_size_override("font_size", 13)
 	lbl.add_theme_color_override("font_color", col)
 	parent.add_child(lbl)
 

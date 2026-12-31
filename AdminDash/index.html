@@ -294,29 +294,31 @@
             </div>
             <p>Acceso de Nivel Maestro</p>
 
-            <!-- Selector de Entorno (v370.1) -->
-            <div style="display: flex; justify-content: space-between; gap: 10px; margin-bottom: 1rem; background: rgba(0,0,0,0.2); padding: 4px; border-radius: 10px;">
-                <button id="env-local" class="btn" style="flex: 1; margin: 0; padding: 8px 0; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.75rem;" onclick="setEnv('local')">LOCAL</button>
-                <button id="env-cloud" class="btn" style="flex: 1; margin: 0; padding: 8px 0; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.75rem;" onclick="setEnv('cloud')">ORACLE CLOUD</button>
-            </div>
-            <div style="font-size: 0.8rem; opacity: 0.6; margin-bottom: 1.5rem; font-family: 'JetBrains Mono'; text-align: center;">
-                Servidor: <span id="env-url-display">127.0.0.1:3333</span>
-            </div>
+            <form id="login-form" onsubmit="event.preventDefault(); connect();">
+                <!-- Selector de Entorno (v370.1) -->
+                <div style="display: flex; justify-content: space-between; gap: 10px; margin-bottom: 1rem; background: rgba(0,0,0,0.2); padding: 4px; border-radius: 10px;">
+                    <button type="button" id="env-local" class="btn" style="flex: 1; margin: 0; padding: 8px 0; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.75rem;" onclick="setEnv('local')">LOCAL</button>
+                    <button type="button" id="env-cloud" class="btn" style="flex: 1; margin: 0; padding: 8px 0; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.75rem;" onclick="setEnv('cloud')">ORACLE CLOUD</button>
+                </div>
+                <div style="font-size: 0.8rem; opacity: 0.6; margin-bottom: 1.5rem; font-family: 'JetBrains Mono'; text-align: center;">
+                    Servidor: <span id="env-url-display">127.0.0.1:3333</span>
+                </div>
 
-            <div class="field" style="text-align: left; margin-bottom: 1.5rem;">
-                <label>Usuario</label>
-                <input type="text" id="admin-user" placeholder="Caelli94">
-            </div>
-            <div class="field" style="text-align: left; margin-bottom: 1.5rem;">
-                <label>Contraseña</label>
-                <input type="password" id="admin-pass" placeholder="••••••••••••">
-            </div>
-            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 2rem; justify-content: flex-start;">
-                <input type="checkbox" id="remember-me" style="width: auto; cursor: pointer;">
-                <label for="remember-me" style="margin-bottom: 0; cursor: pointer;">Recordar credenciales</label>
-            </div>
-            <button class="btn btn-primary" style="width: 100%;" onclick="connect()">Verificar Identidad</button>
-            <button class="btn btn-secondary" style="width: 100%; margin-top: 8px; font-size: 0.78rem;" onclick="enterOfflineMode('talent-mapper')">🛠️ Vista Previa Offline (Diseño)</button>
+                <div class="field" style="text-align: left; margin-bottom: 1.5rem;">
+                    <label>Usuario</label>
+                    <input type="text" id="admin-user" placeholder="Caelli94" autocomplete="username">
+                </div>
+                <div class="field" style="text-align: left; margin-bottom: 1.5rem;">
+                    <label>Contraseña</label>
+                    <input type="password" id="admin-pass" placeholder="••••••••••••" autocomplete="current-password">
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 2rem; justify-content: flex-start;">
+                    <input type="checkbox" id="remember-me" style="width: auto; cursor: pointer;">
+                    <label for="remember-me" style="margin-bottom: 0; cursor: pointer;">Recordar sesión</label>
+                </div>
+                <button type="submit" id="login-submit-btn" class="btn btn-primary" style="width: 100%;">Verificar Identidad</button>
+                <button type="button" class="btn btn-secondary" style="width: 100%; margin-top: 8px; font-size: 0.78rem;" onclick="enterOfflineMode('talent-mapper')">🛠️ Vista Previa Offline (Diseño)</button>
+            </form>
             <p id="login-error" style="color: var(--danger); margin-top: 1.5rem; display: none;"></p>
         </div>
     </div>
@@ -418,8 +420,7 @@
                         <div class="nav-link sub" onclick="showTab('weapons')">🔫 Armamento (Láseres)</div>
                         <div class="nav-link sub" onclick="showTab('shields')">🛡️ Escudos</div>
                         <div class="nav-link sub" onclick="showTab('engines')">🚀 Motores</div>
-                        <div class="nav-link sub" onclick="showTab('spheres')">🔮 Esferas (Ítems)</div>
-                        <div class="nav-link sub" onclick="showTab('slot-expanders')">🧩 Expansores de Slots</div>
+                        <div class="nav-link sub" style="display:none;" onclick="showTab('spheres')">🔮 Esferas (Ítems)</div>
                         <div class="nav-link sub" onclick="showTab('modifiers')">🧪 Modificadores</div>
                     </div>
 
@@ -665,15 +666,6 @@
                 <div id="spheres-grid" class="grid"></div>
             </div>
 
-            <div id="view-slot-expanders" class="view">
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem;">
-                    <div style="color: #94a3b8; font-size: 0.85rem;">
-                        🧩 <strong style="color:#fff;">Expansores de Ranuras:</strong> ítems consumibles y comerciables en el Mercado que desbloquean ranuras extra (W, S, E) en la nave del piloto. Asignales una receta en <strong style="color:var(--accent);">Crafteo → Recetas</strong>.
-                    </div>
-                    <button class="btn btn-primary" onclick="addNewSlotExpander()">➕ AGREGAR EXPANSOR DE SLOT</button>
-                </div>
-                <div id="slot-expanders-grid" class="grid"></div>
-            </div>
 
             <div id="view-modifiers" class="view">
                 <div id="modifiers-grid" class="grid"></div>
@@ -1219,7 +1211,7 @@
     <script src="js/renderers/renderTutorial.js?v=1.0"></script>
     <script src="js/renderers/renderRankingsReports.js?v=1.24"></script>
     <script src="js/renderers.js?v=1.25"></script>
-    <script src="js/app.js?v=1.33"></script>
+    <script src="js/app.js?v=1.34"></script>
 
 </body>
 </html>

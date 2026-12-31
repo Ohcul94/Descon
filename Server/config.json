@@ -1721,63 +1721,6 @@
   ],
   "craftingRecipes": [
     {
-      "costHubs": 5000,
-      "costOhcu": 0,
-      "desc": "Instala +1 ranura permanente para Armas en tu nave.",
-      "id": "receta_exp_slot_w",
-      "ingredients": [
-        {
-          "amount": 10,
-          "itemId": "mat_celi1"
-        }
-      ],
-      "name": "Expansor de Ranura: Arma (W)",
-      "resultAmount": 1,
-      "resultCategory": "slotExpanders",
-      "resultItemId": "exp_slot_w",
-      "tags": [
-        "cat_slots"
-      ]
-    },
-    {
-      "costHubs": 5000,
-      "costOhcu": 0,
-      "desc": "Instala +1 ranura permanente para Escudos en tu nave.",
-      "id": "receta_exp_slot_s",
-      "ingredients": [
-        {
-          "amount": 10,
-          "itemId": "mat_rotuk1"
-        }
-      ],
-      "name": "Expansor de Ranura: Escudo (S)",
-      "resultAmount": 1,
-      "resultCategory": "slotExpanders",
-      "resultItemId": "exp_slot_s",
-      "tags": [
-        "cat_slots"
-      ]
-    },
-    {
-      "costHubs": 5000,
-      "costOhcu": 0,
-      "desc": "Instala +1 ranura permanente para Motores en tu nave.",
-      "id": "receta_exp_slot_e",
-      "ingredients": [
-        {
-          "amount": 10,
-          "itemId": "mat_linfis1"
-        }
-      ],
-      "name": "Expansor de Ranura: Motor (E)",
-      "resultAmount": 1,
-      "resultCategory": "slotExpanders",
-      "resultItemId": "exp_slot_e",
-      "tags": [
-        "cat_slots"
-      ]
-    },
-    {
       "color": "#e3e4e4",
       "costHubs": 1000,
       "costOhcu": 100,
@@ -5400,21 +5343,6 @@
           "amount": 1,
           "chance": 0.45,
           "itemId": "mat_esfera_utilidad"
-        },
-        {
-          "amount": 1,
-          "chance": 0.15,
-          "itemId": "exp_slot_w"
-        },
-        {
-          "amount": 1,
-          "chance": 0.15,
-          "itemId": "exp_slot_s"
-        },
-        {
-          "amount": 1,
-          "chance": 0.15,
-          "itemId": "exp_slot_e"
         }
       ],
       "mechanics": [
@@ -21704,12 +21632,12 @@
       "rotZ": 0,
       "shield": 10,
       "slotLimits": {
-        "maxW": 3,
-        "maxS": 3,
-        "maxE": 2,
-        "maxTotal": 6,
-        "respecEnabled": true,
-        "respecCostHubs": 50000,
+        "maxW": 1,
+        "maxS": 1,
+        "maxE": 1,
+        "maxTotal": 3,
+        "respecEnabled": false,
+        "respecCostHubs": 0,
         "respecCostOhcu": 0,
         "respecRefundItems": false
       },
@@ -21816,7 +21744,8 @@
       },
       "rotX": 0,
       "rotY": 0,
-      "rotZ": 0
+      "rotZ": 0,
+      "hidden": true
     },
     {
       "assetPath": "res://assets/Personajes/3D/Nave8/Nave8.glb",
@@ -21831,7 +21760,8 @@
       },
       "rotX": 0,
       "rotY": 0,
-      "rotZ": 0
+      "rotZ": 0,
+      "hidden": true
     },
     {
       "assetPath": "res://assets/Personajes/3D/Nave9/Nave9.glb",
@@ -21846,7 +21776,8 @@
       },
       "rotX": 0,
       "rotY": 0,
-      "rotZ": 0
+      "rotZ": 0,
+      "hidden": false
     },
     {
       "assetPath": "res://assets/Personajes/3D/Nave10/Nave10.glb",
@@ -21861,7 +21792,8 @@
       },
       "rotX": 0,
       "rotY": 0,
-      "rotZ": 0
+      "rotZ": 0,
+      "hidden": true
     },
     {
       "assetPath": "res://assets/Personajes/3D/Nave11/Nave11.glb",
@@ -21876,7 +21808,8 @@
       },
       "rotX": 0,
       "rotY": 0,
-      "rotZ": 0
+      "rotZ": 0,
+      "hidden": true
     },
     {
       "assetPath": "res://assets/Personajes/3D/Nave12/Nave12.glb",
@@ -21891,7 +21824,8 @@
       },
       "rotX": 0,
       "rotY": 0,
-      "rotZ": 0
+      "rotZ": 0,
+      "hidden": true
     },
     {
       "assetPath": "res://assets/Personajes/3D/Nave13/Nave13.glb",
@@ -21933,21 +21867,7 @@
             "ohcu": 40
           },
           "range": 500,
-          "requirements": [
-            {
-              "esferas": [
-                {
-                  "color": "amarilla",
-                  "count": 1
-                },
-                {
-                  "color": "amarilla",
-                  "count": 1
-                }
-              ],
-              "type": "spheres"
-            }
-          ],
+          "requirements": [],
           "sound": "res://Sonido/sfx/Disparos/Electron/electron_disparo.ogg",
           "soundVolumePercent": 45,
           "soundMaxDist": 1050
@@ -21972,21 +21892,7 @@
             "ohcu": 40
           },
           "range": 400,
-          "requirements": [
-            {
-              "esferas": [
-                {
-                  "color": "roja",
-                  "count": 1
-                },
-                {
-                  "color": "roja",
-                  "count": 1
-                }
-              ],
-              "type": "spheres"
-            }
-          ],
+          "requirements": [],
           "sound": "res://Sonido/sfx/Disparos/EMP/emp_disparo.ogg",
           "soundVolumePercent": 48,
           "soundMaxDist": 1100
@@ -22013,21 +21919,7 @@
             "ohcu": 40
           },
           "range": 400,
-          "requirements": [
-            {
-              "esferas": [
-                {
-                  "color": "verde",
-                  "count": 1
-                },
-                {
-                  "color": "verde",
-                  "count": 1
-                }
-              ],
-              "type": "spheres"
-            }
-          ],
+          "requirements": [],
           "sound": "res://Sonido/sfx/Disparos/Heal/heal_disparo.ogg",
           "soundVolumePercent": 45,
           "soundMaxDist": 1000
@@ -22073,21 +21965,7 @@
             "ohcu": 40
           },
           "range": 100,
-          "requirements": [
-            {
-              "esferas": [
-                {
-                  "color": "azul",
-                  "count": 1
-                },
-                {
-                  "color": "azul",
-                  "count": 1
-                }
-              ],
-              "type": "spheres"
-            }
-          ],
+          "requirements": [],
           "sound": "res://Sonido/sfx/Disparos/Melee/melee_disparo.ogg",
           "soundVolumePercent": 45,
           "soundMaxDist": 1000
@@ -22155,21 +22033,7 @@
             "ohcu": 40
           },
           "range": 400,
-          "requirements": [
-            {
-              "esferas": [
-                {
-                  "color": "verde",
-                  "count": 1
-                },
-                {
-                  "color": "roja",
-                  "count": 1
-                }
-              ],
-              "type": "spheres"
-            }
-          ],
+          "requirements": [],
           "sound": "res://Sonido/sfx/Disparos/Siphon/siphon_disparo.ogg",
           "soundVolumePercent": 45,
           "soundMaxDist": 1050
@@ -22190,9 +22054,9 @@
       {
         "base": 10,
         "desc": "Propulsión química.",
-        "dmgMod": 5,
+        "dmgMod": 0,
         "dmgModType": "flat",
-        "hpMod": 5,
+        "hpMod": 0,
         "hpModType": "flat",
         "icon": "res://assets/Motores/Motor1/Motor1.png",
         "id": "en1",
@@ -22201,18 +22065,19 @@
           "hubs": 2000,
           "ohcu": 200
         },
-        "shieldMod": 5,
+        "shieldMod": 0,
         "shieldModType": "flat",
         "speedMod": 0,
         "speedModType": "percent",
-        "assetPath": "res://assets/Motores/Motor1/Motor1.glb"
+        "assetPath": "res://assets/Motores/Motor1/Motor1.glb",
+        "role": "utilidad"
       },
       {
         "base": 40,
         "desc": "Estándar iónico.",
-        "dmgMod": 20,
+        "dmgMod": 0,
         "dmgModType": "flat",
-        "hpMod": 20,
+        "hpMod": 0,
         "hpModType": "flat",
         "icon": "res://assets/Motores/Motor2/Motor2.png",
         "id": "en2",
@@ -22227,19 +22092,20 @@
             "type": "level"
           }
         ],
-        "shieldMod": 20,
+        "shieldMod": 0,
         "shieldModType": "flat",
         "speedMod": 0,
         "speedModType": "percent",
-        "assetPath": "res://assets/Motores/Motor2/Motor2.glb"
+        "assetPath": "res://assets/Motores/Motor2/Motor2.glb",
+        "role": "utilidad"
       },
       {
         "base": 60,
         "desc": "Propulsor subatómico de empuje cuántico sostenido.",
-        "dmgMod": 25,
+        "dmgMod": 0,
         "dmgModType": "flat",
         "hidden": false,
-        "hpMod": 25,
+        "hpMod": 0,
         "hpModType": "flat",
         "icon": "res://assets/Motores/Motor3/Motor3.png",
         "id": "en3",
@@ -22254,11 +22120,12 @@
             "type": "level"
           }
         ],
-        "shieldMod": 25,
+        "shieldMod": 0,
         "shieldModType": "flat",
         "speedMod": 0,
         "speedModType": "percent",
-        "assetPath": "res://assets/Motores/Motor3/Motor3.glb"
+        "assetPath": "res://assets/Motores/Motor3/Motor3.glb",
+        "role": "utilidad"
       }
     ],
     "extras": [
@@ -22269,7 +22136,9 @@
         "prices": {
           "hubs": 50000,
           "ohcu": 50
-        }
+        },
+        "role": "utilidad",
+        "assetPath": "res://assets/Accesorios/Proa/Proa_Amarilla.glb"
       },
       {
         "desc": "Mayor alcance de escaneo.",
@@ -22278,7 +22147,9 @@
         "prices": {
           "hubs": 100000,
           "ohcu": 100
-        }
+        },
+        "role": "curacion",
+        "assetPath": "res://assets/Accesorios/Proa/Proa_Verde.glb"
       }
     ],
     "modifiers": [],
@@ -22943,7 +22814,7 @@
         "desc": "Protección básica.",
         "dmgMod": 0,
         "dmgModType": "percent",
-        "hpMod": 5,
+        "hpMod": 0,
         "hpModType": "flat",
         "icon": "res://assets/Escudos/Escudo1/Escudo1.png",
         "id": "sh1",
@@ -22953,15 +22824,16 @@
           "ohcu": 200
         },
         "shieldMod": 0,
-        "speedMod": 5,
+        "speedMod": 0,
         "speedModType": "flat",
         "shieldModType": "percent",
-        "assetPath": "res://assets/Escudos/Escudo1/Escudo1.glb"
+        "assetPath": "res://assets/Escudos/Escudo1/Escudo1.glb",
+        "role": "defensa"
       },
       {
         "base": 20,
         "desc": "Reforzado con titanio.",
-        "hpMod": 10,
+        "hpMod": 0,
         "hpModType": "flat",
         "icon": "res://assets/Escudos/Escudo2/Escudo2.png",
         "id": "sh2",
@@ -22976,13 +22848,14 @@
             "type": "level"
           }
         ],
-        "speedMod": 10,
+        "speedMod": 0,
         "speedModType": "flat",
         "shieldMod": 0,
         "shieldModType": "percent",
         "dmgMod": 0,
         "dmgModType": "percent",
-        "assetPath": "res://assets/Escudos/Escudo2/Escudo2.glb"
+        "assetPath": "res://assets/Escudos/Escudo2/Escudo2.glb",
+        "role": "defensa"
       },
       {
         "base": 35,
@@ -22990,7 +22863,7 @@
         "dmgMod": 0,
         "dmgModType": "percent",
         "hidden": false,
-        "hpMod": 20,
+        "hpMod": 0,
         "hpModType": "flat",
         "icon": "res://assets/Escudos/Escudo3/Escudo3.png",
         "id": "sh3",
@@ -23006,62 +22879,14 @@
           }
         ],
         "shieldMod": 0,
-        "speedMod": 15,
+        "speedMod": 0,
         "speedModType": "flat",
         "shieldModType": "percent",
-        "assetPath": "res://assets/Escudos/Escudo3/Escudo3.glb"
+        "assetPath": "res://assets/Escudos/Escudo3/Escudo3.glb",
+        "role": "curacion"
       }
     ],
-    "slotExpanders": [
-      {
-        "color": "#ff4444",
-        "desc": "Amplía en +1 la capacidad de ranuras de Arma (W) de tu nave.",
-        "grantSlot": "w",
-        "icon": "",
-        "id": "exp_slot_w",
-        "inShop": false,
-        "maxStack": 10,
-        "name": "Expansor de Arma (W)",
-        "prices": {
-          "hubs": 0,
-          "ohcu": 0
-        },
-        "soulbound": false,
-        "type": "consumible"
-      },
-      {
-        "color": "#00d2ff",
-        "desc": "Amplía en +1 la capacidad de ranuras de Escudo (S) de tu nave.",
-        "grantSlot": "s",
-        "icon": "",
-        "id": "exp_slot_s",
-        "inShop": false,
-        "maxStack": 10,
-        "name": "Expansor de Escudo (S)",
-        "prices": {
-          "hubs": 0,
-          "ohcu": 0
-        },
-        "soulbound": false,
-        "type": "consumible"
-      },
-      {
-        "color": "#ffcc00",
-        "desc": "Amplía en +1 la capacidad de ranuras de Motor (E) de tu nave.",
-        "grantSlot": "e",
-        "icon": "",
-        "id": "exp_slot_e",
-        "inShop": false,
-        "maxStack": 10,
-        "name": "Expansor de Motor (E)",
-        "prices": {
-          "hubs": 0,
-          "ohcu": 0
-        },
-        "soulbound": false,
-        "type": "consumible"
-      }
-    ],
+    "slotExpanders": [],
     "spheres": [
       {
         "color": "#7d3531",
@@ -23085,7 +22910,8 @@
             "flat": false
           }
         },
-        "type": "sphere"
+        "type": "sphere",
+        "hidden": true
       },
       {
         "color": "#389c99",
@@ -23108,7 +22934,8 @@
             "flat": false
           }
         },
-        "type": "sphere"
+        "type": "sphere",
+        "hidden": true
       },
       {
         "color": "#4f902c",
@@ -23126,7 +22953,8 @@
         "stats": {
           "healPct": 0.05
         },
-        "type": "sphere"
+        "type": "sphere",
+        "hidden": true
       },
       {
         "color": "#e5fb3c",
@@ -23144,14 +22972,15 @@
         "stats": {
           "speedPct": 0.02
         },
-        "type": "sphere"
+        "type": "sphere",
+        "hidden": true
       }
     ],
     "weapons": [
       {
         "base": 10,
         "desc": "Láser básico.",
-        "hpMod": 5,
+        "hpMod": 0,
         "hpModType": "flat",
         "icon": "res://assets/Armas/Arma1/Arma1.png",
         "id": "las1",
@@ -23161,18 +22990,19 @@
           "ohcu": 200
         },
         "requirements": [],
-        "speedMod": 5,
+        "speedMod": 0,
         "speedModType": "flat",
         "shieldMod": 0,
         "shieldModType": "percent",
         "dmgMod": 0,
         "dmgModType": "percent",
-        "assetPath": "res://assets/Armas/Arma1/Arma1.glb"
+        "assetPath": "res://assets/Armas/Arma1/Arma1.glb",
+        "role": "ataque"
       },
       {
         "base": 20,
         "desc": "Mejora en potencia.",
-        "hpMod": 10,
+        "hpMod": 0,
         "hpModType": "flat",
         "icon": "res://assets/Armas/Arma2/Arma2.png",
         "id": "las2",
@@ -23187,20 +23017,21 @@
             "type": "level"
           }
         ],
-        "speedMod": 10,
+        "speedMod": 0,
         "speedModType": "flat",
         "shieldMod": 0,
         "shieldModType": "percent",
         "dmgMod": 0,
         "dmgModType": "percent",
-        "assetPath": "res://assets/Armas/Arma2/Arma2.glb"
+        "assetPath": "res://assets/Armas/Arma2/Arma2.glb",
+        "role": "ataque"
       },
       {
         "base": 35,
         "desc": "Láser fotónico de grado militar avanzado.",
         "dmgMod": 0,
         "dmgModType": "percent",
-        "hpMod": 15,
+        "hpMod": 0,
         "hpModType": "flat",
         "icon": "res://assets/Armas/Arma3/Arma3.png",
         "id": "las3",
@@ -23215,11 +23046,12 @@
             "type": "level"
           }
         ],
-        "speedMod": 15,
+        "speedMod": 0,
         "speedModType": "flat",
         "shieldMod": 0,
         "shieldModType": "percent",
-        "assetPath": "res://assets/Armas/Arma3/Arma3.glb"
+        "assetPath": "res://assets/Armas/Arma3/Arma3.glb",
+        "role": "ataque"
       }
     ]
   },
@@ -23234,21 +23066,7 @@
       "id": "SK-HEAL-01",
       "name": "AUTO-REPARACIÓN",
       "range": 500,
-      "requirements": [
-        {
-          "esferas": [
-            {
-              "color": "verde",
-              "count": 1
-            },
-            {
-              "color": "verde",
-              "count": 1
-            }
-          ],
-          "type": "spheres"
-        }
-      ],
+      "requirements": [],
       "sound": "res://Sonido/sfx/Habilidades/auto_reparacion.ogg",
       "soundMaxDist": 1400,
       "soundVolumeDb": 0,
@@ -23281,23 +23099,6 @@
         {
           "min": 1,
           "type": "level"
-        },
-        {
-          "esferas": [
-            {
-              "color": "verde",
-              "count": 1
-            },
-            {
-              "color": "verde",
-              "count": 1
-            },
-            {
-              "color": "verde",
-              "count": 1
-            }
-          ],
-          "type": "spheres"
         }
       ],
       "sound": "res://Sonido/sfx/Habilidades/baliza_de_curacion.ogg",
@@ -23353,15 +23154,6 @@
         {
           "min": 1,
           "type": "level"
-        },
-        {
-          "esferas": [
-            {
-              "color": "amarilla",
-              "count": 1
-            }
-          ],
-          "type": "spheres"
         }
       ],
       "sound": "res://Sonido/sfx/Habilidades/blink.ogg",
@@ -23393,15 +23185,6 @@
         {
           "min": 1,
           "type": "level"
-        },
-        {
-          "esferas": [
-            {
-              "color": "azul",
-              "count": 1
-            }
-          ],
-          "type": "spheres"
         }
       ],
       "sound": "res://Sonido/sfx/Habilidades/escudo_celular.ogg",
@@ -23434,19 +23217,6 @@
         {
           "min": 1,
           "type": "level"
-        },
-        {
-          "esferas": [
-            {
-              "color": "roja",
-              "count": 1
-            },
-            {
-              "color": "roja",
-              "count": 1
-            }
-          ],
-          "type": "spheres"
         }
       ],
       "sound": "res://Sonido/sfx/Habilidades/esfera_de_terror.ogg",
@@ -23565,23 +23335,6 @@
         {
           "min": 1,
           "type": "level"
-        },
-        {
-          "esferas": [
-            {
-              "color": "amarilla",
-              "count": 1
-            },
-            {
-              "color": "amarilla",
-              "count": 1
-            },
-            {
-              "color": "verde",
-              "count": 1
-            }
-          ],
-          "type": "spheres"
         }
       ],
       "sound": "res://Sonido/sfx/Habilidades/invulnerabilidad.ogg",
@@ -23679,19 +23432,6 @@
         {
           "min": 1,
           "type": "level"
-        },
-        {
-          "esferas": [
-            {
-              "color": "roja",
-              "count": 1
-            },
-            {
-              "color": "roja",
-              "count": 1
-            }
-          ],
-          "type": "spheres"
         }
       ],
       "sound": "res://Sonido/sfx/Habilidades/reflect_omega.ogg",
@@ -23724,15 +23464,6 @@
         {
           "min": 1,
           "type": "level"
-        },
-        {
-          "esferas": [
-            {
-              "color": "verde",
-              "count": 1
-            }
-          ],
-          "type": "spheres"
         }
       ],
       "sound": "res://Sonido/sfx/Habilidades/regeneracion_alfa.ogg",
@@ -23763,27 +23494,6 @@
         {
           "min": 1,
           "type": "level"
-        },
-        {
-          "esferas": [
-            {
-              "color": "amarilla",
-              "count": 1
-            },
-            {
-              "color": "amarilla",
-              "count": 1
-            },
-            {
-              "color": "amarilla",
-              "count": 1
-            },
-            {
-              "color": "verde",
-              "count": 1
-            }
-          ],
-          "type": "spheres"
         }
       ],
       "revive_hp_pct": 50,
@@ -23818,23 +23528,6 @@
         {
           "min": 1,
           "type": "level"
-        },
-        {
-          "esferas": [
-            {
-              "color": "azul",
-              "count": 1
-            },
-            {
-              "color": "azul",
-              "count": 1
-            },
-            {
-              "color": "azul",
-              "count": 1
-            }
-          ],
-          "type": "spheres"
         }
       ],
       "sound": "res://Sonido/sfx/Habilidades/smoke_bomb.ogg",
@@ -23865,19 +23558,6 @@
         {
           "min": 1,
           "type": "level"
-        },
-        {
-          "esferas": [
-            {
-              "color": "amarilla",
-              "count": 1
-            },
-            {
-              "color": "amarilla",
-              "count": 1
-            }
-          ],
-          "type": "spheres"
         }
       ],
       "sound": "res://Sonido/sfx/Habilidades/stealth.ogg",
@@ -23940,17 +23620,7 @@
       "isUltimate": true,
       "name": "BASTIÓN COLOSAL",
       "passive": {
-        "requirements": [
-          {
-            "esferas": [
-              {
-                "color": "azul",
-                "count": 4
-              }
-            ],
-            "type": "spheres"
-          }
-        ],
+        "requirements": [],
         "stats": {
           "castTimeReductionPct": 0,
           "ccReductionPct": 0,
@@ -24003,17 +23673,7 @@
       "isUltimate": true,
       "name": "SENTENCIA DE EJECUCIÓN",
       "passive": {
-        "requirements": [
-          {
-            "esferas": [
-              {
-                "color": "roja",
-                "count": 4
-              }
-            ],
-            "type": "spheres"
-          }
-        ],
+        "requirements": [],
         "stats": {
           "castTimeReductionPct": 0,
           "ccReductionPct": 0,
@@ -24064,17 +23724,7 @@
       "isUltimate": true,
       "name": "PASO FANTASMA",
       "passive": {
-        "requirements": [
-          {
-            "esferas": [
-              {
-                "color": "amarilla",
-                "count": 4
-              }
-            ],
-            "type": "spheres"
-          }
-        ],
+        "requirements": [],
         "stats": {
           "castTimeReductionPct": 0,
           "ccReductionPct": 0,
@@ -24125,17 +23775,7 @@
       "isUltimate": true,
       "name": "FLORECER VITAL",
       "passive": {
-        "requirements": [
-          {
-            "esferas": [
-              {
-                "color": "verde",
-                "count": 4
-              }
-            ],
-            "type": "spheres"
-          }
-        ],
+        "requirements": [],
         "stats": {
           "castTimeReductionPct": 0,
           "ccReductionPct": 0,
@@ -24187,17 +23827,7 @@
       "isUltimate": true,
       "name": "OVERCLOCK TEMPORAL",
       "passive": {
-        "requirements": [
-          {
-            "esferas": [
-              {
-                "color": "amarilla",
-                "count": 4
-              }
-            ],
-            "type": "spheres"
-          }
-        ],
+        "requirements": [],
         "stats": {
           "castTimeReductionPct": 20,
           "ccReductionPct": 0,
@@ -24248,17 +23878,7 @@
       "isUltimate": true,
       "name": "SANTUARIO PURIFICADOR",
       "passive": {
-        "requirements": [
-          {
-            "esferas": [
-              {
-                "color": "verde",
-                "count": 4
-              }
-            ],
-            "type": "spheres"
-          }
-        ],
+        "requirements": [],
         "stats": {
           "castTimeReductionPct": 0,
           "ccReductionPct": 0,
@@ -24309,17 +23929,7 @@
       "isUltimate": true,
       "name": "SOBRECARGA OMEGA",
       "passive": {
-        "requirements": [
-          {
-            "esferas": [
-              {
-                "color": "roja",
-                "count": 4
-              }
-            ],
-            "type": "spheres"
-          }
-        ],
+        "requirements": [],
         "stats": {
           "castTimeReductionPct": 0,
           "ccReductionPct": 0,
@@ -24371,17 +23981,7 @@
       "isUltimate": true,
       "name": "PULSO DISRUPTOR",
       "passive": {
-        "requirements": [
-          {
-            "esferas": [
-              {
-                "color": "azul",
-                "count": 4
-              }
-            ],
-            "type": "spheres"
-          }
-        ],
+        "requirements": [],
         "stats": {
           "castTimeReductionPct": 0,
           "ccReductionPct": 30,
@@ -24438,23 +24038,6 @@
         {
           "min": 5,
           "type": "level"
-        },
-        {
-          "esferas": [
-            {
-              "color": "verde",
-              "count": 1
-            },
-            {
-              "color": "verde",
-              "count": 1
-            },
-            {
-              "color": "verde",
-              "count": 1
-            }
-          ],
-          "type": "spheres"
         }
       ],
       "sound": "res://Sonido/sfx/Habilidades/vinculo_vital.ogg",

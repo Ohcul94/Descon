@@ -144,7 +144,7 @@ static func style_close_button(btn: Button, size_px: float = 26.0, tip: String =
 		btn.add_theme_stylebox_override("pressed", sb_p)
 	else:
 		btn.text = "X"
-		btn.add_theme_font_size_override("font_size", 11)
+		btn.add_theme_font_size_override("font_size", 13)
 		btn.add_theme_color_override("font_color", GOLD_BRIGHT)
 		btn.add_theme_stylebox_override("normal", make_icon_button_style(false, false, false))
 		btn.add_theme_stylebox_override("hover", make_icon_button_style(false, true, false))
@@ -637,7 +637,7 @@ static func _build_modal_shell(host: Node, title: String, msg: String, custom_no
 	var title_lbl := Label.new()
 	title_lbl.text = title.strip_edges().to_upper()
 	title_lbl.theme_type_variation = &"ForgedTitle"
-	title_lbl.add_theme_font_size_override("font_size", 12)
+	title_lbl.add_theme_font_size_override("font_size", 14)
 	title_lbl.add_theme_color_override("font_color", _modal_title_color(title))
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -690,7 +690,7 @@ static func create_confirm_modal(
 	btn_ok.text = "CONFIRMAR"
 	btn_ok.focus_mode = Control.FOCUS_NONE
 	btn_ok.custom_minimum_size = Vector2(124, 32)
-	btn_ok.add_theme_font_size_override("font_size", 10)
+	btn_ok.add_theme_font_size_override("font_size", 12)
 	btn_ok.add_theme_color_override("font_color", GOLD_BRIGHT)
 	btn_ok.pressed.connect(func():
 		btn_ok.disabled = true
@@ -704,7 +704,7 @@ static func create_confirm_modal(
 	btn_cancel.text = "CANCELAR"
 	btn_cancel.focus_mode = Control.FOCUS_NONE
 	btn_cancel.custom_minimum_size = Vector2(124, 32)
-	btn_cancel.add_theme_font_size_override("font_size", 10)
+	btn_cancel.add_theme_font_size_override("font_size", 12)
 	btn_cancel.add_theme_color_override("font_color", TEXT_SECONDARY)
 	btn_cancel.pressed.connect(close_fn)
 	btn_hb.add_child(btn_cancel)
@@ -728,7 +728,7 @@ static func create_alert_modal(
 	btn_ok.text = "ENTENDIDO"
 	btn_ok.focus_mode = Control.FOCUS_NONE
 	btn_ok.custom_minimum_size = Vector2(130, 32)
-	btn_ok.add_theme_font_size_override("font_size", 10)
+	btn_ok.add_theme_font_size_override("font_size", 12)
 	btn_ok.add_theme_color_override("font_color", GOLD_BRIGHT)
 	btn_ok.pressed.connect(close_fn)
 	btn_hb.add_child(btn_ok)
@@ -918,7 +918,7 @@ static func make_ornate_section_header(title_text: String, accent: Color = GOLD_
 	var lbl := Label.new()
 	lbl.text = title_text.to_upper()
 	lbl.theme_type_variation = &"ForgedSection"
-	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_font_size_override("font_size", 13)
 	lbl.add_theme_color_override("font_color", Color(
 		lerpf(accent.r, 0.96, 0.45),
 		lerpf(accent.g, 0.91, 0.45),

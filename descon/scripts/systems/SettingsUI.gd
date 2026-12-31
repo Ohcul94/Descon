@@ -142,7 +142,7 @@ func _setup_ui():
 	
 	var pc_desc = Label.new()
 	pc_desc.text = "Control clásico. El disparo va hacia el cursor del mouse."
-	pc_desc.add_theme_font_size_override("font_size", 10)
+	pc_desc.add_theme_font_size_override("font_size", 12)
 	pc_desc.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7, 1))
 	pc_config.add_child(pc_desc)
 	
@@ -205,7 +205,7 @@ func _setup_ui():
 	
 	var sens_hint = Label.new()
 	sens_hint.text = "Ajusta qué tan lejos llega la mira al arrastrar el dedo en las habilidades."
-	sens_hint.add_theme_font_size_override("font_size", 10)
+	sens_hint.add_theme_font_size_override("font_size", 12)
 	sens_hint.add_theme_color_override("font_color", Color(0.6, 0.8, 0.6, 1))
 	sens_vbox.add_child(sens_hint)
 	
@@ -239,7 +239,7 @@ func _setup_ui():
 	
 	var mob_cam_hint = Label.new()
 	mob_cam_hint.text = "Velocidad de giro de la cámara al deslizar el panel táctil o joystick en celular."
-	mob_cam_hint.add_theme_font_size_override("font_size", 10)
+	mob_cam_hint.add_theme_font_size_override("font_size", 12)
 	mob_cam_hint.add_theme_color_override("font_color", Color(0.6, 0.8, 0.6, 1))
 	mob_cam_vbox.add_child(mob_cam_hint)
 	
@@ -438,7 +438,7 @@ func _setup_ui():
 	
 	var pc_cam_hint = Label.new()
 	pc_cam_hint.text = "Velocidad de giro de la cámara libre o híbrida al arrastrar el mouse."
-	pc_cam_hint.add_theme_font_size_override("font_size", 10)
+	pc_cam_hint.add_theme_font_size_override("font_size", 12)
 	pc_cam_hint.add_theme_color_override("font_color", Color(0.6, 0.8, 0.6, 1))
 	pc_cam_vbox.add_child(pc_cam_hint)
 
@@ -612,7 +612,7 @@ func _setup_ui():
 	
 	var scale3d_hint = Label.new()
 	scale3d_hint.text = "Reduce la resolución interna del espacio 3D para ganar rendimiento, manteniendo la nitidez de la interfaz al 100%."
-	scale3d_hint.add_theme_font_size_override("font_size", 10)
+	scale3d_hint.add_theme_font_size_override("font_size", 12)
 	scale3d_hint.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7, 1))
 	gfx_vbox.add_child(scale3d_hint)
 	
@@ -777,7 +777,7 @@ func _setup_ui():
 	var mobcam_sens_lbl = Label.new()
 	mobcam_sens_lbl.text = "SENSIBILIDAD DE ÓRBITA TÁCTIL"
 	mobcam_sens_lbl.visible = SettingsManager.mobile_mode
-	mobcam_sens_lbl.add_theme_font_size_override("font_size", 10)
+	mobcam_sens_lbl.add_theme_font_size_override("font_size", 12)
 	mobcam_sens_lbl.add_theme_color_override("font_color", Color(0.6, 0.8, 0.6, 1))
 	gfx_vbox.add_child(mobcam_sens_lbl)
 
@@ -1080,7 +1080,7 @@ func _setup_ui():
 	var audio_master_hint = Label.new()
 	audio_master_hint.text = "Configurá el volumen y el silencio de cada grupo por separado. Silenciar todo no borra tus niveles guardados."
 	audio_master_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	audio_master_hint.add_theme_font_size_override("font_size", 11)
+	audio_master_hint.add_theme_font_size_override("font_size", 13)
 	audio_master_hint.modulate.a = 0.72
 	audio_vbox.add_child(audio_master_hint)
 	
@@ -1138,7 +1138,7 @@ func _setup_ui():
 		var hint_lbl = Label.new()
 		hint_lbl.text = desc_text
 		hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		hint_lbl.add_theme_font_size_override("font_size", 10)
+		hint_lbl.add_theme_font_size_override("font_size", 12)
 		hint_lbl.modulate.a = 0.65
 		cat_vbox.add_child(hint_lbl)
 		

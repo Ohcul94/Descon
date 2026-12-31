@@ -254,6 +254,8 @@ function renderWeapons() {
                 </div>
                 <div style="flex-grow:1;">
                     <div class="field full"><label>Nombre del Arma</label><input type="text" value="${w.name}" onchange="config.shopItems.weapons[${i}].name = this.value"></div>
+                    <div class="field full"><label>Rol / Habilidades</label><select onchange="config.shopItems.weapons[${i}].role = this.value"><option value="ataque" ${(w.role||'ataque')==='ataque'?'selected':''}>⚔️ Ataque (Rojo)</option><option value="defensa" ${w.role==='defensa'?'selected':''}>🛡️ Defensa (Azul)</option><option value="curacion" ${w.role==='curacion'?'selected':''}>💚 Curación (Verde)</option><option value="utilidad" ${w.role==='utilidad'?'selected':''}>⚡ Utilidad (Amarillo)</option></select></div>
+                    <div class="field full"><label>Modelo 3D (.glb)</label><input type="text" value="${w.assetPath || ''}" placeholder="res://assets/Armas/Arma1/Arma1.glb" onchange="config.shopItems.weapons[${i}].assetPath = this.value"></div>
                 </div>
             </div>
             <div class="form-grid" style="margin-top:1rem;">
@@ -297,6 +299,8 @@ function renderShields() {
                 </div>
                 <div style="flex-grow:1;">
                     <div class="field full"><label>Nombre del Escudo</label><input type="text" value="${s.name}" onchange="config.shopItems.shields[${i}].name = this.value"></div>
+                    <div class="field full"><label>Rol / Habilidades</label><select onchange="config.shopItems.shields[${i}].role = this.value"><option value="defensa" ${(s.role||'defensa')==='defensa'?'selected':''}>🛡️ Defensa (Azul)</option><option value="curacion" ${s.role==='curacion'?'selected':''}>💚 Curación (Verde)</option><option value="ataque" ${s.role==='ataque'?'selected':''}>⚔️ Ataque (Rojo)</option><option value="utilidad" ${s.role==='utilidad'?'selected':''}>⚡ Utilidad (Amarillo)</option></select></div>
+                    <div class="field full"><label>Modelo 3D (.glb)</label><input type="text" value="${s.assetPath || ''}" placeholder="res://assets/Escudos/Escudo1/Escudo1.glb" onchange="config.shopItems.shields[${i}].assetPath = this.value"></div>
                 </div>
             </div>
             <div class="form-grid" style="margin-top:1rem;">
@@ -340,6 +344,8 @@ function renderEngines() {
                 </div>
                 <div style="flex-grow:1;">
                     <div class="field full"><label>Nombre del Motor</label><input type="text" value="${e.name}" onchange="config.shopItems.engines[${i}].name = this.value"></div>
+                    <div class="field full"><label>Rol / Habilidades</label><select onchange="config.shopItems.engines[${i}].role = this.value"><option value="utilidad" ${(e.role||'utilidad')==='utilidad'?'selected':''}>⚡ Utilidad (Amarillo)</option><option value="defensa" ${e.role==='defensa'?'selected':''}>🛡️ Defensa (Azul)</option><option value="ataque" ${e.role==='ataque'?'selected':''}>⚔️ Ataque (Rojo)</option><option value="curacion" ${e.role==='curacion'?'selected':''}>💚 Curación (Verde)</option></select></div>
+                    <div class="field full"><label>Modelo 3D (.glb)</label><input type="text" value="${e.assetPath || ''}" placeholder="res://assets/Motores/Motor1/Motor1.glb" onchange="config.shopItems.engines[${i}].assetPath = this.value"></div>
                 </div>
             </div>
             <div class="form-grid" style="margin-top:1rem;">

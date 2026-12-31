@@ -221,14 +221,14 @@ func _build_ui_structure():
 	var title_lbl = Label.new()
 	title_lbl.text = "EQUIPAMIENTO"
 	title_lbl.theme_type_variation = &"ForgedTitle"
-	title_lbl.add_theme_font_size_override("font_size", 12)
+	title_lbl.add_theme_font_size_override("font_size", 14)
 	title_lbl.add_theme_color_override("font_color", _ForgedUI_H.TEXT_TITLE)
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h_box.add_child(title_lbl)
 
 	_inv_pilot_badge_lbl = Label.new()
 	_inv_pilot_badge_lbl.text = ""
-	_inv_pilot_badge_lbl.add_theme_font_size_override("font_size", 10)
+	_inv_pilot_badge_lbl.add_theme_font_size_override("font_size", 12)
 	_inv_pilot_badge_lbl.add_theme_color_override("font_color", _ForgedUI_H.GOLD_BRIGHT)
 	_inv_pilot_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h_box.add_child(_inv_pilot_badge_lbl)
@@ -268,7 +268,7 @@ func _build_ui_structure():
 	btn_prev.text = "◀"
 	btn_prev.focus_mode = Control.FOCUS_NONE
 	btn_prev.custom_minimum_size = Vector2(26, 26)
-	btn_prev.add_theme_font_size_override("font_size", 9)
+	btn_prev.add_theme_font_size_override("font_size", 13)
 	btn_prev.pressed.connect(_cycle_previous_ship)
 	ship_selector_hb.add_child(btn_prev)
 
@@ -276,7 +276,7 @@ func _build_ui_structure():
 	ship_dropdown_btn = MenuButton.new()
 	ship_dropdown_btn.focus_mode = Control.FOCUS_NONE
 	ship_dropdown_btn.custom_minimum_size = Vector2(170, 26)
-	ship_dropdown_btn.add_theme_font_size_override("font_size", 11)
+	ship_dropdown_btn.add_theme_font_size_override("font_size", 13)
 	ship_dropdown_btn.add_theme_color_override("font_color", preload("res://scripts/ui/ForgedUIStyle.gd").GOLD_BRIGHT)
 	ship_dropdown_btn.get_popup().id_pressed.connect(_on_ship_menu_selected)
 	ship_selector_hb.add_child(ship_dropdown_btn)
@@ -285,7 +285,7 @@ func _build_ui_structure():
 	btn_next.text = "▶"
 	btn_next.focus_mode = Control.FOCUS_NONE
 	btn_next.custom_minimum_size = Vector2(26, 26)
-	btn_next.add_theme_font_size_override("font_size", 9)
+	btn_next.add_theme_font_size_override("font_size", 13)
 	btn_next.pressed.connect(_cycle_next_ship)
 	ship_selector_hb.add_child(btn_next)
 
@@ -298,7 +298,7 @@ func _build_ui_structure():
 	ship_activate_btn.text = "ACTIVAR"
 	ship_activate_btn.focus_mode = Control.FOCUS_NONE
 	ship_activate_btn.custom_minimum_size = Vector2(78, 26)
-	ship_activate_btn.add_theme_font_size_override("font_size", 9)
+	ship_activate_btn.add_theme_font_size_override("font_size", 13)
 	ship_activate_btn.add_theme_color_override("font_color", StatColors.POSITIVE)
 	var sb_act = StyleBoxFlat.new()
 	sb_act.bg_color = Color(0.05, 0.16, 0.11, 0.94)
@@ -314,7 +314,7 @@ func _build_ui_structure():
 	ship_status_label = Label.new()
 	ship_status_label.text = "● ACTIVA"
 	ship_status_label.theme_type_variation = &"ForgedValue"
-	ship_status_label.add_theme_font_size_override("font_size", 9)
+	ship_status_label.add_theme_font_size_override("font_size", 13)
 	ship_status_label.add_theme_color_override("font_color", StatColors.POSITIVE)
 	ship_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ship_selector_hb.add_child(ship_status_label)
@@ -334,7 +334,7 @@ func _build_ui_structure():
 
 	var l_title = Label.new()
 	l_title.text = "ARMAS (W)"
-	l_title.add_theme_font_size_override("font_size", 9)
+	l_title.add_theme_font_size_override("font_size", 13)
 	l_title.add_theme_color_override("font_color", Color(StatColors.ATTACK.r, StatColors.ATTACK.g, StatColors.ATTACK.b, 0.9))
 	l_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left_v.add_child(l_title)
@@ -363,7 +363,7 @@ func _build_ui_structure():
 
 	var r_title = Label.new()
 	r_title.text = "ESCUDOS (S)"
-	r_title.add_theme_font_size_override("font_size", 9)
+	r_title.add_theme_font_size_override("font_size", 13)
 	r_title.add_theme_color_override("font_color", Color(StatColors.SHIELD.r, StatColors.SHIELD.g, StatColors.SHIELD.b, 0.9))
 	r_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	right_v.add_child(r_title)
@@ -388,7 +388,7 @@ func _build_ui_structure():
 
 	var eng_lbl = Label.new()
 	eng_lbl.text = "MOTOR (E)"
-	eng_lbl.add_theme_font_size_override("font_size", 8)
+	eng_lbl.add_theme_font_size_override("font_size", 12)
 	eng_lbl.add_theme_color_override("font_color", Color(StatColors.SPEED.r, StatColors.SPEED.g, StatColors.SPEED.b, 0.9))
 	eng_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	eng_v.add_child(eng_lbl)
@@ -405,7 +405,7 @@ func _build_ui_structure():
 
 	var ext_lbl = Label.new()
 	ext_lbl.text = "EXTRAS (X)"
-	ext_lbl.add_theme_font_size_override("font_size", 8)
+	ext_lbl.add_theme_font_size_override("font_size", 12)
 	ext_lbl.add_theme_color_override("font_color", Color(StatColors.SPECIAL.r, StatColors.SPECIAL.g, StatColors.SPECIAL.b, 0.9))
 	ext_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ext_v.add_child(ext_lbl)
@@ -434,13 +434,13 @@ func _build_ui_structure():
 
 	slot_summary_label = Label.new()
 	slot_summary_label.text = "RANURAS: 3/8"
-	slot_summary_label.add_theme_font_size_override("font_size", 9)
+	slot_summary_label.add_theme_font_size_override("font_size", 13)
 	slot_summary_label.add_theme_color_override("font_color", _ForgedUI_H.TEXT_SECONDARY)
 	slot_bar_hb.add_child(slot_summary_label)
 
 	respec_slots_btn = preload("res://scripts/ui/ForgedUIStyle.gd").make_reset_button(_on_respec_slots_pressed, 22.0, "Reconfigurar ranuras de chasis", "RECONFIGURAR")
 	respec_slots_btn.custom_minimum_size = Vector2(114, 24)
-	respec_slots_btn.add_theme_font_size_override("font_size", 8)
+	respec_slots_btn.add_theme_font_size_override("font_size", 12)
 	respec_slots_btn.visible = false
 	slot_bar_hb.add_child(respec_slots_btn)
 
@@ -485,7 +485,7 @@ func _build_ui_structure():
 
 	bag_capacity_label = Label.new()
 	bag_capacity_label.text = "0/36"
-	bag_capacity_label.add_theme_font_size_override("font_size", 9)
+	bag_capacity_label.add_theme_font_size_override("font_size", 13)
 	bag_capacity_label.add_theme_color_override("font_color", Color(0.7, 0.8, 0.9, 0.7))
 	bag_capacity_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	filters_hb.add_child(bag_capacity_label)
@@ -523,7 +523,7 @@ func _build_ui_structure():
 	var btn_sort = Button.new()
 	btn_sort.text = "ORDENAR"
 	btn_sort.focus_mode = Control.FOCUS_NONE
-	btn_sort.add_theme_font_size_override("font_size", 9)
+	btn_sort.add_theme_font_size_override("font_size", 13)
 	btn_sort.pressed.connect(_sort_inventory)
 	footer_hb.add_child(btn_sort)
 
@@ -552,7 +552,7 @@ func _create_stat_badge(parent: Control, title: String, color: Color) -> Label:
 
 	var t = Label.new()
 	t.text = title
-	t.add_theme_font_size_override("font_size", 8)
+	t.add_theme_font_size_override("font_size", 12)
 	t.add_theme_color_override("font_color", _ForgedUI.TEXT_SECONDARY)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(t)
@@ -560,7 +560,7 @@ func _create_stat_badge(parent: Control, title: String, color: Color) -> Label:
 	var v = Label.new()
 	v.text = "0"
 	v.theme_type_variation = &"ForgedValue"
-	v.add_theme_font_size_override("font_size", 10)
+	v.add_theme_font_size_override("font_size", 12)
 	v.add_theme_color_override("font_color", color)
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hb.add_child(v)
@@ -570,7 +570,7 @@ func _create_stat_badge(parent: Control, title: String, color: Color) -> Label:
 func _create_filter_tab(parent: Control, label_text: String, filter_key: String) -> Button:
 	var btn = Button.new()
 	btn.text = label_text
-	btn.add_theme_font_size_override("font_size", 8)
+	btn.add_theme_font_size_override("font_size", 12)
 	btn.custom_minimum_size = Vector2(58, 22)
 	_update_filter_button_style(btn, filter_key == current_filter)
 	btn.pressed.connect(func():
@@ -652,15 +652,20 @@ func _setup_3d_ship_viewport(parent: Control):
 func _update_3d_ship_model():
 	if not is_instance_valid(ship_pivot): return
 	var viewing_equip: Dictionary = _get_viewing_ship_equip()
-	var cur_loadout_sig: String = EntityModularLoadout.loadout_signature(viewing_equip)
+	var cur_acc: Array = ["", "", "", ""]
+	var pl_node = get_tree().get_first_node_in_group("player")
+	if is_instance_valid(pl_node) and "visual_accessories" in pl_node:
+		cur_acc = pl_node.visual_accessories
+	var cur_loadout_sig: String = EntityModularLoadout.loadout_signature(viewing_equip) + "#" + EntityModularLoadout.accessories_signature(cur_acc)
 	if current_rendered_ship_id == viewing_ship_id and ship_pivot.get_child_count() > 0:
 		if _last_rendered_loadout_sig == cur_loadout_sig:
 			return
-		# Actualización en vivo de módulos 3D sobre el chasis girando sin reiniciar ni parpadear
+		# Actualización en vivo de módulos 3D y accesorios sobre el chasis girando sin reiniciar ni parpadear
 		_last_rendered_loadout_sig = cur_loadout_sig
 		var existing_model := ship_pivot.get_child(0)
 		if is_instance_valid(existing_model) and EntityModularLoadout.has_modular_sockets(existing_model):
 			EntityModularLoadout.apply_to_model(existing_model, viewing_equip)
+			EntityModularLoadout.apply_accessories_to_model(existing_model, cur_acc)
 			return
 	
 	current_rendered_ship_id = viewing_ship_id
@@ -697,6 +702,7 @@ func _update_3d_ship_model():
 			var instance = model_scene.instantiate()
 			_clean_internal_lights(instance)
 			var is_modular := EntityModularLoadout.apply_to_model(instance, viewing_equip)
+			EntityModularLoadout.apply_accessories_to_model(instance, cur_acc)
 			if not is_modular and viewing_ship_id >= 1 and viewing_ship_id <= 6:
 				_make_materials_unshaded(instance)
 			ship_pivot.add_child(instance)
@@ -947,13 +953,13 @@ func _setup_tooltip_panel():
 	margin.add_child(v)
 
 	tooltip_title = Label.new()
-	tooltip_title.add_theme_font_size_override("font_size", 11)
+	tooltip_title.add_theme_font_size_override("font_size", 13)
 	tooltip_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tooltip_title.custom_minimum_size.x = 210
 	v.add_child(tooltip_title)
 
 	tooltip_type = Label.new()
-	tooltip_type.add_theme_font_size_override("font_size", 8)
+	tooltip_type.add_theme_font_size_override("font_size", 12)
 	tooltip_type.modulate = Color(0.7, 0.7, 0.7)
 	tooltip_type.custom_minimum_size.x = 210
 	v.add_child(tooltip_type)
@@ -974,7 +980,7 @@ func _setup_tooltip_panel():
 	v.add_child(tooltip_stats)
 
 	tooltip_reqs = Label.new()
-	tooltip_reqs.add_theme_font_size_override("font_size", 8)
+	tooltip_reqs.add_theme_font_size_override("font_size", 12)
 	tooltip_reqs.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tooltip_reqs.custom_minimum_size.x = 210
 	v.add_child(tooltip_reqs)
@@ -1034,7 +1040,7 @@ func show_tooltip(item: Dictionary, target: Control, is_equipped_slot: bool = fa
 	if is_equipped_slot:
 		var btn_unequip = Button.new()
 		btn_unequip.text = "DESEQUIPAR"
-		btn_unequip.add_theme_font_size_override("font_size", 8)
+		btn_unequip.add_theme_font_size_override("font_size", 12)
 		btn_unequip.pressed.connect(func():
 			_unequip_item(slot_type, slot_index, item)
 			hide_tooltip()
@@ -1048,7 +1054,7 @@ func show_tooltip(item: Dictionary, target: Control, is_equipped_slot: bool = fa
 		if not is_resource and not is_consumable:
 			var btn_equip = Button.new()
 			btn_equip.text = "EQUIPAR"
-			btn_equip.add_theme_font_size_override("font_size", 8)
+			btn_equip.add_theme_font_size_override("font_size", 12)
 			btn_equip.pressed.connect(func():
 				_equip_item(item)
 				hide_tooltip()
@@ -1057,7 +1063,7 @@ func show_tooltip(item: Dictionary, target: Control, is_equipped_slot: bool = fa
 		elif is_consumable:
 			var btn_use = Button.new()
 			btn_use.text = "USAR"
-			btn_use.add_theme_font_size_override("font_size", 8)
+			btn_use.add_theme_font_size_override("font_size", 12)
 			btn_use.modulate = Color(0.5, 1.0, 0.6)
 			btn_use.pressed.connect(func():
 				_use_item(item)
@@ -1068,7 +1074,7 @@ func show_tooltip(item: Dictionary, target: Control, is_equipped_slot: bool = fa
 		if amount > 1:
 			var btn_split = Button.new()
 			btn_split.text = "SEPARAR"
-			btn_split.add_theme_font_size_override("font_size", 8)
+			btn_split.add_theme_font_size_override("font_size", 12)
 			btn_split.pressed.connect(func():
 				_open_split_modal(item)
 				hide_tooltip()
@@ -1078,7 +1084,7 @@ func show_tooltip(item: Dictionary, target: Control, is_equipped_slot: bool = fa
 		if not is_consumable:
 			var btn_sell = Button.new()
 			btn_sell.text = "VENDER"
-			btn_sell.add_theme_font_size_override("font_size", 8)
+			btn_sell.add_theme_font_size_override("font_size", 12)
 			btn_sell.modulate = Color(1.0, 0.45, 0.45)
 			btn_sell.pressed.connect(func():
 				_open_sell_modal(item)
@@ -1311,28 +1317,18 @@ func _render_equipment_slots():
 	var max_total = int(limits.get("maxTotal", 8))
 
 	if is_instance_valid(slot_summary_label):
-		slot_summary_label.text = "RANURAS: %d/%d  (W:%d/%d · S:%d/%d · E:%d/%d)" % [
-			total_used, max_total,
-			w_cap, int(limits.get("maxW", 5)),
-			s_cap, int(limits.get("maxS", 5)),
-			e_cap, int(limits.get("maxE", 5))
-		]
+		slot_summary_label.visible = false
 	if is_instance_valid(respec_slots_btn):
-		var has_extra = (max(0, int(extra_slots.get("w", 0))) + max(0, int(extra_slots.get("s", 0))) + max(0, int(extra_slots.get("e", 0)))) > 0
-		respec_slots_btn.visible = has_extra and bool(limits.get("respecEnabled", true))
+		respec_slots_btn.visible = false
 
 	var w_items = _filter_slot_items(ship_equip.get("w", []))
 	var s_items = _filter_slot_items(ship_equip.get("s", []))
 	var e_items = _filter_slot_items(ship_equip.get("e", []))
 	var x_items = _filter_slot_items(ship_equip.get("x", []))
 
-	var can_w = (w_cap < int(limits.get("maxW", 5))) and (total_used < max_total)
-	var can_s = (s_cap < int(limits.get("maxS", 5))) and (total_used < max_total)
-	var can_e = (e_cap < int(limits.get("maxE", 5))) and (total_used < max_total)
-
-	_populate_slot_column(left_slots_container, "w", max(w_cap, w_items.size()), w_items, StatColors.ATTACK, can_w)
-	_populate_slot_column(right_slots_container, "s", max(s_cap, s_items.size()), s_items, StatColors.SHIELD, can_s)
-	_populate_slot_row(bottom_engine_container, "e", max(e_cap, e_items.size()), e_items, StatColors.SPEED, can_e)
+	_populate_slot_column(left_slots_container, "w", max(w_cap, w_items.size()), w_items, StatColors.ATTACK, false)
+	_populate_slot_column(right_slots_container, "s", max(s_cap, s_items.size()), s_items, StatColors.SHIELD, false)
+	_populate_slot_row(bottom_engine_container, "e", max(e_cap, e_items.size()), e_items, StatColors.SPEED, false)
 	_populate_slot_row(bottom_extra_container, "x", max(x_cap, x_items.size()), x_items, StatColors.SPECIAL, false)
 
 
@@ -1450,7 +1446,7 @@ func _create_expand_slot_card(slot_type: String, theme_color: Color) -> PanelCon
 		var cnt_lbl = Label.new()
 		cnt_lbl.text = "x" + str(int(found.get("count", 1)))
 		cnt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cnt_lbl.add_theme_font_size_override("font_size", 8)
+		cnt_lbl.add_theme_font_size_override("font_size", 12)
 		cnt_lbl.modulate = Color(0.5, 1.0, 0.75)
 		cnt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(cnt_lbl)
@@ -1580,7 +1576,7 @@ func _create_slot_card(slot_type: String, slot_index: int, item_data, theme_colo
 			fallback_lbl.text = slot_type.to_upper() + str(slot_index + 1)
 			fallback_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			fallback_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			fallback_lbl.add_theme_font_size_override("font_size", 9)
+			fallback_lbl.add_theme_font_size_override("font_size", 13)
 			fallback_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			center.add_child(fallback_lbl)
 
@@ -1601,7 +1597,7 @@ func _create_slot_card(slot_type: String, slot_index: int, item_data, theme_colo
 		placeholder.theme_type_variation = &"ForgedSection"
 		placeholder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		placeholder.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		placeholder.add_theme_font_size_override("font_size", 11)
+		placeholder.add_theme_font_size_override("font_size", 13)
 		placeholder.add_theme_color_override("font_color", Color(theme_color.r, theme_color.g, theme_color.b, 0.36))
 		placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		center.add_child(placeholder)
@@ -1681,7 +1677,7 @@ func _create_bag_slot_cell(item: Dictionary) -> PanelContainer:
 			badge_lbl.text = "+" + (gs if gs != "" else "S")
 			badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			badge_lbl.add_theme_font_size_override("font_size", 11)
+			badge_lbl.add_theme_font_size_override("font_size", 13)
 			badge_lbl.add_theme_color_override("font_color", rarity_color)
 			badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			p.add_child(badge_lbl)
@@ -1690,7 +1686,7 @@ func _create_bag_slot_cell(item: Dictionary) -> PanelContainer:
 	if amount > 1:
 		var amt_lbl = Label.new()
 		amt_lbl.text = "x" + str(amount)
-		amt_lbl.add_theme_font_size_override("font_size", 9)
+		amt_lbl.add_theme_font_size_override("font_size", 13)
 		amt_lbl.add_theme_color_override("font_color", Color(0.92, 0.88, 0.78, 1.0))
 		amt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		amt_lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -1704,7 +1700,7 @@ func _create_bag_slot_cell(item: Dictionary) -> PanelContainer:
 		if not req_check.get("ok", true):
 			var lock_lbl = Label.new()
 			lock_lbl.text = "REQ"
-			lock_lbl.add_theme_font_size_override("font_size", 7)
+			lock_lbl.add_theme_font_size_override("font_size", 12)
 			lock_lbl.add_theme_color_override("font_color", Color(0.94, 0.36, 0.34, 1.0))
 			lock_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 			lock_lbl.add_theme_constant_override("outline_size", 2)
@@ -1798,12 +1794,11 @@ func _equip_item(item: Dictionary):
 	var slot_caps = GameConstants.get_effective_slots(extra_slots)
 	var max_for_slot = int(slot_caps.get(slot, 1))
 
-	if equipped_data[slot].size() >= max_for_slot:
-		NetworkManager.game_notification.emit({
-			"msg": "SLOTS LLENOS: Desequipa un módulo de esa categoría primero.",
-			"type": "error"
-		})
-		return
+	# Swap automático estilo Albion: si el slot está lleno, sustituye la pieza anterior (devolviéndola a la mochila)
+	while equipped_data[slot].size() >= max_for_slot:
+		var prev_item = equipped_data[slot].pop_back()
+		if prev_item != null:
+			inventory_items.append(prev_item)
 
 	equipped_data[slot].append(item.duplicate(true))
 	equipped_by_ship[sid_str] = equipped_data

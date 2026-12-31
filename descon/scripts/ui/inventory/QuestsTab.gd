@@ -98,7 +98,7 @@ func update_ui():
 		sb_press.border_color = Color(0.0, 0.85, 1.0)
 		sb_press.set_corner_radius_all(6)
 		btn.add_theme_stylebox_override("pressed", sb_press)
-		btn.add_theme_font_size_override("font_size", 11)
+		btn.add_theme_font_size_override("font_size", 13)
 
 		btn.pressed.connect(func():
 			selected_type_filter = opt.key
@@ -226,14 +226,14 @@ func update_ui():
 		
 		var desc_lbl = Label.new()
 		desc_lbl.text = q_desc
-		desc_lbl.add_theme_font_size_override("font_size", 10)
+		desc_lbl.add_theme_font_size_override("font_size", 12)
 		desc_lbl.modulate = Color(0.75, 0.85, 0.9, 0.75)
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info_vb.add_child(desc_lbl)
 		
 		# Línea de Progreso
 		var prog_lbl = Label.new()
-		prog_lbl.add_theme_font_size_override("font_size", 10)
+		prog_lbl.add_theme_font_size_override("font_size", 12)
 		prog_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		
 		# Obtener coordenadas si existen
@@ -305,7 +305,7 @@ func update_ui():
 			else:
 				gate_lbl.text = "🚪 Al completar: desbloquea el portal a " + gate_display + gate_suffix
 				gate_lbl.modulate = Color(0.4, 1.0, 0.5)
-			gate_lbl.add_theme_font_size_override("font_size", 8)
+			gate_lbl.add_theme_font_size_override("font_size", 12)
 			info_vb.add_child(gate_lbl)
 		
 		# Separador vertical sutil
@@ -322,7 +322,7 @@ func update_ui():
 		
 		var rew_title = Label.new()
 		rew_title.text = "RECOMPENSAS:"
-		rew_title.add_theme_font_size_override("font_size", 9)
+		rew_title.add_theme_font_size_override("font_size", 13)
 		rew_title.modulate = Color(0.6, 0.7, 0.8, 0.8)
 		rewards_vb.add_child(rew_title)
 		
@@ -334,7 +334,7 @@ func update_ui():
 			var exp_lbl = Label.new()
 			exp_lbl.text = "⭐ EXP: +" + str(int(reward.get("exp", 0)))
 			exp_lbl.modulate = StatColors.EXP_TEXT
-			exp_lbl.add_theme_font_size_override("font_size", 9)
+			exp_lbl.add_theme_font_size_override("font_size", 13)
 			rew_hb.add_child(exp_lbl)
 			
 		if int(reward.get("hubs", 0)) > 0:
@@ -351,7 +351,7 @@ func update_ui():
 			var items_lbl = Label.new()
 			items_lbl.text = "🎁 +" + str(items_reward.size()) + " Ítems"
 			items_lbl.modulate = Color.ORANGE
-			items_lbl.add_theme_font_size_override("font_size", 9)
+			items_lbl.add_theme_font_size_override("font_size", 13)
 			rew_hb.add_child(items_lbl)
 			
 		# Desbloqueos de recompensa
@@ -365,7 +365,7 @@ func update_ui():
 				var u_lbl = Label.new()
 				u_lbl.text = "🔓 " + str(u.get("label", "Desbloqueo especial"))
 				u_lbl.modulate = Color(1.0, 0.84, 0.0)
-				u_lbl.add_theme_font_size_override("font_size", 8)
+				u_lbl.add_theme_font_size_override("font_size", 12)
 				unlocks_vb.add_child(u_lbl)
 			
 		# Separador vertical sutil
@@ -382,7 +382,7 @@ func update_ui():
 		
 		var btn = Button.new()
 		btn.custom_minimum_size = Vector2(130, 36)
-		btn.add_theme_font_size_override("font_size", 10)
+		btn.add_theme_font_size_override("font_size", 12)
 		btn_container.add_child(btn)
 		
 		if is_completed:
@@ -427,7 +427,7 @@ func update_ui():
 			var btn_abandon = Button.new()
 			btn_abandon.text = "ABANDONAR"
 			btn_abandon.custom_minimum_size = Vector2(130, 24)
-			btn_abandon.add_theme_font_size_override("font_size", 8)
+			btn_abandon.add_theme_font_size_override("font_size", 12)
 			var sb_ab = StyleBoxFlat.new()
 			sb_ab.bg_color = Color(0.25, 0.06, 0.08, 0.75)
 			sb_ab.border_width_bottom = 1
@@ -526,7 +526,7 @@ func _open_reward_selector(q_id, pool, sel_count):
 	var instr = Label.new()
 	instr.text = "Selecciona " + str(sel_count) + " de " + str(pool.size()) + " items disponibles:"
 	instr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	instr.add_theme_font_size_override("font_size", 11)
+	instr.add_theme_font_size_override("font_size", 13)
 	instr.modulate.a = 0.85
 	vbox.add_child(instr)
 

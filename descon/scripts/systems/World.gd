@@ -284,7 +284,7 @@ func _setup_warp_overlay() -> void:
 	tag.name = "WarpTag"
 	tag.text = "TRANSICIÓN ESPACIAL"
 	tag.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
-	tag.add_theme_font_size_override("font_size", 12)
+	tag.add_theme_font_size_override("font_size", 14)
 	tag.add_theme_color_override("font_color", Color(0.2, 0.95, 0.4, 0.8)) # Neón verde
 	vbox.add_child(tag)
 	_warp_label_tag = tag
@@ -302,7 +302,7 @@ func _setup_warp_overlay() -> void:
 	status.name = "WarpStatus"
 	status.text = "Sincronizando bioma y coordenadas 2.5D..."
 	status.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
-	status.add_theme_font_size_override("font_size", 12)
+	status.add_theme_font_size_override("font_size", 14)
 	status.add_theme_color_override("font_color", Color(0.5, 0.65, 0.8, 0.7))
 	vbox.add_child(status)
 	_warp_label_status = status

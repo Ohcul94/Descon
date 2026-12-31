@@ -4,7 +4,7 @@ const { calculateFinalStats } = require('./statCalculator'); // v266.135: Recalc
 const { getMasterItemConfig: getMasterItemConfigFull, getSkillMasterConfig, checkRequirements, normalizeSphereColor, sphereColorFromSkillType, validatePlayerSkillRequirements } = require('./equipRequirements'); // v400.0: Requisitos de equipamiento
 const visibilityGuard = require('./visibilityGuard'); // v620.0: Ojito de visibilidad de ítems
 const security = require('../utils/security'); // v6.03 - Centralización de Admin
-const { resolveShipModel, getPlayerEffectiveSlots, canInstallSlotExpander, normalizeSlotLimits, getBaseShip } = require('../utils/shipUtils');
+const { resolveShipModel, getPlayerEffectiveSlots, canInstallSlotExpander, normalizeSlotLimits, getBaseShip, syncEquippedToRoleSlots } = require('../utils/shipUtils');
 const { isSafeZone, checkCombatLock: checkCombatLockBase } = require('../utils/zoneUtils');
 const { sanitizeBasicAttackSelection } = require('./basicAttackConfig');
 
@@ -611,9 +611,10 @@ function registerInventoryHandlers(socket, io, state) {
 
             const isResource = id.startsWith('mat_') || itemType === 'resource';
             const isRecipe = id.startsWith('recipe_') || itemType === 'recipe';
-            if (isResource || isRecipe) {
+            const isObsolete = id.startsWith('esfera_') || id.startsWith('sphere_') || id.startsWith('exp_slot_') || itemType === 'sphere' || !!item.grantSlot;
+            if (isResource || isRecipe || isObsolete) {
                 sendInventoryData(socket, user);
-                return socket.emit('authError', 'LOS MATERIALES Y RECETAS NO PUEDEN EQUIPARSE');
+                return socket.emit('authError', isObsolete ? 'ESTE ÍTEM OBSOLETO YA NO SE EQUIPA' : 'LOS MATERIALES Y RECETAS NO PUEDEN EQUIPARSE');
             }
 
             let slot = 'x';
@@ -623,7 +624,7 @@ function registerInventoryHandlers(socket, io, state) {
 
             const targetId = user.gameData.currentShipId || 1;
             const shipKey = targetId.toString();
-            // Equipamiento compartido del piloto
+            // Equipamiento compartido del piloto (1 slot único por categoría)
             const rawEquip = user.gameData.equipped || getShipEquip(user, shipKey);
             let shipEquip = JSON.parse(JSON.stringify({
                 w: Array.isArray(rawEquip.w) ? rawEquip.w : [],
@@ -634,11 +635,6 @@ function registerInventoryHandlers(socket, io, state) {
 
             const effectiveSlots = getPlayerEffectiveSlots(user, state.SERVER_CONFIG);
             const max = effectiveSlots[slot] || 1;
-
-            if (shipEquip[slot].length >= max) {
-                sendInventoryData(socket, user);
-                return socket.emit('authError', `BODEGA LLENA: No hay más espacio para ${slot.toUpperCase()}`);
-            }
 
             // v400.0: Requisitos de equipamiento (nivel, misiones completadas, etc.)
             const masterItem = getMasterItemConfigFull(item.id, state.SERVER_CONFIG);
@@ -657,6 +653,11 @@ function registerInventoryHandlers(socket, io, state) {
             }
 
             user.gameData.inventory.splice(idx, 1);
+            // Swap automático estilo Albion: si el slot único está ocupado, la pieza anterior vuelve al inventario
+            while (shipEquip[slot].length >= max) {
+                const prevItem = shipEquip[slot].pop();
+                if (prevItem) user.gameData.inventory.push(prevItem);
+            }
             shipEquip[slot].push(item);
 
             user.gameData.equipped = shipEquip;
@@ -664,8 +665,12 @@ function registerInventoryHandlers(socket, io, state) {
             if (user.gameData.equippedByShip instanceof Map) user.gameData.equippedByShip.set(shipKey, shipEquip);
             else user.gameData.equippedByShip[shipKey] = shipEquip;
 
+            // Proyectar las 4 piezas equipadas hacia los 4 slots de habilidades/roles internos
+            syncEquippedToRoleSlots(user, state.SERVER_CONFIG);
+
             user.markModified('gameData.equippedByShip');
             user.markModified('gameData.equipped');
+            user.markModified('gameData.spheres');
             user.markModified('gameData');
             await user.save();
             socket.dbUser = user;
@@ -673,20 +678,23 @@ function registerInventoryHandlers(socket, io, state) {
             // Sincronizar RAM (p) para persistencia en desconexión (F5)
             p.inventory = JSON.parse(JSON.stringify(user.gameData.inventory));
             p.equipped = shipEquip;
+            p.spheres = JSON.parse(JSON.stringify(user.gameData.spheres || []));
 
             // Recalcular Stats en RAM e informar al cliente
             calculateFinalStats(p, state.SERVER_CONFIG);
             const _vl1 = {
                 w: (p.equipped && Array.isArray(p.equipped.w)) ? p.equipped.w.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : [],
                 s: (p.equipped && Array.isArray(p.equipped.s)) ? p.equipped.s.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : [],
-                e: (p.equipped && Array.isArray(p.equipped.e)) ? p.equipped.e.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : []
+                e: (p.equipped && Array.isArray(p.equipped.e)) ? p.equipped.e.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : [],
+                x: (p.equipped && Array.isArray(p.equipped.x)) ? p.equipped.x.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : []
             };
             io.to(`zone_${p.zone}`).emit('playerStatSync', { 
                 id: socket.id, 
                 hp: p.hp, shield: p.shield, 
                 maxHp: p.maxHp, maxShield: p.maxShield,
                 speed: p.speed || 300,
-                visualLoadout: _vl1
+                visualLoadout: _vl1,
+                spheres: p.spheres
             });
 
             sendInventoryData(socket, user);
@@ -845,8 +853,12 @@ function registerInventoryHandlers(socket, io, state) {
             if (user.gameData.equippedByShip instanceof Map) user.gameData.equippedByShip.set(shipKey, shipEquip);
             else user.gameData.equippedByShip[shipKey] = shipEquip;
             
+            // Proyectar las 4 piezas equipadas hacia los 4 slots de habilidades/roles internos
+            syncEquippedToRoleSlots(user, state.SERVER_CONFIG);
+
             user.markModified('gameData.equippedByShip');
             user.markModified('gameData.equipped');
+            user.markModified('gameData.spheres');
             user.markModified('gameData');
             await user.save();
             socket.dbUser = user;
@@ -854,19 +866,22 @@ function registerInventoryHandlers(socket, io, state) {
             // Sincronizar RAM (p) para persistencia en desconexión (F5)
             p.inventory = JSON.parse(JSON.stringify(user.gameData.inventory));
             p.equipped = shipEquip;
+            p.spheres = JSON.parse(JSON.stringify(user.gameData.spheres || []));
             
             calculateFinalStats(p, state.SERVER_CONFIG);
             const _vl1 = {
                 w: (p.equipped && Array.isArray(p.equipped.w)) ? p.equipped.w.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : [],
                 s: (p.equipped && Array.isArray(p.equipped.s)) ? p.equipped.s.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : [],
-                e: (p.equipped && Array.isArray(p.equipped.e)) ? p.equipped.e.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : []
+                e: (p.equipped && Array.isArray(p.equipped.e)) ? p.equipped.e.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : [],
+                x: (p.equipped && Array.isArray(p.equipped.x)) ? p.equipped.x.map(it => typeof it === 'string' ? it : (it && (it.id || it.itemId) || '')).filter(Boolean) : []
             };
             io.to(`zone_${p.zone}`).emit('playerStatSync', { 
                 id: socket.id, 
                 hp: p.hp, shield: p.shield, 
                 maxHp: p.maxHp, maxShield: p.maxShield,
                 speed: p.speed || 300,
-                visualLoadout: _vl1
+                visualLoadout: _vl1,
+                spheres: p.spheres
             });
 
             sendInventoryData(socket, user);
@@ -1233,8 +1248,19 @@ function registerInventoryHandlers(socket, io, state) {
         } catch (e) { console.error("[SPHERE-UNEQUIP-ERROR]", e); }
     });
 
-    // v760.0: INSTALAR ESFERA FÍSICA (ítem crafteado) EN UN SLOT ORBITAL
-    socket.on('equipSphereItem', async (data) => {
+    // v760.0 -> Reemplazado por Sistema Unificado de 4 Slots Modulares (las esferas físicas ya no se instalan manualmente)
+    socket.on('equipSphereItem', async () => {
+        if (socket.dbUser) sendInventoryData(socket, socket.dbUser);
+        return socket.emit('gameNotification', { msg: 'Las esferas fueron reemplazadas: tu equipo (Arma, Escudo, Propulsión y Módulo) define tus roles y habilidades.', type: 'info' });
+    });
+
+    socket.on('unequipSphereItem', async () => {
+        if (socket.dbUser) sendInventoryData(socket, socket.dbUser);
+        return socket.emit('gameNotification', { msg: 'Para cambiar un rol, cambiá la pieza equipada en tu nave.', type: 'info' });
+    });
+
+    // Legacy handlers desactivados arriba
+    const _legacyEquipSphereItem = (async (data) => {
         if (!socket.dbUser || !state.players[socket.id]) return;
         const p = state.players[socket.id];
 
@@ -1342,8 +1368,8 @@ function registerInventoryHandlers(socket, io, state) {
         } catch (e) { console.error("[SPHERE-INSTALL-ERROR]", e); }
     });
 
-    // v760.0: RETIRAR ESFERA FÍSICA DE UN SLOT (vuelve al inventario como ítem)
-    socket.on('unequipSphereItem', async (data) => {
+    // Legacy handler desactivado arriba (reemplazado por 4 slots unificados)
+    const _legacyUnequipSphereItem = (async (data) => {
         if (!socket.dbUser || !state.players[socket.id]) return;
         const p = state.players[socket.id];
 
@@ -1803,7 +1829,11 @@ function registerInventoryHandlers(socket, io, state) {
     });
 
     // INSTALAR EXPANSOR DESDE BOTÓN '+' DE LA NAVE
-    socket.on('installSlotExpander', async (data) => {
+    socket.on('installSlotExpander', async (_data) => {
+        return socket.emit('gameNotification', { msg: 'Los expansores de ranuras han sido deshabilitados.', type: 'warning' });
+    });
+
+    socket.on('installSlotExpander_disabled_legacy', async (data) => {
         if (!socket.dbUser || !state.players[socket.id]) return;
         const p = state.players[socket.id];
 
@@ -1861,6 +1891,10 @@ function registerInventoryHandlers(socket, io, state) {
 
     // RECONFIGURACIÓN DE CHASIS (RESPEC DE SLOTS A 1+1+1)
     socket.on('respecSlots', async () => {
+        return socket.emit('gameNotification', { msg: 'Los expansores de ranuras han sido deshabilitados.', type: 'warning' });
+    });
+
+    socket.on('respecSlots_disabled_legacy', async () => {
         if (!socket.dbUser || !state.players[socket.id]) return;
         const p = state.players[socket.id];
 

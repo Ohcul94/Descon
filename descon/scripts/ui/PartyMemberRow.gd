@@ -296,7 +296,7 @@ func _show_role_menu():
 	
 	var title = Label.new()
 	title.text = "  ASIGNAR ROL A " + target_display
-	title.add_theme_font_size_override("font_size", 9)
+	title.add_theme_font_size_override("font_size", 13)
 	title.add_theme_color_override("font_color", forged.TEXT_TITLE)
 	vbox.add_child(title)
 	
@@ -315,7 +315,7 @@ func _show_role_menu():
 		btn.text = "  " + r.icon + "  " + r.label + " - " + r.desc
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.custom_minimum_size = Vector2(190, 24)
-		btn.add_theme_font_size_override("font_size", 10)
+		btn.add_theme_font_size_override("font_size", 12)
 		var role_id = r.id
 		btn.pressed.connect(func(): _on_role_selected(role_id))
 		vbox.add_child(btn)
@@ -331,7 +331,7 @@ func _show_role_menu():
 		clear_btn.text = "  ❌  Quitar Rol"
 		clear_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		clear_btn.custom_minimum_size = Vector2(190, 24)
-		clear_btn.add_theme_font_size_override("font_size", 10)
+		clear_btn.add_theme_font_size_override("font_size", 12)
 		clear_btn.add_theme_color_override("font_color", Color.GRAY)
 		clear_btn.pressed.connect(func(): _on_role_selected(""))
 		vbox.add_child(clear_btn)

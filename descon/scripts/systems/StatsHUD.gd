@@ -33,7 +33,7 @@ func _ready():
 		if not is_instance_valid(speed_label):
 			speed_label = Label.new()
 			speed_label.name = "SpeedLabel"
-			speed_label.add_theme_font_size_override("font_size", 10)
+			speed_label.add_theme_font_size_override("font_size", 12)
 			speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			speed_label.modulate = StatColors.SPEED
 			vbox.add_child(speed_label)

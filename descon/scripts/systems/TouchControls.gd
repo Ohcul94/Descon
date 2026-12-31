@@ -332,7 +332,7 @@ func _update_icon_tooltips():
 		tooltip_lbl.top_level = true
 		tooltip_lbl.z_index = 210
 		tooltip_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tooltip_lbl.add_theme_font_size_override("font_size", 11)
+		tooltip_lbl.add_theme_font_size_override("font_size", 13)
 		tooltip_lbl.add_theme_color_override("font_color", preload("res://scripts/ui/ForgedUIStyle.gd").TEXT_TITLE)
 		var tt_sb = StyleBoxFlat.new()
 		tt_sb.bg_color = Color(0.045, 0.040, 0.035, 0.96)
@@ -568,7 +568,7 @@ func _ensure_ui_list_panel():
 	title.theme_type_variation = &"ForgedTitle"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", _ForgedUI.TEXT_TITLE)
-	title.add_theme_font_size_override("font_size", 12)
+	title.add_theme_font_size_override("font_size", 14)
 	vbox.add_child(title)
 
 	vbox.add_child(HSeparator.new())
@@ -577,7 +577,7 @@ func _ensure_ui_list_panel():
 		var cb = CheckBox.new()
 		cb.name = "Chk_" + item.id
 		cb.text = str(item.label)
-		cb.add_theme_font_size_override("font_size", 12)
+		cb.add_theme_font_size_override("font_size", 14)
 		cb.add_theme_constant_override("h_separation", 8)
 		cb.add_theme_color_override("font_color", _ForgedUI.TEXT_PRIMARY)
 		cb.add_theme_color_override("font_hover_color", _ForgedUI.GOLD_BRIGHT)
@@ -600,14 +600,14 @@ func _ensure_ui_list_panel():
 	var all_btn = Button.new()
 	all_btn.text = "MARCAR TODO"
 	all_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	all_btn.add_theme_font_size_override("font_size", 11)
+	all_btn.add_theme_font_size_override("font_size", 13)
 	all_btn.pressed.connect(_set_all_ui_panels.bind(true))
 	btn_row.add_child(all_btn)
 
 	var none_btn = Button.new()
 	none_btn.text = "NINGUNO"
 	none_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	none_btn.add_theme_font_size_override("font_size", 11)
+	none_btn.add_theme_font_size_override("font_size", 13)
 	none_btn.pressed.connect(_set_all_ui_panels.bind(false))
 	btn_row.add_child(none_btn)
 

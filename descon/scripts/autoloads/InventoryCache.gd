@@ -35,7 +35,23 @@ static var SHIP_MODEL_PATHS = [
 	"res://assets/Escudos/Escudo3/Escudo3.glb",
 	"res://assets/Motores/Motor1/Motor1.glb",
 	"res://assets/Motores/Motor2/Motor2.glb",
-	"res://assets/Motores/Motor3/Motor3.glb"
+	"res://assets/Motores/Motor3/Motor3.glb",
+	"res://assets/Accesorios/Alas/Alas_Roja.glb",
+	"res://assets/Accesorios/Alas/Alas_Azul.glb",
+	"res://assets/Accesorios/Alas/Alas_Verde.glb",
+	"res://assets/Accesorios/Alas/Alas_Amarilla.glb",
+	"res://assets/Accesorios/Proa/Proa_Roja.glb",
+	"res://assets/Accesorios/Proa/Proa_Azul.glb",
+	"res://assets/Accesorios/Proa/Proa_Verde.glb",
+	"res://assets/Accesorios/Proa/Proa_Amarilla.glb",
+	"res://assets/Accesorios/Dorsal/Dorsal_Roja.glb",
+	"res://assets/Accesorios/Dorsal/Dorsal_Azul.glb",
+	"res://assets/Accesorios/Dorsal/Dorsal_Verde.glb",
+	"res://assets/Accesorios/Dorsal/Dorsal_Amarilla.glb",
+	"res://assets/Accesorios/Blindaje/Blindaje_Roja.glb",
+	"res://assets/Accesorios/Blindaje/Blindaje_Azul.glb",
+	"res://assets/Accesorios/Blindaje/Blindaje_Verde.glb",
+	"res://assets/Accesorios/Blindaje/Blindaje_Amarilla.glb"
 ]
 
 # Modelos 3D de esferas orbitales

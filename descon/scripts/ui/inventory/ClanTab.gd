@@ -97,12 +97,12 @@ func _render_clan_members_tab(parent, is_leader, p_node):
 		
 		var role = m.get("role", "member")
 		if role == "leader":
-			var l_ico = Label.new(); l_ico.text = " [LÍDER] "; l_ico.modulate = Color.GOLD; l_ico.add_theme_font_size_override("font_size", 10); hb.add_child(l_ico)
+			var l_ico = Label.new(); l_ico.text = " [LÍDER] "; l_ico.modulate = Color.GOLD; l_ico.add_theme_font_size_override("font_size", 12); hb.add_child(l_ico)
 		
 		var nl = Label.new(); nl.text = str(m.get("username", "Piloto")) + " (Lvl " + str(m.get("level", 1)) + ")"; nl.size_flags_horizontal = 3; hb.add_child(nl)
 		if not is_m_online: nl.modulate.a = 0.5
 		
-		var rl = Label.new(); rl.custom_minimum_size.x = 80; rl.add_theme_font_size_override("font_size", 9)
+		var rl = Label.new(); rl.custom_minimum_size.x = 80; rl.add_theme_font_size_override("font_size", 13)
 		rl.text = "LÍDER" if role == "leader" else ("OFICIAL" if role == "officer" else "PILOTO")
 		rl.modulate = Color.GOLD if role == "leader" else (Color.CYAN if role == "officer" else Color.WHITE)
 		hb.add_child(rl)
@@ -118,7 +118,7 @@ func _render_clan_members_tab(parent, is_leader, p_node):
 					for pm in PartyManager.current_party["members"]:
 						if typeof(pm) == TYPE_DICTIONARY and str(pm.get("username", "")).to_lower() == m_name: in_party = true; break
 				if not in_party:
-					var bi = Button.new(); bi.text = "PARTY"; bi.add_theme_font_size_override("font_size", 10); hb.add_child(bi)
+					var bi = Button.new(); bi.text = "PARTY"; bi.add_theme_font_size_override("font_size", 12); hb.add_child(bi)
 					bi.pressed.connect(func(): PartyManager.invite_player(m_username))
 			
 			if is_leader:
@@ -171,7 +171,7 @@ func _render_clan_requests_tab(parent, is_leader):
 			var shb = HBoxContainer.new(); s_list.add_child(shb)
 			var sl = Label.new(); sl.text = "[INV] " + str(s.get("username", "Piloto")) + " (Lvl " + str(s.get("level", 1)) + ")"; sl.size_flags_horizontal = 3; shb.add_child(sl)
 			sl.modulate.a = 0.7
-			var b_can = Button.new(); b_can.text = "CANCELAR"; b_can.modulate = Color.ORANGE; b_can.add_theme_font_size_override("font_size", 9)
+			var b_can = Button.new(); b_can.text = "CANCELAR"; b_can.modulate = Color.ORANGE; b_can.add_theme_font_size_override("font_size", 13)
 			shb.add_child(b_can)
 			var s_username = str(s.get("username", ""))
 			b_can.pressed.connect(func(): NetworkManager.send_event("cancelClanInvite", {"username": s_username}))
@@ -255,8 +255,8 @@ func _render_no_clan_requests_tab(parent):
 		for p_clan in inv_main.pending_clans:
 			var hb = HBoxContainer.new(); hb.custom_minimum_size.y = 35; list.add_child(hb)
 			var l = Label.new(); l.text = "[SOL] [" + str(p_clan.get("tag", "")) + "] " + str(p_clan.get("name", "")); l.size_flags_horizontal = 3; hb.add_child(l)
-			l.modulate = Color.CYAN; l.add_theme_font_size_override("font_size", 11)
-			var b_can = Button.new(); b_can.text = "CANCELAR"; b_can.modulate = Color.ORANGE; b_can.add_theme_font_size_override("font_size", 9)
+			l.modulate = Color.CYAN; l.add_theme_font_size_override("font_size", 13)
+			var b_can = Button.new(); b_can.text = "CANCELAR"; b_can.modulate = Color.ORANGE; b_can.add_theme_font_size_override("font_size", 13)
 			hb.add_child(b_can)
 			var clan_tag = str(p_clan.get("tag", ""))
 			b_can.pressed.connect(func(): NetworkManager.send_event("cancelClanRequest", {"tag": clan_tag}))

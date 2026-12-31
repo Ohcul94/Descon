@@ -663,7 +663,7 @@ func _update_hud_buttons():
 		
 		help_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		help_lbl.add_theme_color_override("font_color", Color.CYAN)
-		help_lbl.add_theme_font_size_override("font_size", 11)
+		help_lbl.add_theme_font_size_override("font_size", 13)
 		
 		# Estilo Sci-Fi semi-transparente para la barra de ayuda
 		var sb_help = StyleBoxFlat.new()
@@ -682,7 +682,7 @@ func _update_hud_buttons():
 		help_lbl.text = "🔧 Modo Edición Activado:  [Clic Izq] Seleccionar cualquier objeto del hangar para Moverlo o Eliminarlo"
 		help_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		help_lbl.add_theme_color_override("font_color", Color.YELLOW)
-		help_lbl.add_theme_font_size_override("font_size", 11)
+		help_lbl.add_theme_font_size_override("font_size", 13)
 		
 		var sb_help = StyleBoxFlat.new()
 		sb_help.bg_color = Color(0.05, 0.05, 0.0, 0.85)

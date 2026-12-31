@@ -236,7 +236,7 @@ func _sync_hud_keys():
 			lbl.grow_horizontal = Control.GROW_DIRECTION_BOTH
 			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			lbl.offset_top = 2
-			lbl.add_theme_font_size_override("font_size", 12)
+			lbl.add_theme_font_size_override("font_size", 14)
 			lbl.add_theme_color_override("font_color", Color.WHITE)
 			lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 			lbl.add_theme_constant_override("outline_size", 4)
@@ -443,7 +443,7 @@ func _update_popup_content(type: String, t_idx: int, ref):
 	title_lbl.text = "=== " + name_str + " ==="
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title_lbl.add_theme_font_size_override("font_size", 11)
+	title_lbl.add_theme_font_size_override("font_size", 13)
 	title_lbl.add_theme_color_override("font_color", accent_color)
 	title_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	title_lbl.add_theme_constant_override("outline_size", 3)
@@ -474,7 +474,7 @@ func _update_popup_content(type: String, t_idx: int, ref):
 		lbl.text = text
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		lbl.add_theme_font_size_override("font_size", 10)
+		lbl.add_theme_font_size_override("font_size", 12)
 		lbl.add_theme_color_override("font_color", col)
 		lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 		lbl.add_theme_constant_override("outline_size", 2)
@@ -976,7 +976,7 @@ func _update_ultimate_slot_ui(ref, slot):
 		l_cd.text = str(snapped(rv, 0.1))
 		l_cd.add_theme_color_override("font_outline_color", Color.BLACK)
 		l_cd.add_theme_constant_override("outline_size", 4)
-		l_cd.add_theme_font_size_override("font_size", 12)
+		l_cd.add_theme_font_size_override("font_size", 14)
 
 	# Tinte dorado si la pasiva está activa, normal si es híbrido o vacío
 	if ult_key != "" and passive_on:
@@ -1140,7 +1140,7 @@ func _update_basic_attack_ui(ref, slot):
 	l_cd.add_theme_color_override("font_color", Color.WHITE)
 	l_cd.add_theme_color_override("font_outline_color", Color.BLACK)
 	l_cd.add_theme_constant_override("outline_size", 4)
-	l_cd.add_theme_font_size_override("font_size", 12)
+	l_cd.add_theme_font_size_override("font_size", 14)
 	# Asegurar que CD siempre quede por encima del CooldownOverlay y del icono
 	if is_instance_valid(overlay):
 		var target_cd_idx: int = clampi(overlay.get_index() + 1, 0, slot.get_child_count() - 1)
@@ -1228,7 +1228,7 @@ func _update_basic_attack_ui(ref, slot):
 		pas_lbl.offset_left = -22; pas_lbl.offset_right = -2
 		pas_lbl.offset_top = -24; pas_lbl.offset_bottom = -6
 		pas_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		pas_lbl.add_theme_font_size_override("font_size", 12)
+		pas_lbl.add_theme_font_size_override("font_size", 14)
 		pas_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 		pas_lbl.add_theme_constant_override("outline_size", 3)
 		pas_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1377,7 +1377,7 @@ func _update_skill_ui(slot_idx: int, ref, slot):
 		l_cd.text = str(snapped(rv, 0.1))
 		l_cd.add_theme_color_override("font_outline_color", Color.BLACK)
 		l_cd.add_theme_constant_override("outline_size", 4)
-		l_cd.add_theme_font_size_override("font_size", 12)
+		l_cd.add_theme_font_size_override("font_size", 14)
 			
 	if l_am and ref.get("ammo") != null:
 		var a_list = ref.get("ammo").get(type, [0])
@@ -1458,7 +1458,7 @@ func _update_sphere_ui(id: int, ref, slot):
 		l_cd.add_theme_color_override("font_color", Color.WHITE)
 		l_cd.add_theme_color_override("font_outline_color", Color.BLACK)
 		l_cd.add_theme_constant_override("outline_size", 4)
-		l_cd.add_theme_font_size_override("font_size", 12)
+		l_cd.add_theme_font_size_override("font_size", 14)
 		slot.add_child(l_cd)
 	
 	if is_instance_valid(l_cd):
@@ -1467,7 +1467,7 @@ func _update_sphere_ui(id: int, ref, slot):
 		l_cd.modulate = Color.WHITE
 		l_cd.add_theme_color_override("font_outline_color", Color.BLACK)
 		l_cd.add_theme_constant_override("outline_size", 4)
-		l_cd.add_theme_font_size_override("font_size", 12)
+		l_cd.add_theme_font_size_override("font_size", 14)
 	
 	# v410: Tinte de Silencio (Polimorfia) o Interferencia
 	var is_silenced = (ref.get("is_polymorphed") == true and not ref.get("poly_can_use_skills")) or ref.get("is_silenced") == true
@@ -1560,7 +1560,7 @@ func _update_sphere_ui(id: int, ref, slot):
 				child.add_theme_color_override("font_color", Color.WHITE)
 				child.add_theme_color_override("font_outline_color", Color.BLACK)
 				child.add_theme_constant_override("outline_size", 4)
-				child.add_theme_font_size_override("font_size", 12)
+				child.add_theme_font_size_override("font_size", 14)
 			elif child.name == "Key":
 				pass
 			elif child.name == "BindingLabel":
@@ -2190,14 +2190,14 @@ func _create_combo_badge_node() -> PanelContainer:
 	var icon_lbl = Label.new()
 	icon_lbl.name = "IconLabel"
 	icon_lbl.text = "⚡"
-	icon_lbl.add_theme_font_size_override("font_size", 12)
+	icon_lbl.add_theme_font_size_override("font_size", 14)
 	icon_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(icon_lbl)
 
 	var cnt_lbl = Label.new()
 	cnt_lbl.name = "CountLabel"
 	cnt_lbl.text = "0/1"
-	cnt_lbl.add_theme_font_size_override("font_size", 10)
+	cnt_lbl.add_theme_font_size_override("font_size", 12)
 	cnt_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	cnt_lbl.add_theme_constant_override("outline_size", 3)
 	cnt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE

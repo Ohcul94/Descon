@@ -25,7 +25,7 @@ var talent_system = null
 var selected_hangar_ship_id = -1 # v210.15: Nave seleccionada para ver en Hangar
 var inv_main_preserve_ship_id = -1 # v308.3: ID a preservar tras respuesta del servidor (equip/unequip)
 
-var shop_tab = "ships"
+var shop_tab = "weapons"
 var ammo_sub_tab = "laser"
 var modal_active = false
 var equipped_by_ship = {} # v210.95: Cache local de equipos de toda la flota
@@ -378,14 +378,14 @@ func _ensure_info_panel():
 	info_margin.add_child(info_vbox)
 
 	info_title = Label.new()
-	info_title.add_theme_font_size_override("font_size", 11)
+	info_title.add_theme_font_size_override("font_size", 13)
 	info_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_title.custom_minimum_size.x = 160
 	info_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_vbox.add_child(info_title)
 
 	info_type = Label.new()
-	info_type.add_theme_font_size_override("font_size", 8)
+	info_type.add_theme_font_size_override("font_size", 12)
 	info_type.modulate = Color(0.7, 0.7, 0.7)
 	info_type.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_vbox.add_child(info_type)
@@ -395,7 +395,7 @@ func _ensure_info_panel():
 	info_vbox.add_child(info_sep)
 
 	info_stats = Label.new()
-	info_stats.add_theme_font_size_override("font_size", 9)
+	info_stats.add_theme_font_size_override("font_size", 13)
 	info_stats.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
 	info_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_stats.custom_minimum_size.x = 160

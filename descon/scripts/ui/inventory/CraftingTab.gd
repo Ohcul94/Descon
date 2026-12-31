@@ -82,7 +82,7 @@ func _build_full_ui():
 	
 	var desc = Label.new()
 	desc.text = "Combina minerales y esencias espaciales para fabricar módulos, armas o refinar materiales superiores."
-	desc.add_theme_font_size_override("font_size", 9)
+	desc.add_theme_font_size_override("font_size", 13)
 	desc.modulate = Color(0.7, 0.7, 0.8, 0.8)
 	header.add_child(desc)
 	
@@ -106,7 +106,7 @@ func _build_full_ui():
 	_safe_zone_banner.add_theme_stylebox_override("panel", sb_safe)
 	var safe_lbl = Label.new()
 	safe_lbl.text = "🛡️ CRAFTEO BLOQUEADO: Solo puedes craftear dentro de una Zona Segura."
-	safe_lbl.add_theme_font_size_override("font_size", 11)
+	safe_lbl.add_theme_font_size_override("font_size", 13)
 	safe_lbl.modulate = Color(1.0, 0.75, 0.75)
 	safe_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_safe_zone_banner.add_child(safe_lbl)
@@ -305,18 +305,18 @@ func _build_grouped_cards(parent: Control, items: Array, categories: Array, is_r
 	search_edit.placeholder_text = "🔍 Filtrar recetas por nombre..." if is_recipe else "🔍 Filtrar materiales..."
 	search_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	search_edit.custom_minimum_size = Vector2(180, 26)
-	search_edit.add_theme_font_size_override("font_size", 10)
+	search_edit.add_theme_font_size_override("font_size", 12)
 	top_bar.add_child(search_edit)
 
 	var btn_exp = Button.new()
 	btn_exp.text = "▼ Expandir todo"
-	btn_exp.add_theme_font_size_override("font_size", 9)
+	btn_exp.add_theme_font_size_override("font_size", 13)
 	btn_exp.pressed.connect(func(): _set_all_sections(mode_key, false))
 	top_bar.add_child(btn_exp)
 
 	var btn_col = Button.new()
 	btn_col.text = "▶ Colapsar todo"
-	btn_col.add_theme_font_size_override("font_size", 9)
+	btn_col.add_theme_font_size_override("font_size", 13)
 	btn_col.pressed.connect(func(): _set_all_sections(mode_key, true))
 	top_bar.add_child(btn_col)
 
@@ -337,7 +337,7 @@ func _build_grouped_cards(parent: Control, items: Array, categories: Array, is_r
 		var empty_lbl = Label.new()
 		empty_lbl.text = "No hay recetas de crafteo cargadas en la base de datos galáctica." if is_recipe else "No hay materiales registrados en la base de datos galáctica."
 		empty_lbl.modulate = Color.DARK_GRAY
-		empty_lbl.add_theme_font_size_override("font_size", 11)
+		empty_lbl.add_theme_font_size_override("font_size", 13)
 		main_v.add_child(empty_lbl)
 		return
 	
@@ -398,7 +398,7 @@ func _build_grouped_cards(parent: Control, items: Array, categories: Array, is_r
 		var empty_lbl = Label.new()
 		empty_lbl.text = "No hay recetas de crafteo cargadas en la base de datos galáctica." if is_recipe else "No hay materiales registrados en la base de datos galáctica."
 		empty_lbl.modulate = Color.DARK_GRAY
-		empty_lbl.add_theme_font_size_override("font_size", 11)
+		empty_lbl.add_theme_font_size_override("font_size", 13)
 		main_v.add_child(empty_lbl)
 
 func _append_item_grid(parent: Control, group_items: Array, is_recipe: bool, columns: int, section_key: String = "") -> GridContainer:
@@ -443,7 +443,7 @@ func _append_section_header(parent: Control, cat, count: int, section_key: Strin
 
 	var chev_lbl = Label.new()
 	chev_lbl.text = "▶" if is_col else "▼"
-	chev_lbl.add_theme_font_size_override("font_size", 11)
+	chev_lbl.add_theme_font_size_override("font_size", 13)
 	chev_lbl.add_theme_color_override("font_color", col)
 	chev_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(chev_lbl)
@@ -456,14 +456,14 @@ func _append_section_header(parent: Control, cat, count: int, section_key: Strin
 	
 	var name_lbl = Label.new()
 	name_lbl.text = str(cat.get("name", "Categoría")).to_upper() if cat else "SIN CATEGORÍA"
-	name_lbl.add_theme_font_size_override("font_size", 12)
+	name_lbl.add_theme_font_size_override("font_size", 14)
 	name_lbl.add_theme_color_override("font_color", col)
 	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(name_lbl)
 	
 	var count_lbl = Label.new()
 	count_lbl.text = "(%d)" % count
-	count_lbl.add_theme_font_size_override("font_size", 10)
+	count_lbl.add_theme_font_size_override("font_size", 12)
 	count_lbl.modulate = Color(0.7, 0.75, 0.85, 0.85)
 	count_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(count_lbl)
@@ -582,7 +582,7 @@ func _create_recipe_card(recipe: Dictionary, parent: Control):
 	var name_lbl = Label.new()
 	name_lbl.text = recipe.get("name", "Receta")
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_lbl.add_theme_font_size_override("font_size", 12)
+	name_lbl.add_theme_font_size_override("font_size", 14)
 	name_lbl.modulate = Color.GOLD
 	v.add_child(name_lbl)
 	
@@ -590,7 +590,7 @@ func _create_recipe_card(recipe: Dictionary, parent: Control):
 	desc_lbl.text = recipe.get("desc", "")
 	desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_lbl.add_theme_font_size_override("font_size", 8)
+	desc_lbl.add_theme_font_size_override("font_size", 12)
 	desc_lbl.modulate = Color(0.6, 0.6, 0.7, 0.8)
 	v.add_child(desc_lbl)
 	
@@ -647,14 +647,14 @@ func _create_recipe_card(recipe: Dictionary, parent: Control):
 		var ing_name_lbl = Label.new()
 		ing_name_lbl.text = mat_name
 		ing_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ing_name_lbl.add_theme_font_size_override("font_size", 9)
+		ing_name_lbl.add_theme_font_size_override("font_size", 13)
 		ing_name_lbl.modulate = mat_color
 		ing_row.add_child(ing_name_lbl)
 		
 		var ing_qty_lbl = Label.new()
 		var total_needed = required_amount * current_qty
 		ing_qty_lbl.text = str(owned_amount) + " / " + str(total_needed)
-		ing_qty_lbl.add_theme_font_size_override("font_size", 9)
+		ing_qty_lbl.add_theme_font_size_override("font_size", 13)
 		if owned_amount >= total_needed:
 			ing_qty_lbl.modulate = StatColors.POSITIVE
 		else:
@@ -674,7 +674,7 @@ func _create_recipe_card(recipe: Dictionary, parent: Control):
 		var lbl = Label.new()
 		lbl.text = "Costo:"
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.add_theme_font_size_override("font_size", 9)
+		lbl.add_theme_font_size_override("font_size", 13)
 		lbl.modulate = Color(0.8, 0.8, 0.8)
 		cost_row.add_child(lbl)
 
@@ -705,7 +705,7 @@ func _create_recipe_card(recipe: Dictionary, parent: Control):
 	qty_line_edit.text = "1"
 	qty_line_edit.custom_minimum_size = Vector2(40, 30)
 	qty_line_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	qty_line_edit.add_theme_font_size_override("font_size", 11)
+	qty_line_edit.add_theme_font_size_override("font_size", 13)
 	qty_line_edit.max_length = 2
 	craft_row.add_child(qty_line_edit)
 	
@@ -719,7 +719,7 @@ func _create_recipe_card(recipe: Dictionary, parent: Control):
 	btn.text = "CRAFTEAR"
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.custom_minimum_size = Vector2(0, 30)
-	btn.add_theme_font_size_override("font_size", 10)
+	btn.add_theme_font_size_override("font_size", 12)
 	craft_row.add_child(btn)
 	
 	# Guardar referencia a la card
@@ -897,7 +897,7 @@ func _create_material_card(res: Dictionary, parent: Control):
 	var name_lbl = Label.new()
 	name_lbl.text = res.get("name", "Material")
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_lbl.add_theme_font_size_override("font_size", 11)
+	name_lbl.add_theme_font_size_override("font_size", 13)
 	name_lbl.modulate = mat_color
 	v.add_child(name_lbl)
 	
@@ -905,7 +905,7 @@ func _create_material_card(res: Dictionary, parent: Control):
 	desc_lbl.text = res.get("desc", "")
 	desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_lbl.add_theme_font_size_override("font_size", 8)
+	desc_lbl.add_theme_font_size_override("font_size", 12)
 	desc_lbl.modulate = Color(0.6, 0.6, 0.7, 0.8)
 	v.add_child(desc_lbl)
 	
@@ -917,7 +917,7 @@ func _create_material_card(res: Dictionary, parent: Control):
 	var qty_lbl = Label.new()
 	qty_lbl.text = "En Inventario: " + str(owned_amount)
 	qty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	qty_lbl.add_theme_font_size_override("font_size", 9)
+	qty_lbl.add_theme_font_size_override("font_size", 13)
 	qty_lbl.modulate = StatColors.POSITIVE if owned_amount > 0 else StatColors.NEGATIVE
 	v.add_child(qty_lbl)
 	_material_qty_labels[str(res.get("id", ""))] = qty_lbl

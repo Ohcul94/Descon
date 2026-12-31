@@ -53,7 +53,7 @@ func _ready():
 		channel_selector = OptionButton.new()
 		channel_selector.name = "ChannelSelect"
 		channel_selector.flat = false
-		channel_selector.add_theme_font_size_override("font_size", 9)
+		channel_selector.add_theme_font_size_override("font_size", 13)
 		$Window/VBox/HBox.add_child(channel_selector)
 		$Window/VBox/HBox.move_child(channel_selector, 0) # Poner antes del input
 		

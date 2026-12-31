@@ -105,7 +105,7 @@ func _ensure_nodes_built():
 
 	stack_badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	stack_badge_lbl.add_theme_font_size_override("font_size", 10)
+	stack_badge_lbl.add_theme_font_size_override("font_size", 12)
 	stack_badge_lbl.add_theme_constant_override("outline_size", 3)
 	stack_badge_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	stack_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE

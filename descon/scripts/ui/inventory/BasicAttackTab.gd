@@ -444,7 +444,7 @@ func update_ui() -> void:
 		var warn := Label.new()
 		warn.text = "⚠️ BLOQUEADO EN COMBATE (%ds)" % maxi(1, rem_sec)
 		warn.modulate = StatColors.NEGATIVE
-		warn.add_theme_font_size_override("font_size", 11)
+		warn.add_theme_font_size_override("font_size", 13)
 		header.add_child(warn)
 		_combat_warn_lbl = warn
 
@@ -475,7 +475,7 @@ func update_ui() -> void:
 
 	var sub_lbl := Label.new()
 	sub_lbl.text = "CONFIGURACIÓN ACTIVA"
-	sub_lbl.add_theme_font_size_override("font_size", 11)
+	sub_lbl.add_theme_font_size_override("font_size", 13)
 	sub_lbl.modulate = Color(0.65, 0.78, 0.92)
 	left_v.add_child(sub_lbl)
 
@@ -511,7 +511,7 @@ func update_ui() -> void:
 
 		var s_cat := Label.new()
 		s_cat.text = "Arquetipo: " + cur_category.to_upper()
-		s_cat.add_theme_font_size_override("font_size", 10)
+		s_cat.add_theme_font_size_override("font_size", 12)
 		s_cat.modulate = Color(0.7, 0.78, 0.88)
 		name_v.add_child(s_cat)
 
@@ -541,7 +541,7 @@ func update_ui() -> void:
 		for line_data in stat_lines:
 			var l := Label.new()
 			l.text = str(line_data[0])
-			l.add_theme_font_size_override("font_size", 11)
+			l.add_theme_font_size_override("font_size", 13)
 			l.modulate = line_data[1] as Color
 			stats_box.add_child(l)
 
@@ -549,7 +549,7 @@ func update_ui() -> void:
 
 	var pas_hdr := Label.new()
 	pas_hdr.text = "PASIVA ÚNICA EQUIPADA"
-	pas_hdr.add_theme_font_size_override("font_size", 11)
+	pas_hdr.add_theme_font_size_override("font_size", 13)
 	pas_hdr.modulate = Color(1.0, 0.85, 0.35)
 	left_v.add_child(pas_hdr)
 
@@ -573,7 +573,7 @@ func update_ui() -> void:
 		var empty_p := Label.new()
 		empty_p.text = "Ninguna pasiva equipada.\nSeleccioná una de la lista de la derecha para potenciar tu ataque básico."
 		empty_p.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty_p.add_theme_font_size_override("font_size", 11)
+		empty_p.add_theme_font_size_override("font_size", 13)
 		empty_p.modulate = Color(0.6, 0.66, 0.74)
 		left_v.add_child(empty_p)
 
@@ -592,7 +592,7 @@ func update_ui() -> void:
 	# 1. Estilos (4 tipos)
 	var styles_title := Label.new()
 	styles_title.text = "1. ELEGÍ TU ESTILO DE ATAQUE BÁSICO"
-	styles_title.add_theme_font_size_override("font_size", 12)
+	styles_title.add_theme_font_size_override("font_size", 14)
 	styles_title.modulate = Color(0.35, 0.9, 1.0)
 	right_v.add_child(styles_title)
 
@@ -618,7 +618,7 @@ func update_ui() -> void:
 
 	var pas_title := Label.new()
 	pas_title.text = "2. PASIVAS ÚNICAS DISPONIBLES"
-	pas_title.add_theme_font_size_override("font_size", 12)
+	pas_title.add_theme_font_size_override("font_size", 14)
 	pas_title.modulate = Color(1.0, 0.85, 0.35)
 	pas_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pas_top.add_child(pas_title)
@@ -749,7 +749,7 @@ func _build_style_card(s_id: String, st: Dictionary, is_eq: bool, cur_passive_id
 		_fmt_ms(st.get("finisherCooldownMs", st.get("cooldownMs", 480))),
 		_fmt_cast_ms(st.get("castTimeMs", 100))
 	]
-	meta.add_theme_font_size_override("font_size", 10)
+	meta.add_theme_font_size_override("font_size", 12)
 	meta.modulate = Color(0.75, 0.82, 0.9)
 	title_v.add_child(meta)
 
@@ -763,7 +763,7 @@ func _build_style_card(s_id: String, st: Dictionary, is_eq: bool, cur_passive_id
 	if not req_ok:
 		var r_lbl := Label.new()
 		r_lbl.text = "🔒 " + req_msg
-		r_lbl.add_theme_font_size_override("font_size", 10)
+		r_lbl.add_theme_font_size_override("font_size", 12)
 		r_lbl.modulate = Color(1.0, 0.35, 0.35)
 		vb.add_child(r_lbl)
 
@@ -824,7 +824,7 @@ func _build_passive_card(p_id: String, pas: Dictionary, is_eq: bool, cur_style_i
 
 	var lbl := Label.new()
 	lbl.text = "%s %s" % [str(pas.get("icon", "✦")), str(pas.get("name", p_id))]
-	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.add_theme_font_size_override("font_size", 14)
 	lbl.modulate = muted_gray if is_inactive else col
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(lbl)
@@ -834,7 +834,7 @@ func _build_passive_card(p_id: String, pas: Dictionary, is_eq: bool, cur_style_i
 	var trig_txt: String = str(trig_info.get("label", trig_key)) if not trig_info.is_empty() else trig_key
 	var trig_lbl := Label.new()
 	trig_lbl.text = trig_txt
-	trig_lbl.add_theme_font_size_override("font_size", 9)
+	trig_lbl.add_theme_font_size_override("font_size", 13)
 	trig_lbl.modulate = Color(0.48, 0.52, 0.58, 0.72) if is_inactive else Color(0.65, 0.76, 0.88)
 	top.add_child(trig_lbl)
 
@@ -842,7 +842,7 @@ func _build_passive_card(p_id: String, pas: Dictionary, is_eq: bool, cur_style_i
 		var desc := Label.new()
 		desc.text = str(pas.get("desc", ""))
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.add_theme_font_size_override("font_size", 10)
+		desc.add_theme_font_size_override("font_size", 12)
 		desc.modulate = muted_gray
 		vb.add_child(desc)
 	else:
@@ -852,14 +852,14 @@ func _build_passive_card(p_id: String, pas: Dictionary, is_eq: bool, cur_style_i
 	if not cat_ok:
 		var c_warn := Label.new()
 		c_warn.text = "Inactiva · Solo compatible con: " + ", ".join(allowed_psa)
-		c_warn.add_theme_font_size_override("font_size", 9)
+		c_warn.add_theme_font_size_override("font_size", 13)
 		c_warn.modulate = muted_gray
 		vb.add_child(c_warn)
 
 	if not req_ok:
 		var r_lbl := Label.new()
 		r_lbl.text = "🔒 " + req_msg
-		r_lbl.add_theme_font_size_override("font_size", 9)
+		r_lbl.add_theme_font_size_override("font_size", 13)
 		r_lbl.modulate = StatColors.NEGATIVE
 		vb.add_child(r_lbl)
 
@@ -867,7 +867,7 @@ func _build_passive_card(p_id: String, pas: Dictionary, is_eq: bool, cur_style_i
 		var syn_lbl := Label.new()
 		syn_lbl.text = status_txt
 		syn_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		syn_lbl.add_theme_font_size_override("font_size", 9)
+		syn_lbl.add_theme_font_size_override("font_size", 13)
 		syn_lbl.modulate = muted_gray if needs_confirm else StatColors.POSITIVE
 		vb.add_child(syn_lbl)
 

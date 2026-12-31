@@ -109,7 +109,7 @@ func _build_ui_structure():
 	hint_lbl.text = "Se activan automáticamente en combate. Al detonar 1 combo se consumen todas las cargas activas para que elijas qué efecto priorizar."
 	hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint_lbl.add_theme_font_size_override("font_size", 11)
+	hint_lbl.add_theme_font_size_override("font_size", 13)
 	hint_lbl.add_theme_color_override("font_color", Color(0.75, 0.82, 0.9))
 	main_vbox.add_child(hint_lbl)
 
@@ -125,7 +125,7 @@ func _build_ui_structure():
 		var fbtn = Button.new()
 		fbtn.text = f_def.text
 		fbtn.custom_minimum_size = Vector2(0, 28)
-		fbtn.add_theme_font_size_override("font_size", 11)
+		fbtn.add_theme_font_size_override("font_size", 13)
 		fbtn.pressed.connect(func():
 			filter_mode = f_def.id
 			_refresh_filter_styles()
@@ -378,7 +378,7 @@ func update_ui():
 	if typeof(pools) == TYPE_DICTIONARY and not pools.is_empty():
 		var sec_lbl = Label.new()
 		sec_lbl.text = "⚡ COMBOS DE CARGAS ACUMULABLES"
-		sec_lbl.add_theme_font_size_override("font_size", 12)
+		sec_lbl.add_theme_font_size_override("font_size", 14)
 		sec_lbl.add_theme_color_override("font_color", Color(0.45, 0.9, 1.0))
 		content_vbox.add_child(sec_lbl)
 
@@ -430,7 +430,7 @@ func update_ui():
 		if not classic_cards.is_empty():
 			var c_hdr = Label.new()
 			c_hdr.text = "✨ COMBOS CLÁSICOS POR ESTADO"
-			c_hdr.add_theme_font_size_override("font_size", 12)
+			c_hdr.add_theme_font_size_override("font_size", 14)
 			c_hdr.add_theme_color_override("font_color", Color(1.0, 0.8, 0.4))
 			content_vbox.add_child(c_hdr)
 			for entry in classic_cards:
@@ -484,7 +484,7 @@ func _add_pool_card(pool: Dictionary, loadout: Dictionary, has_gen: bool, has_de
 	top.add_child(title)
 
 	var status_lbl = Label.new()
-	status_lbl.add_theme_font_size_override("font_size", 10)
+	status_lbl.add_theme_font_size_override("font_size", 12)
 	if has_gen and has_det:
 		status_lbl.text = "✅ EQUIPADO"
 		status_lbl.add_theme_color_override("font_color", Color(0.45, 0.95, 0.55))
@@ -501,7 +501,7 @@ func _add_pool_card(pool: Dictionary, loadout: Dictionary, has_gen: bool, has_de
 		var d_lbl = Label.new()
 		d_lbl.text = desc_txt
 		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d_lbl.add_theme_font_size_override("font_size", 11)
+		d_lbl.add_theme_font_size_override("font_size", 13)
 		d_lbl.add_theme_color_override("font_color", Color(0.75, 0.8, 0.88))
 		vb.add_child(d_lbl)
 
@@ -577,13 +577,13 @@ func _add_classic_card(key: String, c: Dictionary, loadout: Dictionary, usable: 
 	lbl.text = str(c.get("name", key.capitalize()))
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.add_theme_font_size_override("font_size", 14)
 	lbl.add_theme_color_override("font_color", accent)
 	top.add_child(lbl)
 
 	var badge = Label.new()
 	badge.text = "✅ EQUIPADO" if usable else "⚪ DISPONIBLE"
-	badge.add_theme_font_size_override("font_size", 10)
+	badge.add_theme_font_size_override("font_size", 12)
 	badge.add_theme_color_override("font_color", Color(0.45, 0.95, 0.55) if usable else Color(0.6, 0.65, 0.72))
 	top.add_child(badge)
 

@@ -300,11 +300,17 @@ func _equip_skill_direct(slot_id: int, skill):
 		if not sc.get("ok", true):
 			NetworkManager.game_notification.emit({"msg": "SLOT BLOQUEADO: " + str(sc.get("msg", "")), "type": "error"})
 			return
-	if not _player_owns_sphere_color(req_sphere_color):
+	# Validar que la pieza equipada en este slot otorgue el rol requerido por la habilidad
+	var slot_data = inv_main.spheres_manager.spheres_data[slot_id] if (is_instance_valid(inv_main.spheres_manager) and slot_id >= 0 and slot_id < inv_main.spheres_manager.spheres_data.size()) else null
+	var installed_color: String = _sphere_color_key(slot_data)
+	if installed_color == "":
 		if NetworkManager:
-			NetworkManager.game_notification.emit({"msg": "REQUIERE ESFERA " + _color_label(req_sphere_color) + ". Fabrícala en CRAFTEO.", "type": "error"})
+			NetworkManager.game_notification.emit({"msg": "EQUIPÁ UNA PIEZA EN ESTA RANURA DE TU NAVE PARA HABILITAR HABILIDADES.", "type": "error"})
 		return
-	_sync_sphere_swap(slot_id, req_sphere_color)
+	if installed_color != req_sphere_color:
+		if NetworkManager:
+			NetworkManager.game_notification.emit({"msg": "ESTA RANURA TIENE ROL " + _color_label(installed_color) + " (SE REQUIERE " + _color_label(req_sphere_color) + "). CAMBIÁ LA PIEZA EN INVENTARIO.", "type": "error"})
+		return
 	NetworkManager.send_event("equipSphere", {"sphereId": slot_id, "skill": {"skill_name": skill.skill_name, "power_value": skill.power_value, "type": skill.type}})
 	if is_instance_valid(inv_main.spheres_manager):
 		inv_main.spheres_manager.equip_item(slot_id, skill)
@@ -364,13 +370,10 @@ func update_ui():
 	# 1. HEADER COMPACTO (cantidad + bonos totales + estado combate / pendiente)
 	_render_top_summary(root_v, sm, player_node, is_comb)
 
-	# 2. FILA DE LOS 4 SLOTS ORBITALES + DEFINITIVA (SIEMPRE VISIBLE ARRIBA)
+	# 2. FILA DE LOS 4 SLOTS DE EQUIPO (ARMA / ESCUDO / PROPULSIÓN / MÓDULO) + DEFINITIVA
 	_render_orbital_slots_row(root_v, sm, player_node, is_comb)
 
-	# 3. BARRA COMPACTA DE BODEGA DE ESFERAS (SIEMPRE VISIBLE EN 1 FILA)
-	_render_owned_spheres_bar(root_v, sm, is_comb)
-
-	# 4. BIBLIOTECA DE HABILIDADES (EN LA MISMA PANTALLA, ABAJO)
+	# 3. BIBLIOTECA DE HABILIDADES (EN LA MISMA PANTALLA, ABAJO)
 	_render_skills_library_inline(root_v, sm, player_node, is_comb)
 
 func _render_top_summary(parent: VBoxContainer, sm, player_node, is_comb: bool):
@@ -384,9 +387,9 @@ func _render_top_summary(parent: VBoxContainer, sm, player_node, is_comb: bool):
 		if sm.has_installed_sphere(i): installed_total += 1
 
 	var count_lbl = Label.new()
-	count_lbl.text = "ESFERAS: %d / 4" % installed_total
+	count_lbl.text = "MÓDULOS ACTIVOS: %d / 4  (Equipá Arma, Escudo, Propulsión y Módulo en tu nave)" % installed_total
 	count_lbl.modulate = Color.CYAN if installed_total > 0 else Color(1, 1, 1, 0.5)
-	count_lbl.add_theme_font_size_override("font_size", 11)
+	count_lbl.add_theme_font_size_override("font_size", 13)
 	top_h.add_child(count_lbl)
 
 	# Bonos pasivos totales de las esferas instaladas (calculados desde Entity.get_equipped_sphere_bonuses)
@@ -402,14 +405,14 @@ func _render_top_summary(parent: VBoxContainer, sm, player_node, is_comb: bool):
 			var b_lbl = Label.new()
 			b_lbl.text = "BONOS: " + "  •  ".join(bonus_parts)
 			b_lbl.modulate = Color(0.55, 1.0, 0.75)
-			b_lbl.add_theme_font_size_override("font_size", 10)
+			b_lbl.add_theme_font_size_override("font_size", 12)
 			top_h.add_child(b_lbl)
 
 	if is_comb:
 		var warn = Label.new()
 		warn.text = "[BLOQUEADO EN COMBATE]"
 		warn.modulate = StatColors.NEGATIVE
-		warn.add_theme_font_size_override("font_size", 11)
+		warn.add_theme_font_size_override("font_size", 13)
 		top_h.add_child(warn)
 
 	# Banner si viene una esfera pendiente desde HangarTab
@@ -423,12 +426,12 @@ func _render_top_summary(parent: VBoxContainer, sm, player_node, is_comb: bool):
 		var b_lbl = Label.new()
 		b_lbl.text = ">> CLICK EN UN SLOT ARRIBA PARA INSTALAR: " + str(p_item.get("name", "ESFERA")).to_upper()
 		b_lbl.modulate = Color.YELLOW
-		b_lbl.add_theme_font_size_override("font_size", 10)
+		b_lbl.add_theme_font_size_override("font_size", 12)
 		p_box.add_child(b_lbl)
 
 		var c_btn = Button.new()
 		c_btn.text = "CANCELAR"
-		c_btn.add_theme_font_size_override("font_size", 9)
+		c_btn.add_theme_font_size_override("font_size", 13)
 		c_btn.pressed.connect(func(): inv_main.pending_sphere_item = null; update_ui())
 		p_box.add_child(c_btn)
 
@@ -484,14 +487,14 @@ func _render_orbital_slots_row(parent: VBoxContainer, sm, player_node, is_comb: 
 		title_lbl.text = "SLOT " + str(i + 1)
 		title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title_lbl.modulate = Color.CYAN if is_selected else sphere_col
-		title_lbl.add_theme_font_size_override("font_size", 10)
+		title_lbl.add_theme_font_size_override("font_size", 12)
 		hdr_h.add_child(title_lbl)
 
 		if has_sphere and not slot_locked:
 			var type_tag = Label.new()
 			type_tag.text = _type_label_for_sphere(sphere_key)
 			type_tag.modulate = sphere_col
-			type_tag.add_theme_font_size_override("font_size", 8)
+			type_tag.add_theme_font_size_override("font_size", 12)
 			hdr_h.add_child(type_tag)
 
 		if slot_locked:
@@ -504,113 +507,49 @@ func _render_orbital_slots_row(parent: VBoxContainer, sm, player_node, is_comb: 
 			lk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			lk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			lk.modulate = Color(1, 0.4, 0.4)
-			lk.add_theme_font_size_override("font_size", 9)
+			lk.add_theme_font_size_override("font_size", 13)
 			lock_v.add_child(lk)
 			continue
 
-		# --- ZONA ESFERA (Compacta, 1-click cambiar o retirar) ---
+		# --- ZONA SLOT / ROL DE PIEZA EQUIPADA (definido automáticamente por tu Arma/Escudo/Motor/Módulo) ---
+		var slot_titles := ["ARMA (W)", "ESCUDO (S)", "PROPULSIÓN (E)", "MÓDULO (X)"]
+		var slot_title_txt: String = slot_titles[i] if i < slot_titles.size() else ("SLOT %d" % (i + 1))
+
 		var sp_box = PanelContainer.new()
 		sp_box.custom_minimum_size = Vector2(0, 48)
-		sp_box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not is_comb else Control.CURSOR_ARROW
 		var sp_sb = StyleBoxFlat.new()
 		sp_sb.bg_color = Color(0.06, 0.09, 0.14, 0.85)
 		sp_sb.border_width_left = 2
-		sp_sb.border_color = sphere_col
+		sp_sb.border_color = sphere_col if has_sphere else Color(1, 1, 1, 0.18)
 		sp_sb.set_corner_radius_all(5)
-		sp_sb.set_content_margin_all(4)
+		sp_sb.set_content_margin_all(5)
 		sp_box.add_theme_stylebox_override("panel", sp_sb)
 		col_v.add_child(sp_box)
 
-		var sp_h = HBoxContainer.new()
-		sp_h.add_theme_constant_override("separation", 5)
-		sp_box.add_child(sp_h)
+		var sp_txt_v = VBoxContainer.new()
+		sp_txt_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sp_txt_v.alignment = BoxContainer.ALIGNMENT_CENTER
+		sp_box.add_child(sp_txt_v)
 
+		var sp_slot_lbl = Label.new()
+		sp_slot_lbl.text = slot_title_txt
+		sp_slot_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sp_slot_lbl.modulate = Color(0.75, 0.85, 0.95, 0.85)
+		sp_slot_lbl.add_theme_font_size_override("font_size", 12)
+		sp_txt_v.add_child(sp_slot_lbl)
+
+		var sp_role_lbl = Label.new()
+		sp_role_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sp_role_lbl.clip_text = true
 		if has_sphere:
-			var sp_icon_path = _sphere_icon_path(sphere_key)
-			var cached_tex = InventoryCache.get_texture(sp_icon_path) if sp_icon_path != "" else null
-			if cached_tex:
-				var sp_tex = TextureRect.new()
-				sp_tex.texture = cached_tex
-				sp_tex.custom_minimum_size = Vector2(28, 28)
-				sp_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				sp_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				sp_tex.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-				sp_tex.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				sp_tex.modulate = sphere_col
-				sp_h.add_child(sp_tex)
-
-			var sp_txt_v = VBoxContainer.new()
-			sp_txt_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			sp_txt_v.alignment = BoxContainer.ALIGNMENT_CENTER
-			sp_h.add_child(sp_txt_v)
-
-			var sp_name = Label.new()
-			var cn = _sphere_color_name(sphere_key)
-			sp_name.text = ("ESFERA " + cn).to_upper() if cn != "" else "ESFERA"
-			sp_name.modulate = sphere_col
-			sp_name.clip_text = true
-			sp_name.add_theme_font_size_override("font_size", 9)
-			sp_txt_v.add_child(sp_name)
-
-			var bonus_txt = _get_sphere_bonus_text(sphere_key, installed_sp)
-			if bonus_txt != "":
-				var b_lbl = Label.new()
-				b_lbl.text = bonus_txt
-				b_lbl.clip_text = true
-				b_lbl.modulate = Color(0.85, 0.95, 0.85, 0.85)
-				b_lbl.add_theme_font_size_override("font_size", 8)
-				sp_txt_v.add_child(b_lbl)
-
-			var sp_btns = VBoxContainer.new()
-			sp_btns.add_theme_constant_override("separation", 2)
-			sp_h.add_child(sp_btns)
-
-			var slot_idx = i
-			var b_swap = Button.new()
-			b_swap.text = "⇄"
-			b_swap.tooltip_text = "Cambiar esfera"
-			b_swap.custom_minimum_size = Vector2(20, 18)
-			b_swap.add_theme_font_size_override("font_size", 9)
-			b_swap.disabled = is_comb
-			b_swap.pressed.connect(func(): _show_quick_sphere_picker(slot_idx))
-			sp_btns.add_child(b_swap)
-
-			if installed_sp != null and typeof(installed_sp) == TYPE_DICTIONARY and not installed_sp.is_empty():
-				var b_rem = Button.new()
-				b_rem.text = "✕"
-				b_rem.tooltip_text = "Retirar esfera a bodega"
-				b_rem.custom_minimum_size = Vector2(20, 18)
-				b_rem.modulate = Color(1, 0.55, 0.35)
-				b_rem.add_theme_font_size_override("font_size", 8)
-				b_rem.disabled = is_comb
-				b_rem.pressed.connect(func(): _remove_sphere_direct(slot_idx))
-				sp_btns.add_child(b_rem)
+			sp_role_lbl.text = "ROL: " + _color_label(sphere_key)
+			sp_role_lbl.modulate = sphere_col
+			sp_role_lbl.add_theme_font_size_override("font_size", 13)
 		else:
-			var slot_idx_e = i
-			var b_add_sp = Button.new()
-			b_add_sp.text = "+ INSTALAR ESFERA"
-			b_add_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			b_add_sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			b_add_sp.modulate = Color(0.65, 1.0, 0.75)
-			b_add_sp.add_theme_font_size_override("font_size", 9)
-			b_add_sp.disabled = is_comb
-			b_add_sp.pressed.connect(func():
-				if inv_main.get("pending_sphere_item") != null:
-					_install_sphere_direct(slot_idx_e, inv_main.pending_sphere_item)
-				else:
-					_show_quick_sphere_picker(slot_idx_e)
-			)
-			sp_h.add_child(b_add_sp)
-
-		# Click directo sobre el recuadro de esfera cuando viene una pendiente desde Hangar
-		var slot_idx_click = i
-		sp_box.gui_input.connect(func(ev):
-			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and not is_comb:
-				if inv_main.get("pending_sphere_item") != null:
-					_install_sphere_direct(slot_idx_click, inv_main.pending_sphere_item)
-				else:
-					_show_quick_sphere_picker(slot_idx_click)
-		)
+			sp_role_lbl.text = "SIN PIEZA EQUIPADA"
+			sp_role_lbl.modulate = Color(1, 1, 1, 0.40)
+			sp_role_lbl.add_theme_font_size_override("font_size", 9)
+		sp_txt_v.add_child(sp_role_lbl)
 
 		# --- ZONA HABILIDAD (Compacta, 1-click seleccionar para Biblioteca o desequipar) ---
 		var sk_box = PanelContainer.new()
@@ -651,7 +590,7 @@ func _render_orbital_slots_row(parent: VBoxContainer, sm, player_node, is_comb: 
 			sk_lbl.text = disp_name.to_upper()
 			sk_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			sk_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			sk_lbl.add_theme_font_size_override("font_size", 9)
+			sk_lbl.add_theme_font_size_override("font_size", 13)
 			sk_v.add_child(sk_lbl)
 
 			var sk_btns = VBoxContainer.new()
@@ -663,7 +602,7 @@ func _render_orbital_slots_row(parent: VBoxContainer, sm, player_node, is_comb: 
 			b_chg.text = "⇄"
 			b_chg.tooltip_text = "Elegir otra habilidad abajo"
 			b_chg.custom_minimum_size = Vector2(20, 18)
-			b_chg.add_theme_font_size_override("font_size", 9)
+			b_chg.add_theme_font_size_override("font_size", 13)
 			b_chg.disabled = is_comb
 			b_chg.pressed.connect(func(): _select_slot_for_skill(slot_sk_idx, sphere_key))
 			sk_btns.add_child(b_chg)
@@ -673,7 +612,7 @@ func _render_orbital_slots_row(parent: VBoxContainer, sm, player_node, is_comb: 
 			b_un.tooltip_text = "Desequipar habilidad"
 			b_un.custom_minimum_size = Vector2(20, 18)
 			b_un.modulate = Color(1, 0.45, 0.45)
-			b_un.add_theme_font_size_override("font_size", 8)
+			b_un.add_theme_font_size_override("font_size", 12)
 			b_un.disabled = is_comb
 			b_un.pressed.connect(func():
 				NetworkManager.send_event("unequipSphere", {"sphereId": slot_sk_idx})
@@ -688,7 +627,7 @@ func _render_orbital_slots_row(parent: VBoxContainer, sm, player_node, is_comb: 
 			b_pick_sk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b_pick_sk.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			b_pick_sk.modulate = Color(0.6, 0.9, 1.0) if has_sphere else Color(1, 1, 1, 0.45)
-			b_pick_sk.add_theme_font_size_override("font_size", 9)
+			b_pick_sk.add_theme_font_size_override("font_size", 13)
 			b_pick_sk.disabled = is_comb
 			b_pick_sk.pressed.connect(func(): _select_slot_for_skill(slot_sk_empty, sphere_key))
 			sk_h.add_child(b_pick_sk)
@@ -740,14 +679,14 @@ func _render_ultimate_card_compact(row: HBoxContainer, player_node, is_comb: boo
 	hdr.text = "DEFINITIVA"
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hdr.modulate = Color(1.0, 0.85, 0.3)
-	hdr.add_theme_font_size_override("font_size", 10)
+	hdr.add_theme_font_size_override("font_size", 12)
 	v.add_child(hdr)
 
 	var pas_lbl = Label.new()
 	pas_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pas_lbl.add_theme_font_size_override("font_size", 8)
+	pas_lbl.add_theme_font_size_override("font_size", 12)
 	if ult_key == "":
-		pas_lbl.text = "SIN ESFERA"
+		pas_lbl.text = "SIN PIEZA EQUIPADA"
 		pas_lbl.modulate = Color(1, 1, 1, 0.4)
 	elif passive_on:
 		pas_lbl.text = "★ PASIVA ACTIVA"
@@ -785,7 +724,7 @@ func _render_ultimate_card_compact(row: HBoxContainer, player_node, is_comb: boo
 	ult_lbl.text = str(ult_cfg.get("name", ult_key)).to_upper() if ult_key != "" else "SIN DEFINITIVA"
 	ult_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ult_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ult_lbl.add_theme_font_size_override("font_size", 9)
+	ult_lbl.add_theme_font_size_override("font_size", 13)
 	ult_lbl.modulate = Color.WHITE if ult_key != "" else Color(1, 1, 1, 0.35)
 	center_box.add_child(ult_lbl)
 
@@ -796,7 +735,7 @@ func _render_ultimate_card_compact(row: HBoxContainer, player_node, is_comb: boo
 	var b_sel = Button.new()
 	b_sel.text = "CAMBIAR" if ult_key != "" else "+ ELEGIR"
 	b_sel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b_sel.add_theme_font_size_override("font_size", 9)
+	b_sel.add_theme_font_size_override("font_size", 13)
 	b_sel.disabled = is_comb
 	b_sel.pressed.connect(func():
 		inv_main.selected_sphere_slot = -1
@@ -811,7 +750,7 @@ func _render_ultimate_card_compact(row: HBoxContainer, player_node, is_comb: boo
 		b_un.text = "✕"
 		b_un.custom_minimum_size = Vector2(24, 0)
 		b_un.modulate = Color(1, 0.45, 0.45)
-		b_un.add_theme_font_size_override("font_size", 9)
+		b_un.add_theme_font_size_override("font_size", 13)
 		b_un.disabled = is_comb
 		b_un.pressed.connect(func():
 			if is_instance_valid(player_node):
@@ -838,7 +777,7 @@ func _render_owned_spheres_bar(parent: VBoxContainer, sm, is_comb: bool):
 	var lbl = Label.new()
 	lbl.text = "EN BODEGA:"
 	lbl.modulate = Color(0.75, 0.85, 0.95, 0.85)
-	lbl.add_theme_font_size_override("font_size", 10)
+	lbl.add_theme_font_size_override("font_size", 12)
 	h.add_child(lbl)
 
 	var owned_counts = _count_owned_by_color()
@@ -858,8 +797,8 @@ func _render_owned_spheres_bar(parent: VBoxContainer, sm, is_comb: bool):
 		if cnt > 0:
 			btn.tooltip_text = ("Click para instalar en Slot %d" % (sel_slot + 1)) if sel_slot >= 0 else ("Click para instalar en un slot" + (("\n" + bonus_s) if bonus_s != "" else ""))
 		else:
-			btn.tooltip_text = "No tienes en bodega. Fabrícala en la pestaña Crafteo."
-		btn.add_theme_font_size_override("font_size", 10)
+			btn.tooltip_text = "Equipá una pieza de este rol en tu nave."
+		btn.add_theme_font_size_override("font_size", 12)
 
 		var ic_path = _sphere_icon_path(key)
 		var tex = InventoryCache.get_texture(ic_path) if ic_path != "" else null
@@ -934,10 +873,10 @@ func _show_quick_sphere_picker(slot_id: int):
 
 	if total_owned == 0:
 		var empty_lbl = Label.new()
-		empty_lbl.text = "No tienes esferas disponibles en tu bodega.\nFabrícalas en la pestaña CRAFTEO."
+		empty_lbl.text = "Equipá Arma, Escudo, Propulsión o Módulo en tu nave para habilitar roles."
 		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty_lbl.modulate = Color(0.85, 0.85, 0.9, 0.8)
-		empty_lbl.add_theme_font_size_override("font_size", 11)
+		empty_lbl.add_theme_font_size_override("font_size", 13)
 		v.add_child(empty_lbl)
 	else:
 		var h = HBoxContainer.new()
@@ -975,19 +914,19 @@ func _show_quick_sphere_picker(slot_id: int):
 			var nl = Label.new()
 			nl.text = "%s (x%d)" % [_sphere_color_name(key).to_upper(), cnt]
 			nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			nl.add_theme_font_size_override("font_size", 10)
+			nl.add_theme_font_size_override("font_size", 12)
 			bv.add_child(nl)
 
 			var tl = Label.new()
 			tl.text = _type_label_for_sphere(key)
 			tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			tl.add_theme_font_size_override("font_size", 8)
+			tl.add_theme_font_size_override("font_size", 12)
 			bv.add_child(tl)
 
 			var bl = Label.new()
 			bl.text = _get_sphere_bonus_text(key)
 			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			bl.add_theme_font_size_override("font_size", 8)
+			bl.add_theme_font_size_override("font_size", 12)
 			bv.add_child(bl)
 
 			var c_key = key
@@ -1090,7 +1029,7 @@ func _show_slot_picker(title: String, item_or_skill, is_sphere: bool, on_slot_ch
 		var s_name_lbl = Label.new()
 		s_name_lbl.text = "SLOT " + str(i + 1)
 		s_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		s_name_lbl.add_theme_font_size_override("font_size", 11)
+		s_name_lbl.add_theme_font_size_override("font_size", 13)
 		s_name_lbl.modulate = Color.WHITE if not slot_locked else Color(0.6, 0.6, 0.6)
 		btn_v.add_child(s_name_lbl)
 
@@ -1098,7 +1037,7 @@ func _show_slot_picker(title: String, item_or_skill, is_sphere: bool, on_slot_ch
 			var lk = Label.new()
 			lk.text = "[BLOQUEADO]\n" + str(sc.get("msg", ""))
 			lk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			lk.add_theme_font_size_override("font_size", 8)
+			lk.add_theme_font_size_override("font_size", 12)
 			lk.modulate = Color(1, 0.4, 0.4)
 			lk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			btn_v.add_child(lk)
@@ -1127,7 +1066,7 @@ func _show_slot_picker(title: String, item_or_skill, is_sphere: bool, on_slot_ch
 			var sp_lbl = Label.new()
 			sp_lbl.text = ("⇄ " if (is_sphere and cur_sp) else "") + sp_txt
 			sp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			sp_lbl.add_theme_font_size_override("font_size", 9)
+			sp_lbl.add_theme_font_size_override("font_size", 13)
 			sp_lbl.modulate = sp_col
 			sp_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			btn_v.add_child(sp_lbl)
@@ -1135,7 +1074,7 @@ func _show_slot_picker(title: String, item_or_skill, is_sphere: bool, on_slot_ch
 			var sk_lbl = Label.new()
 			sk_lbl.text = ("⇄ " if (not is_sphere and cur_sk) else "") + sk_txt
 			sk_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			sk_lbl.add_theme_font_size_override("font_size", 8)
+			sk_lbl.add_theme_font_size_override("font_size", 12)
 			sk_lbl.modulate = sk_col
 			sk_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			btn_v.add_child(sk_lbl)
@@ -1172,25 +1111,25 @@ func _render_skills_library_inline(parent: VBoxContainer, sm, player_node, is_co
 		var target_badge = Label.new()
 		target_badge.text = "[DESTINO: SLOT %d]" % slot_num
 		target_badge.modulate = Color.CYAN
-		target_badge.add_theme_font_size_override("font_size", 10)
+		target_badge.add_theme_font_size_override("font_size", 12)
 		filter_h.add_child(target_badge)
 
 		var b_clear = Button.new()
 		b_clear.text = "✕"
 		b_clear.tooltip_text = "Quitar selección de slot"
-		b_clear.add_theme_font_size_override("font_size", 9)
+		b_clear.add_theme_font_size_override("font_size", 13)
 		b_clear.pressed.connect(func(): inv_main.selected_sphere_slot = -1; inv_main.selected_sphere_type_filter = "ANY"; update_ui())
 		filter_h.add_child(b_clear)
 	elif selecting_ult:
 		var u_badge = Label.new()
 		u_badge.text = "[ELIGIENDO DEFINITIVA]"
 		u_badge.modulate = Color(1.0, 0.85, 0.3)
-		u_badge.add_theme_font_size_override("font_size", 10)
+		u_badge.add_theme_font_size_override("font_size", 12)
 		filter_h.add_child(u_badge)
 
 		var b_clear_u = Button.new()
 		b_clear_u.text = "VER TODAS"
-		b_clear_u.add_theme_font_size_override("font_size", 9)
+		b_clear_u.add_theme_font_size_override("font_size", 13)
 		b_clear_u.pressed.connect(func(): inv_main.set_meta("selecting_ultimate", false); update_ui())
 		filter_h.add_child(b_clear_u)
 
@@ -1202,7 +1141,7 @@ func _render_skills_library_inline(parent: VBoxContainer, sm, player_node, is_co
 		var fb = Button.new()
 		fb.text = ("TODAS" if f == "ANY" else f)
 		fb.flat = (inv_main.selected_sphere_type_filter != f)
-		fb.add_theme_font_size_override("font_size", 10)
+		fb.add_theme_font_size_override("font_size", 12)
 		if f == "ATAQUE": fb.modulate = Color.RED
 		elif f == "DEFENSA": fb.modulate = Color.AQUA
 		elif f == "CURACIÓN": fb.modulate = Color.GREEN
@@ -1367,13 +1306,13 @@ func _create_skill_card_compact(skill, color: Color, icon_text: String, tex_icon
 
 	var name_l = Label.new()
 	name_l.text = display_name
-	name_l.add_theme_font_size_override("font_size", 12)
+	name_l.add_theme_font_size_override("font_size", 14)
 	name_l.modulate = color
 	title_h.add_child(name_l)
 
 	var sp_tag = Label.new()
 	sp_tag.text = "[Esfera %s]" % _sphere_color_name(req_sphere_color)
-	sp_tag.add_theme_font_size_override("font_size", 9)
+	sp_tag.add_theme_font_size_override("font_size", 13)
 	sp_tag.modulate = _color_to_rgb(req_sphere_color) if has_sphere_owned else Color(1, 0.4, 0.4)
 	title_h.add_child(sp_tag)
 
@@ -1385,7 +1324,7 @@ func _create_skill_card_compact(skill, color: Color, icon_text: String, tex_icon
 	b_equip.disabled = is_equipped or is_comb
 	b_equip.custom_minimum_size = Vector2(78, 30)
 	b_equip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	b_equip.add_theme_font_size_override("font_size", 10)
+	b_equip.add_theme_font_size_override("font_size", 12)
 	hb.add_child(b_equip)
 
 	var req_msg = ""
@@ -1400,7 +1339,7 @@ func _create_skill_card_compact(skill, color: Color, icon_text: String, tex_icon
 		b_equip.modulate = StatColors.NEGATIVE
 		var req_lbl = Label.new()
 		req_lbl.text = "[BLOQUEADO] " + req_msg
-		req_lbl.add_theme_font_size_override("font_size", 8)
+		req_lbl.add_theme_font_size_override("font_size", 12)
 		req_lbl.modulate = StatColors.NEGATIVE
 		v_info.add_child(req_lbl)
 		skill_card.modulate.a = 0.55
@@ -1411,8 +1350,8 @@ func _create_skill_card_compact(skill, color: Color, icon_text: String, tex_icon
 		var req_mentions_sphere: bool = (not req_ok) and ("ESFERA" in req_msg.to_upper())
 		if not req_mentions_sphere:
 			var sp_req_lbl = Label.new()
-			sp_req_lbl.text = "Falta Esfera %s (Fabrícala en Crafteo)" % _sphere_color_name(req_sphere_color)
-			sp_req_lbl.add_theme_font_size_override("font_size", 8)
+			sp_req_lbl.text = "Requiere pieza de Rol %s (Equipala en tu nave)" % _color_label(req_sphere_color)
+			sp_req_lbl.add_theme_font_size_override("font_size", 12)
 			sp_req_lbl.modulate = StatColors.NEGATIVE
 			v_info.add_child(sp_req_lbl)
 		skill_card.modulate.a = 0.55
@@ -1485,13 +1424,13 @@ func _create_ultimate_card_compact(u_key: String, cfg: Dictionary, parent, playe
 
 	var name_l = Label.new()
 	name_l.text = str(cfg.get("name", u_key))
-	name_l.add_theme_font_size_override("font_size", 12)
+	name_l.add_theme_font_size_override("font_size", 14)
 	name_l.modulate = branch_color
 	title_h.add_child(name_l)
 
 	var badge_l = Label.new()
 	badge_l.text = "★ DEFINITIVA"
-	badge_l.add_theme_font_size_override("font_size", 9)
+	badge_l.add_theme_font_size_override("font_size", 13)
 	badge_l.modulate = Color(1.0, 0.85, 0.3)
 	title_h.add_child(badge_l)
 
@@ -1506,7 +1445,7 @@ func _create_ultimate_card_compact(u_key: String, cfg: Dictionary, parent, playe
 	b_equip.disabled = is_equipped or is_comb
 	b_equip.custom_minimum_size = Vector2(78, 30)
 	b_equip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	b_equip.add_theme_font_size_override("font_size", 10)
+	b_equip.add_theme_font_size_override("font_size", 12)
 	hb.add_child(b_equip)
 
 	var act_ok: bool = true
@@ -1522,7 +1461,7 @@ func _create_ultimate_card_compact(u_key: String, cfg: Dictionary, parent, playe
 		b_equip.modulate = Color(1, 0.4, 0.4)
 		var req_lbl = Label.new()
 		req_lbl.text = "[BLOQUEADO] " + act_msg
-		req_lbl.add_theme_font_size_override("font_size", 8)
+		req_lbl.add_theme_font_size_override("font_size", 12)
 		req_lbl.modulate = Color(1, 0.35, 0.35)
 		req_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v_info.add_child(req_lbl)
@@ -1535,7 +1474,7 @@ func _create_ultimate_card_compact(u_key: String, cfg: Dictionary, parent, playe
 		var pas_ok = bool(r2.get("ok", false))
 		var pas_msg = str(r2.get("msg", ""))
 		var pas_lbl = Label.new()
-		pas_lbl.add_theme_font_size_override("font_size", 8)
+		pas_lbl.add_theme_font_size_override("font_size", 12)
 		pas_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if pas_ok:
 			pas_lbl.text = "★ Pasiva activa"

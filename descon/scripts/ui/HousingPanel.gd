@@ -210,7 +210,7 @@ func _setup_ui():
 			var name_lbl = Label.new()
 			name_lbl.text = item.name
 			name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			name_lbl.add_theme_font_size_override("font_size", 11)
+			name_lbl.add_theme_font_size_override("font_size", 13)
 			card_v.add_child(name_lbl)
 			
 			# Contenedor para Viewport 3D

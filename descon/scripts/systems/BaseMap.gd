@@ -3081,21 +3081,21 @@ func _get_or_create_interact_button(key: String) -> Dictionary:
 	
 	var cell = VBoxContainer.new()
 	cell.name = key.capitalize() + "Btn"
-	cell.custom_minimum_size = Vector2(80, 80)
-	cell.add_theme_constant_override("separation", 2)
+	cell.custom_minimum_size = Vector2(84, 88)
+	cell.add_theme_constant_override("separation", 5)
 	interact_hbox.add_child(cell)
 	
 	var center_slot = CenterContainer.new()
 	cell.add_child(center_slot)
 	
 	var btn_panel = PanelContainer.new()
-	btn_panel.custom_minimum_size = Vector2(64, 64)
+	btn_panel.custom_minimum_size = Vector2(62, 62)
 	btn_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	center_slot.add_child(btn_panel)
 	
 	var icon_viewport = SubViewport.new()
 	icon_viewport.name = key.capitalize() + "IconViewport"
-	icon_viewport.size = Vector2(64, 64)
+	icon_viewport.size = Vector2(96, 96)
 	icon_viewport.transparent_bg = true
 	icon_viewport.own_world_3d = true
 	icon_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -3123,8 +3123,8 @@ func _get_or_create_interact_button(key: String) -> Dictionary:
 	var icon_env = WorldEnvironment.new()
 	var env = Environment.new()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.8, 0.85, 1.0)
-	env.ambient_light_energy = 2.0
+	env.ambient_light_color = Color(0.85, 0.82, 0.76)
+	env.ambient_light_energy = 1.9
 	icon_env.environment = env
 	icon_viewport.add_child(icon_env)
 	
@@ -3135,53 +3135,45 @@ func _get_or_create_interact_button(key: String) -> Dictionary:
 	var icon_texture = TextureRect.new()
 	icon_texture.name = "IconTexture"
 	icon_texture.texture = icon_viewport.get_texture()
-	icon_texture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	icon_texture.expand = true
+	icon_texture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	icon_texture.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	icon_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon_texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn_panel.add_child(icon_texture)
 	
 	var forged_style = preload("res://scripts/ui/ForgedUIStyle.gd")
 	var style_normal = StyleBoxFlat.new()
-	style_normal.bg_color = Color(0.045, 0.040, 0.035, 0.92)
-	style_normal.border_width_left = 2
-	style_normal.border_width_top = 2
-	style_normal.border_width_right = 2
+	style_normal.bg_color = Color(0.042, 0.038, 0.034, 0.94)
+	style_normal.border_width_left = 1
+	style_normal.border_width_top = 1
+	style_normal.border_width_right = 1
 	style_normal.border_width_bottom = 2
-	style_normal.border_color = Color(0.74, 0.62, 0.40, 0.92)
-	style_normal.set_corner_radius_all(32)
-	style_normal.shadow_color = Color(0, 0, 0, 0.65)
-	style_normal.shadow_size = 6
+	style_normal.border_color = Color(0.62, 0.50, 0.32, 0.92)
+	style_normal.set_corner_radius_all(6)
+	style_normal.content_margin_left = 5
+	style_normal.content_margin_top = 5
+	style_normal.content_margin_right = 5
+	style_normal.content_margin_bottom = 5
+	style_normal.shadow_color = Color(0, 0, 0, 0.72)
+	style_normal.shadow_size = 8
 	style_normal.anti_aliasing = true
 	btn_panel.add_theme_stylebox_override("panel", style_normal)
 
 	var style_hover = style_normal.duplicate()
-	style_hover.bg_color = Color(0.095, 0.082, 0.066, 0.96)
-	style_hover.border_color = Color(0.95, 0.82, 0.56, 1.0)
+	style_hover.bg_color = Color(0.095, 0.082, 0.066, 0.98)
+	style_hover.border_color = Color(0.92, 0.78, 0.52, 1.0)
 
 	var style_pressed = style_normal.duplicate()
-	style_pressed.bg_color = Color(0.030, 0.026, 0.022, 0.96)
+	style_pressed.bg_color = Color(0.028, 0.025, 0.021, 0.98)
 	style_pressed.border_color = Color(0.84, 0.70, 0.46, 0.95)
-
-	if ResourceLoader.exists(forged_style.TEX_RING_KEYSTONE):
-		var ring_tex = load(forged_style.TEX_RING_KEYSTONE)
-		if ring_tex:
-			var ring_overlay = TextureRect.new()
-			ring_overlay.name = "ForgedRing"
-			ring_overlay.texture = ring_tex
-			ring_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			ring_overlay.offset_left = -3
-			ring_overlay.offset_top = -3
-			ring_overlay.offset_right = 3
-			ring_overlay.offset_bottom = 3
-			ring_overlay.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			ring_overlay.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			ring_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			btn_panel.add_child(ring_overlay)
 	
 	var click_button = Button.new()
 	click_button.name = "ClickButton"
-	click_button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	click_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	click_button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	click_button.modulate.a = 0
+	click_button.focus_mode = Control.FOCUS_NONE
 	click_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	click_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn_panel.add_child(click_button)
@@ -3191,15 +3183,27 @@ func _get_or_create_interact_button(key: String) -> Dictionary:
 	click_button.button_up.connect(func(): btn_panel.add_theme_stylebox_override("panel", style_hover))
 	click_button.pressed.connect(_on_interact_button_pressed.bind(key))
 	
+	var desc_center = CenterContainer.new()
+	desc_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cell.add_child(desc_center)
+
 	var desc_label = Label.new()
 	desc_label.name = key.capitalize() + "DescLabel"
 	desc_label.text = ""
 	desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	desc_label.add_theme_font_size_override("font_size", 12)
+	desc_label.add_theme_font_size_override("font_size", 13)
 	desc_label.add_theme_color_override("font_color", forged_style.TEXT_TITLE)
-	desc_label.add_theme_color_override("font_outline_color", Color(0.02, 0.018, 0.015, 0.98))
-	desc_label.add_theme_constant_override("outline_size", 5)
-	cell.add_child(desc_label)
+	var lbl_sb = StyleBoxFlat.new()
+	lbl_sb.bg_color = Color(0.040, 0.036, 0.032, 0.90)
+	lbl_sb.border_color = Color(0.54, 0.44, 0.27, 0.72)
+	lbl_sb.set_border_width_all(1)
+	lbl_sb.set_corner_radius_all(3)
+	lbl_sb.content_margin_left = 8
+	lbl_sb.content_margin_right = 8
+	lbl_sb.content_margin_top = 2
+	lbl_sb.content_margin_bottom = 2
+	desc_label.add_theme_stylebox_override("normal", lbl_sb)
+	desc_center.add_child(desc_label)
 	
 	cell.visible = false
 	

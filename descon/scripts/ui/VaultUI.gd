@@ -133,7 +133,7 @@ func _ready():
 	
 	lbl_slots_info = Label.new()
 	lbl_slots_info.text = "Slots: 0/30"
-	lbl_slots_info.add_theme_font_size_override("font_size", 10)
+	lbl_slots_info.add_theme_font_size_override("font_size", 12)
 	lbl_slots_info.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
 	hbox_vault_footer.add_child(lbl_slots_info)
 	
@@ -144,7 +144,7 @@ func _ready():
 	btn_unlock = Button.new()
 	btn_unlock.text = "[+] DESBLOQUEAR PESTAÑA"
 	btn_unlock.custom_minimum_size = Vector2(180, 26)
-	btn_unlock.add_theme_font_size_override("font_size", 10)
+	btn_unlock.add_theme_font_size_override("font_size", 12)
 	
 	var btn_unlock_style = StyleBoxFlat.new()
 	btn_unlock_style.bg_color = Color(0.0, 0.15, 0.22, 0.5)
@@ -213,7 +213,7 @@ func _ready():
 
 	var lbl_sep_balances = Label.new()
 	lbl_sep_balances.text = "|"
-	lbl_sep_balances.add_theme_font_size_override("font_size", 11)
+	lbl_sep_balances.add_theme_font_size_override("font_size", 13)
 	lbl_sep_balances.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
 	hbox_balances.add_child(lbl_sep_balances)
 
@@ -239,7 +239,7 @@ func _ready():
 	
 	lbl_inv_slots = Label.new()
 	lbl_inv_slots.text = "BODEGA: 0/30 SLOTS"
-	lbl_inv_slots.add_theme_font_size_override("font_size", 10)
+	lbl_inv_slots.add_theme_font_size_override("font_size", 12)
 	lbl_inv_slots.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
 	hbox_slots_inv.add_child(lbl_inv_slots)
 	
@@ -250,7 +250,7 @@ func _ready():
 	btn_expand_inv = Button.new()
 	btn_expand_inv.text = "[+] AÑADIR SLOT"
 	btn_expand_inv.custom_minimum_size = Vector2(120, 22)
-	btn_expand_inv.add_theme_font_size_override("font_size", 9)
+	btn_expand_inv.add_theme_font_size_override("font_size", 13)
 	
 	var btn_expand_style = StyleBoxFlat.new()
 	btn_expand_style.bg_color = Color(0.0, 0.15, 0.2, 0.5)
@@ -273,7 +273,7 @@ func _ready():
 	var btn_close = Button.new()
 	btn_close.text = "CERRAR BAÚL"
 	btn_close.custom_minimum_size = Vector2(0, 34)
-	btn_close.add_theme_font_size_override("font_size", 11)
+	btn_close.add_theme_font_size_override("font_size", 13)
 	
 	var btn_close_style = StyleBoxFlat.new()
 	btn_close_style.bg_color = Color(0.04, 0.08, 0.12, 0.8)
@@ -321,14 +321,14 @@ func _ready():
 	info_margin.add_child(info_vbox)
 	
 	lbl_info_title = Label.new()
-	lbl_info_title.add_theme_font_size_override("font_size", 11)
+	lbl_info_title.add_theme_font_size_override("font_size", 13)
 	lbl_info_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl_info_title.custom_minimum_size.x = 160
 	lbl_info_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_vbox.add_child(lbl_info_title)
 	
 	lbl_info_type = Label.new()
-	lbl_info_type.add_theme_font_size_override("font_size", 8)
+	lbl_info_type.add_theme_font_size_override("font_size", 12)
 	lbl_info_type.modulate = Color(0.7, 0.7, 0.7)
 	lbl_info_type.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_vbox.add_child(lbl_info_type)
@@ -338,7 +338,7 @@ func _ready():
 	info_vbox.add_child(info_sep)
 	
 	lbl_info_stats = Label.new()
-	lbl_info_stats.add_theme_font_size_override("font_size", 9)
+	lbl_info_stats.add_theme_font_size_override("font_size", 13)
 	lbl_info_stats.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
 	lbl_info_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl_info_stats.custom_minimum_size.x = 160

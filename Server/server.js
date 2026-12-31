@@ -33,6 +33,7 @@ const {
     isAdmin,
     isAdminSocket,
     issueAdminHttpToken,
+    validateAdminHttpToken,
     revokeAdminHttpToken,
     getClientIp,
     checkLoginLock,
@@ -621,6 +622,34 @@ const handleUserLogin = async (socket, user, username) => {
     if (spheresMigrated) {
         user.markModified('gameData.spheres');
         await user.save();
+    }
+
+    // Sistema Unificado de 4 Slots: recortar cualquier excedente previo (>1 por categoría) al inventario y proyectar roles
+    try {
+        const { syncEquippedToRoleSlots } = require('./utils/shipUtils');
+        const eq = user.gameData.equipped || { w: [], s: [], e: [], x: [] };
+        let trimmed = false;
+        for (const k of ['w', 's', 'e', 'x']) {
+            if (!Array.isArray(eq[k])) eq[k] = [];
+            while (eq[k].length > 1) {
+                const extra = eq[k].pop();
+                if (extra) {
+                    if (!Array.isArray(user.gameData.inventory)) user.gameData.inventory = [];
+                    user.gameData.inventory.push(extra);
+                    trimmed = true;
+                }
+            }
+        }
+        user.gameData.equipped = eq;
+        syncEquippedToRoleSlots(user, SERVER_CONFIG);
+        user.markModified('gameData.spheres');
+        if (trimmed) {
+            user.markModified('gameData.equipped');
+            user.markModified('gameData.inventory');
+        }
+        await user.save();
+    } catch (eSync) {
+        console.warn('[4-SLOTS] Error sincronizando loadout inicial:', eSync.message);
     }
 
     // v266.130: Inicialización de Slots de Layout del HUD (Máx 4)
@@ -1601,6 +1630,29 @@ io.on('connection', (socket) => {
 
             const username = typeof data?.user === 'string' ? data.user.trim() : '';
             const password = typeof data?.password === 'string' ? data.password : '';
+            const incomingAdminToken = typeof data?.adminToken === 'string' ? data.adminToken.trim() : '';
+
+            // Login administrativo con token de sesión vigente (evita reingresar contraseña al hacer F5)
+            if (data?.isAdmin && incomingAdminToken && !password) {
+                const tokenInfo = validateAdminHttpToken(incomingAdminToken);
+                if (!tokenInfo) {
+                    return socket.emit('authError', 'Sesión expirada. Ingresa tu contraseña nuevamente.');
+                }
+                const tokenUser = await User.findOne({ username: tokenInfo.username });
+                if (!tokenUser || !isAdmin(tokenUser.username)) {
+                    revokeAdminHttpToken(incomingAdminToken);
+                    return socket.emit('authError', 'Sesión inválida o sin permisos de Gran Maestro.');
+                }
+                socket.dbUser = tokenUser;
+                socket.adminHttpToken = incomingAdminToken;
+                const adminConfig = await fs.readJson(CONFIG_FILE);
+                Logger.success('ADMIN', `Gran Maestro ${tokenUser.username} reconectado con sesión activa.`);
+                return socket.emit('loginSuccess', {
+                    user: username || tokenUser.username,
+                    adminHttpToken: incomingAdminToken,
+                    adminConfig: adminConfig ? normalizeShipConfig(adminConfig) : adminConfig
+                });
+            }
 
             if (!username || !password) {
                 registerLoginFailure(ip);
@@ -2139,11 +2191,16 @@ io.on('connection', (socket) => {
         Logger.info('DUNGEON', `Party teleportada a instancia: ${dungeonZoneId} con ${playersToMove.length} miembros.`);
     });
     
-    socket.on('disconnect', async () => {
+    socket.on('adminLogout', () => {
         if (socket.adminHttpToken) {
             revokeAdminHttpToken(socket.adminHttpToken);
             socket.adminHttpToken = null;
         }
+    });
+
+    socket.on('disconnect', async () => {
+        // No revocamos socket.adminHttpToken al desconectar para permitir recarga (F5)
+        // sin reingresar la contraseña. El token expira por TTL (12h) o con adminLogout.
         // Cancelar trade activo si existía para no dejar trabado al otro jugador
         if (typeof cancelPlayerTrade === 'function') {
             cancelPlayerTrade(socket.id, io, state, 'EL OTRO PILOTO SE DESCONECTÓ');

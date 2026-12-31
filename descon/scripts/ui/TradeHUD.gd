@@ -74,13 +74,13 @@ func _ready():
 	info_margin.add_child(info_vbox)
 	
 	lbl_info_title = Label.new()
-	lbl_info_title.add_theme_font_size_override("font_size", 11)
+	lbl_info_title.add_theme_font_size_override("font_size", 13)
 	lbl_info_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl_info_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_vbox.add_child(lbl_info_title)
 	
 	lbl_info_type = Label.new()
-	lbl_info_type.add_theme_font_size_override("font_size", 8)
+	lbl_info_type.add_theme_font_size_override("font_size", 12)
 	lbl_info_type.modulate = Color(0.7, 0.7, 0.7)
 	lbl_info_type.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_vbox.add_child(lbl_info_type)
@@ -90,7 +90,7 @@ func _ready():
 	info_vbox.add_child(info_sep)
 	
 	lbl_info_stats = Label.new()
-	lbl_info_stats.add_theme_font_size_override("font_size", 9)
+	lbl_info_stats.add_theme_font_size_override("font_size", 13)
 	lbl_info_stats.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
 	lbl_info_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl_info_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -245,7 +245,7 @@ func create_item_slot(item_data, context = "inventory"):
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		lbl.add_theme_color_override("font_color", Color.YELLOW)
-		lbl.add_theme_font_size_override("font_size", 10)
+		lbl.add_theme_font_size_override("font_size", 12)
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		margin.add_child(lbl)
 		

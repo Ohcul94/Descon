@@ -31,14 +31,14 @@ func update_ui():
 		
 		# Columna Izquierda: Miembros del Grupo
 		var l_col = VBoxContainer.new(); l_col.name = "LCol"; l_col.size_flags_horizontal = 3; master_h.add_child(l_col)
-		var l_title = Label.new(); l_title.text = "MIEMBROS DEL ESCUADRÓN"; l_title.modulate = Color.CYAN; l_title.add_theme_font_size_override("font_size", 11); l_col.add_child(l_title)
+		var l_title = Label.new(); l_title.text = "MIEMBROS DEL ESCUADRÓN"; l_title.modulate = Color.CYAN; l_title.add_theme_font_size_override("font_size", 13); l_col.add_child(l_title)
 		var p_scroll = ScrollContainer.new(); p_scroll.name = "PScroll"; p_scroll.size_flags_vertical = 3; l_col.add_child(p_scroll)
 		var _p_list = VBoxContainer.new(); _p_list.name = "PList"; _p_list.size_flags_horizontal = 3; p_scroll.add_child(_p_list)
 		var _leave_box = VBoxContainer.new(); _leave_box.name = "LeaveBox"; l_col.add_child(_leave_box)
 		
 		# Columna Derecha: Jugadores Cercanos
 		var r_col = VBoxContainer.new(); r_col.name = "RCol"; r_col.size_flags_horizontal = 3; master_h.add_child(r_col)
-		var r_title = Label.new(); r_title.text = "PILOTOS EN LA ZONA"; r_title.modulate = Color.GOLD; r_title.add_theme_font_size_override("font_size", 11); r_col.add_child(r_title)
+		var r_title = Label.new(); r_title.text = "PILOTOS EN LA ZONA"; r_title.modulate = Color.GOLD; r_title.add_theme_font_size_override("font_size", 13); r_col.add_child(r_title)
 		var n_scroll = ScrollContainer.new(); n_scroll.name = "NScroll"; n_scroll.size_flags_vertical = 3; r_col.add_child(n_scroll)
 		var _n_list = VBoxContainer.new(); _n_list.name = "NList"; _n_list.size_flags_horizontal = 3; n_scroll.add_child(_n_list)
 		
@@ -119,7 +119,7 @@ func update_ui():
 					if not is_instance_valid(p): continue
 					var hb = HBoxContainer.new()
 					var nl = Label.new(); nl.text = p.username if "username" in p else "Piloto"; nl.size_flags_horizontal = 3
-					var ib = Button.new(); ib.text = "INVITAR"; ib.add_theme_font_size_override("font_size", 10)
+					var ib = Button.new(); ib.text = "INVITAR"; ib.add_theme_font_size_override("font_size", 12)
 					
 					# Verificar si el jugador ya está en el escuadrón actual
 					var already_in_party = false

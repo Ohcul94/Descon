@@ -43,8 +43,59 @@ let activePerformanceEnv = localStorage.getItem('admin_perf_env') || 'local';
 
 // Tokens HTTP administrativos por entorno (emitidos al autenticar por Socket.IO)
 window.adminHttpTokens = { local: '', cloud: '' };
+const ADMIN_SESSION_TOKEN_KEY = 'admin_session_tokens';
+
+function _readTokenMap(storage) {
+    try {
+        const raw = storage.getItem(ADMIN_SESSION_TOKEN_KEY);
+        return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+        return {};
+    }
+}
+
+function getAdminSessionToken(env) {
+    const sessMap = _readTokenMap(sessionStorage);
+    if (sessMap[env]) return sessMap[env];
+    const localMap = _readTokenMap(localStorage);
+    return localMap[env] || '';
+}
+
+function saveAdminSessionToken(env, token, persist) {
+    if (!token) return;
+    window.adminHttpTokens[env] = token;
+    const sessMap = _readTokenMap(sessionStorage);
+    sessMap[env] = token;
+    sessionStorage.setItem(ADMIN_SESSION_TOKEN_KEY, JSON.stringify(sessMap));
+
+    const localMap = _readTokenMap(localStorage);
+    if (persist) {
+        localMap[env] = token;
+        localStorage.setItem(ADMIN_SESSION_TOKEN_KEY, JSON.stringify(localMap));
+    } else if (localMap[env]) {
+        delete localMap[env];
+        localStorage.setItem(ADMIN_SESSION_TOKEN_KEY, JSON.stringify(localMap));
+    }
+}
+
+function clearAdminSessionToken(env) {
+    if (env) {
+        window.adminHttpTokens[env] = '';
+        const sessMap = _readTokenMap(sessionStorage);
+        delete sessMap[env];
+        sessionStorage.setItem(ADMIN_SESSION_TOKEN_KEY, JSON.stringify(sessMap));
+        const localMap = _readTokenMap(localStorage);
+        delete localMap[env];
+        localStorage.setItem(ADMIN_SESSION_TOKEN_KEY, JSON.stringify(localMap));
+    } else {
+        window.adminHttpTokens = { local: '', cloud: '' };
+        sessionStorage.removeItem(ADMIN_SESSION_TOKEN_KEY);
+        localStorage.removeItem(ADMIN_SESSION_TOKEN_KEY);
+    }
+}
+
 window.getAdminAuthHeaders = function(extra = {}) {
-    const token = (window.adminHttpTokens && window.adminHttpTokens[activeEnv]) || '';
+    const token = (window.adminHttpTokens && window.adminHttpTokens[activeEnv]) || getAdminSessionToken(activeEnv) || '';
     return token ? Object.assign({}, extra, { 'x-admin-token': token }) : Object.assign({}, extra);
 };
 
@@ -192,7 +243,6 @@ function showTab(tabId) {
         'shields': 'Equipamiento: Escudos',
         'engines': 'Equipamiento: Motores',
         'spheres': 'Equipamiento: Esferas (Ítems)',
-        'slot-expanders': 'Equipamiento: Expansores de Slots',
         'modifiers': 'Equipamiento: Modificadores',
         'market': 'Regulador de Mercado',
         'skills': _getCombatSkillTitle(currentSkillTab), 'mechanics': _getMechanicsTitle(currentMechTab),
@@ -278,12 +328,18 @@ window.onload = () => {
     // Inicializar el selector de entorno al cargar
     setEnv(activeEnv);
 
-    // SEGURIDAD: nunca mantener contraseñas en texto plano en localStorage (recordar solo usuario)
+    // SEGURIDAD: nunca mantener contraseñas en texto plano en localStorage (recordar solo usuario y token de sesión)
     localStorage.removeItem('admin_pass');
-    const savedUser = localStorage.getItem('admin_user');
+    const savedUser = localStorage.getItem('admin_user') || sessionStorage.getItem('admin_user');
     if (savedUser) {
         document.getElementById('admin-user').value = savedUser;
-        document.getElementById('remember-me').checked = true;
+        document.getElementById('remember-me').checked = !!localStorage.getItem('admin_user');
+    }
+
+    // Auto-reconexión tras F5 usando token de sesión vigente validado por el servidor
+    const savedToken = getAdminSessionToken(activeEnv);
+    if (savedToken) {
+        connect({ adminToken: savedToken, user: savedUser || '' });
     }
 };
 
@@ -335,21 +391,35 @@ function toggleSkillsVis() {
     }
 }
 
-function connect() {
-    const user = document.getElementById('admin-user').value;
-    const pass = document.getElementById('admin-pass').value;
+function connect(autoAuth = null) {
+    const isAutoLogin = !!(autoAuth && autoAuth.adminToken);
+    const user = isAutoLogin ? (autoAuth.user || '') : document.getElementById('admin-user').value;
+    const pass = isAutoLogin ? '' : document.getElementById('admin-pass').value;
     const remember = document.getElementById('remember-me').checked;
-    const btn = document.querySelector('#login-overlay button[onclick="connect()"]');
+    const btn = document.getElementById('login-submit-btn') || document.querySelector('#login-overlay button[onclick="connect()"]');
     const err = document.getElementById('login-error');
 
-    const targetUrl = SERVER_URLS[activeEnv] || SERVER_URLS.local;
+    if (err) {
+        err.style.display = 'none';
+        err.innerText = '';
+    }
+
     const envLabel = activeEnv === 'cloud' ? '☁️ SERVER' : '💻 LOCAL';
 
     if (socket) socket.disconnect();
     if (socketLocal) socketLocal.disconnect();
     if (socketCloud) socketCloud.disconnect();
 
-    btn.innerText = `CONECTANDO A ${envLabel.toUpperCase()}...`;
+    if (btn) btn.innerText = isAutoLogin ? `RESTAURANDO SESIÓN ${envLabel.toUpperCase()}...` : `CONECTANDO A ${envLabel.toUpperCase()}...`;
+
+    const buildLoginPayload = (env) => {
+        if (isAutoLogin) {
+            const envToken = env === activeEnv ? autoAuth.adminToken : getAdminSessionToken(env);
+            if (!envToken) return null;
+            return { user, adminToken: envToken, isAdmin: true };
+        }
+        return { user, password: pass, isAdmin: true };
+    };
 
     // Conexiones de telemetría paralela dedicadas
     socketLocal = io(SERVER_URLS.local);
@@ -359,25 +429,30 @@ function connect() {
     socket = activeEnv === 'cloud' ? socketCloud : socketLocal;
 
     // Login en socket principal (bloqueante / decisivo para el Login)
-    socket.on('connect', () => socket.emit('login', { user, password: pass, isAdmin: true }));
+    socket.on('connect', () => {
+        const payload = buildLoginPayload(activeEnv);
+        if (payload) socket.emit('login', payload);
+    });
 
     // Conectar y loguear el secundario de forma asíncrona / silenciosa
     socketLocal.on('connect', () => {
         if (activeEnv !== 'local') {
-            socketLocal.emit('login', { user, password: pass, isAdmin: true });
+            const payload = buildLoginPayload('local');
+            if (payload) socketLocal.emit('login', payload);
         }
     });
     socketCloud.on('connect', () => {
         if (activeEnv !== 'cloud') {
-            socketCloud.emit('login', { user, password: pass, isAdmin: true });
+            const payload = buildLoginPayload('cloud');
+            if (payload) socketCloud.emit('login', payload);
         }
     });
     // Guardar token HTTP admin para ambos entornos cuando se autentican
     socketLocal.on('loginSuccess', (d) => {
-        if (d && d.adminHttpToken) window.adminHttpTokens.local = d.adminHttpToken;
+        if (d && d.adminHttpToken) saveAdminSessionToken('local', d.adminHttpToken, remember);
     });
     socketCloud.on('loginSuccess', (d) => {
-        if (d && d.adminHttpToken) window.adminHttpTokens.cloud = d.adminHttpToken;
+        if (d && d.adminHttpToken) saveAdminSessionToken('cloud', d.adminHttpToken, remember);
     });
 
     // Direccionamiento dinámico de telemetrías
@@ -454,21 +529,27 @@ function connect() {
     setupBugReportSocket(socketCloud, 'cloud');
 
     socket.on('loginSuccess', (data) => {
+        const resolvedUser = (data && data.user) || user || '';
         if (data && data.adminHttpToken) {
-            window.adminHttpTokens[activeEnv] = data.adminHttpToken;
+            saveAdminSessionToken(activeEnv, data.adminHttpToken, remember);
         }
         socket.emit('getAssetFiles');
         loadBugReports(); // v1.1: Cargar reportes de bugs de ambos servidores
-        // SEGURIDAD: guardar solo el usuario en localStorage, nunca la contraseña en texto plano
+        // SEGURIDAD: guardar solo el usuario y el token de sesión, nunca la contraseña en texto plano
         localStorage.removeItem('admin_pass');
-        if (remember) {
-            localStorage.setItem('admin_user', user);
-        } else {
+        if (resolvedUser) {
+            sessionStorage.setItem('admin_user', resolvedUser);
+            const userInput = document.getElementById('admin-user');
+            if (userInput && !userInput.value) userInput.value = resolvedUser;
+        }
+        if (remember && resolvedUser) {
+            localStorage.setItem('admin_user', resolvedUser);
+        } else if (!isAutoLogin) {
             localStorage.removeItem('admin_user');
         }
         document.getElementById('login-overlay').style.display = 'none';
-        currentLoggedUser = user;
-        const envLabelText = activeEnv === 'cloud' ? `☁️ SERVER: ${user.toUpperCase()}` : `💻 LOCAL: ${user.toUpperCase()}`;
+        currentLoggedUser = resolvedUser;
+        const envLabelText = activeEnv === 'cloud' ? `☁️ SERVER: ${resolvedUser.toUpperCase()}` : `💻 LOCAL: ${resolvedUser.toUpperCase()}`;
         document.getElementById('conn-dot').classList.add('online');
         document.getElementById('conn-text').innerText = envLabelText;
         if (data.adminConfig) {
@@ -630,9 +711,22 @@ function connect() {
     });
 
     socket.on('authError', (msg) => {
-        err.innerText = msg;
-        err.style.display = 'block';
-        btn.innerText = "REINTENTAR";
+        if (isAutoLogin) {
+            clearAdminSessionToken(activeEnv);
+            if (btn) btn.innerText = "Verificar Identidad";
+            if (err) {
+                err.innerText = msg;
+                err.style.display = 'block';
+            }
+            const overlay = document.getElementById('login-overlay');
+            if (overlay) overlay.style.display = 'flex';
+            return;
+        }
+        if (err) {
+            err.innerText = msg;
+            err.style.display = 'block';
+        }
+        if (btn) btn.innerText = "REINTENTAR";
     });
 }
 
@@ -988,11 +1082,14 @@ function changeSessionPage(dir) {
 }
 
 function logout() {
+    if (socketLocal && socketLocal.connected) socketLocal.emit('adminLogout');
+    if (socketCloud && socketCloud.connected) socketCloud.emit('adminLogout');
     localStorage.removeItem('admin_user');
+    sessionStorage.removeItem('admin_user');
     localStorage.removeItem('admin_pass');
     localStorage.removeItem('admin_last_tab');
     localStorage.removeItem('admin_perf_env');
-    window.adminHttpTokens = { local: '', cloud: '' };
+    clearAdminSessionToken();
     if (chatSocket) chatSocket.disconnect();
     if (socketLocal) socketLocal.disconnect();
     if (socketCloud) socketCloud.disconnect();
@@ -2723,9 +2820,15 @@ function connectChatSocket(targetUrl) {
     chatSocket = io(targetUrl);
 
     chatSocket.on('connect', () => {
-        const user = document.getElementById('admin-user').value || localStorage.getItem('admin_user');
-        const pass = document.getElementById('admin-pass').value || localStorage.getItem('admin_pass');
-        chatSocket.emit('login', { user: user, password: pass, isAdmin: true });
+        const user = document.getElementById('admin-user').value || localStorage.getItem('admin_user') || sessionStorage.getItem('admin_user');
+        const pass = document.getElementById('admin-pass').value;
+        const envKey = targetUrl === SERVER_URLS.cloud ? 'cloud' : 'local';
+        const adminToken = (window.adminHttpTokens && window.adminHttpTokens[envKey]) || getAdminSessionToken(envKey);
+        if (pass) {
+            chatSocket.emit('login', { user, password: pass, isAdmin: true });
+        } else if (adminToken) {
+            chatSocket.emit('login', { user, adminToken, isAdmin: true });
+        }
         console.log("[CHAT-SOCKET] Conectado exitosamente y autenticado en:", targetUrl);
     });
 
@@ -2873,7 +2976,15 @@ async function deployToCloud() {
     const cloudSocket = io("http://138.2.241.76:3333");
 
     cloudSocket.on('connect', () => {
-        cloudSocket.emit('login', { user, password: pass, isAdmin: true });
+        const cloudToken = (window.adminHttpTokens && window.adminHttpTokens.cloud) || getAdminSessionToken('cloud');
+        if (pass) {
+            cloudSocket.emit('login', { user, password: pass, isAdmin: true });
+        } else if (cloudToken) {
+            cloudSocket.emit('login', { user, adminToken: cloudToken, isAdmin: true });
+        } else {
+            showToast("❌ ERROR: Ingresá tu contraseña en Oracle Cloud para desplegar.");
+            cloudSocket.disconnect();
+        }
     });
 
     cloudSocket.on('loginSuccess', () => {

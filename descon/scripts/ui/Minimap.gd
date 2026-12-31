@@ -168,7 +168,7 @@ func _ready():
 	# Inyectar Label de coordenadas y zona estilo forjado
 	info_label = Label.new()
 	info_label.name = "MapInfoLabel"
-	info_label.add_theme_font_size_override("font_size", 10)
+	info_label.add_theme_font_size_override("font_size", 12)
 	info_label.add_theme_color_override("font_color", Color(0.90, 0.83, 0.69, 0.96))
 
 	var sb = StyleBoxFlat.new()
@@ -198,7 +198,7 @@ func _ready():
 	btn_world_map.name = "BtnWorldMap"
 	btn_world_map.text = "MAPA"
 	btn_world_map.tooltip_text = "Abrir Mapa Completo [TAB]"
-	btn_world_map.add_theme_font_size_override("font_size", 8)
+	btn_world_map.add_theme_font_size_override("font_size", 12)
 	btn_world_map.add_theme_color_override("font_color", Color(0.90, 0.83, 0.69, 1.0))
 	var b_sb = StyleBoxFlat.new()
 	b_sb.bg_color = Color(0.088, 0.080, 0.070, 0.95)

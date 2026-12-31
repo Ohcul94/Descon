@@ -419,7 +419,7 @@ func _build_ui():
 	header.add_child(sep1)
 
 	pending_label = Label.new()
-	pending_label.add_theme_font_size_override("font_size", 12)
+	pending_label.add_theme_font_size_override("font_size", 14)
 	pending_label.visible = false
 	header.add_child(pending_label)
 
@@ -452,7 +452,7 @@ func _build_ui():
 		b.custom_minimum_size = Vector2(0, 30)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		b.add_theme_font_size_override("font_size", 11)
+		b.add_theme_font_size_override("font_size", 13)
 		b.add_theme_color_override("font_color", _ForgedT.TEXT_TITLE)
 		b.add_theme_color_override("font_hover_color", _ForgedT.GOLD_BRIGHT)
 		b.add_theme_color_override("font_pressed_color", _ForgedT.GOLD_BRIGHT)
@@ -651,13 +651,13 @@ func _build_ui():
 	tip_head_v.add_child(tooltip_title_lbl)
 
 	tooltip_sub_lbl = Label.new()
-	tooltip_sub_lbl.add_theme_font_size_override("font_size", 10)
+	tooltip_sub_lbl.add_theme_font_size_override("font_size", 12)
 	tooltip_sub_lbl.add_theme_color_override("font_color", Color(0.55, 0.65, 0.78))
 	tooltip_sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tip_head_v.add_child(tooltip_sub_lbl)
 
 	tooltip_lvl_lbl = Label.new()
-	tooltip_lvl_lbl.add_theme_font_size_override("font_size", 11)
+	tooltip_lvl_lbl.add_theme_font_size_override("font_size", 13)
 	tooltip_lvl_lbl.add_theme_color_override("font_color", Color(0.82, 0.88, 0.96))
 	tooltip_lvl_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tip_head_v.add_child(tooltip_lvl_lbl)
@@ -723,7 +723,7 @@ func _build_ui():
 	sum_top.add_child(sum_close_btn)
 
 	summary_header_label = Label.new()
-	summary_header_label.add_theme_font_size_override("font_size", 11)
+	summary_header_label.add_theme_font_size_override("font_size", 13)
 	summary_header_label.modulate = Color(0.7, 0.75, 0.85)
 	sum_vbox.add_child(summary_header_label)
 

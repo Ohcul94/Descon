@@ -152,7 +152,7 @@ func _build_ui_structure():
 
 	var title_lbl = Label.new()
 	title_lbl.text = "NAVEGACIÓN GALÁCTICA Y SECTORES"
-	title_lbl.add_theme_font_size_override("font_size", 12)
+	title_lbl.add_theme_font_size_override("font_size", 14)
 	title_lbl.add_theme_color_override("font_color", preload("res://scripts/ui/ForgedUIStyle.gd").TEXT_TITLE)
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h_box.add_child(title_lbl)
@@ -191,7 +191,7 @@ func update_ui():
 
 	var l_title = Label.new()
 	l_title.text = " SECTORES CONOCIDOS"
-	l_title.add_theme_font_size_override("font_size", 12)
+	l_title.add_theme_font_size_override("font_size", 14)
 	var forged_m = preload("res://scripts/ui/ForgedUIStyle.gd")
 	l_title.add_theme_color_override("font_color", forged_m.TEXT_TITLE)
 	l_col.add_child(l_title)
@@ -303,12 +303,12 @@ func update_ui():
 
 		var n = Label.new()
 		n.text = str(s.get("name", "SECTOR")).to_upper()
-		n.add_theme_font_size_override("font_size", 12)
+		n.add_theme_font_size_override("font_size", 14)
 		n.add_theme_color_override("font_color", forged_card.GOLD_BRIGHT if is_current else forged_card.TEXT_TITLE)
 		v.add_child(n)
 
 		var pvp_lbl = Label.new()
-		pvp_lbl.add_theme_font_size_override("font_size", 10)
+		pvp_lbl.add_theme_font_size_override("font_size", 12)
 		var pvp_mode = str(s.get("pvpMode", ""))
 		if pvp_mode == "":
 			pvp_mode = "safe_zone" if GameConstants.is_safe_zone(s.get("id", 0)) else "tranquila"
@@ -340,14 +340,14 @@ func update_ui():
 			var lock_lbl = Label.new()
 			lock_lbl.text = "PORTAL SELLADO" if gate_quest_name != "" else "SECTOR SELLADO"
 			lock_lbl.add_theme_color_override("font_color", forged_card.DANGER_TEXT)
-			lock_lbl.add_theme_font_size_override("font_size", 10)
+			lock_lbl.add_theme_font_size_override("font_size", 12)
 			v.add_child(lock_lbl)
 
 		if is_current:
 			var st = Label.new()
 			st.text = "ESTÁS AQUÍ"
 			st.add_theme_color_override("font_color", forged_card.GOLD_BRIGHT)
-			st.add_theme_font_size_override("font_size", 10)
+			st.add_theme_font_size_override("font_size", 12)
 			v.add_child(st)
 
 		var raw_cost = s.get("warpCost")
@@ -379,7 +379,7 @@ func update_ui():
 			btn_travel.text = ("SPAWN (" + str(cost) + ")") if is_current else ("VIAJAR (" + str(cost) + ")")
 			btn_travel.disabled = false
 
-		btn_travel.add_theme_font_size_override("font_size", 10)
+		btn_travel.add_theme_font_size_override("font_size", 12)
 		btn_travel.custom_minimum_size = Vector2(88, 28)
 		btns_vbox.add_child(btn_travel)
 
@@ -415,7 +415,7 @@ func update_ui():
 	btn_view_full.custom_minimum_size = Vector2(180, 30)
 	btn_view_full.focus_mode = Control.FOCUS_NONE
 	btn_view_full.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	btn_view_full.add_theme_font_size_override("font_size", 11)
+	btn_view_full.add_theme_font_size_override("font_size", 13)
 	var vf_sb = StyleBoxFlat.new()
 	vf_sb.bg_color = Color(0.088, 0.080, 0.070, 0.96)
 	vf_sb.border_width_left = 1; vf_sb.border_width_top = 1
@@ -445,7 +445,7 @@ func update_ui():
 	var t_enem = Label.new()
 	t_enem.text = "ENEMIGOS Y BOTÍN (DROPS)"
 	t_enem.add_theme_color_override("font_color", forged.TEXT_TITLE)
-	t_enem.add_theme_font_size_override("font_size", 12)
+	t_enem.add_theme_font_size_override("font_size", 14)
 	col_enem.add_child(t_enem)
 
 	var scroll_enem = ScrollContainer.new()
@@ -464,7 +464,7 @@ func update_ui():
 	if spawns.is_empty():
 		var no_enem = Label.new(); no_enem.text = "No se detecta presencia enemiga hostil."
 		no_enem.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		no_enem.add_theme_font_size_override("font_size", 11); no_enem.modulate.a = 0.65
+		no_enem.add_theme_font_size_override("font_size", 13); no_enem.modulate.a = 0.65
 		list_enem.add_child(no_enem)
 	else:
 		var processed_types = []
@@ -501,12 +501,12 @@ func update_ui():
 
 			var e_title = Label.new(); e_title.text = e_name.to_upper() + "  ·  HP: " + str(e_hp) + " | SH: " + str(e_sh)
 			e_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			e_title.add_theme_font_size_override("font_size", 11); e_title.add_theme_color_override("font_color", forged.TEXT_PRIMARY); ev.add_child(e_title)
+			e_title.add_theme_font_size_override("font_size", 13); e_title.add_theme_color_override("font_color", forged.TEXT_PRIMARY); ev.add_child(e_title)
 
 			var c_chance = float(enemy_cfg.get("chestDropChance", 0.1)) * drop_mult
 			var c_chance_pct = int(c_chance * 100)
 			var e_chance_lbl = Label.new(); e_chance_lbl.text = "Probabilidad de Cofre: " + str(c_chance_pct) + "%"
-			e_chance_lbl.add_theme_font_size_override("font_size", 10); e_chance_lbl.add_theme_color_override("font_color", forged.TEXT_SECONDARY); ev.add_child(e_chance_lbl)
+			e_chance_lbl.add_theme_font_size_override("font_size", 12); e_chance_lbl.add_theme_color_override("font_color", forged.TEXT_SECONDARY); ev.add_child(e_chance_lbl)
 
 			var drops = enemy_cfg.get("lootDrops", [])
 			if not drops.is_empty():
@@ -518,7 +518,7 @@ func update_ui():
 					var drop_qty = (" x" + str(item_amount)) if item_amount > 1 else ""
 					var drop_lbl = Label.new(); drop_lbl.text = "  · " + item_name + drop_qty + " (" + str(item_chance) + "%)"
 					drop_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-					drop_lbl.add_theme_font_size_override("font_size", 10); drop_lbl.add_theme_color_override("font_color", forged.TEXT_SECONDARY); ev.add_child(drop_lbl)
+					drop_lbl.add_theme_font_size_override("font_size", 12); drop_lbl.add_theme_color_override("font_color", forged.TEXT_SECONDARY); ev.add_child(drop_lbl)
 
 			# Miniatura 3D frontal del modelo GLB cacheada vía ModelIconGenerator (1 solo SubViewport off-screen, 0 impacto en FPS)
 			var glb_path = _resolve_enemy_glb_path(raw_type, base_type, enemy_cfg)
@@ -552,7 +552,7 @@ func update_ui():
 	var t_amb = Label.new()
 	t_amb.text = "MECÁNICAS AMBIENTALES"
 	t_amb.add_theme_color_override("font_color", forged.TEXT_TITLE)
-	t_amb.add_theme_font_size_override("font_size", 12)
+	t_amb.add_theme_font_size_override("font_size", 14)
 	col_amb.add_child(t_amb)
 
 	var scroll_amb = ScrollContainer.new()
@@ -569,7 +569,7 @@ func update_ui():
 	if ambience.is_empty():
 		var no_amb = Label.new(); no_amb.text = "Entorno estable. No se detectan anomalías climáticas."
 		no_amb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		no_amb.add_theme_font_size_override("font_size", 11); no_amb.add_theme_color_override("font_color", forged.TEXT_SECONDARY)
+		no_amb.add_theme_font_size_override("font_size", 13); no_amb.add_theme_color_override("font_color", forged.TEXT_SECONDARY)
 		list_amb.add_child(no_amb)
 	else:
 		for a in ambience:
@@ -582,8 +582,8 @@ func update_ui():
 			var a_desc_lbl = Label.new()
 			a_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			a_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			a_title_lbl.add_theme_font_size_override("font_size", 11); a_title_lbl.add_theme_color_override("font_color", forged.TEXT_TITLE)
-			a_desc_lbl.add_theme_font_size_override("font_size", 10); a_desc_lbl.add_theme_color_override("font_color", forged.TEXT_SECONDARY)
+			a_title_lbl.add_theme_font_size_override("font_size", 13); a_title_lbl.add_theme_color_override("font_color", forged.TEXT_TITLE)
+			a_desc_lbl.add_theme_font_size_override("font_size", 12); a_desc_lbl.add_theme_color_override("font_color", forged.TEXT_SECONDARY)
 
 			var a_label = a_type.to_upper().replace("_", " ")
 

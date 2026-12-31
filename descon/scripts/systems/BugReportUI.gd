@@ -147,7 +147,7 @@ func _build_ui():
 
 	var desc_label := Label.new()
 	desc_label.text = "DESCRIPCIÓN DEL BUG (MÁX 1000 CARACTERES):"
-	desc_label.add_theme_font_size_override("font_size", 12)
+	desc_label.add_theme_font_size_override("font_size", 14)
 	desc_label.modulate = Color(0.7, 0.75, 0.8)
 	vbox.add_child(desc_label)
 
@@ -163,7 +163,7 @@ func _build_ui():
 	_char_counter.name = "CharCounter"
 	_char_counter.text = "0/" + str(MAX_DESC_CHARS)
 	_char_counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_char_counter.add_theme_font_size_override("font_size", 11)
+	_char_counter.add_theme_font_size_override("font_size", 13)
 	_char_counter.modulate = Color(0.6, 0.65, 0.7)
 	vbox.add_child(_char_counter)
 
@@ -186,7 +186,7 @@ func _build_ui():
 	_error_label.name = "ErrorLabel"
 	_error_label.text = ""
 	_error_label.modulate = Color(1.0, 0.3, 0.3)
-	_error_label.add_theme_font_size_override("font_size", 12)
+	_error_label.add_theme_font_size_override("font_size", 14)
 	_error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_error_label)
 
@@ -303,7 +303,7 @@ func _refresh_images_ui():
 		cell.add_child(preview)
 		var remove_btn := Button.new()
 		remove_btn.text = "✕ QUITAR"
-		remove_btn.add_theme_font_size_override("font_size", 9)
+		remove_btn.add_theme_font_size_override("font_size", 13)
 		remove_btn.modulate = Color(1.0, 0.4, 0.4)
 		var idx := i
 		remove_btn.pressed.connect(func():

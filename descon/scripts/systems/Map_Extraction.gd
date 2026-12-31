@@ -719,7 +719,7 @@ func _create_timers_ui():
 		var title = Label.new()
 		title.text = "ALTAR"
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		title.add_theme_font_size_override("font_size", 9)
+		title.add_theme_font_size_override("font_size", 13)
 		title.add_theme_color_override("font_color", Color(0, 1.0, 0.5))
 		title.add_theme_color_override("font_outline_color", Color.BLACK)
 		title.add_theme_constant_override("outline_size", 2)
@@ -757,7 +757,7 @@ func _create_timers_ui():
 		sh_lbl.text = "5000"
 		sh_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sh_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		sh_lbl.add_theme_font_size_override("font_size", 8)
+		sh_lbl.add_theme_font_size_override("font_size", 12)
 		sh_lbl.add_theme_color_override("font_color", Color.WHITE)
 		sh_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 		sh_lbl.add_theme_constant_override("outline_size", 2)
@@ -792,7 +792,7 @@ func _create_timers_ui():
 		hp_lbl.text = "10000"
 		hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		hp_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		hp_lbl.add_theme_font_size_override("font_size", 8)
+		hp_lbl.add_theme_font_size_override("font_size", 12)
 		hp_lbl.add_theme_color_override("font_color", Color.WHITE)
 		hp_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 		hp_lbl.add_theme_constant_override("outline_size", 2)
@@ -1238,7 +1238,7 @@ class ArenaStructureHUD extends Node2D:
 		label_node.text = name_text
 		label_node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		# Aplicar outline negro premium
-		label_node.add_theme_font_size_override("font_size", 11)
+		label_node.add_theme_font_size_override("font_size", 13)
 		label_node.add_theme_color_override("font_outline_color", Color.BLACK)
 		label_node.add_theme_constant_override("outline_size", 4)
 		

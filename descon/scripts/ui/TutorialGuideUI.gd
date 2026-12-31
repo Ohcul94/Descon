@@ -330,7 +330,7 @@ func _build_ui() -> void:
 	_companion_name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_companion_name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_companion_name_lbl.add_theme_color_override("font_color", Color(0.05, 0.9, 1.0))
-	_companion_name_lbl.add_theme_font_size_override("font_size", 12)
+	_companion_name_lbl.add_theme_font_size_override("font_size", 14)
 	header_row.add_child(_companion_name_lbl)
 
 	_companion_role_lbl = Label.new()
@@ -340,7 +340,7 @@ func _build_ui() -> void:
 	_companion_role_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_companion_role_lbl.clip_text = true
 	_companion_role_lbl.add_theme_color_override("font_color", Color(0.62, 0.75, 0.88))
-	_companion_role_lbl.add_theme_font_size_override("font_size", 10)
+	_companion_role_lbl.add_theme_font_size_override("font_size", 12)
 	header_row.add_child(_companion_role_lbl)
 
 	_prev_step_btn = Button.new()
@@ -348,7 +348,7 @@ func _build_ui() -> void:
 	_prev_step_btn.text = "◀"
 	_prev_step_btn.tooltip_text = "Volver al paso anterior"
 	_prev_step_btn.custom_minimum_size = Vector2(22, 20)
-	_prev_step_btn.add_theme_font_size_override("font_size", 9)
+	_prev_step_btn.add_theme_font_size_override("font_size", 13)
 	_apply_tactical_btn_style(_prev_step_btn, Color(0.2, 0.8, 1.0, 0.6))
 	_prev_step_btn.pressed.connect(_on_prev_arrow_pressed)
 	header_row.add_child(_prev_step_btn)
@@ -358,7 +358,7 @@ func _build_ui() -> void:
 	_step_counter_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_step_counter_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_step_counter_lbl.add_theme_color_override("font_color", Color(0.95, 0.78, 0.28))
-	_step_counter_lbl.add_theme_font_size_override("font_size", 10)
+	_step_counter_lbl.add_theme_font_size_override("font_size", 12)
 	header_row.add_child(_step_counter_lbl)
 
 	_next_step_btn = Button.new()
@@ -366,7 +366,7 @@ func _build_ui() -> void:
 	_next_step_btn.text = "▶"
 	_next_step_btn.tooltip_text = "Adelantar al siguiente paso"
 	_next_step_btn.custom_minimum_size = Vector2(22, 20)
-	_next_step_btn.add_theme_font_size_override("font_size", 9)
+	_next_step_btn.add_theme_font_size_override("font_size", 13)
 	_apply_tactical_btn_style(_next_step_btn, Color(0.2, 0.8, 1.0, 0.6))
 	_next_step_btn.pressed.connect(_on_next_arrow_pressed)
 	header_row.add_child(_next_step_btn)
@@ -421,7 +421,7 @@ func _build_ui() -> void:
 	_step_title_lbl.text = ""
 	_step_title_lbl.clip_text = true
 	_step_title_lbl.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
-	_step_title_lbl.add_theme_font_size_override("font_size", 12)
+	_step_title_lbl.add_theme_font_size_override("font_size", 14)
 	text_col.add_child(_step_title_lbl)
 
 	_dialogue_lbl = RichTextLabel.new()
@@ -468,7 +468,7 @@ func _build_ui() -> void:
 	_skip_btn.text = "⏳ Saltar (2s)"
 	_skip_btn.disabled = true
 	_skip_btn.custom_minimum_size = Vector2(88, 24)
-	_skip_btn.add_theme_font_size_override("font_size", 10)
+	_skip_btn.add_theme_font_size_override("font_size", 12)
 	_apply_tactical_btn_style(_skip_btn, Color(0.55, 0.65, 0.78, 0.7))
 	_skip_btn.pressed.connect(_on_skip_pressed)
 	footer_row.add_child(_skip_btn)
@@ -476,7 +476,7 @@ func _build_ui() -> void:
 	_next_btn = Button.new()
 	_next_btn.text = "Siguiente ▶"
 	_next_btn.custom_minimum_size = Vector2(124, 24)
-	_next_btn.add_theme_font_size_override("font_size", 10)
+	_next_btn.add_theme_font_size_override("font_size", 12)
 	_apply_tactical_btn_style(_next_btn, Color(0.0, 0.85, 1.0, 0.85))
 	_next_btn.pressed.connect(_on_next_pressed)
 	footer_row.add_child(_next_btn)

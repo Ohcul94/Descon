@@ -309,6 +309,7 @@ var _prop_spark_mat: StandardMaterial3D = null # Alfa de las chispas
 var _3d_propulsion_extra: Array = [] # Emisores extra si el GLB trae varios Thruster
 var _prop_sparks_extra: Array = [] # Chispas extra a juego con cada Thruster
 var visual_loadout: Dictionary = {"w": [], "s": [], "e": []}
+var visual_accessories: Array = ["", "", "", ""]
 var _last_visual_loadout_sig: String = ""
 var _last_engines_sig: String = ""
 var db_id: String = "" # v243.80: Identidad persistente (MongoDB ID)
@@ -1824,6 +1825,12 @@ func update_stats(data):
 	elif data.has("equipped") and typeof(data.equipped) == TYPE_DICTIONARY:
 		apply_visual_loadout(data.equipped)
 
+	if data.has("spheres") and typeof(data.spheres) == TYPE_ARRAY:
+		var sm_sync = get_node_or_null("SpheresManager")
+		if is_instance_valid(sm_sync) and sm_sync.has_method("apply_server_slot"):
+			for si in range(min(4, data.spheres.size())):
+				sm_sync.apply_server_slot(si, data.spheres[si])
+
 	
 	# v164.94: Sincronía de Popups de Daño (Antes de pisar los valores)
 	var is_enemy_ent: bool = is_in_group("enemies")
@@ -3146,6 +3153,8 @@ func _setup_ship_visuals():
 			_align_model_center(_3d_model, actual_model)
 		# Aplicar equipamiento visual modular si el chasis tiene sockets Socket_*
 		apply_visual_loadout(visual_loadout, true)
+		if is_instance_valid(_3d_model) and EntityModularLoadout.has_accessory_sockets(_3d_model):
+			EntityModularLoadout.apply_accessories_to_model(_3d_model, visual_accessories)
 		_update_collision_size()
 		return # Salto al modo 3D pro
 	
@@ -4861,22 +4870,22 @@ func _update_3d_spheres():
 	var sm = get_node_or_null("SpheresManager")
 	if not sm or not accessory_pivot_3d: return
 	
-	# v235.90: SISTEMA DE CARGA DIRECTA INFALIBLE (Bypass de todo)
+	# Limpiar esferas orbitales previas
 	for s in _3d_spheres:
 		if is_instance_valid(s): s.queue_free()
 	_3d_spheres = [null, null, null, null]
 	
 	if is_dead: return
-	
+
+	# Calcular colores activos por slot (0=Alas, 1=Proa, 2=Dorsal, 3=Blindaje)
+	var acc_colors: Array = ["", "", "", ""]
 	for i in range(4):
 		var data = sm.spheres_data[i] if i < sm.spheres_data.size() else null
 		var skill = data.get("equipped") if data else null
-		# v760.1: La esfera instalada se ve aunque el slot no tenga skill equipada
 		var has_sphere = sm.has_installed_sphere(i)
-		if not skill and not has_sphere: continue
-			
+		if not skill and not has_sphere:
+			continue
 		var color_name = "Amarilla"
-		# v760.0: El color 3D lo define la esfera FÍSICA instalada (no el tipo de skill)
 		var installed_cn = sm.installed_color_name(data)
 		if installed_cn != "":
 			color_name = installed_cn
@@ -4885,6 +4894,21 @@ func _update_3d_spheres():
 			if s_type == "ataque": color_name = "Roja"
 			elif s_type == "defensa": color_name = "Azul"
 			elif s_type == "curación" or s_type == "curacion": color_name = "Verde"
+		acc_colors[i] = color_name
+
+	visual_accessories = acc_colors
+
+	# Si el chasis soporta Accesorios 3D (NaveBase con Socket_Acc_0..3), acoplar Alas/Proa/Dorsal/Blindaje.
+	# Las esferas orbitales flotantes fueron eliminadas definitivamente del juego.
+	if is_instance_valid(_3d_model) and EntityModularLoadout.has_accessory_sockets(_3d_model):
+		EntityModularLoadout.apply_accessories_to_model(_3d_model, acc_colors)
+	_update_invisibility_visuals(_is_currently_invisible, _is_currently_camouflaged)
+	return
+	
+	# (Legacy orbital spheres eliminado)
+	for i in range(0):
+		var color_name: String = acc_colors[i]
+		if color_name == "": continue
 		
 		var s_path = "res://assets/Esferas/3D/Esfera" + color_name + "/Esfera" + color_name + ".glb"
 		var s_scene_res = VFXSystem.get_cached_resource(s_path)

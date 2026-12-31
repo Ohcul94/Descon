@@ -5,15 +5,29 @@
 
 const DEFAULT_BASE_SLOTS = { w: 1, s: 1, e: 1, x: 1 };
 const DEFAULT_SLOT_LIMITS = {
-    maxW: 5,
-    maxS: 5,
-    maxE: 5,
-    maxTotal: 8,
-    respecEnabled: true,
-    respecCostHubs: 50000,
+    maxW: 1,
+    maxS: 1,
+    maxE: 1,
+    maxTotal: 3,
+    respecEnabled: false,
+    respecCostHubs: 0,
     respecCostOhcu: 0,
     respecRefundItems: false
 };
+
+const ROLE_TO_INTERNAL_SPHERE = {
+    ataque:   { id: 'esfera_roja',     name: 'Módulo de Ataque',   color: '#7d3531', type: 'ataque' },
+    defensa:  { id: 'esfera_azul',     name: 'Módulo de Defensa',  color: '#389c99', type: 'defensa' },
+    curacion: { id: 'esfera_verde',    name: 'Módulo de Curación', color: '#4f902c', type: 'curacion' },
+    utilidad: { id: 'esfera_amarilla', name: 'Módulo de Utilidad', color: '#e5fb3c', type: 'utilidad' }
+};
+
+const SLOT_ORDER_MAP = [
+    { idx: 0, equipKey: 'w', shopCat: 'weapons', slotLabel: 'Arma',       defaultRole: 'ataque' },
+    { idx: 1, equipKey: 's', shopCat: 'shields', slotLabel: 'Escudo',     defaultRole: 'defensa' },
+    { idx: 2, equipKey: 'e', shopCat: 'engines', slotLabel: 'Propulsión', defaultRole: 'utilidad' },
+    { idx: 3, equipKey: 'x', shopCat: 'extras',  slotLabel: 'Módulo',     defaultRole: 'utilidad' }
+];
 
 /**
  * Obtiene la Nave Base desde config.shipModels (isBase === true, o id === 1, o la primera).
@@ -135,107 +149,102 @@ function resolveShipModel(shipOrId, config) {
 }
 
 /**
- * Calcula los slots efectivos de un jugador sumando base (1W+1S+1E+1X) + extraSlots crafteados,
- * acotados por los límites configurados en la Nave Base.
+ * Sistema unificado de 4 slots únicos: siempre 1 Arma, 1 Escudo, 1 Motor/Alas y 1 Módulo/Proa.
  */
-function getPlayerEffectiveSlots(userOrPlayer, config) {
-    const base = getBaseShip(config);
-    const limits = normalizeSlotLimits(base ? base.slotLimits : null);
-    const rawExtra = (userOrPlayer && userOrPlayer.gameData)
-        ? (userOrPlayer.gameData.extraSlots || {})
-        : ((userOrPlayer && userOrPlayer.extraSlots) || {});
-
-    let extraW = Math.max(0, parseInt(rawExtra.w) || 0);
-    let extraS = Math.max(0, parseInt(rawExtra.s) || 0);
-    let extraE = Math.max(0, parseInt(rawExtra.e) || 0);
-
-    // Tope por categoría individual (incluye el 1 base)
-    extraW = Math.min(extraW, Math.max(0, limits.maxW - 1));
-    extraS = Math.min(extraS, Math.max(0, limits.maxS - 1));
-    extraE = Math.min(extraE, Math.max(0, limits.maxE - 1));
-
-    // Tope global (maxTotal incluye los 3 base: 1W + 1S + 1E)
-    const maxCraftableTotal = Math.max(0, limits.maxTotal - 3);
-    let sumExtra = extraW + extraS + extraE;
-    if (sumExtra > maxCraftableTotal) {
-        let excess = sumExtra - maxCraftableTotal;
-        const reduceE = Math.min(extraE, excess); extraE -= reduceE; excess -= reduceE;
-        const reduceS = Math.min(extraS, excess); extraS -= reduceS; excess -= reduceS;
-        const reduceW = Math.min(extraW, excess); extraW -= reduceW;
-    }
-
-    // Slots extra otorgados por talentos (bonus_slot_w / bonus_slot_s / bonus_slot_e)
-    let talentSlotW = 0, talentSlotS = 0, talentSlotE = 0;
-    if (userOrPlayer && userOrPlayer._talentBonuses) {
-        talentSlotW = Math.max(0, Math.floor(Number(userOrPlayer._talentBonuses.bonus_slot_w) || 0));
-        talentSlotS = Math.max(0, Math.floor(Number(userOrPlayer._talentBonuses.bonus_slot_s) || 0));
-        talentSlotE = Math.max(0, Math.floor(Number(userOrPlayer._talentBonuses.bonus_slot_e) || 0));
-    } else if (config && config.talentsConfig && Array.isArray(config.talentsConfig.talents)) {
-        const tree = (userOrPlayer && userOrPlayer.gameData)
-            ? (userOrPlayer.gameData.skillTree || {})
-            : ((userOrPlayer && userOrPlayer.skillTree) || {});
-        const allT = config.talentsConfig.talents;
-        const byCat = {};
-        for (const t of allT) {
-            if (!t || !t.category) continue;
-            if (!byCat[t.category]) byCat[t.category] = [];
-            byCat[t.category].push(t);
-        }
-        for (const [cat, list] of Object.entries(byCat)) {
-            const branch = Array.isArray(tree[cat]) ? tree[cat] : [];
-            for (let i = 0; i < list.length; i++) {
-                const lvl = Math.min(Number(list[i].maxLevel) || 5, Math.max(0, Math.floor(Number(branch[i]) || 0)));
-                if (lvl <= 0 || !list[i].effects) continue;
-                talentSlotW += Math.floor((Number(list[i].effects.bonus_slot_w) || 0) * lvl);
-                talentSlotS += Math.floor((Number(list[i].effects.bonus_slot_s) || 0) * lvl);
-                talentSlotE += Math.floor((Number(list[i].effects.bonus_slot_e) || 0) * lvl);
-            }
-        }
-    }
-
-    return {
-        w: 1 + extraW + Math.min(3, talentSlotW),
-        s: 1 + extraS + Math.min(3, talentSlotS),
-        e: 1 + extraE + Math.min(3, talentSlotE),
-        x: 1 // Extras fijo en 1
-    };
+function getPlayerEffectiveSlots(_userOrPlayer, _config) {
+    return { w: 1, s: 1, e: 1, x: 1 };
 }
 
 /**
- * Valida si el jugador puede instalar +1 slot en la categoría indicada ('w' | 's' | 'e').
+ * Los expansores de slots están deshabilitados en el sistema unificado de 4 slots.
  */
-function canInstallSlotExpander(userOrPlayer, slotType, config) {
-    const st = String(slotType || '').toLowerCase();
-    if (!['w', 's', 'e'].includes(st)) {
-        return { ok: false, msg: 'Tipo de ranura inválido.' };
+function canInstallSlotExpander(_userOrPlayer, _slotType, _config) {
+    return { ok: false, msg: 'La nave utiliza 4 ranuras fijas (1 por categoría).' };
+}
+
+function _resolveItemRole(itemId, shopCat, defaultRole, config) {
+    if (!itemId) return defaultRole;
+    const list = (config && config.shopItems && Array.isArray(config.shopItems[shopCat])) ? config.shopItems[shopCat] : [];
+    const found = list.find(it => it && it.id === itemId);
+    const rawRole = String((found && found.role) || defaultRole || 'utilidad').toLowerCase().trim();
+    if (rawRole === 'curación') return 'curacion';
+    return ROLE_TO_INTERNAL_SPHERE[rawRole] ? rawRole : defaultRole;
+}
+
+/**
+ * Adaptador transparente: proyecta los 4 ítems equipados (w[0], s[0], e[0], x[0])
+ * hacia los 4 slots internos de habilidades/sinergias (gameData.spheres[0..3]).
+ * Mantiene 100% compatibles Combos, Talentos, Aggro, Bosses, Ataques Básicos y Skills.
+ */
+function syncEquippedToRoleSlots(userOrPlayer, config) {
+    const isUser = !!(userOrPlayer && userOrPlayer.gameData);
+    const eq = isUser ? (userOrPlayer.gameData.equipped || {}) : ((userOrPlayer && userOrPlayer.equipped) || {});
+    let spheres = isUser ? userOrPlayer.gameData.spheres : (userOrPlayer && userOrPlayer.spheres);
+    if (!Array.isArray(spheres)) spheres = [];
+
+    const nextSpheres = [];
+    for (const def of SLOT_ORDER_MAP) {
+        const prev = (spheres[def.idx] && typeof spheres[def.idx] === 'object') ? spheres[def.idx] : {};
+        const arr = Array.isArray(eq[def.equipKey]) ? eq[def.equipKey] : [];
+        const equippedItem = arr.length > 0 ? arr[0] : null;
+        const itemId = equippedItem ? (typeof equippedItem === 'string' ? equippedItem : (equippedItem.id || equippedItem.itemId || '')) : '';
+
+        if (!itemId) {
+            nextSpheres.push({
+                name: def.slotLabel,
+                type: 'any',
+                color: '#ffffff',
+                sphere: null,
+                equipped: null
+            });
+            continue;
+        }
+
+        const role = _resolveItemRole(itemId, def.shopCat, def.defaultRole, config);
+        const meta = ROLE_TO_INTERNAL_SPHERE[role] || ROLE_TO_INTERNAL_SPHERE.utilidad;
+
+        // Conservar la skill equipada en el slot si es compatible con el nuevo rol
+        let keptSkill = prev.equipped || null;
+        if (keptSkill && typeof keptSkill === 'object') {
+            const skType = String(keptSkill.type || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            if (skType && skType !== meta.type) {
+                keptSkill = null;
+            }
+        }
+
+        nextSpheres.push({
+            name: def.slotLabel,
+            type: meta.type,
+            color: meta.color,
+            sphere: {
+                id: meta.id,
+                name: meta.name,
+                color: meta.color,
+                role: meta.type,
+                sourceItemId: itemId
+            },
+            equipped: keptSkill
+        });
     }
-    const base = getBaseShip(config);
-    const limits = normalizeSlotLimits(base ? base.slotLimits : null);
-    const eff = getPlayerEffectiveSlots(userOrPlayer, config);
 
-    const catMaxKey = st === 'w' ? 'maxW' : (st === 's' ? 'maxS' : 'maxE');
-    const catLabel = st === 'w' ? 'Armas (W)' : (st === 's' ? 'Escudos (S)' : 'Motores (E)');
-    const maxForCat = limits[catMaxKey];
-
-    if (eff[st] >= maxForCat) {
-        return { ok: false, msg: `Ya alcanzaste el máximo de ranuras en ${catLabel} (${eff[st]}/${maxForCat}).` };
+    if (isUser) {
+        userOrPlayer.gameData.spheres = nextSpheres;
+    } else if (userOrPlayer) {
+        userOrPlayer.spheres = nextSpheres;
     }
-
-    const currentTotal = eff.w + eff.s + eff.e;
-    if (currentTotal >= limits.maxTotal) {
-        return { ok: false, msg: `Ya alcanzaste el máximo total de ranuras de la nave (${currentTotal}/${limits.maxTotal}).` };
-    }
-
-    return { ok: true, limits, effective: eff, catLabel };
+    return nextSpheres;
 }
 
 module.exports = {
     DEFAULT_BASE_SLOTS,
     DEFAULT_SLOT_LIMITS,
+    ROLE_TO_INTERNAL_SPHERE,
+    SLOT_ORDER_MAP,
     getBaseShip,
     normalizeSlotLimits,
     normalizeShipConfig,
     resolveShipModel,
     getPlayerEffectiveSlots,
-    canInstallSlotExpander
+    canInstallSlotExpander,
+    syncEquippedToRoleSlots
 };

@@ -8,7 +8,7 @@ const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
 const StatColors = preload("res://scripts/ui/StatColors.gd")
 
 var inv_main = null
-var shop_tab = "ships"
+var shop_tab = "weapons"
 var ammo_sub_tab = "laser"
 var preview_mesh: Node3D = null
 
@@ -33,7 +33,7 @@ func update_ui():
 	
 	# --- BARRA DE CATEGORÍAS ---
 	var bar = HBoxContainer.new(); bar.add_theme_constant_override("separation", 15); main_v.add_child(bar)
-	var lbats = {"ships": "NAVES", "weapons": "ARMAS", "shields": "ESCUDOS", "engines": "MOTORES", "ammo": "MUNICIONES", "spheres": "ESFERAS"}
+	var lbats = {"weapons": "ARMAS", "shields": "ESCUDOS", "engines": "MOTORES", "extras": "MÓDULOS", "ammo": "MUNICIONES"}
 	for k in lbats:
 		var b = Button.new(); b.text = lbats[k]; b.flat = true
 		b.modulate = Color.CYAN if shop_tab == k else Color.WHITE
@@ -77,7 +77,7 @@ func _create_shop_card(it, cat, parent):
 	var v = VBoxContainer.new(); v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); v.offset_left = 10; v.offset_right = -10; p.add_child(v)
 	v.add_theme_constant_override("separation", 4)
 	
-	var n = Label.new(); n.text = it["name"]; n.horizontal_alignment = 1; n.add_theme_font_size_override("font_size", 11); v.add_child(n)
+	var n = Label.new(); n.text = it["name"]; n.horizontal_alignment = 1; n.add_theme_font_size_override("font_size", 13); v.add_child(n)
 	
 	# Mostrar ICONO en la tienda si existe (Armas, Escudos, etc) - Se omite para naves
 	var icon_path = str(it.get("icon", ""))
@@ -98,14 +98,14 @@ func _create_shop_card(it, cat, parent):
 		var sl = Label.new()
 		sl.text = s[0]
 		sl.horizontal_alignment = 1
-		sl.add_theme_font_size_override("font_size", 9)
+		sl.add_theme_font_size_override("font_size", 13)
 		sl.modulate = s[1]
 		v.add_child(sl)
 
 	var desc_txt = str(it.get("desc", ""))
 	if cat == "ships" and desc_txt == "" and not it.get("isBase", false):
 		desc_txt = "Diseño visual (Skin) • Hereda stats de Nave Básica"
-	var d = Label.new(); d.text = desc_txt; d.horizontal_alignment = 1; d.modulate.a = 0.55; d.add_theme_font_size_override("font_size", 8); v.add_child(d)
+	var d = Label.new(); d.text = desc_txt; d.horizontal_alignment = 1; d.modulate.a = 0.55; d.add_theme_font_size_override("font_size", 12); v.add_child(d)
 	
 	var is_owned = false
 	if cat == "ships":
@@ -143,7 +143,7 @@ func _create_shop_card(it, cat, parent):
 	if cat == "ships":
 		var btn_detalles = Button.new()
 		btn_detalles.text = "VER DETALLES 3D"
-		btn_detalles.add_theme_font_size_override("font_size", 9)
+		btn_detalles.add_theme_font_size_override("font_size", 13)
 		btn_detalles.add_theme_color_override("font_color", Color.CYAN)
 		btn_detalles.pressed.connect(func(): _open_detail_modal(it))
 		v.add_child(btn_detalles)
@@ -527,7 +527,7 @@ func _open_detail_modal(it):
 	var spec_lbl = Label.new()
 	spec_lbl.text = "ESPECIFICACIONES TÉCNICAS:"
 	spec_lbl.modulate = Color.GOLD
-	spec_lbl.add_theme_font_size_override("font_size", 10)
+	spec_lbl.add_theme_font_size_override("font_size", 12)
 	right_v.add_child(spec_lbl)
 	
 	var stats_grid = GridContainer.new()
@@ -539,13 +539,13 @@ func _open_detail_modal(it):
 	var add_stat = func(lbl_text, val_text, color):
 		var l_lbl = Label.new()
 		l_lbl.text = lbl_text
-		l_lbl.add_theme_font_size_override("font_size", 9)
+		l_lbl.add_theme_font_size_override("font_size", 13)
 		l_lbl.modulate = Color(1, 1, 1, 0.5)
 		stats_grid.add_child(l_lbl)
 		
 		var l_val = Label.new()
 		l_val.text = val_text
-		l_val.add_theme_font_size_override("font_size", 9)
+		l_val.add_theme_font_size_override("font_size", 13)
 		l_val.modulate = color
 		stats_grid.add_child(l_val)
 		
@@ -580,7 +580,7 @@ func _open_detail_modal(it):
 		l_owned.text = "NAVE ADQUIRIDA Y DISPONIBLE EN EL HANGAR"
 		l_owned.modulate = Color.GREEN
 		l_owned.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l_owned.add_theme_font_size_override("font_size", 10)
+		l_owned.add_theme_font_size_override("font_size", 12)
 		l_owned.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		right_v.add_child(l_owned)
 	else:

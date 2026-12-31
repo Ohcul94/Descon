@@ -17,6 +17,8 @@ const FALLBACK_ASSETS := {
 	"en1":  "res://assets/Motores/Motor1/Motor1.glb",
 	"en2":  "res://assets/Motores/Motor2/Motor2.glb",
 	"en3":  "res://assets/Motores/Motor3/Motor3.glb",
+	"ext1": "res://assets/Accesorios/Proa/Proa_Amarilla.glb",
+	"ext2": "res://assets/Accesorios/Proa/Proa_Verde.glb",
 }
 
 const MAX_SLOTS_PER_CAT := 3
@@ -79,10 +81,10 @@ static func has_modular_sockets(model_root: Node) -> bool:
 		or _find_node_by_name(model_root, "Socket_Engine_0") != null
 
 static func normalize_loadout(raw) -> Dictionary:
-	var out := {"w": [], "s": [], "e": []}
+	var out := {"w": [], "s": [], "e": [], "x": []}
 	if typeof(raw) != TYPE_DICTIONARY:
 		return out
-	for k in ["w", "s", "e"]:
+	for k in ["w", "s", "e", "x"]:
 		var arr = raw.get(k, [])
 		if typeof(arr) == TYPE_ARRAY:
 			for it in arr:
@@ -97,7 +99,7 @@ static func normalize_loadout(raw) -> Dictionary:
 
 static func loadout_signature(loadout: Dictionary) -> String:
 	var n = normalize_loadout(loadout)
-	return "%s|%s|%s" % [",".join(n["w"]), ",".join(n["s"]), ",".join(n["e"])]
+	return "%s|%s|%s|%s" % [",".join(n["w"]), ",".join(n["s"]), ",".join(n["e"]), ",".join(n["x"])]
 
 static func apply_to_model(model_root: Node, raw_loadout) -> bool:
 	"""Acopla los GLBs correspondientes en cada socket de `model_root`.
@@ -111,12 +113,16 @@ static func apply_to_model(model_root: Node, raw_loadout) -> bool:
 		{"key": "w", "shop_cat": "weapons", "prefix": "Socket_Weapon_"},
 		{"key": "s", "shop_cat": "shields", "prefix": "Socket_Shield_"},
 		{"key": "e", "shop_cat": "engines", "prefix": "Socket_Engine_"},
+		{"key": "x", "shop_cat": "extras",  "prefix": "Socket_Acc_1", "exact": true},
 	]
 
 	for cfg in cat_map:
 		var ids: Array = loadout[cfg["key"]]
-		for idx in range(MAX_SLOTS_PER_CAT):
-			var sock: Node3D = _find_node_by_name(model_root, "%s%d" % [cfg["prefix"], idx])
+		var is_exact: bool = bool(cfg.get("exact", false))
+		var limit: int = 1 if is_exact else MAX_SLOTS_PER_CAT
+		for idx in range(limit):
+			var sock_name: String = cfg["prefix"] if is_exact else ("%s%d" % [cfg["prefix"], idx])
+			var sock: Node3D = _find_node_by_name(model_root, sock_name)
 			if sock == null:
 				continue
 			_clear_socket(sock)
@@ -143,4 +149,52 @@ static func apply_to_model(model_root: Node, raw_loadout) -> bool:
 	elif not has_engines and base_thruster_off != null:
 		base_thruster_off.name = "ThrusterBase"
 
+	return true
+
+# ==============================================================================
+# ACCESORIOS ESTRUCTURALES (reemplazan visualmente los 4 slots de Esferas)
+# Slot 0 = Alas | Slot 1 = Proa | Slot 2 = Dorsal | Slot 3 = Blindaje
+# ==============================================================================
+const ACCESSORY_SLOT_TYPES := ["Alas", "Proa", "Dorsal", "Blindaje"]
+
+static func has_accessory_sockets(model_root: Node) -> bool:
+	if not is_instance_valid(model_root):
+		return false
+	return _find_node_by_name(model_root, "Socket_Acc_0") != null
+
+static func resolve_accessory_path(slot_idx: int, color_name: String) -> String:
+	if slot_idx < 0 or slot_idx >= ACCESSORY_SLOT_TYPES.size() or color_name == "":
+		return ""
+	var acc_type: String = ACCESSORY_SLOT_TYPES[slot_idx]
+	return "res://assets/Accesorios/%s/%s_%s.glb" % [acc_type, acc_type, color_name]
+
+static func accessories_signature(acc_colors: Array) -> String:
+	var parts: Array = []
+	for i in range(4):
+		parts.append(str(acc_colors[i]) if i < acc_colors.size() else "")
+	return ",".join(parts)
+
+static func apply_accessories_to_model(model_root: Node, acc_colors: Array) -> bool:
+	"""Acopla los 4 accesorios 3D (Alas, Proa, Dorsal, Blindaje) en Socket_Acc_0..3.
+	Devuelve true si el modelo soporta sockets de accesorios."""
+	if not has_accessory_sockets(model_root):
+		return false
+
+	for idx in range(4):
+		var sock: Node3D = _find_node_by_name(model_root, "Socket_Acc_%d" % idx)
+		if sock == null:
+			continue
+		_clear_socket(sock)
+		var cname: String = str(acc_colors[idx]) if idx < acc_colors.size() else ""
+		if cname != "":
+			var glb_path := resolve_accessory_path(idx, cname)
+			var scene := _load_scene(glb_path)
+			if scene != null:
+				var inst = scene.instantiate()
+				inst.set_meta("is_modular_part", true)
+				inst.set_meta("modular_acc_slot", idx)
+				inst.set_meta("modular_acc_color", cname)
+				for l in inst.find_children("*", "Light3D", true):
+					l.queue_free()
+				sock.add_child(inst)
 	return true

@@ -245,6 +245,7 @@ func _build_ui_structure():
 	window_panel.gui_input.connect(_on_header_gui_input)
 
 	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
+	window_panel.theme = _ForgedUI.get_theme()
 	_ForgedUI.apply_forged_chrome(window_panel, true, false)
 	add_child(window_panel)
 
@@ -316,14 +317,15 @@ func _build_player_view(parent: Control):
 
 	ship_info_label = Label.new()
 	ship_info_label.text = "NAVE: Identificando..."
-	ship_info_label.add_theme_font_size_override("font_size", 11)
-	ship_info_label.modulate = Color(0.2, 0.85, 1.0)
+	ship_info_label.theme_type_variation = &"ForgedTitle"
+	ship_info_label.add_theme_font_size_override("font_size", 13)
+	ship_info_label.add_theme_color_override("font_color", _ForgedUI.TEXT_TITLE)
 	top_row.add_child(ship_info_label)
 
 	clan_info_label = Label.new()
 	clan_info_label.text = "FLOTA: Sin Clan"
-	clan_info_label.add_theme_font_size_override("font_size", 11)
-	clan_info_label.modulate = Color(0.4, 1.0, 0.7)
+	clan_info_label.add_theme_font_size_override("font_size", 13)
+	clan_info_label.add_theme_color_override("font_color", _ForgedUI.TEXT_SECONDARY)
 	top_row.add_child(clan_info_label)
 
 	var spacer_p_close = Control.new()
@@ -346,8 +348,8 @@ func _build_player_view(parent: Control):
 
 	var lbl_sh_title = Label.new()
 	lbl_sh_title.text = "ESCUDO:"
-	lbl_sh_title.custom_minimum_size.x = 65
-	lbl_sh_title.add_theme_font_size_override("font_size", 10)
+	lbl_sh_title.custom_minimum_size.x = 72
+	lbl_sh_title.add_theme_font_size_override("font_size", 14)
 	lbl_sh_title.modulate = Color(0.0, 0.85, 1.0)
 	sh_box.add_child(lbl_sh_title)
 
@@ -368,7 +370,7 @@ func _build_player_view(parent: Control):
 	shield_label = Label.new()
 	shield_label.text = "0 / 0"
 	shield_label.custom_minimum_size.x = 100
-	shield_label.add_theme_font_size_override("font_size", 10)
+	shield_label.add_theme_font_size_override("font_size", 14)
 	shield_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	sh_box.add_child(shield_label)
 
@@ -379,8 +381,8 @@ func _build_player_view(parent: Control):
 
 	var lbl_hp_title = Label.new()
 	lbl_hp_title.text = "CASCO:"
-	lbl_hp_title.custom_minimum_size.x = 65
-	lbl_hp_title.add_theme_font_size_override("font_size", 10)
+	lbl_hp_title.custom_minimum_size.x = 72
+	lbl_hp_title.add_theme_font_size_override("font_size", 14)
 	lbl_hp_title.modulate = Color(0.2, 0.9, 0.35)
 	hp_box.add_child(lbl_hp_title)
 
@@ -401,19 +403,13 @@ func _build_player_view(parent: Control):
 	hp_label = Label.new()
 	hp_label.text = "0 / 0"
 	hp_label.custom_minimum_size.x = 100
-	hp_label.add_theme_font_size_override("font_size", 10)
+	hp_label.add_theme_font_size_override("font_size", 14)
 	hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hp_box.add_child(hp_label)
 
 	# SECCIÓN: HABILIDADES EQUIPADAS
 	var skills_sec_panel = PanelContainer.new()
-	var sb_sec1 = StyleBoxFlat.new()
-	sb_sec1.bg_color = Color(0.015, 0.035, 0.06, 0.8)
-	sb_sec1.border_width_left = 1; sb_sec1.border_width_top = 1
-	sb_sec1.border_width_right = 1; sb_sec1.border_width_bottom = 1
-	sb_sec1.border_color = Color(0.0, 0.75, 0.9, 0.3)
-	sb_sec1.set_corner_radius_all(6)
-	skills_sec_panel.add_theme_stylebox_override("panel", sb_sec1)
+	skills_sec_panel.add_theme_stylebox_override("panel", _ForgedUI.make_card_style(_ForgedUI.GOLD_MUTED, _ForgedUI.BG_CARD, 2))
 	player_view.add_child(skills_sec_panel)
 
 	var skills_m = MarginContainer.new()
@@ -428,9 +424,10 @@ func _build_player_view(parent: Control):
 	skills_m.add_child(skills_vb)
 
 	var skills_header = Label.new()
-	skills_header.text = "⚡ HABILIDADES EQUIPADAS DEL PILOTO"
-	skills_header.add_theme_font_size_override("font_size", 11)
-	skills_header.add_theme_color_override("font_color", Color(0.3, 0.85, 1.0))
+	skills_header.text = "HABILIDADES EQUIPADAS DEL PILOTO"
+	skills_header.theme_type_variation = &"ForgedTitle"
+	skills_header.add_theme_font_size_override("font_size", 13)
+	skills_header.add_theme_color_override("font_color", _ForgedUI.TEXT_TITLE)
 	skills_vb.add_child(skills_header)
 
 	skills_container = HBoxContainer.new()
@@ -440,13 +437,7 @@ func _build_player_view(parent: Control):
 	# SECCIÓN: EQUIPAMIENTO Y MÓDULOS DE LA NAVE
 	var equip_sec_panel = PanelContainer.new()
 	equip_sec_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var sb_sec2 = StyleBoxFlat.new()
-	sb_sec2.bg_color = Color(0.015, 0.035, 0.06, 0.8)
-	sb_sec2.border_width_left = 1; sb_sec2.border_width_top = 1
-	sb_sec2.border_width_right = 1; sb_sec2.border_width_bottom = 1
-	sb_sec2.border_color = Color(0.0, 0.75, 0.9, 0.3)
-	sb_sec2.set_corner_radius_all(6)
-	equip_sec_panel.add_theme_stylebox_override("panel", sb_sec2)
+	equip_sec_panel.add_theme_stylebox_override("panel", _ForgedUI.make_card_style(_ForgedUI.GOLD_MUTED, _ForgedUI.BG_CARD, 2))
 	player_view.add_child(equip_sec_panel)
 
 	var equip_m = MarginContainer.new()
@@ -461,9 +452,10 @@ func _build_player_view(parent: Control):
 	equip_m.add_child(equip_vb)
 
 	var equip_header = Label.new()
-	equip_header.text = "🛡️ MÓDULOS Y EQUIPAMIENTO DE LA NAVE"
-	equip_header.add_theme_font_size_override("font_size", 11)
-	equip_header.add_theme_color_override("font_color", Color(0.3, 0.85, 1.0))
+	equip_header.text = "MÓDULOS Y EQUIPAMIENTO DE LA NAVE"
+	equip_header.theme_type_variation = &"ForgedTitle"
+	equip_header.add_theme_font_size_override("font_size", 13)
+	equip_header.add_theme_color_override("font_color", _ForgedUI.TEXT_TITLE)
 	equip_vb.add_child(equip_header)
 
 	var scroll_equip = ScrollContainer.new()
@@ -489,15 +481,10 @@ func _build_enemy_view(parent: Control):
 	enemy_view.add_theme_constant_override("separation", 10)
 	parent.add_child(enemy_view)
 
+	const _ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
 	# 1. Panel de Identidad y Barras de Combate
 	var id_panel = PanelContainer.new()
-	var sb_id = StyleBoxFlat.new()
-	sb_id.bg_color = Color(0.015, 0.04, 0.07, 0.88)
-	sb_id.border_width_left = 1; sb_id.border_width_top = 1
-	sb_id.border_width_right = 1; sb_id.border_width_bottom = 1
-	sb_id.border_color = Color(0.9, 0.45, 0.1, 0.4)
-	sb_id.set_corner_radius_all(6)
-	id_panel.add_theme_stylebox_override("panel", sb_id)
+	id_panel.add_theme_stylebox_override("panel", _ForgedUI.make_card_style(_ForgedUI.GOLD_MUTED, _ForgedUI.BG_CARD, 2))
 	id_panel.gui_input.connect(_on_header_gui_input)
 	enemy_view.add_child(id_panel)
 
@@ -512,30 +499,30 @@ func _build_enemy_view(parent: Control):
 	id_hbox.add_theme_constant_override("separation", 12)
 	id_margin.add_child(id_hbox)
 
-	# Avatar / Modelo 3D de la nave enemiga en un marco elegante
+	# Avatar / Modelo 3D de la nave enemiga en marco forjado sobrio
 	var avatar_frame = PanelContainer.new()
-	avatar_frame.custom_minimum_size = Vector2(68, 68)
+	avatar_frame.custom_minimum_size = Vector2(84, 84)
 	var sb_avatar = StyleBoxFlat.new()
-	sb_avatar.bg_color = Color(0.02, 0.05, 0.09, 0.95)
-	sb_avatar.border_width_left = 2; sb_avatar.border_width_top = 2
-	sb_avatar.border_width_right = 2; sb_avatar.border_width_bottom = 2
-	sb_avatar.border_color = Color(0.98, 0.65, 0.15, 0.8)
-	sb_avatar.set_corner_radius_all(6)
+	sb_avatar.bg_color = _ForgedUI.BG_INSET
+	sb_avatar.border_width_left = 1; sb_avatar.border_width_top = 1
+	sb_avatar.border_width_right = 1; sb_avatar.border_width_bottom = 2
+	sb_avatar.border_color = Color(0.56, 0.45, 0.28, 0.82)
+	sb_avatar.set_corner_radius_all(4)
 	avatar_frame.add_theme_stylebox_override("panel", sb_avatar)
 	id_hbox.add_child(avatar_frame)
 
 	# 1. Contenedor SubViewport 3D para renderizar el modelo GLB
 	_enemy_viewport_container = SubViewportContainer.new()
 	_enemy_viewport_container.name = "EnemyViewportContainer"
-	_enemy_viewport_container.custom_minimum_size = Vector2(64, 64)
-	_enemy_viewport_container.size = Vector2(64, 64)
+	_enemy_viewport_container.custom_minimum_size = Vector2(80, 80)
+	_enemy_viewport_container.size = Vector2(80, 80)
 	_enemy_viewport_container.stretch = true
 	_enemy_viewport_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	avatar_frame.add_child(_enemy_viewport_container)
 
 	_enemy_viewport = SubViewport.new()
 	_enemy_viewport.name = "EnemyViewport"
-	_enemy_viewport.size = Vector2i(64, 64)
+	_enemy_viewport.size = Vector2i(80, 80)
 	_enemy_viewport.transparent_bg = true
 	_enemy_viewport.own_world_3d = true
 	_enemy_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
@@ -582,7 +569,7 @@ func _build_enemy_view(parent: Control):
 
 	enemy_name_label = Label.new()
 	enemy_name_label.text = "JEFE SUPREMO"
-	enemy_name_label.add_theme_font_size_override("font_size", 13)
+	enemy_name_label.add_theme_font_size_override("font_size", 19)
 	enemy_name_label.add_theme_color_override("font_color", Color(0.98, 0.78, 0.2))
 	enemy_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_badges_row.add_child(enemy_name_label)
@@ -623,8 +610,8 @@ func _build_enemy_view(parent: Control):
 
 	var lbl_esh_title = Label.new()
 	lbl_esh_title.text = "ESCUDO:"
-	lbl_esh_title.custom_minimum_size.x = 55
-	lbl_esh_title.add_theme_font_size_override("font_size", 9)
+	lbl_esh_title.custom_minimum_size.x = 64
+	lbl_esh_title.add_theme_font_size_override("font_size", 13)
 	lbl_esh_title.modulate = Color(0.0, 0.85, 1.0)
 	sh_r.add_child(lbl_esh_title)
 
@@ -644,8 +631,8 @@ func _build_enemy_view(parent: Control):
 
 	enemy_shield_label = Label.new()
 	enemy_shield_label.text = "0 / 0"
-	enemy_shield_label.custom_minimum_size.x = 110
-	enemy_shield_label.add_theme_font_size_override("font_size", 9)
+	enemy_shield_label.custom_minimum_size.x = 124
+	enemy_shield_label.add_theme_font_size_override("font_size", 13)
 	enemy_shield_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	sh_r.add_child(enemy_shield_label)
 
@@ -656,8 +643,8 @@ func _build_enemy_view(parent: Control):
 
 	var lbl_ehp_title = Label.new()
 	lbl_ehp_title.text = "CASCO:"
-	lbl_ehp_title.custom_minimum_size.x = 55
-	lbl_ehp_title.add_theme_font_size_override("font_size", 9)
+	lbl_ehp_title.custom_minimum_size.x = 64
+	lbl_ehp_title.add_theme_font_size_override("font_size", 13)
 	lbl_ehp_title.modulate = Color(0.2, 0.9, 0.35)
 	hp_r.add_child(lbl_ehp_title)
 
@@ -677,20 +664,14 @@ func _build_enemy_view(parent: Control):
 
 	enemy_hp_label = Label.new()
 	enemy_hp_label.text = "0 / 0"
-	enemy_hp_label.custom_minimum_size.x = 110
-	enemy_hp_label.add_theme_font_size_override("font_size", 9)
+	enemy_hp_label.custom_minimum_size.x = 124
+	enemy_hp_label.add_theme_font_size_override("font_size", 13)
 	enemy_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hp_r.add_child(enemy_hp_label)
 
-	# 2. Panel de Recompensas de Eliminación (solo visible si otorga recompensas)
+	# 2. Panel de Recompensas de Eliminación (forjado)
 	enemy_rewards_panel = PanelContainer.new()
-	var sb_rew = StyleBoxFlat.new()
-	sb_rew.bg_color = Color(0.012, 0.03, 0.055, 0.85)
-	sb_rew.border_width_left = 1; sb_rew.border_width_top = 1
-	sb_rew.border_width_right = 1; sb_rew.border_width_bottom = 1
-	sb_rew.border_color = Color(0.2, 0.7, 0.9, 0.3)
-	sb_rew.set_corner_radius_all(6)
-	enemy_rewards_panel.add_theme_stylebox_override("panel", sb_rew)
+	enemy_rewards_panel.add_theme_stylebox_override("panel", _ForgedUI.make_card_style(_ForgedUI.GOLD_MUTED, _ForgedUI.BG_CARD, 2))
 	enemy_view.add_child(enemy_rewards_panel)
 
 	var rew_margin = MarginContainer.new()
@@ -701,13 +682,14 @@ func _build_enemy_view(parent: Control):
 	enemy_rewards_panel.add_child(rew_margin)
 
 	var rew_vbox = VBoxContainer.new()
-	rew_vbox.add_theme_constant_override("separation", 4)
+	rew_vbox.add_theme_constant_override("separation", 6)
 	rew_margin.add_child(rew_vbox)
 
 	var rew_title = Label.new()
-	rew_title.text = "🎁 RECOMPENSAS POR DERROTA"
-	rew_title.add_theme_font_size_override("font_size", 10)
-	rew_title.modulate = Color(0.4, 0.85, 1.0)
+	rew_title.text = "RECOMPENSAS POR DERROTA"
+	rew_title.theme_type_variation = &"ForgedTitle"
+	rew_title.add_theme_font_size_override("font_size", 14)
+	rew_title.add_theme_color_override("font_color", _ForgedUI.TEXT_TITLE)
 	rew_vbox.add_child(rew_title)
 
 	enemy_rewards_flow = HFlowContainer.new()
@@ -715,15 +697,9 @@ func _build_enemy_view(parent: Control):
 	enemy_rewards_flow.add_theme_constant_override("v_separation", 4)
 	rew_vbox.add_child(enemy_rewards_flow)
 
-	# 3. Panel de Comportamiento Global (Tácticas y Reglas de Supervivencia)
+	# 3. Panel de Comportamiento Global (forjado)
 	enemy_behavior_panel = PanelContainer.new()
-	var sb_beh = StyleBoxFlat.new()
-	sb_beh.bg_color = Color(0.012, 0.03, 0.055, 0.88)
-	sb_beh.border_width_left = 1; sb_beh.border_width_top = 1
-	sb_beh.border_width_right = 1; sb_beh.border_width_bottom = 1
-	sb_beh.border_color = Color(0.0, 0.8, 0.9, 0.35)
-	sb_beh.set_corner_radius_all(6)
-	enemy_behavior_panel.add_theme_stylebox_override("panel", sb_beh)
+	enemy_behavior_panel.add_theme_stylebox_override("panel", _ForgedUI.make_card_style(_ForgedUI.GOLD_MUTED, _ForgedUI.BG_CARD, 2))
 	enemy_view.add_child(enemy_behavior_panel)
 
 	var beh_margin = MarginContainer.new()
@@ -734,13 +710,14 @@ func _build_enemy_view(parent: Control):
 	enemy_behavior_panel.add_child(beh_margin)
 
 	var beh_vbox = VBoxContainer.new()
-	beh_vbox.add_theme_constant_override("separation", 5)
+	beh_vbox.add_theme_constant_override("separation", 6)
 	beh_margin.add_child(beh_vbox)
 
 	var beh_title = Label.new()
-	beh_title.text = "🧠 COMPORTAMIENTO GLOBAL"
-	beh_title.add_theme_font_size_override("font_size", 10)
-	beh_title.modulate = Color(0.3, 0.85, 1.0)
+	beh_title.text = "COMPORTAMIENTO GLOBAL"
+	beh_title.theme_type_variation = &"ForgedTitle"
+	beh_title.add_theme_font_size_override("font_size", 14)
+	beh_title.add_theme_color_override("font_color", _ForgedUI.TEXT_TITLE)
 	beh_vbox.add_child(beh_title)
 
 	enemy_behavior_flow_tactics = HFlowContainer.new()
@@ -753,16 +730,10 @@ func _build_enemy_view(parent: Control):
 	enemy_behavior_flow_regen.add_theme_constant_override("v_separation", 4)
 	beh_vbox.add_child(enemy_behavior_flow_regen)
 
-	# 4. Panel de Mecánicas y Habilidades Dinámicas (con Scroll)
+	# 4. Panel de Mecánicas y Habilidades Dinámicas (forjado)
 	var mechs_sec_panel = PanelContainer.new()
 	mechs_sec_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var sb_mechs = StyleBoxFlat.new()
-	sb_mechs.bg_color = Color(0.015, 0.035, 0.06, 0.85)
-	sb_mechs.border_width_left = 1; sb_mechs.border_width_top = 1
-	sb_mechs.border_width_right = 1; sb_mechs.border_width_bottom = 1
-	sb_mechs.border_color = Color(0.95, 0.55, 0.15, 0.4)
-	sb_mechs.set_corner_radius_all(6)
-	mechs_sec_panel.add_theme_stylebox_override("panel", sb_mechs)
+	mechs_sec_panel.add_theme_stylebox_override("panel", _ForgedUI.make_card_style(_ForgedUI.GOLD_MUTED, _ForgedUI.BG_CARD, 2))
 	enemy_view.add_child(mechs_sec_panel)
 
 	var mechs_margin = MarginContainer.new()
@@ -781,9 +752,10 @@ func _build_enemy_view(parent: Control):
 	mechs_vbox.add_child(mechs_header_row)
 
 	enemy_mechanics_count_label = Label.new()
-	enemy_mechanics_count_label.text = "⚙️ MECÁNICAS Y HABILIDADES DE COMBATE (0)"
-	enemy_mechanics_count_label.add_theme_font_size_override("font_size", 11)
-	enemy_mechanics_count_label.add_theme_color_override("font_color", Color(0.98, 0.7, 0.2))
+	enemy_mechanics_count_label.text = "MECÁNICAS Y HABILIDADES DE COMBATE (0)"
+	enemy_mechanics_count_label.theme_type_variation = &"ForgedTitle"
+	enemy_mechanics_count_label.add_theme_font_size_override("font_size", 15)
+	enemy_mechanics_count_label.add_theme_color_override("font_color", _ForgedUI.TEXT_TITLE)
 	mechs_header_row.add_child(enemy_mechanics_count_label)
 
 	var scroll_mechs = ScrollContainer.new()
@@ -827,7 +799,7 @@ func _build_hint_panel(parent: Control):
 	hint_label = Label.new()
 	hint_label.text = "Selecciona un objetivo para inspeccionar."
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_label.add_theme_font_size_override("font_size", 11)
+	hint_label.add_theme_font_size_override("font_size", 13)
 	hint_label.add_theme_color_override("font_color", _ForgedUI.TEXT_SECONDARY)
 	v_hint.add_child(hint_label)
 
@@ -852,7 +824,7 @@ func _create_badge_panel(border_color: Color, bg_color: Color) -> PanelContainer
 
 	var lbl = Label.new()
 	lbl.name = "Label"
-	lbl.add_theme_font_size_override("font_size", 9)
+	lbl.add_theme_font_size_override("font_size", 13)
 	lbl.add_theme_color_override("font_color", border_color)
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	m.add_child(lbl)
@@ -1194,13 +1166,13 @@ func _render_basic_attack_slot(basic_atk: Dictionary):
 	var style_lbl := Label.new()
 	style_lbl.text = style_name.substr(0, 13)
 	style_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	style_lbl.add_theme_font_size_override("font_size", 8)
+	style_lbl.add_theme_font_size_override("font_size", 12)
 	style_lbl.modulate = border_col
 	v.add_child(style_lbl)
 
 	var pas_lbl := Label.new()
 	pas_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pas_lbl.add_theme_font_size_override("font_size", 8)
+	pas_lbl.add_theme_font_size_override("font_size", 12)
 	var tip_txt: String = "⚔️ Ataque Básico: %s" % style_name
 	if style_desc != "":
 		tip_txt += "\n%s" % style_desc
@@ -1235,7 +1207,7 @@ func _render_skills(skills_list: Array, basic_atk: Dictionary = {}):
 	if skills_list.is_empty():
 		var empty_lbl = Label.new()
 		empty_lbl.text = "Sin habilidades en esferas."
-		empty_lbl.add_theme_font_size_override("font_size", 10)
+		empty_lbl.add_theme_font_size_override("font_size", 14)
 		empty_lbl.modulate = Color(0.6, 0.75, 0.85, 0.6)
 		skills_container.add_child(empty_lbl)
 		return
@@ -1318,7 +1290,7 @@ func _render_skills(skills_list: Array, basic_atk: Dictionary = {}):
 		var lbl = Label.new()
 		lbl.text = disp_sk_name.substr(0, 9)
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.add_theme_font_size_override("font_size", 8)
+		lbl.add_theme_font_size_override("font_size", 12)
 		lbl.modulate = type_color
 		v.add_child(lbl)
 
@@ -1374,7 +1346,7 @@ func _render_equipment(equip_dict: Dictionary, slots_def: Dictionary = {}):
 		var cat_title = Label.new()
 		cat_title.text = "%s (%d/%d)" % [cat.label, equipped_count, cat.limit]
 		cat_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cat_title.add_theme_font_size_override("font_size", 9)
+		cat_title.add_theme_font_size_override("font_size", 13)
 		cat_title.modulate = cat.color
 		cat_vb.add_child(cat_title)
 
@@ -1428,7 +1400,7 @@ func _create_equip_slot(parent: Control, item, cat_label: String, border_col: Co
 
 		var tier_badge = Label.new()
 		tier_badge.text = "T" + str(item_tier)
-		tier_badge.add_theme_font_size_override("font_size", 8)
+		tier_badge.add_theme_font_size_override("font_size", 12)
 		tier_badge.modulate = r_color
 		p.add_child(tier_badge)
 
@@ -1485,21 +1457,23 @@ func _open_with_enemy_target(target: Node):
 	if is_instance_valid(pilot_title_label): pilot_title_label.text = ""
 	if is_instance_valid(icon_title): icon_title.text = " 👑 " if is_boss else " 👾 "
 
+	const _ForgedId = preload("res://scripts/ui/ForgedUIStyle.gd")
 	enemy_name_label.text = enemy_name
-	enemy_name_label.add_theme_color_override("font_color", Color(0.98, 0.8, 0.25) if is_boss else Color(0.95, 0.5, 0.4))
+	enemy_name_label.add_theme_color_override("font_color", _ForgedId.GOLD_BRIGHT if is_boss else _ForgedId.TEXT_TITLE)
 
-	# Badges
+	# Badges sobrios acordes al sistema forjado (sin emojis)
 	if is_boss:
-		enemy_badge_category.text = "👑 JEFE DE ÉLITE"
-		_set_badge_style(enemy_badge_category_panel, Color(0.98, 0.75, 0.15), Color(0.25, 0.1, 0.02, 0.9))
+		enemy_badge_category.text = "JEFE DE ÉLITE"
+		_set_badge_style(enemy_badge_category_panel, _ForgedId.GOLD_BRIGHT, Color(0.14, 0.11, 0.06, 0.94))
 	elif raw_type.contains("-"):
-		enemy_badge_category.text = "⚡ VARIANTE DE ÉLITE"
-		_set_badge_style(enemy_badge_category_panel, Color(0.75, 0.5, 1.0), Color(0.18, 0.05, 0.25, 0.9))
+		enemy_badge_category.text = "VARIANTE DE ÉLITE"
+		_set_badge_style(enemy_badge_category_panel, Color(0.84, 0.72, 0.48), Color(0.11, 0.09, 0.06, 0.94))
 	else:
-		enemy_badge_category.text = "👾 AMENAZA HOSTIL"
-		_set_badge_style(enemy_badge_category_panel, Color(0.95, 0.4, 0.4), Color(0.2, 0.04, 0.04, 0.9))
+		enemy_badge_category.text = "AMENAZA HOSTIL"
+		_set_badge_style(enemy_badge_category_panel, _ForgedId.DANGER_TEXT, _ForgedId.DANGER_BG)
 
 	enemy_badge_id.text = "TIPO: " + raw_type
+	_set_badge_style(enemy_badge_id_panel, _ForgedId.TEXT_SECONDARY, _ForgedId.BG_INSET)
 	enemy_badge_id_panel.visible = true
 
 	var enrage_on = bool(cfg.get("enrageEnabled", false))
@@ -1508,9 +1482,10 @@ func _open_with_enemy_target(target: Node):
 
 	if enrage_on and enrage_val > 0.0:
 		if enrage_mode == "hp":
-			enemy_badge_rage.text = "⚠️ ENFURECE: %s%% HP" % _format_float_clean(enrage_val)
+			enemy_badge_rage.text = "ENFURECE: %s%% HP" % _format_float_clean(enrage_val)
 		else:
-			enemy_badge_rage.text = "⚠️ ENFURECE: %s" % _format_seconds(enrage_val)
+			enemy_badge_rage.text = "ENFURECE: %s" % _format_seconds(enrage_val)
+		_set_badge_style(enemy_badge_rage_panel, _ForgedId.DANGER_TEXT, _ForgedId.DANGER_BG)
 		enemy_badge_rage_panel.visible = true
 	else:
 		enemy_badge_rage_panel.visible = false
@@ -1819,7 +1794,7 @@ func _render_enemy_mechanics(cfg: Dictionary):
 	if typeof(defense_list) == TYPE_ARRAY: total_count += defense_list.size()
 	if typeof(movement_list) == TYPE_ARRAY: total_count += movement_list.size()
 
-	enemy_mechanics_count_label.text = "⚙️ MECÁNICAS Y HABILIDADES DE COMBATE (%d)" % total_count
+	enemy_mechanics_count_label.text = "MECÁNICAS Y HABILIDADES DE COMBATE (%d)" % total_count
 
 	if total_count == 0:
 		var empty_p = PanelContainer.new()
@@ -1841,7 +1816,7 @@ func _render_enemy_mechanics(cfg: Dictionary):
 		var lbl_e = Label.new()
 		lbl_e.text = "ℹ️ Esta unidad no tiene mecánicas complejas configuradas en el Admin Dashboard.\nUtiliza combate estándar con cañones láser y maniobras básicas de patrulla."
 		lbl_e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl_e.add_theme_font_size_override("font_size", 10)
+		lbl_e.add_theme_font_size_override("font_size", 14)
 		lbl_e.modulate = Color(0.55, 0.8, 0.95, 0.8)
 		m_e.add_child(lbl_e)
 		mechanics_cards_container.add_child(empty_p)
@@ -1905,25 +1880,26 @@ func _create_mechanic_card(data: Dictionary, category: String):
 		elif category == "defense": desc = "Mecánica defensiva configurada en el Admin Dashboard."
 		else: desc = "Comportamiento táctico de desplazamiento."
 
-	# Color de categoría
-	var cat_color = Color(0.98, 0.58, 0.2) # Ofensiva (ámbar)
+	const _ForgedM = preload("res://scripts/ui/ForgedUIStyle.gd")
+	# Color de acento discreto por categoría (sin neón arcoíris)
+	var cat_color = Color(0.84, 0.54, 0.28) # Ofensiva (bronce/ámbar)
 	var cat_tag = "OFENSIVA"
 	if category == "defense":
-		cat_color = Color(0.2, 0.8, 1.0) # Defensiva (cian)
+		cat_color = Color(0.38, 0.72, 0.88) # Defensiva (azul acero)
 		cat_tag = "DEFENSIVA"
 	elif category == "movement":
-		cat_color = Color(0.35, 0.92, 0.5) # Movimiento (verde)
+		cat_color = Color(0.42, 0.78, 0.56) # Movimiento (esmeralda sobrio)
 		cat_tag = "MOVIMIENTO"
 
-	# Tarjeta Principal
+	# Tarjeta Principal (forjada en obsidiana + borde bronce con acento izquierdo de categoría)
 	var card = PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb_card = StyleBoxFlat.new()
-	sb_card.bg_color = Color(0.012, 0.032, 0.058, 0.95)
+	sb_card.bg_color = Color(0.038, 0.035, 0.031, 0.96)
 	sb_card.border_width_left = 2; sb_card.border_width_top = 1
 	sb_card.border_width_right = 1; sb_card.border_width_bottom = 1
-	sb_card.border_color = cat_color
-	sb_card.set_corner_radius_all(6)
+	sb_card.border_color = Color(0.46, 0.37, 0.24, 0.62)
+	sb_card.set_corner_radius_all(4)
 	card.add_theme_stylebox_override("panel", sb_card)
 
 	var card_margin = MarginContainer.new()
@@ -1937,21 +1913,22 @@ func _create_mechanic_card(data: Dictionary, category: String):
 	card_vbox.add_theme_constant_override("separation", 6)
 	card_margin.add_child(card_vbox)
 
-	# Fila 1: Icono, Nombre de la Habilidad y Badges de Tipo/Disparo
+	# Fila 1: Icono de mecánica, Nombre y Badges sobrios
 	var header_row = HBoxContainer.new()
 	header_row.add_theme_constant_override("separation", 8)
 	card_vbox.add_child(header_row)
 
 	var icon_lbl = Label.new()
 	icon_lbl.text = icon
-	icon_lbl.add_theme_font_size_override("font_size", 13)
+	icon_lbl.add_theme_font_size_override("font_size", 20)
 	icon_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header_row.add_child(icon_lbl)
 
 	var name_lbl = Label.new()
 	name_lbl.text = title
-	name_lbl.add_theme_font_size_override("font_size", 11)
-	name_lbl.add_theme_color_override("font_color", cat_color)
+	name_lbl.theme_type_variation = &"ForgedTitle"
+	name_lbl.add_theme_font_size_override("font_size", 15)
+	name_lbl.add_theme_color_override("font_color", _ForgedM.TEXT_TITLE)
 	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header_row.add_child(name_lbl)
 
@@ -1960,34 +1937,34 @@ func _create_mechanic_card(data: Dictionary, category: String):
 	header_row.add_child(spacer)
 
 	# Badge de Categoría
-	var badge_cat = _create_badge_panel(cat_color, Color(cat_color.r * 0.2, cat_color.g * 0.2, cat_color.b * 0.2, 0.8))
-	badge_cat.get_node("Margin/Label").text = "[" + cat_tag + "]"
+	var badge_cat = _create_badge_panel(cat_color, Color(0.055, 0.050, 0.044, 0.94))
+	badge_cat.get_node("Margin/Label").text = cat_tag
 	header_row.add_child(badge_cat)
 
-	# Badge de Modo de Activación
+	# Badge de Modo de Activación (sin emojis)
 	var act_mode = str(data.get("activationMode", "")).to_lower().strip_edges()
 	var act_hps = data.get("activationHPs", data.get("activationHP"))
 	var act_interval = _safe_float(data.get("activationIntervalMs", 0.0))
 
 	if act_mode == "hp":
 		var hps_str = _format_number_or_float(act_hps) if act_hps != null else "50"
-		var badge_act = _create_badge_panel(Color(1.0, 0.4, 0.4), Color(0.25, 0.05, 0.05, 0.9))
-		badge_act.get_node("Margin/Label").text = "🩸 " + hps_str + "% HP"
+		var badge_act = _create_badge_panel(_ForgedM.DANGER_TEXT, _ForgedM.DANGER_BG)
+		badge_act.get_node("Margin/Label").text = hps_str + "% HP"
 		header_row.add_child(badge_act)
 	elif act_mode == "time":
-		var badge_act = _create_badge_panel(Color(0.35, 0.85, 1.0), Color(0.04, 0.15, 0.22, 0.9))
+		var badge_act = _create_badge_panel(_ForgedM.TEXT_SECONDARY, _ForgedM.BG_INSET)
 		if act_interval > 0:
-			badge_act.get_node("Margin/Label").text = "⏳ TRAS " + _format_ms_to_sec(act_interval).to_upper()
+			badge_act.get_node("Margin/Label").text = "TRAS " + _format_ms_to_sec(act_interval).to_upper()
 		else:
-			badge_act.get_node("Margin/Label").text = "⏳ EN COMBATE"
+			badge_act.get_node("Margin/Label").text = "EN COMBATE"
 		header_row.add_child(badge_act)
 	elif act_mode == "" and act_hps != null and (not (act_hps is Array and act_hps.is_empty())) and str(act_hps) != "":
-		var badge_act = _create_badge_panel(Color(1.0, 0.4, 0.4), Color(0.25, 0.05, 0.05, 0.9))
-		badge_act.get_node("Margin/Label").text = "🩸 " + _format_number_or_float(act_hps) + "% HP"
+		var badge_act = _create_badge_panel(_ForgedM.DANGER_TEXT, _ForgedM.DANGER_BG)
+		badge_act.get_node("Margin/Label").text = _format_number_or_float(act_hps) + "% HP"
 		header_row.add_child(badge_act)
 
-	# Fila 2: Descripción Explicativa Detallada (con resaltado semántico de stats)
-	var desc_lbl = StatColors.create_desc_label(desc, 10, Color(0.85, 0.92, 0.98, 0.88))
+	# Fila 2: Descripción en tono plano marfil; solo los stats llevan color semántico
+	var desc_lbl = StatColors.create_desc_label(desc, 14, _ForgedM.TEXT_PRIMARY)
 	card_vbox.add_child(desc_lbl)
 
 	# Fila 3: Parámetros Clave (Pills con Daño, Enfriamiento, Tiempos, etc.)
@@ -2131,58 +2108,92 @@ func _create_mechanic_card(data: Dictionary, category: String):
 	mechanics_cards_container.add_child(card)
 
 
+func _resolve_pill_icon_path(icon_str: String, forged_ui) -> String:
+	match icon_str:
+		"⭐":
+			return "res://assets/UI/MiniIcons/icon_BattlePass.png"
+		"📦":
+			return "res://assets/UI/MiniIcons/icon_Inventory.png"
+		"🏆":
+			return "res://assets/UI/MiniIcons/icon_Events.png"
+		"👁️", "🎯", "📏", "🔄":
+			return "res://assets/UI/MiniIcons/icon_Inspect.png"
+		"🏠":
+			return "res://assets/UI/MiniIcons/icon_Housing.png"
+		"💚", "🛡️", "✨":
+			return forged_ui.ICON_HP_SHIELD
+		"💥", "⚔️", "🔥", "💀":
+			return forged_ui.ICON_DAMAGE
+		"🏃":
+			return forged_ui.ICON_SPEED
+		"⏱️", "⏳":
+			return forged_ui.ICON_COOLDOWN
+	return ""
+
+
 func _create_param_pill(parent: Control, icon_str: String, text_str: String, col: Color):
+	const _ForgedP = preload("res://scripts/ui/ForgedUIStyle.gd")
 	var p = PanelContainer.new()
 	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(col.r * 0.15, col.g * 0.15, col.b * 0.15, 0.85)
+	sb.bg_color = Color(0.036, 0.033, 0.029, 0.94)
 	sb.border_width_left = 1; sb.border_width_top = 1
 	sb.border_width_right = 1; sb.border_width_bottom = 1
-	sb.border_color = Color(col.r, col.g, col.b, 0.55)
-	sb.set_corner_radius_all(4)
+	sb.border_color = Color(0.44, 0.36, 0.23, 0.65)
+	sb.set_corner_radius_all(3)
 	p.add_theme_stylebox_override("panel", sb)
 
 	var m = MarginContainer.new()
-	m.add_theme_constant_override("margin_left", 6)
-	m.add_theme_constant_override("margin_right", 6)
-	m.add_theme_constant_override("margin_top", 2)
-	m.add_theme_constant_override("margin_bottom", 2)
+	m.add_theme_constant_override("margin_left", 7)
+	m.add_theme_constant_override("margin_right", 7)
+	m.add_theme_constant_override("margin_top", 3)
+	m.add_theme_constant_override("margin_bottom", 3)
 	p.add_child(m)
 
-	var lbl = Label.new()
-	lbl.text = icon_str + " " + text_str
-	lbl.add_theme_font_size_override("font_size", 9)
-	lbl.modulate = Color(0.9, 0.95, 1.0)
-	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	m.add_child(lbl)
+	var hb = HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 5)
+	m.add_child(hb)
+
+	var ico_path := _resolve_pill_icon_path(icon_str, _ForgedP)
+	if ico_path != "":
+		var tex: Texture2D = _ForgedP.get_texture(ico_path)
+		if tex != null:
+			var tr = TextureRect.new()
+			tr.texture = tex
+			tr.custom_minimum_size = Vector2(22, 22)
+			tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			hb.add_child(tr)
+
+	var colon_idx := text_str.find(":")
+	if colon_idx > 0 and colon_idx < text_str.length() - 1:
+		var key_lbl = Label.new()
+		key_lbl.text = text_str.substr(0, colon_idx + 1)
+		key_lbl.add_theme_font_size_override("font_size", 13)
+		key_lbl.add_theme_color_override("font_color", _ForgedP.TEXT_SECONDARY)
+		key_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		hb.add_child(key_lbl)
+
+		var val_lbl = Label.new()
+		val_lbl.text = text_str.substr(colon_idx + 1).strip_edges()
+		val_lbl.add_theme_font_size_override("font_size", 13)
+		val_lbl.add_theme_color_override("font_color", col)
+		val_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		hb.add_child(val_lbl)
+	else:
+		var lbl = Label.new()
+		lbl.text = text_str
+		lbl.add_theme_font_size_override("font_size", 13)
+		lbl.add_theme_color_override("font_color", col if text_str.begins_with("EXP") else _ForgedP.TEXT_PRIMARY)
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		hb.add_child(lbl)
 
 	parent.add_child(p)
 
 
 func _create_currency_reward_pill(parent: Control, currency_id: String, amount: int):
-	var col := CurrencyUI.get_currency_color(currency_id)
-	var p = PanelContainer.new()
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(col.r * 0.15, col.g * 0.15, col.b * 0.15, 0.85)
-	sb.border_width_left = 1; sb.border_width_top = 1
-	sb.border_width_right = 1; sb.border_width_bottom = 1
-	sb.border_color = Color(col.r, col.g, col.b, 0.55)
-	sb.set_corner_radius_all(4)
-	p.add_theme_stylebox_override("panel", sb)
-
-	var m = MarginContainer.new()
-	m.add_theme_constant_override("margin_left", 6)
-	m.add_theme_constant_override("margin_right", 6)
-	m.add_theme_constant_override("margin_top", 2)
-	m.add_theme_constant_override("margin_bottom", 2)
-	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(m)
-
-	var badge = CurrencyUI.create_badge(currency_id, amount, 9, "+", false)
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	m.add_child(badge)
-
-	CurrencyUI.attach_tooltip(p, currency_id, true)
-	parent.add_child(p)
+	var badge = CurrencyUI.create_badge(currency_id, amount, 14, "+", true)
+	parent.add_child(badge)
 
 
 # ==============================================================================

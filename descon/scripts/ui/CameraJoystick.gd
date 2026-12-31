@@ -60,7 +60,7 @@ func _setup_ui():
 	title_lbl.name = "TitleLabel"
 	title_lbl.text = "🎥 CÁMARA 3D"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_lbl.add_theme_font_size_override("font_size", 11)
+	title_lbl.add_theme_font_size_override("font_size", 13)
 	title_lbl.add_theme_color_override("font_color", Color(0.0, 0.95, 1.0, 0.95))
 	title_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	title_lbl.add_theme_constant_override("outline_size", 2)

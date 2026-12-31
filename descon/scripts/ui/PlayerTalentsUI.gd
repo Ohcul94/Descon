@@ -128,7 +128,7 @@ func _build_ui_structure():
 
 	var title_lbl = Label.new()
 	title_lbl.text = "ÁRBOL DE TALENTOS Y ESPECIALIZACIÓN"
-	title_lbl.add_theme_font_size_override("font_size", 12)
+	title_lbl.add_theme_font_size_override("font_size", 14)
 	title_lbl.add_theme_color_override("font_color", preload("res://scripts/ui/ForgedUIStyle.gd").TEXT_TITLE)
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h_box.add_child(title_lbl)

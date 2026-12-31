@@ -420,7 +420,7 @@ func _make_unified_ammo_slot(w_id: String, slot_size: float, locked := false, ke
 		var key_lbl = Label.new()
 		key_lbl.name = "Key"
 		key_lbl.text = key_text
-		key_lbl.add_theme_font_size_override("font_size", 11)
+		key_lbl.add_theme_font_size_override("font_size", 13)
 		key_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 		key_lbl.add_theme_constant_override("outline_size", 3)
 		key_lbl.modulate = Color.WHITE if not locked else Color(1, 0.5, 0.5)
@@ -516,13 +516,13 @@ func update_ui():
 		var comb_warning = Label.new()
 		comb_warning.text = "⚠️ SISTEMA BLOQUEADO: EN COMBATE"
 		comb_warning.modulate = Color(1.0, 0.35, 0.35)
-		comb_warning.add_theme_font_size_override("font_size", 11)
+		comb_warning.add_theme_font_size_override("font_size", 13)
 		header.add_child(comb_warning)
 		
 	# 2. SECCIÓN SUPERIOR: SLOTS EQUIPADOS (Q y W uno al lado del otro, arriba de todo)
 	var slots_hdr = Label.new()
 	slots_hdr.text = "SLOTS DE ACCESO RÁPIDO HUD (ACTIVOS)"
-	slots_hdr.add_theme_font_size_override("font_size", 10)
+	slots_hdr.add_theme_font_size_override("font_size", 12)
 	slots_hdr.modulate = Color(0.7, 0.82, 0.94, 0.78)
 	master_v.add_child(slots_hdr)
 
@@ -545,7 +545,7 @@ func update_ui():
 	# 3. SECCIÓN INFERIOR: BIBLIOTECA DE MUNICIONES EN GRILLA DE 2 COLUMNAS
 	var lib_title = Label.new()
 	lib_title.text = "TECNOLOGÍAS DE MUNICIÓN DISPONIBLES"
-	lib_title.add_theme_font_size_override("font_size", 10)
+	lib_title.add_theme_font_size_override("font_size", 12)
 	lib_title.modulate = Color(0.7, 0.82, 0.94, 0.78)
 	master_v.add_child(lib_title)
 	
@@ -569,7 +569,7 @@ func update_ui():
 	status_lbl.name = "StatusLabel"
 	status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_lbl.add_theme_font_size_override("font_size", 11)
+	status_lbl.add_theme_font_size_override("font_size", 13)
 	status_lbl.custom_minimum_size = Vector2(0, 18)
 	status_lbl.modulate = Color(1.0, 0.35, 0.35)
 	master_v.add_child(status_lbl)
@@ -626,7 +626,7 @@ func _render_equipped_slots(parent, p, is_comb, breakdowns_cache: Dictionary = {
 
 			var empty_lbl = Label.new()
 			empty_lbl.text = "SLOT %s VACÍO" % keys[i]
-			empty_lbl.add_theme_font_size_override("font_size", 11)
+			empty_lbl.add_theme_font_size_override("font_size", 13)
 			empty_lbl.modulate = Color(1, 1, 1, 0.35)
 			empty_v.add_child(empty_lbl)
 		else:
@@ -642,14 +642,14 @@ func _render_equipped_slots(parent, p, is_comb, breakdowns_cache: Dictionary = {
 			
 			var name_lbl = Label.new()
 			name_lbl.text = w_cfg["name"]
-			name_lbl.add_theme_font_size_override("font_size", 12)
+			name_lbl.add_theme_font_size_override("font_size", 14)
 			name_lbl.modulate = col
 			name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			top_row.add_child(name_lbl)
 			
 			var slot_tag = Label.new()
 			slot_tag.text = "ACTIVO EN [%s]" % keys[i]
-			slot_tag.add_theme_font_size_override("font_size", 9)
+			slot_tag.add_theme_font_size_override("font_size", 13)
 			slot_tag.modulate = Color(0.35, 0.95, 0.65, 0.9)
 			top_row.add_child(slot_tag)
 
@@ -739,7 +739,7 @@ func _render_weapons_library(grid, p, is_comb, breakdowns_cache: Dictionary = {}
 		if locked:
 			var lock_icon = Label.new()
 			lock_icon.text = "🔒"
-			lock_icon.add_theme_font_size_override("font_size", 11)
+			lock_icon.add_theme_font_size_override("font_size", 13)
 			lock_icon.add_theme_color_override("font_outline_color", Color.BLACK)
 			lock_icon.add_theme_constant_override("outline_size", 2)
 			lock_icon.modulate = Color(1.0, 0.35, 0.35)
@@ -747,7 +747,7 @@ func _render_weapons_library(grid, p, is_comb, breakdowns_cache: Dictionary = {}
 		
 		var name_lbl = Label.new()
 		name_lbl.text = w_cfg["name"]
-		name_lbl.add_theme_font_size_override("font_size", 12)
+		name_lbl.add_theme_font_size_override("font_size", 14)
 		name_lbl.modulate = col
 		title_h.add_child(name_lbl)
 		
@@ -765,7 +765,7 @@ func _render_weapons_library(grid, p, is_comb, breakdowns_cache: Dictionary = {}
 			var btn = Button.new()
 			btn.custom_minimum_size = Vector2(34, 30)
 			btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			btn.add_theme_font_size_override("font_size", 11)
+			btn.add_theme_font_size_override("font_size", 13)
 			
 			if equipped_slot_idx == i:
 				btn.text = "✔"
@@ -804,7 +804,7 @@ func _render_weapons_library(grid, p, is_comb, breakdowns_cache: Dictionary = {}
 		if locked:
 			var lock_lbl = Label.new()
 			lock_lbl.text = "🔒 BLOQUEADA: " + lock_msg
-			lock_lbl.add_theme_font_size_override("font_size", 9)
+			lock_lbl.add_theme_font_size_override("font_size", 13)
 			lock_lbl.modulate = Color(1.0, 0.35, 0.35)
 			card_v.add_child(lock_lbl)
 

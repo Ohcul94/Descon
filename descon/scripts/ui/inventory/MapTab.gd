@@ -50,7 +50,7 @@ func update_ui():
 	
 	# Columna Izquierda: Lista de Sectores
 	var l_col = VBoxContainer.new(); l_col.custom_minimum_size.x = 300; master_h.add_child(l_col)
-	var l_title = Label.new(); l_title.text = " SECTORES CONOCIDOS"; l_title.modulate = Color.CYAN; l_title.add_theme_font_size_override("font_size", 11); l_col.add_child(l_title)
+	var l_title = Label.new(); l_title.text = " SECTORES CONOCIDOS"; l_title.modulate = Color.CYAN; l_title.add_theme_font_size_override("font_size", 13); l_col.add_child(l_title)
 	
 	var s_scroll = ScrollContainer.new(); s_scroll.size_flags_vertical = 3; l_col.add_child(s_scroll)
 	s_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED # v301.6: Evitar barra horizontal
@@ -163,13 +163,13 @@ func update_ui():
 		var spacer = Control.new(); spacer.custom_minimum_size.x = 5; hb.add_child(spacer)
 		
 		var v = VBoxContainer.new(); v.size_flags_horizontal = 3; hb.add_child(v); v.alignment = BoxContainer.ALIGNMENT_CENTER
-		var n = Label.new(); n.text = s.name; n.add_theme_font_size_override("font_size", 11); v.add_child(n)
+		var n = Label.new(); n.text = s.name; n.add_theme_font_size_override("font_size", 13); v.add_child(n)
 		if is_current: n.modulate = Color.GOLD
 		
-		var d = Label.new(); d.text = s.get("desc", ""); d.add_theme_font_size_override("font_size", 8); d.modulate.a = 0.6; v.add_child(d)
+		var d = Label.new(); d.text = s.get("desc", ""); d.add_theme_font_size_override("font_size", 12); d.modulate.a = 0.6; v.add_child(d)
 		
 		var pvp_lbl = Label.new()
-		pvp_lbl.add_theme_font_size_override("font_size", 8)
+		pvp_lbl.add_theme_font_size_override("font_size", 12)
 		var pvp_mode = str(s.get("pvpMode", ""))
 		if pvp_mode == "":
 			pvp_mode = "safe_zone" if GameConstants.is_safe_zone(s.get("id", 0)) else "tranquila"
@@ -201,13 +201,13 @@ func update_ui():
 			else:
 				lock_lbl.text = "🔒 SELLADO - Requiere desbloqueo por misión"
 			lock_lbl.modulate = Color(1.0, 0.4, 0.4)
-			lock_lbl.add_theme_font_size_override("font_size", 8)
+			lock_lbl.add_theme_font_size_override("font_size", 12)
 			v.add_child(lock_lbl)
 		
 		if is_current:
 			var st = Label.new(); st.text = "ESTÁS AQUÍ"
 			st.modulate = Color.GOLD
-			st.add_theme_font_size_override("font_size", 8); v.add_child(st)
+			st.add_theme_font_size_override("font_size", 12); v.add_child(st)
 		
 		var raw_cost = s.get("warpCost")
 		var cost = int(raw_cost) if raw_cost != null and (typeof(raw_cost) == TYPE_INT or typeof(raw_cost) == TYPE_FLOAT or (typeof(raw_cost) == TYPE_STRING and raw_cost.is_valid_int())) else 10
@@ -244,7 +244,7 @@ func update_ui():
 				btn_travel.text = "VIAJAR (" + str(cost) + ")" if cost > 0 else "VIAJAR (0)"
 			btn_travel.disabled = false
 
-		btn_travel.add_theme_font_size_override("font_size", 8)
+		btn_travel.add_theme_font_size_override("font_size", 12)
 		btn_travel.custom_minimum_size = Vector2(75, 24)
 		btns_vbox.add_child(btn_travel)
 		
@@ -288,7 +288,7 @@ func update_ui():
 	var sel_title = Label.new()
 	sel_title.text = "DETALLES TÁCTICOS: " + str(sel_zone_data.get("name", "SECTOR")).to_upper()
 	sel_title.modulate = Color.CYAN
-	sel_title.add_theme_font_size_override("font_size", 12)
+	sel_title.add_theme_font_size_override("font_size", 14)
 	sel_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_r_hb.add_child(sel_title)
 	
@@ -309,7 +309,7 @@ func update_ui():
 	vf_sb_h.bg_color = Color(0.04, 0.22, 0.32, 1.0)
 	vf_sb_h.border_color = Color(0.0, 1.0, 1.0, 1.0)
 	btn_view_full.add_theme_stylebox_override("hover", vf_sb_h)
-	btn_view_full.add_theme_font_size_override("font_size", 9)
+	btn_view_full.add_theme_font_size_override("font_size", 13)
 	btn_view_full.pressed.connect(func():
 		var minimap_node = get_tree().get_first_node_in_group("minimap")
 		if not is_instance_valid(minimap_node):
@@ -330,7 +330,7 @@ func update_ui():
 	
 	# --- COLUMNA 1: ENEMIGOS Y DROPS ---
 	var col_enem = VBoxContainer.new(); col_enem.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cols_hb.add_child(col_enem)
-	var t_enem = Label.new(); t_enem.text = "ENEMIGOS Y BOTÍN (DROPS)"; t_enem.modulate = Color(1, 0.4, 0.4); t_enem.add_theme_font_size_override("font_size", 10); col_enem.add_child(t_enem)
+	var t_enem = Label.new(); t_enem.text = "ENEMIGOS Y BOTÍN (DROPS)"; t_enem.modulate = Color(1, 0.4, 0.4); t_enem.add_theme_font_size_override("font_size", 12); col_enem.add_child(t_enem)
 	
 	var scroll_enem = ScrollContainer.new(); scroll_enem.size_flags_vertical = Control.SIZE_EXPAND_FILL; col_enem.add_child(scroll_enem)
 	var list_enem = VBoxContainer.new(); list_enem.size_flags_horizontal = Control.SIZE_EXPAND_FILL; scroll_enem.add_child(list_enem)
@@ -341,7 +341,7 @@ func update_ui():
 	
 	if spawns.is_empty():
 		var no_enem = Label.new(); no_enem.text = "No se detecta presencia enemiga en este sector."
-		no_enem.add_theme_font_size_override("font_size", 9); no_enem.modulate.a = 0.4
+		no_enem.add_theme_font_size_override("font_size", 13); no_enem.modulate.a = 0.4
 		list_enem.add_child(no_enem)
 	else:
 		# Evitar duplicados de tipos de enemigos en la lista visual
@@ -369,23 +369,23 @@ func update_ui():
 			var e_sh = int(enemy_cfg.get("shield", 0))
 			
 			var e_title = Label.new(); e_title.text = e_name.to_upper() + " [HP: " + str(e_hp) + " | SH: " + str(e_sh) + "]"
-			e_title.add_theme_font_size_override("font_size", 9); e_title.modulate = Color(1, 0.5, 0.5); ev.add_child(e_title)
+			e_title.add_theme_font_size_override("font_size", 13); e_title.modulate = Color(1, 0.5, 0.5); ev.add_child(e_title)
 			
 			# Mostrar drop general de cofre
 			var c_chance = float(enemy_cfg.get("chestDropChance", 0.1)) * drop_mult
 			var c_chance_pct = int(c_chance * 100)
 			
 			var e_chance_lbl = Label.new(); e_chance_lbl.text = "Probabilidad de Cofre: " + str(c_chance_pct) + "%"
-			e_chance_lbl.add_theme_font_size_override("font_size", 8); e_chance_lbl.modulate = Color.DARK_GRAY; ev.add_child(e_chance_lbl)
+			e_chance_lbl.add_theme_font_size_override("font_size", 12); e_chance_lbl.modulate = Color.DARK_GRAY; ev.add_child(e_chance_lbl)
 			
 			# Mostrar items de drop
 			var drops = enemy_cfg.get("lootDrops", [])
 			if drops.is_empty():
 				var no_drop = Label.new(); no_drop.text = "   • Sin drops de ítems específicos."
-				no_drop.add_theme_font_size_override("font_size", 8); no_drop.modulate.a = 0.4; ev.add_child(no_drop)
+				no_drop.add_theme_font_size_override("font_size", 12); no_drop.modulate.a = 0.4; ev.add_child(no_drop)
 			else:
 				var drop_title = Label.new(); drop_title.text = "   Botín Posible:"
-				drop_title.add_theme_font_size_override("font_size", 8); drop_title.modulate = Color.CYAN; ev.add_child(drop_title)
+				drop_title.add_theme_font_size_override("font_size", 12); drop_title.modulate = Color.CYAN; ev.add_child(drop_title)
 				for d in drops:
 					var item_id = d.get("itemId", "")
 					var item_chance = int(float(d.get("chance", 0.1)) * 100)
@@ -397,11 +397,11 @@ func update_ui():
 					if item_amount > 1:
 						drop_qty = " x" + str(item_amount)
 					var drop_lbl = Label.new(); drop_lbl.text = "     - " + item_name + drop_qty + " (" + str(item_chance) + "% chance)"
-					drop_lbl.add_theme_font_size_override("font_size", 8); drop_lbl.modulate.a = 0.85; ev.add_child(drop_lbl)
+					drop_lbl.add_theme_font_size_override("font_size", 12); drop_lbl.modulate.a = 0.85; ev.add_child(drop_lbl)
 	
 	# --- COLUMNA 2: MECÁNICAS AMBIENTALES ---
 	var col_amb = VBoxContainer.new(); col_amb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cols_hb.add_child(col_amb)
-	var t_amb = Label.new(); t_amb.text = "MECÁNICAS AMBIENTALES"; t_amb.modulate = Color.YELLOW; t_amb.add_theme_font_size_override("font_size", 10); col_amb.add_child(t_amb)
+	var t_amb = Label.new(); t_amb.text = "MECÁNICAS AMBIENTALES"; t_amb.modulate = Color.YELLOW; t_amb.add_theme_font_size_override("font_size", 12); col_amb.add_child(t_amb)
 	
 	var scroll_amb = ScrollContainer.new(); scroll_amb.size_flags_vertical = Control.SIZE_EXPAND_FILL; col_amb.add_child(scroll_amb)
 	var list_amb = VBoxContainer.new(); list_amb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; scroll_amb.add_child(list_amb)
@@ -409,7 +409,7 @@ func update_ui():
 	var ambience = sel_zone_data.get("ambience", [])
 	if ambience.is_empty():
 		var no_amb = Label.new(); no_amb.text = "Entorno estable. No se detectan anomalías climáticas."
-		no_amb.add_theme_font_size_override("font_size", 9); no_amb.modulate.a = 0.4
+		no_amb.add_theme_font_size_override("font_size", 13); no_amb.modulate.a = 0.4
 		list_amb.add_child(no_amb)
 	else:
 		for a in ambience:
@@ -420,8 +420,8 @@ func update_ui():
 			
 			var a_title_lbl = Label.new()
 			var a_desc_lbl = Label.new()
-			a_title_lbl.add_theme_font_size_override("font_size", 9); a_title_lbl.modulate = Color.YELLOW
-			a_desc_lbl.add_theme_font_size_override("font_size", 8); a_desc_lbl.modulate.a = 0.85
+			a_title_lbl.add_theme_font_size_override("font_size", 13); a_title_lbl.modulate = Color.YELLOW
+			a_desc_lbl.add_theme_font_size_override("font_size", 12); a_desc_lbl.modulate.a = 0.85
 			
 			var a_label = a_type.to_upper().replace("_", " ")
 			var a_icon = "❓"

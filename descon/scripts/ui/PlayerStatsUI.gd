@@ -124,7 +124,7 @@ func _build_ui_structure() -> void:
 	_title_lbl = Label.new()
 	_title_lbl.text = "ESTADÍSTICAS"
 	_title_lbl.theme_type_variation = &"ForgedTitle"
-	_title_lbl.add_theme_font_size_override("font_size", 12)
+	_title_lbl.add_theme_font_size_override("font_size", 14)
 	_title_lbl.add_theme_color_override("font_color", ForgedUIStyle.TEXT_TITLE)
 	_title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -132,7 +132,7 @@ func _build_ui_structure() -> void:
 
 	_pilot_info_lbl = Label.new()
 	_pilot_info_lbl.text = ""
-	_pilot_info_lbl.add_theme_font_size_override("font_size", 10)
+	_pilot_info_lbl.add_theme_font_size_override("font_size", 12)
 	_pilot_info_lbl.add_theme_color_override("font_color", ForgedUIStyle.GOLD_BRIGHT)
 	_pilot_info_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_pilot_info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -183,7 +183,7 @@ func _make_header_btn(text_str: String, tip: String, danger: bool, min_sz: Vecto
 	btn.tooltip_text = tip
 	btn.custom_minimum_size = min_sz
 	btn.focus_mode = Control.FOCUS_NONE
-	btn.add_theme_font_size_override("font_size", 10)
+	btn.add_theme_font_size_override("font_size", 12)
 	var col: Color = ForgedUIStyle.DANGER_TEXT if danger else ForgedUIStyle.TEXT_TITLE
 	btn.add_theme_color_override("font_color", col)
 	btn.add_theme_color_override("font_hover_color", Color.WHITE if danger else ForgedUIStyle.GOLD_BRIGHT)

@@ -67,7 +67,7 @@ func update_ui():
 	# --- SECCIÓN 1: FLOTA ---
 	var fleet_v = VBoxContainer.new()
 	main_v.add_child(fleet_v)
-	var f_lbl = Label.new(); f_lbl.text = "FLOTA DE COMBATE Y MODELOS ACTIVOS"; f_lbl.modulate = Color.CYAN; f_lbl.add_theme_font_size_override("font_size", 10); f_lbl.modulate.a = 0.6; fleet_v.add_child(f_lbl)
+	var f_lbl = Label.new(); f_lbl.text = "FLOTA DE COMBATE Y MODELOS ACTIVOS"; f_lbl.modulate = Color.CYAN; f_lbl.add_theme_font_size_override("font_size", 12); f_lbl.modulate.a = 0.6; fleet_v.add_child(f_lbl)
 	
 	var f_scroll = ScrollContainer.new(); f_scroll.custom_minimum_size = Vector2(0, 115); f_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; fleet_v.add_child(f_scroll)
 	var f_grid = HBoxContainer.new(); f_grid.add_theme_constant_override("separation", 12); f_scroll.add_child(f_grid)
@@ -217,6 +217,9 @@ func update_ui():
 			var is_mod := false
 			if inv_main and "equipped_data" in inv_main:
 				is_mod = EntityModularLoadout.apply_to_model(ship_model, inv_main.equipped_data)
+			var pl_node = get_tree().get_first_node_in_group("player")
+			if is_instance_valid(pl_node) and "visual_accessories" in pl_node:
+				EntityModularLoadout.apply_accessories_to_model(ship_model, pl_node.visual_accessories)
 			
 			# v390.0: Parche para que las naves 1 a 6 (no modulares) se mantengan siempre iluminadas (Unshaded)
 			if not is_mod and ship_id >= 1 and ship_id <= 6:
@@ -234,7 +237,7 @@ func update_ui():
 
 	# Columna 3: Bodega de Carga (Derecha)
 	var right_v = VBoxContainer.new(); right_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; right_v.size_flags_stretch_ratio = 1.0; body_h.add_child(right_v)
-	var inv_lbl = Label.new(); inv_lbl.text = "INVENTARIO"; inv_lbl.modulate = Color.CYAN; inv_lbl.add_theme_font_size_override("font_size", 10); inv_lbl.modulate.a = 0.6; right_v.add_child(inv_lbl)
+	var inv_lbl = Label.new(); inv_lbl.text = "INVENTARIO"; inv_lbl.modulate = Color.CYAN; inv_lbl.add_theme_font_size_override("font_size", 12); inv_lbl.modulate.a = 0.6; right_v.add_child(inv_lbl)
 	
 	var inv_scroll = ScrollContainer.new(); inv_scroll.size_flags_vertical = 3; inv_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; right_v.add_child(inv_scroll)
 	var inv_vbox = VBoxContainer.new(); inv_vbox.size_flags_horizontal = 3; inv_scroll.add_child(inv_vbox)
@@ -287,7 +290,7 @@ func _create_fleet_card(sid, parent):
 	p.mouse_filter = Control.MOUSE_FILTER_STOP # v305.50: Bloquear click-through
 	
 	var v = VBoxContainer.new(); v.add_theme_constant_override("separation", 2); p.add_child(v)
-	var n = Label.new(); n.text = model["name"]; n.horizontal_alignment = 1; n.add_theme_font_size_override("font_size", 11); v.add_child(n)
+	var n = Label.new(); n.text = model["name"]; n.horizontal_alignment = 1; n.add_theme_font_size_override("font_size", 13); v.add_child(n)
 	
 	var total_hp_bonus = 0.0
 	var hp_mod_flat = 0.0
@@ -380,13 +383,13 @@ func _create_fleet_card(sid, parent):
 	
 	var stats_grid = GridContainer.new(); stats_grid.columns = 2; stats_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(stats_grid)
 	var create_stat = func(txt, base_val, bonus, label_color):
-		var lbl = Label.new(); lbl.text = txt; lbl.add_theme_font_size_override("font_size", 8); lbl.modulate = label_color; lbl.modulate.a = 0.7; stats_grid.add_child(lbl)
+		var lbl = Label.new(); lbl.text = txt; lbl.add_theme_font_size_override("font_size", 12); lbl.modulate = label_color; lbl.modulate.a = 0.7; stats_grid.add_child(lbl)
 		var h_val = HBoxContainer.new(); h_val.add_theme_constant_override("separation", 2); stats_grid.add_child(h_val)
-		var base_lbl = Label.new(); base_lbl.text = str(base_val); base_lbl.add_theme_font_size_override("font_size", 8); base_lbl.modulate = Color.WHITE; h_val.add_child(base_lbl)
+		var base_lbl = Label.new(); base_lbl.text = str(base_val); base_lbl.add_theme_font_size_override("font_size", 12); base_lbl.modulate = Color.WHITE; h_val.add_child(base_lbl)
 		if bonus > 0:
-			var b_lbl = Label.new(); b_lbl.text = "+" + str(bonus); b_lbl.add_theme_font_size_override("font_size", 7); b_lbl.modulate = StatColors.POSITIVE; h_val.add_child(b_lbl)
+			var b_lbl = Label.new(); b_lbl.text = "+" + str(bonus); b_lbl.add_theme_font_size_override("font_size", 12); b_lbl.modulate = StatColors.POSITIVE; h_val.add_child(b_lbl)
 		elif bonus < 0:
-			var b_lbl = Label.new(); b_lbl.text = str(bonus); b_lbl.add_theme_font_size_override("font_size", 7); b_lbl.modulate = StatColors.NEGATIVE; h_val.add_child(b_lbl)
+			var b_lbl = Label.new(); b_lbl.text = str(bonus); b_lbl.add_theme_font_size_override("font_size", 12); b_lbl.modulate = StatColors.NEGATIVE; h_val.add_child(b_lbl)
 	
 	create_stat.call("HP:", int(base_hp), int(bonus_hp), StatColors.HP)
 	create_stat.call("SH:", int(base_sh), int(bonus_sh), StatColors.SHIELD)
@@ -394,9 +397,9 @@ func _create_fleet_card(sid, parent):
 	create_stat.call("ATQ:", int(base_atk), int(bonus_atk), StatColors.ATTACK)
 
 	if is_active:
-		var st = Label.new(); st.text = "ACTIVA"; st.horizontal_alignment = 1; st.modulate = Color.GREEN; st.add_theme_font_size_override("font_size", 9); v.add_child(st)
+		var st = Label.new(); st.text = "ACTIVA"; st.horizontal_alignment = 1; st.modulate = Color.GREEN; st.add_theme_font_size_override("font_size", 13); v.add_child(st)
 	else:
-		var btn_mini = Button.new(); btn_mini.text = "ACTIVAR"; btn_mini.add_theme_font_size_override("font_size", 8); v.add_child(btn_mini)
+		var btn_mini = Button.new(); btn_mini.text = "ACTIVAR"; btn_mini.add_theme_font_size_override("font_size", 12); v.add_child(btn_mini)
 		btn_mini.mouse_filter = Control.MOUSE_FILTER_STOP
 		btn_mini.pressed.connect(func(): NetworkManager.send_event("switchShip", {"shipId": sid}))
 	
@@ -417,7 +420,7 @@ func _find_ship_equip(ship_id) -> Dictionary:
 	return {}
 
 func _render_group(parent, type, title, count):
-	var l = Label.new(); l.text = title; l.modulate.a = 0.4; l.add_theme_font_size_override("font_size", 9); parent.add_child(l)
+	var l = Label.new(); l.text = title; l.modulate.a = 0.4; l.add_theme_font_size_override("font_size", 13); parent.add_child(l)
 	var grid = GridContainer.new(); grid.columns = 10; parent.add_child(grid)
 	
 	var viewing_id = inv_main.selected_hangar_ship_id if inv_main.selected_hangar_ship_id != -1 else inv_main.current_ship_id
@@ -560,7 +563,7 @@ func _create_item_row(it, parent):
 	var name_text = str(it.get("name", "ITEM")).to_upper()
 	if amount > 1:
 		name_text += " (x" + str(amount) + ")"
-	var n = Label.new(); n.text = name_text; n.add_theme_font_size_override("font_size", 10); n.modulate = slot_color; n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(n); n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var n = Label.new(); n.text = name_text; n.add_theme_font_size_override("font_size", 12); n.modulate = slot_color; n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(n); n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var base_val = int(round(float(it.get("base", 0))))
 	var stat_text = ""
 	if is_consumible:
@@ -606,7 +609,7 @@ func _create_item_row(it, parent):
 			var t = "+" if hp_m > 0 else ""
 			var suffix = "%" if it.get("hpModType", "percent") == "percent" else ""
 			stat_text += " | HP: " + t + str(hp_m) + suffix
-	var st = Label.new(); st.text = stat_text; st.add_theme_font_size_override("font_size", 8); st.modulate.a = 0.8; st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(st); st.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var st = Label.new(); st.text = stat_text; st.add_theme_font_size_override("font_size", 12); st.modulate.a = 0.8; st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(st); st.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	
 	# v400.0: Requisitos de equipamiento — indicador visual de bloqueo en la bodega
 	if NetworkManager and not is_material_or_recipe:
@@ -614,7 +617,7 @@ func _create_item_row(it, parent):
 		if not req_check.get("ok", true):
 			var req_lbl = Label.new()
 			req_lbl.text = "🔒 " + str(req_check.get("msg", "REQUISITOS NO CUMPLIDOS"))
-			req_lbl.add_theme_font_size_override("font_size", 7)
+			req_lbl.add_theme_font_size_override("font_size", 12)
 			req_lbl.modulate = Color(1, 0.35, 0.35)
 			v.add_child(req_lbl)
 			req_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -676,7 +679,7 @@ func _create_item_row(it, parent):
 	
 	# v700.0: Los ítems consumibles (naves/esferas fabricadas) no se venden a NPC — se comercian en el Mercado
 	if not is_consumible:
-		var b_sell = Button.new(); b_sell.text = "VENDER"; b_sell.modulate = Color(1, 0.4, 0.4); b_sell.add_theme_font_size_override("font_size", 8)
+		var b_sell = Button.new(); b_sell.text = "VENDER"; b_sell.modulate = Color(1, 0.4, 0.4); b_sell.add_theme_font_size_override("font_size", 12)
 		b_sell.pressed.connect(func():
 			# v308.5: Validación previa de combate en cliente antes de confirmar
 			var player_node = get_tree().get_first_node_in_group("player")
@@ -773,7 +776,7 @@ func _create_item_row(it, parent):
 		action_hb.add_child(b_sell)
 
 	if amount > 1:
-		var b_split = Button.new(); b_split.text = "SEPARAR"; b_split.modulate = Color(0.4, 0.8, 1); b_split.add_theme_font_size_override("font_size", 8)
+		var b_split = Button.new(); b_split.text = "SEPARAR"; b_split.modulate = Color(0.4, 0.8, 1); b_split.add_theme_font_size_override("font_size", 12)
 		b_split.pressed.connect(func():
 			var slider_container = VBoxContainer.new()
 			slider_container.add_theme_constant_override("separation", 10)
@@ -832,7 +835,7 @@ func _create_item_row(it, parent):
 		action_hb.add_child(b_split)
 
 	if not is_material_or_recipe and not is_consumible:
-		var b_equip = Button.new(); b_equip.text = "EQUIPAR"; b_equip.add_theme_font_size_override("font_size", 9); action_hb.add_child(b_equip)
+		var b_equip = Button.new(); b_equip.text = "EQUIPAR"; b_equip.add_theme_font_size_override("font_size", 13); action_hb.add_child(b_equip)
 		var equip_func = func():
 			var player_node = get_tree().get_first_node_in_group("player")
 			var in_combat = false
@@ -884,7 +887,7 @@ func _create_item_row(it, parent):
 
 	# v700.0: Ítems consumibles (naves fabricadas/compradas en el Mercado) — botón USAR para desbloquear
 	if is_consumible:
-		var b_use = Button.new(); b_use.text = "USAR"; b_use.modulate = Color(0.5, 1, 0.6); b_use.add_theme_font_size_override("font_size", 9)
+		var b_use = Button.new(); b_use.text = "USAR"; b_use.modulate = Color(0.5, 1, 0.6); b_use.add_theme_font_size_override("font_size", 13)
 		b_use.pressed.connect(func():
 			var iid = it.get("instanceId", "")
 			var it_name = str(it.get("name", "ITEM")).to_upper()

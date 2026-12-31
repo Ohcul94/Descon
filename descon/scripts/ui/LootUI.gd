@@ -185,7 +185,7 @@ func open_modal(loot_id: String, items: Array):
 		label_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label_empty.modulate = Color(0.6, 0.6, 0.6)
-		label_empty.add_theme_font_size_override("font_size", 10)
+		label_empty.add_theme_font_size_override("font_size", 12)
 		label_empty.custom_minimum_size = Vector2(0, 40)
 		items_container.add_child(label_empty)
 		
@@ -272,7 +272,7 @@ func _create_item_row(item: Dictionary):
 	var item_amount = int(item.get("amount", 1))
 	var amount_suffix = (" x" + str(item_amount)) if item_amount > 1 else ""
 	label_name.text = str(item.get("name", "Ítem Desconocido")).to_upper() + amount_suffix
-	label_name.add_theme_font_size_override("font_size", 11)
+	label_name.add_theme_font_size_override("font_size", 13)
 	label_name.add_theme_color_override("font_color", Color.WHITE)
 	vbox_text.add_child(label_name)
 	
@@ -280,7 +280,7 @@ func _create_item_row(item: Dictionary):
 	var type_str = str(item.get("type", "MÓDULO")).to_upper()
 	var rarity_label = _get_rarity_label(item.get("rarity", 0))
 	label_type.text = rarity_label + " | " + type_str
-	label_type.add_theme_font_size_override("font_size", 9)
+	label_type.add_theme_font_size_override("font_size", 13)
 	label_type.add_theme_color_override("font_color", rarity_color.lerp(Color.WHITE, 0.4))
 	vbox_text.add_child(label_type)
 	

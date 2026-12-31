@@ -140,7 +140,7 @@ func _ready():
 	recap_meta_lbl.text = ""
 	recap_meta_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	recap_meta_lbl.add_theme_color_override("font_color", Color(0.75, 0.82, 0.92))
-	recap_meta_lbl.add_theme_font_size_override("font_size", 11)
+	recap_meta_lbl.add_theme_font_size_override("font_size", 13)
 	sum_vbox.add_child(recap_meta_lbl)
 
 	recap_bars_lbl = RichTextLabel.new()
@@ -167,7 +167,7 @@ func _ready():
 	label_status.text = "Selecciona una opción antes del auto-retorno al Lobby."
 	label_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label_status.add_theme_color_override("font_color", Color(0.68, 0.72, 0.8))
-	label_status.add_theme_font_size_override("font_size", 11)
+	label_status.add_theme_font_size_override("font_size", 13)
 	vbox.add_child(label_status)
 
 	# Fila de Botones
@@ -286,7 +286,7 @@ func _render_death_recap(data: Dictionary):
 		var empty_lbl: Label = Label.new()
 		empty_lbl.text = "No se registraron impactos previos recientes."
 		empty_lbl.add_theme_color_override("font_color", Color(0.65, 0.68, 0.75))
-		empty_lbl.add_theme_font_size_override("font_size", 11)
+		empty_lbl.add_theme_font_size_override("font_size", 13)
 		recap_list_vbox.add_child(empty_lbl)
 	else:
 		for atk_var in attackers:
@@ -352,13 +352,13 @@ func _add_attacker_card(atk: Dictionary):
 	name_lbl.text = "%s %s (%d golpes)" % [icon, atk_name, atk_hits]
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_lbl.add_theme_color_override("font_color", Color(0.95, 0.96, 1.0))
-	name_lbl.add_theme_font_size_override("font_size", 12)
+	name_lbl.add_theme_font_size_override("font_size", 14)
 	top_row.add_child(name_lbl)
 
 	var dmg_lbl: Label = Label.new()
 	dmg_lbl.text = "%d (%d%%)" % [atk_dmg, atk_pct]
 	dmg_lbl.add_theme_color_override("font_color", accent)
-	dmg_lbl.add_theme_font_size_override("font_size", 12)
+	dmg_lbl.add_theme_font_size_override("font_size", 14)
 	top_row.add_child(dmg_lbl)
 
 	# Barra de porcentaje visual
@@ -401,13 +401,13 @@ func _add_attacker_card(atk: Dictionary):
 		src_lbl.text = "  %s %s x%d%s" % [cat_tag, s_name, s_hits, crit_tag]
 		src_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		src_lbl.add_theme_color_override("font_color", Color(0.8, 0.84, 0.92))
-		src_lbl.add_theme_font_size_override("font_size", 11)
+		src_lbl.add_theme_font_size_override("font_size", 13)
 		row.add_child(src_lbl)
 
 		var src_val_lbl: Label = Label.new()
 		src_val_lbl.text = "%d (%d%%) [🛡%d / ❤%d]" % [s_dmg, s_pct, s_sh, s_hp]
 		src_val_lbl.add_theme_color_override("font_color", Color(0.7, 0.78, 0.88))
-		src_val_lbl.add_theme_font_size_override("font_size", 10)
+		src_val_lbl.add_theme_font_size_override("font_size", 12)
 		row.add_child(src_val_lbl)
 
 func _category_badge(cat: String) -> String:
@@ -450,21 +450,21 @@ func _add_dropped_loot_card(drop_info: Dictionary, items_arr: Array):
 	var mode_str: String = str(drop_info.get("pvpMode", "drop")).to_upper()
 	title_lbl.text = "📦 Botín Perdido en Zona (%s)" % mode_str
 	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.55, 0.3))
-	title_lbl.add_theme_font_size_override("font_size", 12)
+	title_lbl.add_theme_font_size_override("font_size", 14)
 	cv.add_child(title_lbl)
 
 	if bool(drop_info.get("shipDestroyed", false)):
 		var ship_lbl: Label = Label.new()
 		ship_lbl.text = "  • Nave destruida permanentemente (Modo Infierno)"
 		ship_lbl.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
-		ship_lbl.add_theme_font_size_override("font_size", 11)
+		ship_lbl.add_theme_font_size_override("font_size", 13)
 		cv.add_child(ship_lbl)
 
 	if bool(drop_info.get("lostExtraSlots", false)):
 		var slot_lbl: Label = Label.new()
 		slot_lbl.text = "  • Ranuras extra instaladas reiniciadas"
 		slot_lbl.add_theme_color_override("font_color", Color(1.0, 0.65, 0.35))
-		slot_lbl.add_theme_font_size_override("font_size", 11)
+		slot_lbl.add_theme_font_size_override("font_size", 13)
 		cv.add_child(slot_lbl)
 
 	for it_var in items_arr:
@@ -477,7 +477,7 @@ func _add_dropped_loot_card(drop_info: Dictionary, items_arr: Array):
 		var it_col: Color = Color.from_string(str(it.get("color", "#e2e8f0")), Color(0.9, 0.92, 0.95))
 		it_lbl.text = "  • %s x%d" % [it_name, it_amt]
 		it_lbl.add_theme_color_override("font_color", it_col)
-		it_lbl.add_theme_font_size_override("font_size", 11)
+		it_lbl.add_theme_font_size_override("font_size", 13)
 		cv.add_child(it_lbl)
 
 func open_modal():
