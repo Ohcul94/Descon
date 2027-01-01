@@ -1940,13 +1940,6 @@ func _input(event):
 	if not tree_canvas:
 		return
 
-	# ESC cierra el resumen (sin depender del foco del canvas)
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		if is_visible_in_tree() and summary_panel and summary_panel.visible:
-			_set_summary_panel_visible(false)
-			get_viewport().set_input_as_handled()
-			return
-
 	if not is_panning:
 		return
 	if not is_visible_in_tree():

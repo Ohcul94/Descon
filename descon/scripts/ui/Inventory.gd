@@ -62,7 +62,7 @@ var _header_ohcu_badge: HBoxContainer = null
 func _ready():
 	add_to_group("inventory_ui") # v244.70: Coordinación global de UI
 	add_to_group("main_inventory_ui") # Grupo específico para la instancia del inventario principal
-	mouse_filter = Control.MOUSE_FILTER_STOP # v305.65: Cambiado de IGNORE a STOP para bloqueo global
+	mouse_filter = Control.MOUSE_FILTER_IGNORE # ClickBlocker y Window detienen el clic exactamente sobre el panel
 	
 	var win = get_node_or_null("Window")
 	if win:
@@ -136,7 +136,7 @@ func _ready():
 		if old_tab:
 			old_tab.queue_free()
 
-	var spheres_node = get_node_or_null("Window/TabContainer/Esferas")
+	var spheres_node = get_node_or_null("Window/TabContainer/Habilidades")
 	if spheres_node:
 		spheres_node.set_script(SpheresTabScript)
 		if spheres_node.has_method("setup"): spheres_node.setup(self)
@@ -406,74 +406,45 @@ func _process(_delta):
 	if is_instance_valid(info_panel) and info_panel.visible and (info_target == null or not is_instance_valid(info_target)):
 		hide_item_info()
 
+func _handle_sub_escape() -> bool:
+	if is_instance_valid(info_panel) and info_panel.visible:
+		hide_item_info()
+		return true
+
+	while active_modales.size() > 0:
+		var m = active_modales.pop_back()
+		if is_instance_valid(m):
+			m.queue_free()
+			modal_active = active_modales.size() > 0
+			return true
+
+	if pending_skill_to_equip != null or selected_sphere_slot >= 0:
+		pending_skill_to_equip = null
+		selected_sphere_slot = -1
+		selected_sphere_type_filter = "ANY"
+		var st = get_node_or_null("Window/TabContainer/Habilidades")
+		if st and st.has_method("update_ui"):
+			st.update_ui()
+		return true
+
+	if pending_sphere_slot >= 0 or pending_sphere_item != null:
+		pending_sphere_slot = -1
+		pending_sphere_item = null
+		var st = get_node_or_null("Window/TabContainer/Habilidades")
+		if st and st.has_method("update_ui"):
+			st.update_ui()
+		return true
+
+	return false
+
 func _input(event):
-	# v761.1: Cerrar tooltip de stats — click afuera, ESC, o si el target ya no existe
+	# v761.1: Cerrar tooltip de stats al hacer clic afuera o si el target ya no existe
 	if is_instance_valid(info_panel) and info_panel.visible:
 		if info_target == null or not is_instance_valid(info_target):
 			hide_item_info()
-		elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-			hide_item_info()
-			get_viewport().set_input_as_handled()
-			return
 		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			if not info_panel.get_global_rect().has_point(event.position):
 				hide_item_info()
-
-	# v303.12: Soporte para toques nativos de Android (InputEventScreenTouch)
-	# Evita la pérdida de eventos cuando se emulan clics de mouse.
-	var is_click = false
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		is_click = true
-	elif event is InputEventScreenTouch and event.pressed:
-		is_click = true
-
-	# v244.75: Las funciones de cerrado de menú (ESC y Botón X) deben funcionar SIEMPRE, incluso si estás escribiendo
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		# v307: Cerrar primero los modales activos por orden de capas (LIFO)
-		while active_modales.size() > 0:
-			var m = active_modales.pop_back()
-			if is_instance_valid(m):
-				m.queue_free()
-				modal_active = active_modales.size() > 0
-				get_viewport().set_input_as_handled()
-				return
-
-		if pending_skill_to_equip != null or selected_sphere_slot >= 0:
-			# Cancelar selección de slot / equipamiento de skill en la vista unificada
-			pending_skill_to_equip = null
-			selected_sphere_slot = -1
-			selected_sphere_type_filter = "ANY"
-			var st = get_node_or_null("Window/TabContainer/Esferas")
-			if st and st.has_method("update_ui"):
-				st.update_ui()
-			get_viewport().set_input_as_handled()
-			return
-			
-		if pending_sphere_slot >= 0 or pending_sphere_item != null:
-			# v760.0: Cancelar selección de esfera (instalación)
-			pending_sphere_slot = -1
-			pending_sphere_item = null
-			var st = get_node_or_null("Window/TabContainer/Esferas")
-			if st and st.has_method("update_ui"):
-				st.update_ui()
-			get_viewport().set_input_as_handled()
-			return
-			
-		if is_open:
-			toggle()
-			get_viewport().set_input_as_handled()
-			return
-
-	if is_click and visible:
-		var screen_size = get_viewport_rect().size
-		var r_size = Vector2(screen_size.x * 0.85, screen_size.y * 0.85)
-		var r_pos = (screen_size - r_size) / 2
-		# Tap target de 60x40 para facil toque en celulares (no solapa con el texto M)
-		var x_rect = Rect2(r_pos.x + r_size.x - 60, r_pos.y, 60, 40)
-		if x_rect.has_point(event.position): 
-			toggle()
-			get_viewport().set_input_as_handled()
-			return
 
 	# v222.98: Bloquear shortcuts de juego (M, F1, etc) si el usuario está escribiendo (Chat, etc)
 	var focusNode = get_viewport().gui_get_focus_owner()
@@ -502,6 +473,7 @@ func toggle():
 		var mt = get_node_or_null("Window/TabContainer/Mapa")
 		if mt and "selected_zone_id" in mt:
 			mt.selected_zone_id = -1
+		UIWindowManager.register_close(self)
 	
 	if is_open: 
 		selected_hangar_ship_id = -1
@@ -511,12 +483,9 @@ func toggle():
 		if _last_inventory_sig == "" or (now_ms - _last_refresh_request_msec) > 2500:
 			_refresh_data()
 		_update_active_tab_ui()
-		# v190.20: PRIORIDAD ABSOLUTA - Mover al frente de la jerarquía UI
-		if get_parent():
-			get_parent().move_child(self, get_parent().get_child_count() - 1)
-			z_index = 100 
-	else:
-		z_index = 0
+		UIWindowManager.register_open(self, func():
+			if is_open: toggle()
+		, _handle_sub_escape, get_node_or_null("Window"))
 		
 	queue_redraw()
 
@@ -791,6 +760,8 @@ func _on_party_updated_ui(_d) -> void:
 		_update_clan_ui()
 
 func _exit_tree() -> void:
+	if UIWindowManager.is_reparenting:
+		return
 	var vp := get_viewport()
 	if is_instance_valid(vp) and vp.size_changed.is_connected(queue_redraw):
 		vp.size_changed.disconnect(queue_redraw)

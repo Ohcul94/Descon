@@ -882,9 +882,7 @@ func inspect_current_target():
 	is_open = true
 	visible = true
 	_reposition_window()
-	if get_parent():
-		get_parent().move_child(self, get_parent().get_child_count() - 1)
-		z_index = 110
+	UIWindowManager.register_open(self, close, Callable(), window_panel)
 
 	# 1. Fallback si no hay objetivo actual pero teníamos uno previamente válido
 	if not is_instance_valid(target) and is_instance_valid(target_node):
@@ -2329,7 +2327,7 @@ func toggle():
 func close():
 	is_open = false
 	visible = false
-	z_index = 0
+	UIWindowManager.register_close(self)
 	target_node = null
 	target_player_node = null
 	current_mode = Mode.NONE
@@ -2377,15 +2375,8 @@ func _on_header_gui_input(event: InputEvent):
 		get_viewport().set_input_as_handled()
 
 
-func _input(event: InputEvent):
-	if not is_open: return
-
-	var focus_node = get_viewport().gui_get_focus_owner()
-	if focus_node is LineEdit or focus_node is TextEdit: return
-
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		close()
-		get_viewport().set_input_as_handled()
+func _input(_event: InputEvent):
+	pass
 
 
 func _notify_user(msg: String, type: String = "info"):

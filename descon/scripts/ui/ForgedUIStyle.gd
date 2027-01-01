@@ -581,19 +581,28 @@ static func _modal_title_color(title_str: String) -> Color:
 static func _build_modal_shell(host: Node, title: String, msg: String, custom_node: Control, active_list, on_closed: Callable, layer: int) -> Dictionary:
 	var canvas_layer := CanvasLayer.new()
 	canvas_layer.name = "ForgedModalLayer"
-	canvas_layer.layer = layer
 	var root_target: Node = host.get_tree().root if (is_instance_valid(host) and host.get_tree() != null) else host
+	var wm: Node = root_target.get_node_or_null("/root/UIWindowManager") if is_instance_valid(root_target) else null
+	var final_layer := layer
+	if is_instance_valid(wm) and wm.has_method("get_modal_layer"):
+		final_layer = maxi(layer, int(wm.get_modal_layer()))
+	canvas_layer.layer = final_layer
 	root_target.add_child(canvas_layer)
 	if active_list is Array:
 		active_list.append(canvas_layer)
 
 	var close_fn := func():
+		if is_instance_valid(wm) and wm.has_method("unregister_modal"):
+			wm.unregister_modal(canvas_layer)
 		if active_list is Array and canvas_layer in active_list:
 			active_list.erase(canvas_layer)
 		if is_instance_valid(canvas_layer):
 			canvas_layer.queue_free()
 		if on_closed.is_valid():
 			on_closed.call()
+
+	if is_instance_valid(wm) and wm.has_method("register_modal"):
+		wm.register_modal(canvas_layer, close_fn)
 
 	var overlay := ColorRect.new()
 	overlay.name = "ModalDimOverlay"

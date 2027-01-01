@@ -26,7 +26,7 @@ const SLOT_ORDER_MAP = [
     { idx: 0, equipKey: 'w', shopCat: 'weapons', slotLabel: 'Arma',       defaultRole: 'ataque' },
     { idx: 1, equipKey: 's', shopCat: 'shields', slotLabel: 'Escudo',     defaultRole: 'defensa' },
     { idx: 2, equipKey: 'e', shopCat: 'engines', slotLabel: 'Propulsión', defaultRole: 'utilidad' },
-    { idx: 3, equipKey: 'x', shopCat: 'extras',  slotLabel: 'Módulo',     defaultRole: 'utilidad' }
+    { idx: 3, equipKey: 'x', shopCat: 'extras',  slotLabel: 'Alas',       defaultRole: 'utilidad' }
 ];
 
 /**
@@ -189,28 +189,21 @@ function syncEquippedToRoleSlots(userOrPlayer, config) {
         const equippedItem = arr.length > 0 ? arr[0] : null;
         const itemId = equippedItem ? (typeof equippedItem === 'string' ? equippedItem : (equippedItem.id || equippedItem.itemId || '')) : '';
 
+        const keptSkill = prev.equipped || null;
+
         if (!itemId) {
             nextSpheres.push({
                 name: def.slotLabel,
                 type: 'any',
                 color: '#ffffff',
                 sphere: null,
-                equipped: null
+                equipped: keptSkill
             });
             continue;
         }
 
         const role = _resolveItemRole(itemId, def.shopCat, def.defaultRole, config);
         const meta = ROLE_TO_INTERNAL_SPHERE[role] || ROLE_TO_INTERNAL_SPHERE.utilidad;
-
-        // Conservar la skill equipada en el slot si es compatible con el nuevo rol
-        let keptSkill = prev.equipped || null;
-        if (keptSkill && typeof keptSkill === 'object') {
-            const skType = String(keptSkill.type || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-            if (skType && skType !== meta.type) {
-                keptSkill = null;
-            }
-        }
 
         nextSpheres.push({
             name: def.slotLabel,

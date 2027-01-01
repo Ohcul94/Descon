@@ -8,6 +8,7 @@ extends Object
 # ==============================================================================
 
 const FALLBACK_ASSETS := {
+	# Legacy
 	"las1": "res://assets/Armas/Arma1/Arma1.glb",
 	"las2": "res://assets/Armas/Arma2/Arma2.glb",
 	"las3": "res://assets/Armas/Arma3/Arma3.glb",
@@ -17,8 +18,25 @@ const FALLBACK_ASSETS := {
 	"en1":  "res://assets/Motores/Motor1/Motor1.glb",
 	"en2":  "res://assets/Motores/Motor2/Motor2.glb",
 	"en3":  "res://assets/Motores/Motor3/Motor3.glb",
-	"ext1": "res://assets/Accesorios/Proa/Proa_Amarilla.glb",
-	"ext2": "res://assets/Accesorios/Proa/Proa_Verde.glb",
+	"ext1": "res://assets/Alas/T1/Alas_T1_Utilidad.glb",
+	"ext2": "res://assets/Alas/T1/Alas_T1_Curacion.glb",
+	# Tier 1 Modular por Rol (Armas, Escudos, Propulsión, Alas)
+	"w_t1_ataque":   "res://assets/Armas/T1/Arma_T1_Ataque.glb",
+	"w_t1_defensa":  "res://assets/Armas/T1/Arma_T1_Defensa.glb",
+	"w_t1_curacion": "res://assets/Armas/T1/Arma_T1_Curacion.glb",
+	"w_t1_utilidad": "res://assets/Armas/T1/Arma_T1_Utilidad.glb",
+	"s_t1_ataque":   "res://assets/Escudos/T1/Escudo_T1_Ataque.glb",
+	"s_t1_defensa":  "res://assets/Escudos/T1/Escudo_T1_Defensa.glb",
+	"s_t1_curacion": "res://assets/Escudos/T1/Escudo_T1_Curacion.glb",
+	"s_t1_utilidad": "res://assets/Escudos/T1/Escudo_T1_Utilidad.glb",
+	"e_t1_ataque":   "res://assets/Motores/T1/Motor_T1_Ataque.glb",
+	"e_t1_defensa":  "res://assets/Motores/T1/Motor_T1_Defensa.glb",
+	"e_t1_curacion": "res://assets/Motores/T1/Motor_T1_Curacion.glb",
+	"e_t1_utilidad": "res://assets/Motores/T1/Motor_T1_Utilidad.glb",
+	"x_t1_ataque":   "res://assets/Alas/T1/Alas_T1_Ataque.glb",
+	"x_t1_defensa":  "res://assets/Alas/T1/Alas_T1_Defensa.glb",
+	"x_t1_curacion": "res://assets/Alas/T1/Alas_T1_Curacion.glb",
+	"x_t1_utilidad": "res://assets/Alas/T1/Alas_T1_Utilidad.glb",
 }
 
 const MAX_SLOTS_PER_CAT := 3
@@ -101,8 +119,21 @@ static func loadout_signature(loadout: Dictionary) -> String:
 	var n = normalize_loadout(loadout)
 	return "%s|%s|%s|%s" % [",".join(n["w"]), ",".join(n["s"]), ",".join(n["e"]), ",".join(n["x"])]
 
+static func _mount_glb_on_socket(sock: Node3D, glb_path: String, item_id: String) -> void:
+	if sock == null or glb_path == "":
+		return
+	var scene := _load_scene(glb_path)
+	if scene == null:
+		return
+	var inst = scene.instantiate()
+	inst.set_meta("is_modular_part", true)
+	inst.set_meta("modular_item_id", item_id)
+	for l in inst.find_children("*", "Light3D", true):
+		l.queue_free()
+	sock.add_child(inst)
+
 static func apply_to_model(model_root: Node, raw_loadout) -> bool:
-	"""Acopla los GLBs correspondientes en cada socket de `model_root`.
+	"""Acopla los GLBs correspondientes en cada socket de `model_root` (Armas, Escudos, Propulsión simétrica y Alas).
 	Devuelve true si el modelo soporta sockets modulares y se aplicó el loadout."""
 	if not has_modular_sockets(model_root):
 		return false
@@ -110,15 +141,16 @@ static func apply_to_model(model_root: Node, raw_loadout) -> bool:
 	var loadout = normalize_loadout(raw_loadout)
 
 	var cat_map := [
-		{"key": "w", "shop_cat": "weapons", "prefix": "Socket_Weapon_"},
-		{"key": "s", "shop_cat": "shields", "prefix": "Socket_Shield_"},
-		{"key": "e", "shop_cat": "engines", "prefix": "Socket_Engine_"},
-		{"key": "x", "shop_cat": "extras",  "prefix": "Socket_Acc_1", "exact": true},
+		{"key": "w", "shop_cat": "weapons", "prefix": "Socket_Weapon_", "exact": false, "mirror_pair": false},
+		{"key": "s", "shop_cat": "shields", "prefix": "Socket_Shield_", "exact": false, "mirror_pair": false},
+		{"key": "e", "shop_cat": "engines", "prefix": "Socket_Engine_", "exact": false, "mirror_pair": true},
+		{"key": "x", "shop_cat": "extras",  "prefix": "Socket_Acc_0",   "exact": true,  "mirror_pair": false},
 	]
 
 	for cfg in cat_map:
 		var ids: Array = loadout[cfg["key"]]
 		var is_exact: bool = bool(cfg.get("exact", false))
+		var is_mirror: bool = bool(cfg.get("mirror_pair", false))
 		var limit: int = 1 if is_exact else MAX_SLOTS_PER_CAT
 		for idx in range(limit):
 			var sock_name: String = cfg["prefix"] if is_exact else ("%s%d" % [cfg["prefix"], idx])
@@ -129,15 +161,17 @@ static func apply_to_model(model_root: Node, raw_loadout) -> bool:
 			if idx < ids.size():
 				var item_id: String = str(ids[idx])
 				var glb_path := resolve_asset_path(item_id, cfg["shop_cat"])
-				var scene := _load_scene(glb_path)
-				if scene != null:
-					var inst = scene.instantiate()
-					inst.set_meta("is_modular_part", true)
-					inst.set_meta("modular_item_id", item_id)
-					# Limpiar luces internas si trajera
-					for l in inst.find_children("*", "Light3D", true):
-						l.queue_free()
-					sock.add_child(inst)
+				_mount_glb_on_socket(sock, glb_path, item_id)
+			elif is_mirror and idx == 1 and ids.size() == 1:
+				var item_id_0: String = str(ids[0])
+				var glb_path_0 := resolve_asset_path(item_id_0, cfg["shop_cat"])
+				_mount_glb_on_socket(sock, glb_path_0, item_id_0)
+
+	# Limpiar sockets secundarios de accesorios viejos (Proa/Dorsal/Blindaje) para no ensuciar el chasis modular
+	for acc_i in [1, 2, 3]:
+		var old_sock: Node3D = _find_node_by_name(model_root, "Socket_Acc_%d" % acc_i)
+		if old_sock != null:
+			_clear_socket(old_sock)
 
 	# Si hay al menos 1 motor equipado, desactivar el ThrusterBase de emergencia
 	# para que las llamas salgan SOLO de los motores equipados.
@@ -152,8 +186,7 @@ static func apply_to_model(model_root: Node, raw_loadout) -> bool:
 	return true
 
 # ==============================================================================
-# ACCESORIOS ESTRUCTURALES (reemplazan visualmente los 4 slots de Esferas)
-# Slot 0 = Alas | Slot 1 = Proa | Slot 2 = Dorsal | Slot 3 = Blindaje
+# ACCESORIOS LEGACY (desactivados: Socket_Acc_0 ahora lo ocupan las Alas modulares en `x`)
 # ==============================================================================
 const ACCESSORY_SLOT_TYPES := ["Alas", "Proa", "Dorsal", "Blindaje"]
 
@@ -162,39 +195,18 @@ static func has_accessory_sockets(model_root: Node) -> bool:
 		return false
 	return _find_node_by_name(model_root, "Socket_Acc_0") != null
 
-static func resolve_accessory_path(slot_idx: int, color_name: String) -> String:
-	if slot_idx < 0 or slot_idx >= ACCESSORY_SLOT_TYPES.size() or color_name == "":
-		return ""
-	var acc_type: String = ACCESSORY_SLOT_TYPES[slot_idx]
-	return "res://assets/Accesorios/%s/%s_%s.glb" % [acc_type, acc_type, color_name]
+static func resolve_accessory_path(_slot_idx: int, _color_name: String) -> String:
+	return ""
 
-static func accessories_signature(acc_colors: Array) -> String:
-	var parts: Array = []
-	for i in range(4):
-		parts.append(str(acc_colors[i]) if i < acc_colors.size() else "")
-	return ",".join(parts)
+static func accessories_signature(_acc_colors: Array) -> String:
+	return ""
 
-static func apply_accessories_to_model(model_root: Node, acc_colors: Array) -> bool:
-	"""Acopla los 4 accesorios 3D (Alas, Proa, Dorsal, Blindaje) en Socket_Acc_0..3.
-	Devuelve true si el modelo soporta sockets de accesorios."""
+static func apply_accessories_to_model(model_root: Node, _acc_colors: Array) -> bool:
+	"""No pisa Socket_Acc_0 (Alas modulares); limpia cualquier accesorio legacy en Socket_Acc_1..3."""
 	if not has_accessory_sockets(model_root):
 		return false
-
-	for idx in range(4):
+	for idx in [1, 2, 3]:
 		var sock: Node3D = _find_node_by_name(model_root, "Socket_Acc_%d" % idx)
-		if sock == null:
-			continue
-		_clear_socket(sock)
-		var cname: String = str(acc_colors[idx]) if idx < acc_colors.size() else ""
-		if cname != "":
-			var glb_path := resolve_accessory_path(idx, cname)
-			var scene := _load_scene(glb_path)
-			if scene != null:
-				var inst = scene.instantiate()
-				inst.set_meta("is_modular_part", true)
-				inst.set_meta("modular_acc_slot", idx)
-				inst.set_meta("modular_acc_color", cname)
-				for l in inst.find_children("*", "Light3D", true):
-					l.queue_free()
-				sock.add_child(inst)
+		if sock != null:
+			_clear_socket(sock)
 	return true

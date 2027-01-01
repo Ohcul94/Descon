@@ -34,28 +34,22 @@ func _sphere_color_key(slot_data) -> String:
 	if typeof(slot_data) != TYPE_DICTIONARY: return ""
 
 	var sp = slot_data.get("sphere")
-	if sp != null and typeof(sp) == TYPE_DICTIONARY:
-		var c: String = str(sp.get("type", sp.get("sphereColor", ""))).to_lower()
+	if sp != null and typeof(sp) == TYPE_DICTIONARY and not sp.is_empty():
+		var c: String = str(sp.get("role", sp.get("type", sp.get("sphereColor", "")))).to_lower().strip_edges()
+		c = c.replace("ó", "o").replace("é", "e").replace("í", "i").replace("á", "a").replace("ú", "u")
 		match c:
-			"roja", "red": return "roja"
-			"azul", "blue": return "azul"
-			"verde", "green": return "verde"
-			"amarilla", "amarillo", "yellow": return "amarilla"
+			"roja", "rojo", "red", "ataque": return "roja"
+			"azul", "blue", "defensa": return "azul"
+			"verde", "green", "curacion": return "verde"
+			"amarilla", "amarillo", "yellow", "utilidad": return "amarilla"
 
-	var explicit: String = str(slot_data.get("type", "")).to_lower()
+	var explicit: String = str(slot_data.get("type", "")).to_lower().strip_edges()
+	explicit = explicit.replace("ó", "o").replace("é", "e").replace("í", "i").replace("á", "a").replace("ú", "u")
 	match explicit:
-		"roja", "red": return "roja"
-		"azul", "blue": return "azul"
-		"verde", "green": return "verde"
-		"amarilla", "amarillo", "yellow": return "amarilla"
-
-	var eq = slot_data.get("equipped")
-	if eq != null:
-		var st = ""
-		if typeof(eq) == TYPE_DICTIONARY: st = str(eq.get("type", "")).to_lower()
-		elif "type" in eq: st = str(eq.type).to_lower()
-		if st != "":
-			return _sphere_color_for_type(st)
+		"roja", "rojo", "red", "ataque": return "roja"
+		"azul", "blue", "defensa": return "azul"
+		"verde", "green", "curacion": return "verde"
+		"amarilla", "amarillo", "yellow", "utilidad": return "amarilla"
 
 	return ""
 
@@ -290,7 +284,6 @@ func _remove_sphere_direct(slot_id: int):
 	update_ui()
 
 func _equip_skill_direct(slot_id: int, skill):
-	var req_sphere_color: String = _sphere_color_for_type(str(skill.type))
 	if NetworkManager:
 		var req_check = NetworkManager.check_equip_requirements("", skill.skill_name)
 		if not req_check.get("ok", true):
@@ -298,19 +291,8 @@ func _equip_skill_direct(slot_id: int, skill):
 			return
 		var sc = NetworkManager.check_sphere_slot_requirements(slot_id)
 		if not sc.get("ok", true):
-			NetworkManager.game_notification.emit({"msg": "SLOT BLOQUEADO: " + str(sc.get("msg", "")), "type": "error"})
+			NetworkManager.game_notification.emit({"msg": "RANURA BLOQUEADA: " + str(sc.get("msg", "")), "type": "error"})
 			return
-	# Validar que la pieza equipada en este slot otorgue el rol requerido por la habilidad
-	var slot_data = inv_main.spheres_manager.spheres_data[slot_id] if (is_instance_valid(inv_main.spheres_manager) and slot_id >= 0 and slot_id < inv_main.spheres_manager.spheres_data.size()) else null
-	var installed_color: String = _sphere_color_key(slot_data)
-	if installed_color == "":
-		if NetworkManager:
-			NetworkManager.game_notification.emit({"msg": "EQUIPÁ UNA PIEZA EN ESTA RANURA DE TU NAVE PARA HABILITAR HABILIDADES.", "type": "error"})
-		return
-	if installed_color != req_sphere_color:
-		if NetworkManager:
-			NetworkManager.game_notification.emit({"msg": "ESTA RANURA TIENE ROL " + _color_label(installed_color) + " (SE REQUIERE " + _color_label(req_sphere_color) + "). CAMBIÁ LA PIEZA EN INVENTARIO.", "type": "error"})
-		return
 	NetworkManager.send_event("equipSphere", {"sphereId": slot_id, "skill": {"skill_name": skill.skill_name, "power_value": skill.power_value, "type": skill.type}})
 	if is_instance_valid(inv_main.spheres_manager):
 		inv_main.spheres_manager.equip_item(slot_id, skill)
@@ -387,7 +369,7 @@ func _render_top_summary(parent: VBoxContainer, sm, player_node, is_comb: bool):
 		if sm.has_installed_sphere(i): installed_total += 1
 
 	var count_lbl = Label.new()
-	count_lbl.text = "MÓDULOS ACTIVOS: %d / 4  (Equipá Arma, Escudo, Propulsión y Módulo en tu nave)" % installed_total
+	count_lbl.text = "PIEZAS ACTIVAS: %d / 4  (Equipá Arma, Escudo, Propulsión y Alas en tu nave)" % installed_total
 	count_lbl.modulate = Color.CYAN if installed_total > 0 else Color(1, 1, 1, 0.5)
 	count_lbl.add_theme_font_size_override("font_size", 13)
 	top_h.add_child(count_lbl)
@@ -450,7 +432,7 @@ func _render_orbital_slots_row(parent: VBoxContainer, sm, player_node, is_comb: 
 		var sphere_key: String = _sphere_color_key(s_data)
 		var equipped = s_data.get("equipped")
 		var installed_sp = s_data.get("sphere")
-		var has_sphere = (installed_sp != null and typeof(installed_sp) == TYPE_DICTIONARY and not installed_sp.is_empty()) or (equipped != null)
+		var has_sphere = (installed_sp != null and typeof(installed_sp) == TYPE_DICTIONARY and not installed_sp.is_empty() and sphere_key != "")
 
 		var slot_check := {"ok": true, "msg": ""}
 		if NetworkManager:
@@ -512,7 +494,7 @@ func _render_orbital_slots_row(parent: VBoxContainer, sm, player_node, is_comb: 
 			continue
 
 		# --- ZONA SLOT / ROL DE PIEZA EQUIPADA (definido automáticamente por tu Arma/Escudo/Motor/Módulo) ---
-		var slot_titles := ["ARMA (W)", "ESCUDO (S)", "PROPULSIÓN (E)", "MÓDULO (X)"]
+		var slot_titles := ["ARMA (W)", "ESCUDO (S)", "PROPULSIÓN (E)", "ALAS (X)"]
 		var slot_title_txt: String = slot_titles[i] if i < slot_titles.size() else ("SLOT %d" % (i + 1))
 
 		var sp_box = PanelContainer.new()
@@ -623,11 +605,11 @@ func _render_orbital_slots_row(parent: VBoxContainer, sm, player_node, is_comb: 
 		else:
 			var slot_sk_empty = i
 			var b_pick_sk = Button.new()
-			b_pick_sk.text = ("+ ELEGIR SKILL" if has_sphere else "EQUIPAR SKILL")
+			b_pick_sk.text = "+ ELEGIR HABILIDAD"
 			b_pick_sk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b_pick_sk.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			b_pick_sk.modulate = Color(0.6, 0.9, 1.0) if has_sphere else Color(1, 1, 1, 0.45)
-			b_pick_sk.add_theme_font_size_override("font_size", 13)
+			b_pick_sk.modulate = Color(0.75, 0.92, 1.0)
+			b_pick_sk.add_theme_font_size_override("font_size", 12)
 			b_pick_sk.disabled = is_comb
 			b_pick_sk.pressed.connect(func(): _select_slot_for_skill(slot_sk_empty, sphere_key))
 			sk_h.add_child(b_pick_sk)
@@ -635,17 +617,14 @@ func _render_orbital_slots_row(parent: VBoxContainer, sm, player_node, is_comb: 
 	# 5ta Tarjeta: DEFINITIVA (Slot 3)
 	_render_ultimate_card_compact(row, player_node, is_comb)
 
-func _select_slot_for_skill(slot_idx: int, sphere_key: String):
+func _select_slot_for_skill(slot_idx: int, _sphere_key: String):
 	inv_main.set_meta("selecting_ultimate", false)
 	if int(inv_main.get("selected_sphere_slot")) == slot_idx:
 		inv_main.selected_sphere_slot = -1
 		inv_main.selected_sphere_type_filter = "ANY"
 	else:
 		inv_main.selected_sphere_slot = slot_idx
-		if sphere_key != "":
-			inv_main.selected_sphere_type_filter = _type_label_for_sphere(sphere_key)
-		else:
-			inv_main.selected_sphere_type_filter = "ANY"
+		inv_main.selected_sphere_type_filter = "ANY"
 	update_ui()
 
 func _render_ultimate_card_compact(row: HBoxContainer, player_node, is_comb: bool):
@@ -829,8 +808,12 @@ func _show_quick_sphere_picker(slot_id: int):
 
 	var canvas_layer = CanvasLayer.new()
 	canvas_layer.name = "QuickSpherePicker"
-	canvas_layer.layer = 125
+	canvas_layer.layer = UIWindowManager.get_modal_layer()
 	get_tree().root.add_child(canvas_layer)
+	UIWindowManager.register_modal(canvas_layer, func():
+		if is_instance_valid(canvas_layer):
+			canvas_layer.queue_free()
+	)
 
 	var overlay = Control.new()
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -873,7 +856,7 @@ func _show_quick_sphere_picker(slot_id: int):
 
 	if total_owned == 0:
 		var empty_lbl = Label.new()
-		empty_lbl.text = "Equipá Arma, Escudo, Propulsión o Módulo en tu nave para habilitar roles."
+		empty_lbl.text = "Equipá Arma, Escudo, Propulsión o Alas en tu nave para habilitar roles."
 		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty_lbl.modulate = Color(0.85, 0.85, 0.9, 0.8)
 		empty_lbl.add_theme_font_size_override("font_size", 13)
@@ -951,8 +934,12 @@ func _show_slot_picker(title: String, item_or_skill, is_sphere: bool, on_slot_ch
 
 	var canvas_layer = CanvasLayer.new()
 	canvas_layer.name = "SlotPickerCanvas"
-	canvas_layer.layer = 125
+	canvas_layer.layer = UIWindowManager.get_modal_layer()
 	get_tree().root.add_child(canvas_layer)
+	UIWindowManager.register_modal(canvas_layer, func():
+		if is_instance_valid(canvas_layer):
+			canvas_layer.queue_free()
+	)
 
 	var overlay = Control.new()
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1045,14 +1032,14 @@ func _show_slot_picker(title: String, item_or_skill, is_sphere: bool, on_slot_ch
 			var cur_sp = s_data.get("sphere")
 			var cur_sk = s_data.get("equipped")
 
-			var sp_txt = "Sin Esfera"
+			var sp_txt = "Sin Pieza"
 			var sp_col = Color(1, 1, 1, 0.4)
 			if cur_sp and typeof(cur_sp) == TYPE_DICTIONARY:
-				var sp_c = _sphere_color_of_item(cur_sp)
-				sp_txt = str(cur_sp.get("name", "Esfera"))
+				var sp_c = _sphere_color_key(s_data)
+				sp_txt = str(cur_sp.get("name", "Pieza"))
 				sp_col = _color_to_rgb(sp_c)
 
-			var sk_txt = "Sin Skill"
+			var sk_txt = "Sin Habilidad"
 			var sk_col = Color(1, 1, 1, 0.4)
 			if cur_sk:
 				var raw_sk_name := ""
@@ -1298,7 +1285,6 @@ func _create_skill_card_compact(skill, color: Color, icon_text: String, tex_icon
 	hb.add_child(v_info)
 
 	var req_sphere_color: String = _sphere_color_for_type(str(skill.type))
-	var has_sphere_owned: bool = _player_owns_sphere_color(req_sphere_color)
 
 	var title_h = HBoxContainer.new()
 	title_h.add_theme_constant_override("separation", 8)
@@ -1311,9 +1297,9 @@ func _create_skill_card_compact(skill, color: Color, icon_text: String, tex_icon
 	title_h.add_child(name_l)
 
 	var sp_tag = Label.new()
-	sp_tag.text = "[Esfera %s]" % _sphere_color_name(req_sphere_color)
-	sp_tag.add_theme_font_size_override("font_size", 13)
-	sp_tag.modulate = _color_to_rgb(req_sphere_color) if has_sphere_owned else Color(1, 0.4, 0.4)
+	sp_tag.text = "[%s]" % _type_label_for_sphere(req_sphere_color)
+	sp_tag.add_theme_font_size_override("font_size", 12)
+	sp_tag.modulate = _color_to_rgb(req_sphere_color)
 	title_h.add_child(sp_tag)
 
 	var desc_l = StatColors.create_desc_label(description_text, 9, Color(0.82, 0.87, 0.94, 0.82))
@@ -1342,18 +1328,6 @@ func _create_skill_card_compact(skill, color: Color, icon_text: String, tex_icon
 		req_lbl.add_theme_font_size_override("font_size", 12)
 		req_lbl.modulate = StatColors.NEGATIVE
 		v_info.add_child(req_lbl)
-		skill_card.modulate.a = 0.55
-
-	if not has_sphere_owned and not is_equipped:
-		b_equip.disabled = true
-		b_equip.modulate = StatColors.NEGATIVE
-		var req_mentions_sphere: bool = (not req_ok) and ("ESFERA" in req_msg.to_upper())
-		if not req_mentions_sphere:
-			var sp_req_lbl = Label.new()
-			sp_req_lbl.text = "Requiere pieza de Rol %s (Equipala en tu nave)" % _color_label(req_sphere_color)
-			sp_req_lbl.add_theme_font_size_override("font_size", 12)
-			sp_req_lbl.modulate = StatColors.NEGATIVE
-			v_info.add_child(sp_req_lbl)
 		skill_card.modulate.a = 0.55
 
 	if is_equipped: skill_card.modulate.a = 0.5

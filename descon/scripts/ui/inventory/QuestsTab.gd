@@ -32,6 +32,8 @@ func setup(p_inv_main):
 
 
 func _exit_tree():
+	if UIWindowManager.is_reparenting:
+		return
 	if NetworkManager:
 		if NetworkManager.socket_event_received.is_connected(_on_socket_event_received):
 			NetworkManager.socket_event_received.disconnect(_on_socket_event_received)

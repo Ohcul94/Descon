@@ -78,12 +78,6 @@ func _input(event):
 			toggle_world_map()
 			get_viewport().set_input_as_handled()
 			return
-			
-	if is_instance_valid(world_map_dialog) and world_map_dialog.visible:
-		if event.is_action_pressed("ui_menu") or (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE):
-			world_map_dialog.close()
-			get_viewport().set_input_as_handled()
-			return
 
 	# PC: clic derecho fija rumbo. Móvil: toque (ScreenTouch) fija rumbo.
 	var is_nav_press = false

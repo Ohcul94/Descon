@@ -100,8 +100,25 @@ function checkRequirements(p, requirements, serverConfig) {
                 return { ok: false, msg: `REQUIERE DESBLOQUEO: ${label}` };
             }
         } else if (type === 'spheres') {
-            // Requisitos de esferas deshabilitados (eliminados de Admin Dash y config)
+            // Requisitos legacy de esferas deshabilitados (reemplazados por 'part_colors')
             continue;
+        } else if (type === 'part_colors') {
+            const needed = Array.isArray(req.parts) ? req.parts : [];
+            if (needed.length === 0) continue;
+            const counts = countPlayerPartColors(p, serverConfig);
+            const summed = {};
+            for (const n of needed) {
+                if (!n || typeof n !== 'object') continue;
+                const col = normalizeSphereColor(n.color);
+                const cnt = parseInt(n.count);
+                if (!col || isNaN(cnt) || cnt <= 0) continue;
+                summed[col] = (summed[col] || 0) + cnt;
+            }
+            for (const col of Object.keys(summed)) {
+                if ((counts[col] || 0) < summed[col]) {
+                    return { ok: false, msg: `REQUIERE ${buildPartColorsRequirementMsg(needed)}` };
+                }
+            }
         } else if (type === 'talent') {
             const talentId = String(req.talentId || '');
             if (!talentId) continue;
@@ -132,10 +149,10 @@ function checkRequirements(p, requirements, serverConfig) {
 // También se respeta un `type` explícito en la esfera si coincide con un color conocido.
 // ============================================================
 const SPHERE_COLOR_ALIASES = {
-    'roja': 'roja', 'rojo': 'roja', 'red': 'roja',
-    'azul': 'azul', 'blue': 'azul',
-    'verde': 'verde', 'green': 'verde',
-    'amarilla': 'amarilla', 'amarillo': 'amarilla', 'yellow': 'amarilla'
+    'roja': 'roja', 'rojo': 'roja', 'red': 'roja', 'ataque': 'roja',
+    'azul': 'azul', 'blue': 'azul', 'defensa': 'azul',
+    'verde': 'verde', 'green': 'verde', 'curacion': 'verde',
+    'amarilla': 'amarilla', 'amarillo': 'amarilla', 'yellow': 'amarilla', 'utilidad': 'amarilla'
 };
 
 function normalizeSphereColor(raw) {
@@ -156,19 +173,83 @@ function sphereColorFromSkillType(skillType) {
 
 function getSphereColor(sphere) {
     if (!sphere || typeof sphere !== 'object') return '';
-    // 1) Esfera física instalada en el slot (AUTORIDAD MÁXIMA: el ítem crafteado/instalado)
+    // 1) Módulo/pieza proyectada en el slot (AUTORIDAD: role o type del módulo equipado)
     if (sphere.sphere && typeof sphere.sphere === 'object') {
-        const installed = normalizeSphereColor(sphere.sphere.type || sphere.sphere.sphereColor || '');
+        const installed = normalizeSphereColor(sphere.sphere.role || sphere.sphere.type || sphere.sphere.sphereColor || '');
         if (installed) return installed;
     }
     // 2) Tipo explícito de la ranura
     const explicit = normalizeSphereColor(sphere.type);
     if (explicit) return explicit;
-    // 3) Fallback retrocompatible por habilidad equipada (solo para ranuras antiguas sin esfera física)
-    if (sphere.equipped && typeof sphere.equipped === 'object' && sphere.equipped.type) {
-        return sphereColorFromSkillType(sphere.equipped.type);
-    }
     return '';
+}
+
+function countPlayerPartColors(p, serverConfig) {
+    const counts = {};
+    if (!p) return counts;
+    const spheres = Array.isArray(p.spheres) ? p.spheres : (p.gameData && Array.isArray(p.gameData.spheres) ? p.gameData.spheres : []);
+    if (spheres.length > 0) {
+        for (const s of spheres) {
+            if (!s || !s.sphere) continue;
+            const c = getSphereColor(s);
+            if (c) counts[c] = (counts[c] || 0) + 1;
+        }
+        return counts;
+    }
+    // Fallback directo desde p.equipped si spheres aún no se proyectó
+    const eq = p.equipped || (p.gameData && p.gameData.equipped) || {};
+    const slotDefs = [
+        { k: 'w', cat: 'weapons' },
+        { k: 's', cat: 'shields' },
+        { k: 'e', cat: 'engines' },
+        { k: 'x', cat: 'extras' }
+    ];
+    for (const d of slotDefs) {
+        const arr = Array.isArray(eq[d.k]) ? eq[d.k] : [];
+        const it = arr[0];
+        if (!it) continue;
+        let role = (typeof it === 'object' && it.role) ? it.role : '';
+        if (!role && serverConfig && serverConfig.shopItems) {
+            const id = typeof it === 'string' ? it : (it.id || '');
+            const list = serverConfig.shopItems[d.cat] || [];
+            const found = list.find(x => x && x.id === id);
+            if (found && found.role) role = found.role;
+        }
+        const c = normalizeSphereColor(role);
+        if (c) counts[c] = (counts[c] || 0) + 1;
+    }
+    return counts;
+}
+
+const PART_COLOR_NAMES = {
+    'roja':     { sing: 'PARTE ROJA (ATAQUE)',       plur: 'PARTES ROJAS (ATAQUE)' },
+    'azul':     { sing: 'PARTE AZUL (DEFENSA)',      plur: 'PARTES AZULES (DEFENSA)' },
+    'verde':    { sing: 'PARTE VERDE (CURACIÓN)',    plur: 'PARTES VERDES (CURACIÓN)' },
+    'amarilla': { sing: 'PARTE AMARILLA (UTILIDAD)', plur: 'PARTES AMARILLAS (UTILIDAD)' }
+};
+
+function buildPartColorsRequirementMsg(needed) {
+    const summed = {};
+    const order = [];
+    for (const n of needed) {
+        if (!n || typeof n !== 'object') continue;
+        const color = normalizeSphereColor(n.color);
+        const count = parseInt(n.count);
+        if (!color || isNaN(count) || count <= 0) continue;
+        if (summed[color] === undefined) {
+            summed[color] = 0;
+            order.push(color);
+        }
+        summed[color] += count;
+    }
+    const parts = order.map(col => {
+        const cnt = summed[col];
+        const names = PART_COLOR_NAMES[col];
+        return `${cnt} ${names ? (cnt > 1 ? names.plur : names.sing) : col.toUpperCase()}`;
+    });
+    if (!parts.length) return 'PARTES DE COLOR';
+    if (parts.length === 1) return parts[0];
+    return parts.slice(0, -1).join(', ') + ' Y ' + parts[parts.length - 1];
 }
 
 function countPlayerSphereColors(spheres) {

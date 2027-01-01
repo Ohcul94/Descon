@@ -398,13 +398,13 @@ func _build_ui_structure():
 	bottom_engine_container.alignment = BoxContainer.ALIGNMENT_CENTER
 	eng_v.add_child(bottom_engine_container)
 
-	# Extras
+	# Alas (X)
 	var ext_v = VBoxContainer.new()
 	ext_v.add_theme_constant_override("separation", 2)
 	bottom_doll_hb.add_child(ext_v)
 
 	var ext_lbl = Label.new()
-	ext_lbl.text = "EXTRAS (X)"
+	ext_lbl.text = "ALAS (X)"
 	ext_lbl.add_theme_font_size_override("font_size", 12)
 	ext_lbl.add_theme_color_override("font_color", Color(StatColors.SPECIAL.r, StatColors.SPECIAL.g, StatColors.SPECIAL.b, 0.9))
 	ext_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -977,8 +977,8 @@ func _setup_tooltip_panel():
 	tooltip_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tooltip_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tooltip_stats.custom_minimum_size.x = 210
-	tooltip_stats.add_theme_font_size_override("normal_font_size", 9)
-	tooltip_stats.add_theme_font_size_override("bold_font_size", 9)
+	tooltip_stats.add_theme_font_size_override("normal_font_size", 12)
+	tooltip_stats.add_theme_font_size_override("bold_font_size", 12)
 	tooltip_stats.add_theme_color_override("default_color", Color(0.9, 0.95, 1.0))
 	v.add_child(tooltip_stats)
 
@@ -1018,9 +1018,25 @@ func show_tooltip(item: Dictionary, target: Control, is_equipped_slot: bool = fa
 	tooltip_title.add_theme_color_override("font_color", rarity_color)
 
 	var amount = int(item.get("amount", 1))
-	var type_line = ItemInfoHelper.rarity_label(rarity) + " | " + str(item.get("type", "MÓDULO")).to_upper()
+	var raw_type = str(item.get("type", "módulo")).to_lower()
+	var slot_code = _get_slot_from_id(str(item.get("id", "")))
+	var disp_type = _type_display_name(raw_type, slot_code)
+	var role_str = _resolve_item_role(item)
+	var tier_num = int(item.get("tier", 0))
+	var type_parts: Array = []
+	if tier_num > 0:
+		type_parts.append("GRADO " + str(tier_num))
+	type_parts.append(disp_type)
+	if role_str != "":
+		type_parts.append("ROL: " + _role_display_name(role_str))
+	var type_line = " · ".join(type_parts)
 	if amount > 1: type_line += " x" + str(amount)
 	tooltip_type.text = type_line
+	if role_str != "":
+		tooltip_type.modulate = Color.WHITE
+		tooltip_type.add_theme_color_override("font_color", _role_color(role_str))
+	else:
+		tooltip_type.add_theme_color_override("font_color", Color(0.75, 0.72, 0.66))
 
 	tooltip_stats.text = ItemInfoHelper.format_stats_bbcode(item)
 
@@ -1493,6 +1509,68 @@ func _on_respec_slots_pressed():
 	)
 
 
+func _resolve_item_role(item: Dictionary) -> String:
+	var r := str(item.get("role", "")).to_lower().strip_edges()
+	if r == "curación":
+		r = "curacion"
+	if r in ["ataque", "defensa", "curacion", "utilidad"]:
+		return r
+	var iid := str(item.get("id", "")).to_lower()
+	if iid != "" and GameConstants and typeof(GameConstants.SHOP_ITEMS) == TYPE_DICTIONARY:
+		for cat in ["weapons", "shields", "engines", "extras"]:
+			var arr = GameConstants.SHOP_ITEMS.get(cat, [])
+			if arr is Array:
+				for it in arr:
+					if it is Dictionary and str(it.get("id", "")).to_lower() == iid:
+						var cr := str(it.get("role", "")).to_lower().strip_edges()
+						if cr == "curación": cr = "curacion"
+						if cr in ["ataque", "defensa", "curacion", "utilidad"]:
+							return cr
+	if "_ataque" in iid: return "ataque"
+	if "_defensa" in iid: return "defensa"
+	if "_curacion" in iid: return "curacion"
+	if "_utilidad" in iid: return "utilidad"
+	return ""
+
+
+func _type_display_name(raw_type: String, slot_code: String) -> String:
+	match raw_type:
+		"weapon", "weapons", "laser", "arma": return "ARMA"
+		"shield", "shields", "escudo": return "ESCUDO"
+		"engine", "engines", "motor", "propulsion", "propulsión": return "PROPULSIÓN"
+		"wings", "alas": return "ALAS"
+		"utility", "extra", "extras":
+			return "ALAS" if slot_code == "x" else "MÓDULO"
+		"resource", "recurso": return "RECURSO"
+		"consumable", "consumible", "usable": return "CONSUMIBLE"
+		"sphere", "esfera": return "ESFERA"
+		"ammo", "municion", "munición": return "MUNICIÓN"
+		"recipe", "receta": return "RECETA"
+	if slot_code == "w": return "ARMA"
+	if slot_code == "s": return "ESCUDO"
+	if slot_code == "e": return "PROPULSIÓN"
+	if slot_code == "x": return "ALAS"
+	return "MÓDULO"
+
+
+func _role_display_name(role_key: String) -> String:
+	match role_key:
+		"ataque": return "ATAQUE"
+		"defensa": return "DEFENSA"
+		"curacion": return "CURACIÓN"
+		"utilidad": return "UTILIDAD"
+	return role_key.to_upper()
+
+
+func _role_color(role_key: String) -> Color:
+	match role_key:
+		"ataque": return Color(0.94, 0.32, 0.28, 1.0)
+		"defensa": return Color(0.24, 0.74, 0.98, 1.0)
+		"curacion": return Color(0.22, 0.86, 0.46, 1.0)
+		"utilidad": return Color(0.96, 0.78, 0.24, 1.0)
+	return Color(0.56, 0.45, 0.28, 1.0)
+
+
 func _make_item_slot_style(rarity: int, rarity_color: Color, theme_color: Color = Color(0.56, 0.45, 0.28), is_hovered: bool = false) -> StyleBoxFlat:
 	var sb = StyleBoxFlat.new()
 	sb.set_corner_radius_all(4)
@@ -1543,8 +1621,13 @@ func _create_slot_card(slot_type: String, slot_index: int, item_data, theme_colo
 		var r_color = ItemInfoHelper.rarity_color(rarity)
 		if item_data.has("color") and str(item_data.get("color", "")) != "":
 			r_color = Color.from_string(str(item_data["color"]), r_color)
-		var sb_normal = _make_item_slot_style(rarity, r_color, theme_color, false)
-		var sb_hover = _make_item_slot_style(rarity, r_color, theme_color, true)
+		var item_role := _resolve_item_role(item_data)
+		var slot_accent := _role_color(item_role) if item_role != "" else theme_color
+		var sb_normal = _make_item_slot_style(rarity, r_color, slot_accent, false)
+		var sb_hover = _make_item_slot_style(rarity, r_color, slot_accent, true)
+		if item_role != "" and rarity == 0:
+			sb_normal.border_color = Color(slot_accent.r, slot_accent.g, slot_accent.b, 0.85)
+			sb_hover.border_color = slot_accent.lightened(0.25)
 		p.add_theme_stylebox_override("panel", sb_normal)
 		p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		p.mouse_entered.connect(func(): p.add_theme_stylebox_override("panel", sb_hover))
@@ -1689,8 +1772,13 @@ func _create_bag_slot_cell(item: Dictionary) -> PanelContainer:
 	if item.has("color") and str(item.get("color", "")) != "":
 		rarity_color = Color.from_string(str(item["color"]), rarity_color)
 
-	var sb_normal = _make_item_slot_style(rarity, rarity_color, Color(0.56, 0.45, 0.28), false)
-	var sb_hover = _make_item_slot_style(rarity, rarity_color, Color(0.56, 0.45, 0.28), true)
+	var item_role := _resolve_item_role(item)
+	var bag_accent := _role_color(item_role) if item_role != "" else Color(0.56, 0.45, 0.28)
+	var sb_normal = _make_item_slot_style(rarity, rarity_color, bag_accent, false)
+	var sb_hover = _make_item_slot_style(rarity, rarity_color, bag_accent, true)
+	if item_role != "" and rarity == 0:
+		sb_normal.border_color = Color(bag_accent.r, bag_accent.g, bag_accent.b, 0.82)
+		sb_hover.border_color = bag_accent.lightened(0.25)
 	p.add_theme_stylebox_override("panel", sb_normal)
 	p.mouse_entered.connect(func(): p.add_theme_stylebox_override("panel", sb_hover))
 	p.mouse_exited.connect(func(): p.add_theme_stylebox_override("panel", sb_normal))
@@ -2149,13 +2237,28 @@ func toggle():
 		viewing_ship_id = current_ship_id
 		if NetworkManager: NetworkManager.send_event("getInventory", {})
 		update_ui()
-		if get_parent():
-			get_parent().move_child(self, get_parent().get_child_count() - 1)
-			z_index = 105
+		UIWindowManager.register_open(self, func():
+			if is_open: toggle()
+		, _handle_sub_escape, window_panel)
 	else:
 		hide_tooltip()
 		_close_all_modales()
-		z_index = 0
+		UIWindowManager.register_close(self)
+
+	var hud = get_tree().get_first_node_in_group("hud")
+	if is_instance_valid(hud) and hud.has_method("_update_icon_state"):
+		hud._update_icon_state("Inventory", is_open)
+
+
+func _handle_sub_escape() -> bool:
+	if active_modales.size() > 0:
+		var m = active_modales.pop_back()
+		if is_instance_valid(m): m.queue_free()
+		return true
+	if is_instance_valid(tooltip_panel) and tooltip_panel.visible:
+		hide_tooltip()
+		return true
+	return false
 
 
 func _reposition_window():
@@ -2223,20 +2326,6 @@ func _input(event: InputEvent):
 			var clicked_same_target := is_instance_valid(tooltip_target_node) and tooltip_target_node.get_global_rect().has_point(press_pos)
 			if not clicked_same_target:
 				hide_tooltip()
-
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		if active_modales.size() > 0:
-			var m = active_modales.pop_back()
-			if is_instance_valid(m): m.queue_free()
-			get_viewport().set_input_as_handled()
-			return
-		if is_instance_valid(tooltip_panel) and tooltip_panel.visible:
-			hide_tooltip()
-			get_viewport().set_input_as_handled()
-			return
-		toggle()
-		get_viewport().set_input_as_handled()
-		return
 
 
 # ==============================================================================

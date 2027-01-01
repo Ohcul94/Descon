@@ -10,11 +10,30 @@ var active_modales = []
 var scroll_offset = 0
 var _currency_hit_rects: Array = [] # [{rect: Rect2, currency: String}]
 var _hovered_currency_idx: int = -1
+var _hit_area: Control = null
 
 func _ready():
 	add_to_group("battlepass_ui")
 	add_to_group("hud")
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	_hit_area = Control.new()
+	_hit_area.name = "HitArea"
+	_hit_area.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_hit_area)
+
+	var btn_close := preload("res://scripts/ui/ForgedUIStyle.gd").make_close_button(func():
+		if is_open:
+			toggle()
+	, 26.0, "Cerrar (F4 / ESC)")
+	btn_close.name = "BtnCloseBP"
+	btn_close.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	btn_close.offset_left = -36.0
+	btn_close.offset_right = -10.0
+	btn_close.offset_top = 6.0
+	btn_close.offset_bottom = 32.0
+	_hit_area.add_child(btn_close)
 
 	if NetworkManager:
 		NetworkManager.battle_pass_state.connect(_on_battle_pass_state)
@@ -44,11 +63,9 @@ func toggle():
 	if is_open:
 		scroll_offset = 0
 		_request_state()
-		if get_parent():
-			get_parent().move_child(self, get_parent().get_child_count() - 1)
-			z_index = 100
+		UIWindowManager.register_open(self, close, _handle_sub_escape, _hit_area)
 	else:
-		z_index = 0
+		UIWindowManager.register_close(self)
 		for m in active_modales:
 			if is_instance_valid(m):
 				m.queue_free()
@@ -61,7 +78,7 @@ func close():
 	if is_open:
 		is_open = false
 		visible = false
-		z_index = 0
+		UIWindowManager.register_close(self)
 		for m in active_modales:
 			if is_instance_valid(m):
 				m.queue_free()
@@ -72,21 +89,16 @@ func close():
 func close_modal():
 	close()
 
+func _handle_sub_escape() -> bool:
+	while active_modales.size() > 0:
+		var m = active_modales.pop_back()
+		if is_instance_valid(m):
+			m.queue_free()
+			modal_active = active_modales.size() > 0
+			return true
+	return false
+
 func _input(event):
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		while active_modales.size() > 0:
-			var m = active_modales.pop_back()
-			if is_instance_valid(m):
-				m.queue_free()
-				modal_active = active_modales.size() > 0
-				get_viewport().set_input_as_handled()
-				return
-
-		if is_open:
-			toggle()
-			get_viewport().set_input_as_handled()
-			return
-
 	var focusNode = get_viewport().gui_get_focus_owner()
 	if focusNode is LineEdit or focusNode is TextEdit:
 		return
@@ -103,6 +115,12 @@ func _input(event):
 		return
 
 	if event is InputEventMouseMotion and is_open:
+		if not UIWindowManager.is_window_at_point(self, event.position):
+			if _hovered_currency_idx != -1:
+				_hovered_currency_idx = -1
+				tooltip_text = ""
+				CurrencyUI.hide_tooltip_if_target(self, false)
+			return
 		var hit_idx := _find_currency_hit(event.position)
 		if hit_idx != _hovered_currency_idx:
 			_hovered_currency_idx = hit_idx
@@ -118,6 +136,8 @@ func _input(event):
 				CurrencyUI.hide_tooltip_if_target(self, false)
 
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if not UIWindowManager.is_window_at_point(self, event.position):
+			return
 		var hit_idx := _find_currency_hit(event.position)
 		if hit_idx >= 0:
 			var entry = _currency_hit_rects[hit_idx]
@@ -127,16 +147,10 @@ func _input(event):
 			CurrencyUI.toggle_tooltip_at_rect(self, global_r, CurrencyUI.get_currency_name(cid), CurrencyUI.get_currency_color(cid))
 			get_viewport().set_input_as_handled()
 			return
-		var screen_size = get_viewport_rect().size
-		var r_size = Vector2(screen_size.x * 0.85, screen_size.y * 0.85)
-		var r_pos = (screen_size - r_size) / 2
-		var x_rect = Rect2(r_pos.x + r_size.x - 60, r_pos.y, 60, 40)
-		if x_rect.has_point(event.position):
-			toggle()
-			get_viewport().set_input_as_handled()
-			return
 
 	if event is InputEventMouseButton and event.pressed:
+		if not UIWindowManager.is_window_at_point(self, event.position):
+			return
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			scroll_offset = max(scroll_offset - 30, 0)
 			queue_redraw()
@@ -159,6 +173,9 @@ func _draw():
 	var screen_size = get_viewport_rect().size
 	var r_size = Vector2(screen_size.x * 0.85, screen_size.y * 0.85)
 	var r_pos = (screen_size - r_size) / 2.0
+	if is_instance_valid(_hit_area):
+		_hit_area.position = r_pos
+		_hit_area.size = r_size
 	var f = get_theme_font("font")
 	if not f:
 		f = get_theme_default_font()
@@ -403,6 +420,8 @@ func _on_login_success_bp(_d = null) -> void:
 	_request_state()
 
 func _exit_tree() -> void:
+	if UIWindowManager.is_reparenting:
+		return
 	if NetworkManager:
 		if NetworkManager.battle_pass_state.is_connected(_on_battle_pass_state):
 			NetworkManager.battle_pass_state.disconnect(_on_battle_pass_state)

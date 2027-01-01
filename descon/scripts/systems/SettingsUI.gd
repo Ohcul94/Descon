@@ -1396,14 +1396,23 @@ func _on_bind_pressed(action: String, label_node: Button):
 	label_node.text = "[ PULSA TECLA ]"
 	label_node.modulate = Color.YELLOW
 
-func _input(event):
-	# v2.8: Cerrar con ESC
-	if visible and event.is_action_pressed("ui_menu"):
-		close()
-		get_viewport().set_input_as_handled()
-		return
+func _handle_sub_escape() -> bool:
+	if is_instance_valid(_conflict_modal):
+		_on_conflict_cancel()
+		return true
+	if _is_binding:
+		_is_binding = false
+		if is_instance_valid(_binding_label):
+			_binding_label.text = _get_action_key_text(_binding_action)
+			_binding_label.modulate = Color.WHITE
+		return true
+	return false
 
+func _input(event):
 	if _is_binding and event is InputEventKey and event.pressed:
+		# No consumir ESC como bindeo (UIWindowManager cancela el bindeo)
+		if event.keycode == KEY_ESCAPE:
+			return
 		# Mientras el modal de conflicto esté abierto, ignorar otras teclas
 		if is_instance_valid(_conflict_modal):
 			return
@@ -1570,6 +1579,7 @@ func _on_fps_limit_changed(idx: int):
 func close():
 	SettingsManager.save_settings()
 	visible = false
+	UIWindowManager.register_close(self)
 	if get_parent() is CanvasLayer:
 		get_parent().visible = false
 	closed.emit()
@@ -1583,6 +1593,7 @@ func open(initial_tab: int = -1):
 	visible = true
 	if get_parent() is CanvasLayer:
 		get_parent().visible = true
+	UIWindowManager.register_open(self, close, _handle_sub_escape, get_node_or_null("MainPanel"))
 	
 	# v266.131: Esperar un frame para que Godot calcule el nuevo tamaño mínimo
 	await get_tree().process_frame

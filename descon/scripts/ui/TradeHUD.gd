@@ -99,12 +99,18 @@ func _ready():
 	await get_tree().process_frame
 	refresh_ui()
 
+func _handle_sub_escape() -> bool:
+	if is_instance_valid(info_panel) and info_panel.visible:
+		_hide_info_panel()
+		return true
+	return false
+
+func _exit_tree():
+	UIWindowManager.register_close(self)
+
 func _input(event):
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_hide_info_panel()
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		_on_close_pressed()
-		get_viewport().set_input_as_handled()
 
 func setup(data):
 	_find_nodes()
@@ -114,6 +120,7 @@ func setup(data):
 	if NetworkManager: NetworkManager.send_event("getInventory", {})
 	show()
 	refresh_ui()
+	UIWindowManager.register_open(self, _on_close_pressed, _handle_sub_escape, get_node_or_null("MainFrame"))
 
 func _on_inventory_data_received(p_data: Dictionary):
 	my_cached_inventory.clear()

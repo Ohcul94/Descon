@@ -90,29 +90,25 @@ static func run_requirements_check(
 				var ulabel: String = str(req.get("label", unlock_key))
 				return {"ok": false, "msg": "REQUIERE DESBLOQUEO: " + ulabel}
 		elif type_str == "spheres":
-			var needed: Array = req.get("esferas", [])
-			if typeof(needed) != TYPE_ARRAY or needed.is_empty():
+			# Requisitos legacy de esferas deshabilitados (reemplazados por 'part_colors')
+			continue
+		elif type_str == "part_colors":
+			var needed_parts: Array = req.get("parts", [])
+			if typeof(needed_parts) != TYPE_ARRAY or needed_parts.is_empty():
 				continue
-			var counts: Dictionary = count_player_sphere_colors(tree)
-
-			var summed_needed := {}
-			for n in needed:
+			var p_counts: Dictionary = count_player_sphere_colors(tree)
+			var summed_parts := {}
+			for n in needed_parts:
 				if typeof(n) != TYPE_DICTIONARY:
 					continue
-				var sph_color: String = normalize_sphere_color(str(n.get("color", "")))
-				var sph_count: int = int(n.get("count", 0))
-				if sph_color == "" or sph_count <= 0:
+				var p_col: String = normalize_sphere_color(str(n.get("color", "")))
+				var p_cnt: int = int(n.get("count", 0))
+				if p_col == "" or p_cnt <= 0:
 					continue
-				summed_needed[sph_color] = int(summed_needed.get(sph_color, 0)) + sph_count
-
-			var any_real := false
-			for sph_color in summed_needed:
-				any_real = true
-				var sph_count: int = summed_needed[sph_color]
-				if int(counts.get(sph_color, 0)) < sph_count:
-					return {"ok": false, "msg": "REQUIERE " + sphere_requirement_text(needed)}
-			if not any_real:
-				continue
+				summed_parts[p_col] = int(summed_parts.get(p_col, 0)) + p_cnt
+			for p_col in summed_parts:
+				if int(p_counts.get(p_col, 0)) < int(summed_parts[p_col]):
+					return {"ok": false, "msg": "REQUIERE " + part_colors_requirement_text(needed_parts)}
 		elif type_str == "talent":
 			var talent_id: String = str(req.get("talentId", ""))
 			if talent_id == "":
@@ -283,10 +279,10 @@ static func normalize_sphere_color(p_raw: String) -> String:
 	var n: String = p_raw.to_lower().strip_edges()
 	n = n.replace("ó", "o").replace("é", "e").replace("í", "i").replace("á", "a").replace("ú", "u").replace("ü", "u")
 	match n:
-		"roja", "rojo", "red": return "roja"
-		"azul", "blue": return "azul"
-		"verde", "green": return "verde"
-		"amarilla", "amarillo", "yellow": return "amarilla"
+		"roja", "rojo", "red", "ataque": return "roja"
+		"azul", "blue", "defensa": return "azul"
+		"verde", "green", "curacion": return "verde"
+		"amarilla", "amarillo", "yellow", "utilidad": return "amarilla"
 	return ""
 
 
@@ -304,21 +300,51 @@ static func sphere_color_of(p_sphere) -> String:
 		return ""
 	var installed = p_sphere.get("sphere")
 	if typeof(installed) == TYPE_DICTIONARY and not installed.is_empty():
-		var c: String = normalize_sphere_color(str(installed.get("type", installed.get("sphereColor", ""))))
+		var c: String = normalize_sphere_color(str(installed.get("role", installed.get("type", installed.get("sphereColor", "")))))
 		if c != "":
 			return c
 	var explicit: String = normalize_sphere_color(str(p_sphere.get("type", "")))
 	if explicit != "":
 		return explicit
-	var equipped = p_sphere.get("equipped")
-	if equipped == null:
-		return ""
-	var eq_type: String = ""
-	if typeof(equipped) == TYPE_DICTIONARY:
-		eq_type = str(equipped.get("type", ""))
-	elif "type" in equipped:
-		eq_type = str(equipped.type)
-	return sphere_color_from_skill_type(eq_type)
+	return ""
+
+
+static func part_color_label(p_color: String, p_count: int) -> String:
+	match p_color:
+		"roja": return "%d %s (ATAQUE)" % [p_count, "PARTES ROJAS" if p_count > 1 else "PARTE ROJA"]
+		"azul": return "%d %s (DEFENSA)" % [p_count, "PARTES AZULES" if p_count > 1 else "PARTE AZUL"]
+		"verde": return "%d %s (CURACIÓN)" % [p_count, "PARTES VERDES" if p_count > 1 else "PARTE VERDE"]
+		"amarilla": return "%d %s (UTILIDAD)" % [p_count, "PARTES AMARILLAS" if p_count > 1 else "PARTE AMARILLA"]
+	return "%d PARTE%s %s" % [p_count, "S" if p_count > 1 else "", p_color.to_upper()]
+
+
+static func part_colors_requirement_text(p_needed: Array) -> String:
+	var summed := {}
+	var order := []
+	for n in p_needed:
+		if typeof(n) != TYPE_DICTIONARY:
+			continue
+		var c: String = normalize_sphere_color(str(n.get("color", "")))
+		var cnt: int = int(n.get("count", 0))
+		if c == "" or cnt <= 0:
+			continue
+		if not summed.has(c):
+			summed[c] = 0
+			order.append(c)
+		summed[c] += cnt
+	var parts: Array = []
+	for c in order:
+		parts.append(part_color_label(c, int(summed[c])))
+	if parts.is_empty():
+		return "PARTES DE COLOR"
+	if parts.size() == 1:
+		return str(parts[0])
+	var txt: String = ""
+	for i in range(parts.size() - 1):
+		txt += str(parts[i])
+		if i < parts.size() - 2:
+			txt += ", "
+	return txt + " Y " + str(parts[parts.size() - 1])
 
 
 static func count_player_sphere_colors(tree: SceneTree) -> Dictionary:

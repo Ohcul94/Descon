@@ -36,16 +36,15 @@ func open():
 	visible = true
 	_recenter()
 	_email_input.grab_focus()
+	UIWindowManager.register_open(self, close, Callable(), _overlay)
 
 func close():
 	visible = false
+	UIWindowManager.register_close(self)
 	closed.emit()
 
-func _input(event: InputEvent):
-	if not visible: return
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		close()
-		get_viewport().set_input_as_handled()
+func _input(_event: InputEvent):
+	pass
 
 func _recenter():
 	if not visible or not is_instance_valid(_panel): return

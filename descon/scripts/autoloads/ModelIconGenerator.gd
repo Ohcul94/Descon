@@ -15,9 +15,9 @@ extends Node
 
 signal thumbnail_ready(model_path: String)
 
-const THUMB_SIZE: int = 128
+const THUMB_SIZE: int = 192
 # Tamaño (en unidades de mundo) al que se ajusta el modelo dentro del viewport
-const FIT_SIZE: float = 1.5
+const FIT_SIZE: float = 1.65
 
 var _thumbnails: Dictionary = {}       # cache_key -> ImageTexture
 var _model_path_cache: Dictionary = {} # item_id en minúsculas -> model_path
@@ -293,8 +293,8 @@ func _mount_model(cache_key: String) -> bool:
 	_holder.scale = Vector3.ONE * s
 	_holder.position = -aabb.get_center() * s
 
-	var dist_mult: float = float(opts.get("dist_mult", 1.6))
-	var cam_dir: Vector3 = opts.get("cam_dir", Vector3(0.35, 0.5, 1.0))
+	var dist_mult: float = float(opts.get("dist_mult", 1.42))
+	var cam_dir: Vector3 = opts.get("cam_dir", Vector3(0.45, 0.48, 1.0))
 	var dist: float = (FIT_SIZE * 0.5) / tan(deg_to_rad(_camera.fov * 0.5)) * dist_mult
 	var dir := cam_dir.normalized()
 	_camera.position = dir * dist

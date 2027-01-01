@@ -21886,7 +21886,7 @@
               "type": "silence"
             }
           ],
-          "name": "Pulso EMP",
+          "name": "Pulso PEM",
           "prices": {
             "hubs": 4000,
             "ohcu": 40
@@ -21959,7 +21959,7 @@
               "type": "slow"
             }
           ],
-          "name": "Melee",
+          "name": "Cuerpo a Cuerpo",
           "prices": {
             "hubs": 4000,
             "ohcu": 40
@@ -22052,6 +22052,102 @@
     },
     "engines": [
       {
+        "id": "e_t1_ataque",
+        "name": "Turbina Impulso I",
+        "tier": 1,
+        "role": "ataque",
+        "base": 45,
+        "dmgMod": 10,
+        "dmgModType": "flat",
+        "hpMod": 0,
+        "hpModType": "flat",
+        "shieldMod": 0,
+        "shieldModType": "flat",
+        "speedMod": 0,
+        "speedModType": "flat",
+        "prices": {
+          "hubs": 1500,
+          "ohcu": 0
+        },
+        "inShop": true,
+        "rarity": 0,
+        "icon": "",
+        "assetPath": "res://assets/Motores/T1/Motor_T1_Ataque.glb",
+        "desc": "Propulsor de Grado 1 de rol Ataque. Habilita habilidades Rojas."
+      },
+      {
+        "id": "e_t1_defensa",
+        "name": "Propulsor Acorazado I",
+        "tier": 1,
+        "role": "defensa",
+        "base": 35,
+        "dmgMod": 0,
+        "dmgModType": "flat",
+        "hpMod": 20,
+        "hpModType": "flat",
+        "shieldMod": 15,
+        "shieldModType": "flat",
+        "speedMod": 0,
+        "speedModType": "flat",
+        "prices": {
+          "hubs": 1500,
+          "ohcu": 0
+        },
+        "inShop": true,
+        "rarity": 0,
+        "icon": "",
+        "assetPath": "res://assets/Motores/T1/Motor_T1_Defensa.glb",
+        "desc": "Propulsor de Grado 1 de rol Defensa. Habilita habilidades Azules."
+      },
+      {
+        "id": "e_t1_curacion",
+        "name": "Motor Armónico I",
+        "tier": 1,
+        "role": "curacion",
+        "base": 40,
+        "dmgMod": 0,
+        "dmgModType": "flat",
+        "hpMod": 25,
+        "hpModType": "flat",
+        "shieldMod": 0,
+        "shieldModType": "flat",
+        "speedMod": 0,
+        "speedModType": "flat",
+        "prices": {
+          "hubs": 1500,
+          "ohcu": 0
+        },
+        "inShop": true,
+        "rarity": 0,
+        "icon": "",
+        "assetPath": "res://assets/Motores/T1/Motor_T1_Curacion.glb",
+        "desc": "Propulsor de Grado 1 de rol Curación. Habilita habilidades Verdes."
+      },
+      {
+        "id": "e_t1_utilidad",
+        "name": "Impulsor Ámbar I",
+        "tier": 1,
+        "role": "utilidad",
+        "base": 60,
+        "dmgMod": 0,
+        "dmgModType": "flat",
+        "hpMod": 0,
+        "hpModType": "flat",
+        "shieldMod": 0,
+        "shieldModType": "flat",
+        "speedMod": 0,
+        "speedModType": "flat",
+        "prices": {
+          "hubs": 1500,
+          "ohcu": 0
+        },
+        "inShop": true,
+        "rarity": 0,
+        "icon": "",
+        "assetPath": "res://assets/Motores/T1/Motor_T1_Utilidad.glb",
+        "desc": "Propulsor de Grado 1 de rol Utilidad. Habilita habilidades Amarillas."
+      },
+      {
         "base": 10,
         "desc": "Propulsión química.",
         "dmgMod": 0,
@@ -22070,7 +22166,8 @@
         "speedMod": 0,
         "speedModType": "percent",
         "assetPath": "res://assets/Motores/Motor1/Motor1.glb",
-        "role": "utilidad"
+        "role": "utilidad",
+        "inShop": false
       },
       {
         "base": 40,
@@ -22097,7 +22194,8 @@
         "speedMod": 0,
         "speedModType": "percent",
         "assetPath": "res://assets/Motores/Motor2/Motor2.glb",
-        "role": "utilidad"
+        "role": "utilidad",
+        "inShop": false
       },
       {
         "base": 60,
@@ -22125,10 +22223,111 @@
         "speedMod": 0,
         "speedModType": "percent",
         "assetPath": "res://assets/Motores/Motor3/Motor3.glb",
-        "role": "utilidad"
+        "role": "utilidad",
+        "inShop": false
       }
     ],
     "extras": [
+      {
+        "id": "x_t1_ataque",
+        "name": "Alas Filo Carmesí I",
+        "tier": 1,
+        "role": "ataque",
+        "type": "wings",
+        "base": 0,
+        "dmgMod": 15,
+        "dmgModType": "flat",
+        "hpMod": 0,
+        "hpModType": "flat",
+        "shieldMod": 0,
+        "shieldModType": "flat",
+        "speedMod": 15,
+        "speedModType": "flat",
+        "prices": {
+          "hubs": 1500,
+          "ohcu": 0
+        },
+        "inShop": true,
+        "rarity": 0,
+        "icon": "",
+        "assetPath": "res://assets/Alas/T1/Alas_T1_Ataque.glb",
+        "desc": "Alas de Grado 1 de rol Ataque. Habilita habilidades Rojas."
+      },
+      {
+        "id": "x_t1_defensa",
+        "name": "Alas Blindadas I",
+        "tier": 1,
+        "role": "defensa",
+        "type": "wings",
+        "base": 0,
+        "dmgMod": 0,
+        "dmgModType": "flat",
+        "hpMod": 30,
+        "hpModType": "flat",
+        "shieldMod": 25,
+        "shieldModType": "flat",
+        "speedMod": 0,
+        "speedModType": "flat",
+        "prices": {
+          "hubs": 1500,
+          "ohcu": 0
+        },
+        "inShop": true,
+        "rarity": 0,
+        "icon": "",
+        "assetPath": "res://assets/Alas/T1/Alas_T1_Defensa.glb",
+        "desc": "Alas de Grado 1 de rol Defensa. Habilita habilidades Azules."
+      },
+      {
+        "id": "x_t1_curacion",
+        "name": "Alas Santuario I",
+        "tier": 1,
+        "role": "curacion",
+        "type": "wings",
+        "base": 0,
+        "dmgMod": 0,
+        "dmgModType": "flat",
+        "hpMod": 35,
+        "hpModType": "flat",
+        "shieldMod": 15,
+        "shieldModType": "flat",
+        "speedMod": 0,
+        "speedModType": "flat",
+        "prices": {
+          "hubs": 1500,
+          "ohcu": 0
+        },
+        "inShop": true,
+        "rarity": 0,
+        "icon": "",
+        "assetPath": "res://assets/Alas/T1/Alas_T1_Curacion.glb",
+        "desc": "Alas de Grado 1 de rol Curación. Habilita habilidades Verdes."
+      },
+      {
+        "id": "x_t1_utilidad",
+        "name": "Alas Exploradoras I",
+        "tier": 1,
+        "role": "utilidad",
+        "type": "wings",
+        "base": 0,
+        "dmgMod": 0,
+        "dmgModType": "flat",
+        "hpMod": 0,
+        "hpModType": "flat",
+        "shieldMod": 10,
+        "shieldModType": "flat",
+        "speedMod": 35,
+        "speedModType": "flat",
+        "prices": {
+          "hubs": 1500,
+          "ohcu": 0
+        },
+        "inShop": true,
+        "rarity": 0,
+        "icon": "",
+        "assetPath": "res://assets/Alas/T1/Alas_T1_Utilidad.glb",
+        "desc": "Alas de Grado 1 de rol Utilidad. Habilita habilidades Amarillas."
+      },
       {
         "desc": "Optimiza el salto hiperespacial.",
         "id": "ext1",
@@ -22138,7 +22337,8 @@
           "ohcu": 50
         },
         "role": "utilidad",
-        "assetPath": "res://assets/Accesorios/Proa/Proa_Amarilla.glb"
+        "assetPath": "res://assets/Accesorios/Proa/Proa_Amarilla.glb",
+        "inShop": false
       },
       {
         "desc": "Mayor alcance de escaneo.",
@@ -22149,7 +22349,8 @@
           "ohcu": 100
         },
         "role": "curacion",
-        "assetPath": "res://assets/Accesorios/Proa/Proa_Verde.glb"
+        "assetPath": "res://assets/Accesorios/Proa/Proa_Verde.glb",
+        "inShop": false
       }
     ],
     "modifiers": [],
@@ -22810,6 +23011,102 @@
     ],
     "shields": [
       {
+        "id": "s_t1_ataque",
+        "name": "Reactor Sobrecarga I",
+        "tier": 1,
+        "role": "ataque",
+        "base": 28,
+        "dmgMod": 12,
+        "dmgModType": "flat",
+        "hpMod": 0,
+        "hpModType": "flat",
+        "shieldMod": 0,
+        "shieldModType": "flat",
+        "speedMod": 0,
+        "speedModType": "flat",
+        "prices": {
+          "hubs": 1500,
+          "ohcu": 0
+        },
+        "inShop": true,
+        "rarity": 0,
+        "icon": "",
+        "assetPath": "res://assets/Escudos/T1/Escudo_T1_Ataque.glb",
+        "desc": "Escudo de Grado 1 de rol Ataque. Habilita habilidades Rojas."
+      },
+      {
+        "id": "s_t1_defensa",
+        "name": "Cúpula Bastión I",
+        "tier": 1,
+        "role": "defensa",
+        "base": 45,
+        "dmgMod": 0,
+        "dmgModType": "flat",
+        "hpMod": 20,
+        "hpModType": "flat",
+        "shieldMod": 0,
+        "shieldModType": "flat",
+        "speedMod": 0,
+        "speedModType": "flat",
+        "prices": {
+          "hubs": 1500,
+          "ohcu": 0
+        },
+        "inShop": true,
+        "rarity": 0,
+        "icon": "",
+        "assetPath": "res://assets/Escudos/T1/Escudo_T1_Defensa.glb",
+        "desc": "Escudo de Grado 1 de rol Defensa. Habilita habilidades Azules."
+      },
+      {
+        "id": "s_t1_curacion",
+        "name": "Núcleo Santuario I",
+        "tier": 1,
+        "role": "curacion",
+        "base": 32,
+        "dmgMod": 0,
+        "dmgModType": "flat",
+        "hpMod": 30,
+        "hpModType": "flat",
+        "shieldMod": 0,
+        "shieldModType": "flat",
+        "speedMod": 0,
+        "speedModType": "flat",
+        "prices": {
+          "hubs": 1500,
+          "ohcu": 0
+        },
+        "inShop": true,
+        "rarity": 0,
+        "icon": "",
+        "assetPath": "res://assets/Escudos/T1/Escudo_T1_Curacion.glb",
+        "desc": "Escudo de Grado 1 de rol Curación. Habilita habilidades Verdes."
+      },
+      {
+        "id": "s_t1_utilidad",
+        "name": "Escudo Radar I",
+        "tier": 1,
+        "role": "utilidad",
+        "base": 30,
+        "dmgMod": 0,
+        "dmgModType": "flat",
+        "hpMod": 0,
+        "hpModType": "flat",
+        "shieldMod": 0,
+        "shieldModType": "flat",
+        "speedMod": 15,
+        "speedModType": "flat",
+        "prices": {
+          "hubs": 1500,
+          "ohcu": 0
+        },
+        "inShop": true,
+        "rarity": 0,
+        "icon": "",
+        "assetPath": "res://assets/Escudos/T1/Escudo_T1_Utilidad.glb",
+        "desc": "Escudo de Grado 1 de rol Utilidad. Habilita habilidades Amarillas."
+      },
+      {
         "base": 10,
         "desc": "Protección básica.",
         "dmgMod": 0,
@@ -22828,7 +23125,8 @@
         "speedModType": "flat",
         "shieldModType": "percent",
         "assetPath": "res://assets/Escudos/Escudo1/Escudo1.glb",
-        "role": "defensa"
+        "role": "defensa",
+        "inShop": false
       },
       {
         "base": 20,
@@ -22855,7 +23153,8 @@
         "dmgMod": 0,
         "dmgModType": "percent",
         "assetPath": "res://assets/Escudos/Escudo2/Escudo2.glb",
-        "role": "defensa"
+        "role": "defensa",
+        "inShop": false
       },
       {
         "base": 35,
@@ -22883,7 +23182,8 @@
         "speedModType": "flat",
         "shieldModType": "percent",
         "assetPath": "res://assets/Escudos/Escudo3/Escudo3.glb",
-        "role": "curacion"
+        "role": "curacion",
+        "inShop": false
       }
     ],
     "slotExpanders": [],
@@ -22978,6 +23278,102 @@
     ],
     "weapons": [
       {
+        "id": "w_t1_ataque",
+        "name": "Cañón Carmesí I",
+        "tier": 1,
+        "role": "ataque",
+        "base": 35,
+        "dmgMod": 0,
+        "dmgModType": "flat",
+        "hpMod": 0,
+        "hpModType": "flat",
+        "shieldMod": 0,
+        "shieldModType": "flat",
+        "speedMod": 0,
+        "speedModType": "flat",
+        "prices": {
+          "hubs": 1500,
+          "ohcu": 0
+        },
+        "inShop": true,
+        "rarity": 0,
+        "icon": "",
+        "assetPath": "res://assets/Armas/T1/Arma_T1_Ataque.glb",
+        "desc": "Arma de Grado 1 de rol Ataque. Habilita habilidades Rojas."
+      },
+      {
+        "id": "w_t1_defensa",
+        "name": "Torreta Bastión I",
+        "tier": 1,
+        "role": "defensa",
+        "base": 22,
+        "dmgMod": 0,
+        "dmgModType": "flat",
+        "hpMod": 15,
+        "hpModType": "flat",
+        "shieldMod": 20,
+        "shieldModType": "flat",
+        "speedMod": 0,
+        "speedModType": "flat",
+        "prices": {
+          "hubs": 1500,
+          "ohcu": 0
+        },
+        "inShop": true,
+        "rarity": 0,
+        "icon": "",
+        "assetPath": "res://assets/Armas/T1/Arma_T1_Defensa.glb",
+        "desc": "Arma de Grado 1 de rol Defensa. Habilita habilidades Azules."
+      },
+      {
+        "id": "w_t1_curacion",
+        "name": "Emisor Vital I",
+        "tier": 1,
+        "role": "curacion",
+        "base": 24,
+        "dmgMod": 0,
+        "dmgModType": "flat",
+        "hpMod": 25,
+        "hpModType": "flat",
+        "shieldMod": 0,
+        "shieldModType": "flat",
+        "speedMod": 0,
+        "speedModType": "flat",
+        "prices": {
+          "hubs": 1500,
+          "ohcu": 0
+        },
+        "inShop": true,
+        "rarity": 0,
+        "icon": "",
+        "assetPath": "res://assets/Armas/T1/Arma_T1_Curacion.glb",
+        "desc": "Arma de Grado 1 de rol Curación. Habilita habilidades Verdes."
+      },
+      {
+        "id": "w_t1_utilidad",
+        "name": "Cañón Táctico I",
+        "tier": 1,
+        "role": "utilidad",
+        "base": 26,
+        "dmgMod": 0,
+        "dmgModType": "flat",
+        "hpMod": 0,
+        "hpModType": "flat",
+        "shieldMod": 0,
+        "shieldModType": "flat",
+        "speedMod": 18,
+        "speedModType": "flat",
+        "prices": {
+          "hubs": 1500,
+          "ohcu": 0
+        },
+        "inShop": true,
+        "rarity": 0,
+        "icon": "",
+        "assetPath": "res://assets/Armas/T1/Arma_T1_Utilidad.glb",
+        "desc": "Arma de Grado 1 de rol Utilidad. Habilita habilidades Amarillas."
+      },
+      {
         "base": 10,
         "desc": "Láser básico.",
         "hpMod": 0,
@@ -22997,7 +23393,8 @@
         "dmgMod": 0,
         "dmgModType": "percent",
         "assetPath": "res://assets/Armas/Arma1/Arma1.glb",
-        "role": "ataque"
+        "role": "ataque",
+        "inShop": false
       },
       {
         "base": 20,
@@ -23024,7 +23421,8 @@
         "dmgMod": 0,
         "dmgModType": "percent",
         "assetPath": "res://assets/Armas/Arma2/Arma2.glb",
-        "role": "ataque"
+        "role": "ataque",
+        "inShop": false
       },
       {
         "base": 35,
@@ -23051,7 +23449,8 @@
         "shieldMod": 0,
         "shieldModType": "percent",
         "assetPath": "res://assets/Armas/Arma3/Arma3.glb",
-        "role": "ataque"
+        "role": "ataque",
+        "inShop": false
       }
     ]
   },

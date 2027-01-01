@@ -38,6 +38,8 @@ func _ready():
 
 
 func _exit_tree():
+	if UIWindowManager.is_reparenting:
+		return
 	var vp := get_viewport()
 	if is_instance_valid(vp) and vp.size_changed.is_connected(_on_viewport_size_changed):
 		vp.size_changed.disconnect(_on_viewport_size_changed)
@@ -777,15 +779,27 @@ func toggle():
 		selected_zone_id = _get_current_zone_id()
 		_reposition_window()
 		update_ui()
-		if get_parent():
-			get_parent().move_child(self, get_parent().get_child_count() - 1)
-			z_index = 105
+		UIWindowManager.register_open(self, func():
+			if is_open: toggle()
+		, _handle_sub_escape, window_panel)
 		var hud = get_tree().get_first_node_in_group("hud")
 		if is_instance_valid(hud) and hud.has_method("notify_tutorial_event"):
 			hud.notify_tutorial_event("open_map")
 	else:
 		_close_all_modales()
-		z_index = 0
+		UIWindowManager.register_close(self)
+
+	var hud_icon = get_tree().get_first_node_in_group("hud")
+	if is_instance_valid(hud_icon) and hud_icon.has_method("_update_icon_state"):
+		hud_icon._update_icon_state("Map", is_open)
+
+
+func _handle_sub_escape() -> bool:
+	if active_modales.size() > 0:
+		var m = active_modales.pop_back()
+		if is_instance_valid(m): m.queue_free()
+		return true
+	return false
 
 
 func _reposition_window():
@@ -850,14 +864,3 @@ func _input(event: InputEvent):
 		toggle()
 		get_viewport().set_input_as_handled()
 		return
-
-	if not is_open: return
-
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		if active_modales.size() > 0:
-			var m = active_modales.pop_back()
-			if is_instance_valid(m): m.queue_free()
-			get_viewport().set_input_as_handled()
-			return
-		toggle()
-		get_viewport().set_input_as_handled()

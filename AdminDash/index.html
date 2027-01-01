@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Descon | Master Command Center</title>
     <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/styles.css?v=1.29">
     <link rel="icon" type="image/png" href="assets/Favicon/favicon.png">
@@ -417,9 +418,10 @@
                 <div class="nav-group">
                     <div class="nav-folder" onclick="toggleFolder('folder-equipment'); showTab('weapons')">🛡️ Equipamiento de Nave <span class="chevron">▶</span></div>
                     <div id="folder-equipment" class="folder-content">
-                        <div class="nav-link sub" onclick="showTab('weapons')">🔫 Armamento (Láseres)</div>
+                        <div class="nav-link sub" onclick="showTab('weapons')">🔫 Armas</div>
                         <div class="nav-link sub" onclick="showTab('shields')">🛡️ Escudos</div>
-                        <div class="nav-link sub" onclick="showTab('engines')">🚀 Motores</div>
+                        <div class="nav-link sub" onclick="showTab('engines')">🚀 Propulsión</div>
+                        <div class="nav-link sub" onclick="showTab('wings')">🪽 Alas</div>
                         <div class="nav-link sub" style="display:none;" onclick="showTab('spheres')">🔮 Esferas (Ítems)</div>
                         <div class="nav-link sub" onclick="showTab('modifiers')">🧪 Modificadores</div>
                     </div>
@@ -657,6 +659,13 @@
 
             <div id="view-engines" class="view">
                 <div id="engines-grid" class="grid"></div>
+            </div>
+
+            <div id="view-wings" class="view">
+                <div style="display: flex; justify-content: flex-end; margin-bottom: 1.5rem;">
+                    <button class="btn btn-primary" onclick="addNewWing()">➕ AGREGAR NUEVAS ALAS</button>
+                </div>
+                <div id="wings-grid" class="grid"></div>
             </div>
 
             <div id="view-spheres" class="view">

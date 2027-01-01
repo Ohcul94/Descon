@@ -229,44 +229,89 @@ function renderAmmo() {
     grid.appendChild(card);
 }
 
+function _equipRoleAccent(role) {
+    switch ((role || '').toLowerCase()) {
+        case 'ataque':   return '#ef4444';
+        case 'defensa':  return '#38bdf8';
+        case 'curacion': return '#22c55e';
+        case 'utilidad': return '#facc15';
+        default:         return 'rgba(255,255,255,0.18)';
+    }
+}
+
+function _buildEquipmentVisualPreview(item, idx, glbUploadType, iconUploadType, clearIconJs) {
+    const accent = _equipRoleAccent(item.role);
+    const glbWeb = item.assetPath ? resolveAssetWebUrl(item.assetPath) : '';
+    const iconWeb = resolveAssetWebUrl(item.icon || '');
+    let mediaHtml = '';
+    if (glbWeb && /\.glb($|\?)/i.test(glbWeb)) {
+        mediaHtml = `
+            <model-viewer
+                src="${glbWeb}"
+                auto-rotate
+                rotation-per-second="30deg"
+                camera-controls
+                disable-zoom
+                interaction-prompt="none"
+                shadow-intensity="0.4"
+                exposure="1.25"
+                style="width:116px; height:116px; border-radius:10px; border:1px solid ${accent}; background:radial-gradient(circle at 50% 45%, rgba(255,255,255,0.09), rgba(5,8,16,0.92)); display:block;">
+            </model-viewer>`;
+    } else if (iconWeb) {
+        mediaHtml = `<img src="${iconWeb}" style="width:116px; height:116px; object-fit:contain; border-radius:10px; border:1px solid ${accent}; background:rgba(0,0,0,0.35); padding:4px;" onerror="this.style.display='none';">`;
+    } else {
+        mediaHtml = `<div style="width:116px; height:116px; border:1px dashed rgba(255,255,255,0.18); border-radius:10px; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.28); font-size:0.7rem; text-align:center; padding:6px;">Sin Modelo 3D</div>`;
+    }
+    return `
+        <div style="flex-shrink:0; display:flex; flex-direction:column; align-items:center; gap:6px;">
+            ${mediaHtml}
+            <button class="btn" style="padding:4px 8px; font-size:0.62rem; background:rgba(250,204,21,0.10); border:1px solid rgba(250,204,21,0.35); color:#facc15; cursor:pointer; border-radius:4px; white-space:nowrap;" onclick="triggerAssetUpload(${idx}, '${glbUploadType}')">📦 ELEGIR GLB</button>
+            <button class="btn" style="padding:3px 7px; font-size:0.58rem; background:rgba(0,210,255,0.08); border:1px solid rgba(0,210,255,0.22); color:var(--primary); cursor:pointer; border-radius:4px; white-space:nowrap;" onclick="triggerAssetUpload(${idx}, '${iconUploadType}')">🖼️ ICONO 2D</button>
+            ${item.icon ? `<button class="btn" style="padding:2px 6px; font-size:0.56rem; background:rgba(255,60,60,0.08); border:1px solid rgba(255,60,60,0.2); color:#ff6060; cursor:pointer; border-radius:4px;" onclick="${clearIconJs}">✕ Quitar 2D</button>` : ''}
+        </div>`;
+}
+
 function renderWeapons() {
     const grid = document.getElementById('weapons-grid'); grid.innerHTML = '';
     const f = getFilter();
     config.shopItems.weapons.forEach((w, i) => {
-        if(f && !w.name.toLowerCase().includes(f) && !w.id.toLowerCase().includes(f)) return;
-        const iconWeb = resolveAssetWebUrl(w.icon || '');
-        const iconPreview = iconWeb
-            ? `<img src="${iconWeb}" style="width:72px; height:72px; object-fit:contain; border-radius:8px; border:1px solid rgba(255,255,255,0.12); background:rgba(0,0,0,0.3);" onerror="this.style.display='none';">`
-            : `<div style="width:72px; height:72px; border:1px dashed rgba(255,255,255,0.15); border-radius:8px; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.2); font-size:0.7rem; text-align:center; padding:4px;">Sin Ícono</div>`;
+        if(f && !(w.name||'').toLowerCase().includes(f) && !(w.id||'').toLowerCase().includes(f) && !JSON.stringify(w).toLowerCase().includes(f)) return;
+        if (!w.prices) w.prices = { hubs: 0, ohcu: 0 };
+        const accent = _equipRoleAccent(w.role);
         const card = document.createElement('div'); card.className = 'card';
+        card.style.borderTop = `2px solid ${accent}`;
         card.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <div class="card-tag">ID: ${w.id}</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <div class="card-tag">ID: ${w.id}</div>
+                    ${w.inShop === false ? `<span style="font-size:0.62rem; padding:2px 6px; border-radius:4px; background:rgba(148,163,184,0.12); color:#94a3b8; border:1px solid rgba(148,163,184,0.25);">FUERA DE TIENDA</span>` : ''}
+                </div>
                 <button style="background:none; border:none; color:${w.hidden ? '#ff9f0a' : '#00d2ff'}; cursor:pointer; font-size:0.75rem; font-weight:bold; display:flex; align-items:center; gap:4px;" onclick="toggleWeaponVisibility(${i})">
                     ${w.hidden ? '🙈 OCULTO' : '👁️ VISIBLE'}
                 </button>
             </div>
             <div style="display:flex; gap:16px; align-items:flex-start; margin-bottom:1rem;">
-                <div style="flex-shrink:0; display:flex; flex-direction:column; align-items:center; gap:6px;">
-                    ${iconPreview}
-                    <button class="btn" style="padding:4px 8px; font-size:0.62rem; background:rgba(0,210,255,0.08); border:1px solid rgba(0,210,255,0.25); color:var(--primary); cursor:pointer; border-radius:4px; white-space:nowrap;" onclick="triggerAssetUpload(${i}, 'weapon_icon')">🖼️ ICONO</button>
-                    ${w.icon ? `<button class="btn" style="padding:2px 6px; font-size:0.58rem; background:rgba(255,60,60,0.08); border:1px solid rgba(255,60,60,0.2); color:#ff6060; cursor:pointer; border-radius:4px;" onclick="config.shopItems.weapons[${i}].icon=''; renderWeapons();">✕ Quitar</button>` : ''}
-                </div>
-                <div style="flex-grow:1;">
-                    <div class="field full"><label>Nombre del Arma</label><input type="text" value="${w.name}" onchange="config.shopItems.weapons[${i}].name = this.value"></div>
-                    <div class="field full"><label>Rol / Habilidades</label><select onchange="config.shopItems.weapons[${i}].role = this.value"><option value="ataque" ${(w.role||'ataque')==='ataque'?'selected':''}>⚔️ Ataque (Rojo)</option><option value="defensa" ${w.role==='defensa'?'selected':''}>🛡️ Defensa (Azul)</option><option value="curacion" ${w.role==='curacion'?'selected':''}>💚 Curación (Verde)</option><option value="utilidad" ${w.role==='utilidad'?'selected':''}>⚡ Utilidad (Amarillo)</option></select></div>
-                    <div class="field full"><label>Modelo 3D (.glb)</label><input type="text" value="${w.assetPath || ''}" placeholder="res://assets/Armas/Arma1/Arma1.glb" onchange="config.shopItems.weapons[${i}].assetPath = this.value"></div>
+                ${_buildEquipmentVisualPreview(w, i, 'weapon_glb', 'weapon_icon', `config.shopItems.weapons[${i}].icon=''; renderWeapons();`)}
+                <div style="flex-grow:1; min-width:0;">
+                    <div class="field full"><label>Nombre del Arma</label><input type="text" value="${w.name || ''}" onchange="config.shopItems.weapons[${i}].name = this.value"></div>
+                    <div style="display:flex; gap:8px;">
+                        <div class="field" style="flex:1;"><label>Grado</label><input type="number" min="1" max="5" value="${w.tier || 1}" onchange="config.shopItems.weapons[${i}].tier = parseInt(this.value) || 1"></div>
+                        <div class="field" style="flex:2;"><label>Rol / Habilidades</label><select onchange="config.shopItems.weapons[${i}].role = this.value; renderWeapons();"><option value="ataque" ${(w.role||'ataque')==='ataque'?'selected':''}>⚔️ Ataque (Rojo)</option><option value="defensa" ${w.role==='defensa'?'selected':''}>🛡️ Defensa (Azul)</option><option value="curacion" ${w.role==='curacion'?'selected':''}>💚 Curación (Verde)</option><option value="utilidad" ${w.role==='utilidad'?'selected':''}>⚡ Utilidad (Amarillo)</option></select></div>
+                    </div>
+                    <div class="field full"><label>Modelo 3D (.glb)</label><input type="text" value="${w.assetPath || ''}" placeholder="res://assets/Armas/T1/Arma_T1_Ataque.glb" onchange="config.shopItems.weapons[${i}].assetPath = this.value.trim(); renderWeapons();"></div>
+                    <div class="field full"><label>Descripción</label><input type="text" value="${w.desc || ''}" placeholder="Descripción en español..." onchange="config.shopItems.weapons[${i}].desc = this.value"></div>
                 </div>
             </div>
-            <div class="form-grid" style="margin-top:1rem;">
-                <div class="field"><label>Daño Base (pts)</label><input type="number" value="${w.base}" onchange="config.shopItems.weapons[${i}].base = parseInt(this.value)"></div>
+            <div class="form-grid" style="margin-top:0.5rem;">
+                <div class="field"><label>Daño Base (pts)</label><input type="number" value="${w.base || 0}" onchange="config.shopItems.weapons[${i}].base = parseInt(this.value) || 0"></div>
                 <div class="field full"><label>Mod. Daño</label><div style="display:flex;gap:6px;align-items:center;"><input type="number" value="${w.dmgMod || 0}" onchange="config.shopItems.weapons[${i}].dmgMod = parseFloat(this.value) || 0" style="flex:1;min-width:80px;"><select onchange="config.shopItems.weapons[${i}].dmgModType = this.value" style="width:auto;min-width:55px;max-width:65px;font-size:0.65rem;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:2px 4px;"><option value="percent" ${(w.dmgModType||'percent')==='percent'?'selected':''}>%</option><option value="flat" ${(w.dmgModType||'percent')==='flat'?'selected':''}>FIJO</option></select></div></div>
                 <div class="field full"><label>Mod. Escudo</label><div style="display:flex;gap:6px;align-items:center;"><input type="number" value="${w.shieldMod || 0}" onchange="config.shopItems.weapons[${i}].shieldMod = parseFloat(this.value) || 0" style="flex:1;min-width:80px;"><select onchange="config.shopItems.weapons[${i}].shieldModType = this.value" style="width:auto;min-width:55px;max-width:65px;font-size:0.65rem;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:2px 4px;"><option value="percent" ${(w.shieldModType||'percent')==='percent'?'selected':''}>%</option><option value="flat" ${(w.shieldModType||'percent')==='flat'?'selected':''}>FIJO</option></select></div></div>
                 <div class="field full"><label>Mod. Velocidad</label><div style="display:flex;gap:6px;align-items:center;"><input type="number" value="${w.speedMod || 0}" onchange="config.shopItems.weapons[${i}].speedMod = parseFloat(this.value) || 0" style="flex:1;min-width:80px;"><select onchange="config.shopItems.weapons[${i}].speedModType = this.value" style="width:auto;min-width:55px;max-width:65px;font-size:0.65rem;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:2px 4px;"><option value="percent" ${(w.speedModType||'percent')==='percent'?'selected':''}>%</option><option value="flat" ${(w.speedModType||'percent')==='flat'?'selected':''}>FIJO</option></select></div></div>
                 <div class="field full"><label>Mod. Vida</label><div style="display:flex;gap:6px;align-items:center;"><input type="number" value="${w.hpMod || 0}" onchange="config.shopItems.weapons[${i}].hpMod = parseFloat(this.value) || 0" style="flex:1;min-width:80px;"><select onchange="config.shopItems.weapons[${i}].hpModType = this.value" style="width:auto;min-width:55px;max-width:65px;font-size:0.65rem;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:2px 4px;"><option value="percent" ${(w.hpModType||'percent')==='percent'?'selected':''}>%</option><option value="flat" ${(w.hpModType||'percent')==='flat'?'selected':''}>FIJO</option></select></div></div>
-                <div class="field"><label>Precio Hubs (qty)</label><input type="number" value="${w.prices.hubs}" onchange="config.shopItems.weapons[${i}].prices.hubs = parseInt(this.value)"></div>
-                <div class="field"><label>Precio Ohcu (qty)</label><input type="number" value="${w.prices.ohcu}" onchange="config.shopItems.weapons[${i}].prices.ohcu = parseInt(this.value)"></div>
-                <div class="field"><label>No Comerciable (Soulbound)</label><input type="checkbox" ${w.soulbound ? 'checked' : ''} onchange="config.shopItems.weapons[${i}].soulbound = this.checked"></div>
+                <div class="field"><label>Precio Hubs</label><input type="number" value="${w.prices.hubs || 0}" onchange="config.shopItems.weapons[${i}].prices.hubs = parseInt(this.value) || 0"></div>
+                <div class="field"><label>Precio Ohcu</label><input type="number" value="${w.prices.ohcu || 0}" onchange="config.shopItems.weapons[${i}].prices.ohcu = parseInt(this.value) || 0"></div>
+                <div class="field"><label>En Tienda</label><input type="checkbox" ${w.inShop !== false ? 'checked' : ''} onchange="config.shopItems.weapons[${i}].inShop = this.checked; renderWeapons();"></div>
+                <div class="field"><label>No Comerciable</label><input type="checkbox" ${w.soulbound ? 'checked' : ''} onchange="config.shopItems.weapons[${i}].soulbound = this.checked"></div>
             </div>
             ${requirementsSectionHtml('req_weapon_' + i, `config.shopItems.weapons[${i}]`)}
         `;
@@ -278,40 +323,43 @@ function renderShields() {
     const grid = document.getElementById('shields-grid'); grid.innerHTML = '';
     const f = getFilter();
     config.shopItems.shields.forEach((s, i) => {
-        if(f && !s.name.toLowerCase().includes(f) && !s.id.toLowerCase().includes(f) && !JSON.stringify(s).toLowerCase().includes(f)) return;
-        const iconWeb = resolveAssetWebUrl(s.icon || '');
-        const iconPreview = iconWeb
-            ? `<img src="${iconWeb}" style="width:72px; height:72px; object-fit:contain; border-radius:8px; border:1px solid rgba(255,255,255,0.12); background:rgba(0,0,0,0.3);" onerror="this.style.display='none';">`
-            : `<div style="width:72px; height:72px; border:1px dashed rgba(255,255,255,0.15); border-radius:8px; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.2); font-size:0.7rem; text-align:center; padding:4px;">Sin Ícono</div>`;
+        if(f && !(s.name||'').toLowerCase().includes(f) && !(s.id||'').toLowerCase().includes(f) && !JSON.stringify(s).toLowerCase().includes(f)) return;
+        if (!s.prices) s.prices = { hubs: 0, ohcu: 0 };
+        const accent = _equipRoleAccent(s.role);
         const card = document.createElement('div'); card.className = 'card';
+        card.style.borderTop = `2px solid ${accent}`;
         card.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <div class="card-tag">ID: ${s.id}</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <div class="card-tag">ID: ${s.id}</div>
+                    ${s.inShop === false ? `<span style="font-size:0.62rem; padding:2px 6px; border-radius:4px; background:rgba(148,163,184,0.12); color:#94a3b8; border:1px solid rgba(148,163,184,0.25);">FUERA DE TIENDA</span>` : ''}
+                </div>
                 <button style="background:none; border:none; color:${s.hidden ? '#ff9f0a' : '#00d2ff'}; cursor:pointer; font-size:0.75rem; font-weight:bold; display:flex; align-items:center; gap:4px;" onclick="toggleShieldVisibility(${i})">
                     ${s.hidden ? '🙈 OCULTO' : '👁️ VISIBLE'}
                 </button>
             </div>
             <div style="display:flex; gap:16px; align-items:flex-start; margin-bottom:1rem;">
-                <div style="flex-shrink:0; display:flex; flex-direction:column; align-items:center; gap:6px;">
-                    ${iconPreview}
-                    <button class="btn" style="padding:4px 8px; font-size:0.62rem; background:rgba(0,210,255,0.08); border:1px solid rgba(0,210,255,0.25); color:var(--primary); cursor:pointer; border-radius:4px; white-space:nowrap;" onclick="triggerAssetUpload(${i}, 'shield_icon')">🖼️ ICONO</button>
-                    ${s.icon ? `<button class="btn" style="padding:2px 6px; font-size:0.58rem; background:rgba(255,60,60,0.08); border:1px solid rgba(255,60,60,0.2); color:#ff6060; cursor:pointer; border-radius:4px;" onclick="config.shopItems.shields[${i}].icon=''; renderShields();">✕ Quitar</button>` : ''}
-                </div>
-                <div style="flex-grow:1;">
-                    <div class="field full"><label>Nombre del Escudo</label><input type="text" value="${s.name}" onchange="config.shopItems.shields[${i}].name = this.value"></div>
-                    <div class="field full"><label>Rol / Habilidades</label><select onchange="config.shopItems.shields[${i}].role = this.value"><option value="defensa" ${(s.role||'defensa')==='defensa'?'selected':''}>🛡️ Defensa (Azul)</option><option value="curacion" ${s.role==='curacion'?'selected':''}>💚 Curación (Verde)</option><option value="ataque" ${s.role==='ataque'?'selected':''}>⚔️ Ataque (Rojo)</option><option value="utilidad" ${s.role==='utilidad'?'selected':''}>⚡ Utilidad (Amarillo)</option></select></div>
-                    <div class="field full"><label>Modelo 3D (.glb)</label><input type="text" value="${s.assetPath || ''}" placeholder="res://assets/Escudos/Escudo1/Escudo1.glb" onchange="config.shopItems.shields[${i}].assetPath = this.value"></div>
+                ${_buildEquipmentVisualPreview(s, i, 'shield_glb', 'shield_icon', `config.shopItems.shields[${i}].icon=''; renderShields();`)}
+                <div style="flex-grow:1; min-width:0;">
+                    <div class="field full"><label>Nombre del Escudo</label><input type="text" value="${s.name || ''}" onchange="config.shopItems.shields[${i}].name = this.value"></div>
+                    <div style="display:flex; gap:8px;">
+                        <div class="field" style="flex:1;"><label>Grado</label><input type="number" min="1" max="5" value="${s.tier || 1}" onchange="config.shopItems.shields[${i}].tier = parseInt(this.value) || 1"></div>
+                        <div class="field" style="flex:2;"><label>Rol / Habilidades</label><select onchange="config.shopItems.shields[${i}].role = this.value; renderShields();"><option value="defensa" ${(s.role||'defensa')==='defensa'?'selected':''}>🛡️ Defensa (Azul)</option><option value="curacion" ${s.role==='curacion'?'selected':''}>💚 Curación (Verde)</option><option value="ataque" ${s.role==='ataque'?'selected':''}>⚔️ Ataque (Rojo)</option><option value="utilidad" ${s.role==='utilidad'?'selected':''}>⚡ Utilidad (Amarillo)</option></select></div>
+                    </div>
+                    <div class="field full"><label>Modelo 3D (.glb)</label><input type="text" value="${s.assetPath || ''}" placeholder="res://assets/Escudos/T1/Escudo_T1_Defensa.glb" onchange="config.shopItems.shields[${i}].assetPath = this.value.trim(); renderShields();"></div>
+                    <div class="field full"><label>Descripción</label><input type="text" value="${s.desc || ''}" placeholder="Descripción en español..." onchange="config.shopItems.shields[${i}].desc = this.value"></div>
                 </div>
             </div>
-            <div class="form-grid" style="margin-top:1rem;">
-                <div class="field"><label>Escudo Base (pts)</label><input type="number" value="${s.base}" onchange="config.shopItems.shields[${i}].base = parseInt(this.value)"></div>
+            <div class="form-grid" style="margin-top:0.5rem;">
+                <div class="field"><label>Escudo Base (pts)</label><input type="number" value="${s.base || 0}" onchange="config.shopItems.shields[${i}].base = parseInt(this.value) || 0"></div>
                 <div class="field full"><label>Mod. Vida</label><div style="display:flex;gap:6px;align-items:center;"><input type="number" value="${s.hpMod || 0}" onchange="config.shopItems.shields[${i}].hpMod = parseFloat(this.value) || 0" style="flex:1;min-width:80px;"><select onchange="config.shopItems.shields[${i}].hpModType = this.value" style="width:auto;min-width:55px;max-width:65px;font-size:0.65rem;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:2px 4px;"><option value="percent" ${(s.hpModType||'percent')==='percent'?'selected':''}>%</option><option value="flat" ${(s.hpModType||'percent')==='flat'?'selected':''}>FIJO</option></select></div></div>
                 <div class="field full"><label>Mod. Escudo</label><div style="display:flex;gap:6px;align-items:center;"><input type="number" value="${s.shieldMod || 0}" onchange="config.shopItems.shields[${i}].shieldMod = parseFloat(this.value) || 0" style="flex:1;min-width:80px;"><select onchange="config.shopItems.shields[${i}].shieldModType = this.value" style="width:auto;min-width:55px;max-width:65px;font-size:0.65rem;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:2px 4px;"><option value="percent" ${(s.shieldModType||'percent')==='percent'?'selected':''}>%</option><option value="flat" ${(s.shieldModType||'percent')==='flat'?'selected':''}>FIJO</option></select></div></div>
                 <div class="field full"><label>Mod. Velocidad</label><div style="display:flex;gap:6px;align-items:center;"><input type="number" value="${s.speedMod || 0}" onchange="config.shopItems.shields[${i}].speedMod = parseFloat(this.value) || 0" style="flex:1;min-width:80px;"><select onchange="config.shopItems.shields[${i}].speedModType = this.value" style="width:auto;min-width:55px;max-width:65px;font-size:0.65rem;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:2px 4px;"><option value="percent" ${(s.speedModType||'percent')==='percent'?'selected':''}>%</option><option value="flat" ${(s.speedModType||'percent')==='flat'?'selected':''}>FIJO</option></select></div></div>
                 <div class="field full"><label>Mod. Daño</label><div style="display:flex;gap:6px;align-items:center;"><input type="number" value="${s.dmgMod || 0}" onchange="config.shopItems.shields[${i}].dmgMod = parseFloat(this.value) || 0" style="flex:1;min-width:80px;"><select onchange="config.shopItems.shields[${i}].dmgModType = this.value" style="width:auto;min-width:55px;max-width:65px;font-size:0.65rem;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:2px 4px;"><option value="percent" ${(s.dmgModType||'percent')==='percent'?'selected':''}>%</option><option value="flat" ${(s.dmgModType||'percent')==='flat'?'selected':''}>FIJO</option></select></div></div>
-                <div class="field"><label>Precio Hubs (qty)</label><input type="number" value="${s.prices.hubs}" onchange="config.shopItems.shields[${i}].prices.hubs = parseInt(this.value)"></div>
-                <div class="field"><label>Precio Ohcu (qty)</label><input type="number" value="${s.prices.ohcu}" onchange="config.shopItems.shields[${i}].prices.ohcu = parseInt(this.value)"></div>
-                <div class="field"><label>No Comerciable (Soulbound)</label><input type="checkbox" ${s.soulbound ? 'checked' : ''} onchange="config.shopItems.shields[${i}].soulbound = this.checked"></div>
+                <div class="field"><label>Precio Hubs</label><input type="number" value="${s.prices.hubs || 0}" onchange="config.shopItems.shields[${i}].prices.hubs = parseInt(this.value) || 0"></div>
+                <div class="field"><label>Precio Ohcu</label><input type="number" value="${s.prices.ohcu || 0}" onchange="config.shopItems.shields[${i}].prices.ohcu = parseInt(this.value) || 0"></div>
+                <div class="field"><label>En Tienda</label><input type="checkbox" ${s.inShop !== false ? 'checked' : ''} onchange="config.shopItems.shields[${i}].inShop = this.checked; renderShields();"></div>
+                <div class="field"><label>No Comerciable</label><input type="checkbox" ${s.soulbound ? 'checked' : ''} onchange="config.shopItems.shields[${i}].soulbound = this.checked"></div>
             </div>
             ${requirementsSectionHtml('req_shield_' + i, `config.shopItems.shields[${i}]`)}
         `;
@@ -323,40 +371,43 @@ function renderEngines() {
     const grid = document.getElementById('engines-grid'); grid.innerHTML = '';
     const f = getFilter();
     config.shopItems.engines.forEach((e, i) => {
-        if(f && !e.name.toLowerCase().includes(f) && !e.id.toLowerCase().includes(f) && !JSON.stringify(e).toLowerCase().includes(f)) return;
-        const iconWeb = resolveAssetWebUrl(e.icon || '');
-        const iconPreview = iconWeb
-            ? `<img src="${iconWeb}" style="width:72px; height:72px; object-fit:contain; border-radius:8px; border:1px solid rgba(255,255,255,0.12); background:rgba(0,0,0,0.3);" onerror="this.style.display='none';">`
-            : `<div style="width:72px; height:72px; border:1px dashed rgba(255,255,255,0.15); border-radius:8px; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.2); font-size:0.7rem; text-align:center; padding:4px;">Sin Ícono</div>`;
+        if(f && !(e.name||'').toLowerCase().includes(f) && !(e.id||'').toLowerCase().includes(f) && !JSON.stringify(e).toLowerCase().includes(f)) return;
+        if (!e.prices) e.prices = { hubs: 0, ohcu: 0 };
+        const accent = _equipRoleAccent(e.role);
         const card = document.createElement('div'); card.className = 'card';
+        card.style.borderTop = `2px solid ${accent}`;
         card.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <div class="card-tag">ID: ${e.id}</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <div class="card-tag">ID: ${e.id}</div>
+                    ${e.inShop === false ? `<span style="font-size:0.62rem; padding:2px 6px; border-radius:4px; background:rgba(148,163,184,0.12); color:#94a3b8; border:1px solid rgba(148,163,184,0.25);">FUERA DE TIENDA</span>` : ''}
+                </div>
                 <button style="background:none; border:none; color:${e.hidden ? '#ff9f0a' : '#00d2ff'}; cursor:pointer; font-size:0.75rem; font-weight:bold; display:flex; align-items:center; gap:4px;" onclick="toggleEngineVisibility(${i})">
                     ${e.hidden ? '🙈 OCULTO' : '👁️ VISIBLE'}
                 </button>
             </div>
             <div style="display:flex; gap:16px; align-items:flex-start; margin-bottom:1rem;">
-                <div style="flex-shrink:0; display:flex; flex-direction:column; align-items:center; gap:6px;">
-                    ${iconPreview}
-                    <button class="btn" style="padding:4px 8px; font-size:0.62rem; background:rgba(0,210,255,0.08); border:1px solid rgba(0,210,255,0.25); color:var(--primary); cursor:pointer; border-radius:4px; white-space:nowrap;" onclick="triggerAssetUpload(${i}, 'engine_icon')">🖼️ ICONO</button>
-                    ${e.icon ? `<button class="btn" style="padding:2px 6px; font-size:0.58rem; background:rgba(255,60,60,0.08); border:1px solid rgba(255,60,60,0.2); color:#ff6060; cursor:pointer; border-radius:4px;" onclick="config.shopItems.engines[${i}].icon=''; renderEngines();">✕ Quitar</button>` : ''}
-                </div>
-                <div style="flex-grow:1;">
-                    <div class="field full"><label>Nombre del Motor</label><input type="text" value="${e.name}" onchange="config.shopItems.engines[${i}].name = this.value"></div>
-                    <div class="field full"><label>Rol / Habilidades</label><select onchange="config.shopItems.engines[${i}].role = this.value"><option value="utilidad" ${(e.role||'utilidad')==='utilidad'?'selected':''}>⚡ Utilidad (Amarillo)</option><option value="defensa" ${e.role==='defensa'?'selected':''}>🛡️ Defensa (Azul)</option><option value="ataque" ${e.role==='ataque'?'selected':''}>⚔️ Ataque (Rojo)</option><option value="curacion" ${e.role==='curacion'?'selected':''}>💚 Curación (Verde)</option></select></div>
-                    <div class="field full"><label>Modelo 3D (.glb)</label><input type="text" value="${e.assetPath || ''}" placeholder="res://assets/Motores/Motor1/Motor1.glb" onchange="config.shopItems.engines[${i}].assetPath = this.value"></div>
+                ${_buildEquipmentVisualPreview(e, i, 'engine_glb', 'engine_icon', `config.shopItems.engines[${i}].icon=''; renderEngines();`)}
+                <div style="flex-grow:1; min-width:0;">
+                    <div class="field full"><label>Nombre del Propulsor</label><input type="text" value="${e.name || ''}" onchange="config.shopItems.engines[${i}].name = this.value"></div>
+                    <div style="display:flex; gap:8px;">
+                        <div class="field" style="flex:1;"><label>Grado</label><input type="number" min="1" max="5" value="${e.tier || 1}" onchange="config.shopItems.engines[${i}].tier = parseInt(this.value) || 1"></div>
+                        <div class="field" style="flex:2;"><label>Rol / Habilidades</label><select onchange="config.shopItems.engines[${i}].role = this.value; renderEngines();"><option value="utilidad" ${(e.role||'utilidad')==='utilidad'?'selected':''}>⚡ Utilidad (Amarillo)</option><option value="defensa" ${e.role==='defensa'?'selected':''}>🛡️ Defensa (Azul)</option><option value="ataque" ${e.role==='ataque'?'selected':''}>⚔️ Ataque (Rojo)</option><option value="curacion" ${e.role==='curacion'?'selected':''}>💚 Curación (Verde)</option></select></div>
+                    </div>
+                    <div class="field full"><label>Modelo 3D (.glb)</label><input type="text" value="${e.assetPath || ''}" placeholder="res://assets/Motores/T1/Motor_T1_Utilidad.glb" onchange="config.shopItems.engines[${i}].assetPath = this.value.trim(); renderEngines();"></div>
+                    <div class="field full"><label>Descripción</label><input type="text" value="${e.desc || ''}" placeholder="Descripción en español..." onchange="config.shopItems.engines[${i}].desc = this.value"></div>
                 </div>
             </div>
-            <div class="form-grid" style="margin-top:1rem;">
-                <div class="field"><label>Velocidad Base (px/s)</label><input type="number" value="${e.base}" onchange="config.shopItems.engines[${i}].base = parseInt(this.value)"></div>
+            <div class="form-grid" style="margin-top:0.5rem;">
+                <div class="field"><label>Velocidad Base (px/s)</label><input type="number" value="${e.base || 0}" onchange="config.shopItems.engines[${i}].base = parseInt(this.value) || 0"></div>
                 <div class="field full"><label>Mod. Escudo</label><div style="display:flex;gap:6px;align-items:center;"><input type="number" value="${e.shieldMod || 0}" onchange="config.shopItems.engines[${i}].shieldMod = parseFloat(this.value) || 0" style="flex:1;min-width:80px;"><select onchange="config.shopItems.engines[${i}].shieldModType = this.value" style="width:auto;min-width:55px;max-width:65px;font-size:0.65rem;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:2px 4px;"><option value="percent" ${(e.shieldModType||'percent')==='percent'?'selected':''}>%</option><option value="flat" ${(e.shieldModType||'percent')==='flat'?'selected':''}>FIJO</option></select></div></div>
                 <div class="field full"><label>Mod. Vida</label><div style="display:flex;gap:6px;align-items:center;"><input type="number" value="${e.hpMod || 0}" onchange="config.shopItems.engines[${i}].hpMod = parseFloat(this.value) || 0" style="flex:1;min-width:80px;"><select onchange="config.shopItems.engines[${i}].hpModType = this.value" style="width:auto;min-width:55px;max-width:65px;font-size:0.65rem;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:2px 4px;"><option value="percent" ${(e.hpModType||'percent')==='percent'?'selected':''}>%</option><option value="flat" ${(e.hpModType||'percent')==='flat'?'selected':''}>FIJO</option></select></div></div>
                 <div class="field full"><label>Mod. Velocidad</label><div style="display:flex;gap:6px;align-items:center;"><input type="number" value="${e.speedMod || 0}" onchange="config.shopItems.engines[${i}].speedMod = parseFloat(this.value) || 0" style="flex:1;min-width:80px;"><select onchange="config.shopItems.engines[${i}].speedModType = this.value" style="width:auto;min-width:55px;max-width:65px;font-size:0.65rem;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:2px 4px;"><option value="percent" ${(e.speedModType||'percent')==='percent'?'selected':''}>%</option><option value="flat" ${(e.speedModType||'percent')==='flat'?'selected':''}>FIJO</option></select></div></div>
                 <div class="field full"><label>Mod. Daño</label><div style="display:flex;gap:6px;align-items:center;"><input type="number" value="${e.dmgMod || 0}" onchange="config.shopItems.engines[${i}].dmgMod = parseFloat(this.value) || 0" style="flex:1;min-width:80px;"><select onchange="config.shopItems.engines[${i}].dmgModType = this.value" style="width:auto;min-width:55px;max-width:65px;font-size:0.65rem;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:2px 4px;"><option value="percent" ${(e.dmgModType||'percent')==='percent'?'selected':''}>%</option><option value="flat" ${(e.dmgModType||'percent')==='flat'?'selected':''}>FIJO</option></select></div></div>
-                <div class="field"><label>Precio Hubs (qty)</label><input type="number" value="${e.prices.hubs}" onchange="config.shopItems.engines[${i}].prices.hubs = parseInt(this.value)"></div>
-                <div class="field"><label>Precio Ohcu (qty)</label><input type="number" value="${e.prices.ohcu}" onchange="config.shopItems.engines[${i}].prices.ohcu = parseInt(this.value)"></div>
-                <div class="field"><label>No Comerciable (Soulbound)</label><input type="checkbox" ${e.soulbound ? 'checked' : ''} onchange="config.shopItems.engines[${i}].soulbound = this.checked"></div>
+                <div class="field"><label>Precio Hubs</label><input type="number" value="${e.prices.hubs || 0}" onchange="config.shopItems.engines[${i}].prices.hubs = parseInt(this.value) || 0"></div>
+                <div class="field"><label>Precio Ohcu</label><input type="number" value="${e.prices.ohcu || 0}" onchange="config.shopItems.engines[${i}].prices.ohcu = parseInt(this.value) || 0"></div>
+                <div class="field"><label>En Tienda</label><input type="checkbox" ${e.inShop !== false ? 'checked' : ''} onchange="config.shopItems.engines[${i}].inShop = this.checked; renderEngines();"></div>
+                <div class="field"><label>No Comerciable</label><input type="checkbox" ${e.soulbound ? 'checked' : ''} onchange="config.shopItems.engines[${i}].soulbound = this.checked"></div>
             </div>
             ${requirementsSectionHtml('req_engine_' + i, `config.shopItems.engines[${i}]`)}
         `;
@@ -1976,3 +2027,84 @@ window.removeModifier = function(i) {
         renderModifiers();
     }
 };
+
+
+function addNewWing() {
+    if (!config.shopItems.extras) config.shopItems.extras = [];
+    const idx = config.shopItems.extras.length + 1;
+    config.shopItems.extras.push({
+        id: 'x_t1_custom_' + idx,
+        name: 'Alas Nuevas ' + idx,
+        tier: 1,
+        role: 'utilidad',
+        type: 'wings',
+        base: 0,
+        dmgMod: 0, dmgModType: 'flat',
+        hpMod: 0, hpModType: 'flat',
+        shieldMod: 0, shieldModType: 'flat',
+        speedMod: 0, speedModType: 'flat',
+        prices: { hubs: 1500, ohcu: 0 },
+        inShop: true,
+        rarity: 0,
+        icon: '',
+        assetPath: 'res://assets/Alas/T1/Alas_T1_Utilidad.glb',
+        desc: ''
+    });
+    renderWings();
+}
+
+function toggleWingVisibility(i) {
+    if (!config.shopItems.extras || !config.shopItems.extras[i]) return;
+    config.shopItems.extras[i].hidden = !config.shopItems.extras[i].hidden;
+    renderWings();
+}
+
+function renderWings() {
+    const grid = document.getElementById('wings-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    const f = getFilter();
+    const list = (config.shopItems && Array.isArray(config.shopItems.extras)) ? config.shopItems.extras : [];
+    list.forEach((w, i) => {
+        if (f && !(w.name || '').toLowerCase().includes(f) && !(w.id || '').toLowerCase().includes(f) && !JSON.stringify(w).toLowerCase().includes(f)) return;
+        if (!w.prices) w.prices = { hubs: 0, ohcu: 0 };
+        const accent = _equipRoleAccent(w.role);
+        const card = document.createElement('div'); card.className = 'card';
+        card.style.borderTop = `2px solid ${accent}`;
+        card.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <div class="card-tag">ID: ${w.id}</div>
+                    ${w.inShop === false ? `<span style="font-size:0.62rem; padding:2px 6px; border-radius:4px; background:rgba(148,163,184,0.12); color:#94a3b8; border:1px solid rgba(148,163,184,0.25);">FUERA DE TIENDA</span>` : ''}
+                </div>
+                <button style="background:none; border:none; color:${w.hidden ? '#ff9f0a' : '#00d2ff'}; cursor:pointer; font-size:0.75rem; font-weight:bold;" onclick="toggleWingVisibility(${i})">
+                    ${w.hidden ? '🙈 OCULTO' : '👁️ VISIBLE'}
+                </button>
+            </div>
+            <div style="display:flex; gap:16px; align-items:flex-start; margin-bottom:1rem;">
+                ${_buildEquipmentVisualPreview(w, i, 'wing_glb', 'wing_icon', `config.shopItems.extras[${i}].icon=''; renderWings();`)}
+                <div style="flex-grow:1; min-width:0;">
+                    <div class="field full"><label>Nombre de las Alas</label><input type="text" value="${w.name || ''}" onchange="config.shopItems.extras[${i}].name = this.value"></div>
+                    <div style="display:flex; gap:8px;">
+                        <div class="field" style="flex:1;"><label>Grado</label><input type="number" min="1" max="5" value="${w.tier || 1}" onchange="config.shopItems.extras[${i}].tier = parseInt(this.value) || 1"></div>
+                        <div class="field" style="flex:2;"><label>Rol / Habilidades</label><select onchange="config.shopItems.extras[${i}].role = this.value; renderWings();"><option value="ataque" ${(w.role||'')==='ataque'?'selected':''}>⚔️ Ataque (Rojo)</option><option value="defensa" ${(w.role||'')==='defensa'?'selected':''}>🛡️ Defensa (Azul)</option><option value="curacion" ${(w.role||'')==='curacion'?'selected':''}>💚 Curación (Verde)</option><option value="utilidad" ${(w.role||'utilidad')==='utilidad'?'selected':''}>⚡ Utilidad (Amarillo)</option></select></div>
+                    </div>
+                    <div class="field full"><label>Modelo 3D (.glb)</label><input type="text" value="${w.assetPath || ''}" placeholder="res://assets/Alas/T1/Alas_T1_Ataque.glb" onchange="config.shopItems.extras[${i}].assetPath = this.value.trim(); renderWings();"></div>
+                    <div class="field full"><label>Descripción</label><input type="text" value="${w.desc || ''}" placeholder="Descripción en español..." onchange="config.shopItems.extras[${i}].desc = this.value"></div>
+                </div>
+            </div>
+            <div class="form-grid" style="margin-top:0.5rem;">
+                <div class="field full"><label>Mod. Daño</label><div style="display:flex;gap:6px;align-items:center;"><input type="number" value="${w.dmgMod || 0}" onchange="config.shopItems.extras[${i}].dmgMod = parseFloat(this.value) || 0" style="flex:1;min-width:80px;"><select onchange="config.shopItems.extras[${i}].dmgModType = this.value" style="width:auto;min-width:55px;max-width:65px;font-size:0.65rem;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:2px 4px;"><option value="flat" ${(w.dmgModType||'flat')==='flat'?'selected':''}>FIJO</option><option value="percent" ${w.dmgModType==='percent'?'selected':''}>%</option></select></div></div>
+                <div class="field full"><label>Mod. Vida</label><div style="display:flex;gap:6px;align-items:center;"><input type="number" value="${w.hpMod || 0}" onchange="config.shopItems.extras[${i}].hpMod = parseFloat(this.value) || 0" style="flex:1;min-width:80px;"><select onchange="config.shopItems.extras[${i}].hpModType = this.value" style="width:auto;min-width:55px;max-width:65px;font-size:0.65rem;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:2px 4px;"><option value="flat" ${(w.hpModType||'flat')==='flat'?'selected':''}>FIJO</option><option value="percent" ${w.hpModType==='percent'?'selected':''}>%</option></select></div></div>
+                <div class="field full"><label>Mod. Escudo</label><div style="display:flex;gap:6px;align-items:center;"><input type="number" value="${w.shieldMod || 0}" onchange="config.shopItems.extras[${i}].shieldMod = parseFloat(this.value) || 0" style="flex:1;min-width:80px;"><select onchange="config.shopItems.extras[${i}].shieldModType = this.value" style="width:auto;min-width:55px;max-width:65px;font-size:0.65rem;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:2px 4px;"><option value="flat" ${(w.shieldModType||'flat')==='flat'?'selected':''}>FIJO</option><option value="percent" ${w.shieldModType==='percent'?'selected':''}>%</option></select></div></div>
+                <div class="field full"><label>Mod. Velocidad</label><div style="display:flex;gap:6px;align-items:center;"><input type="number" value="${w.speedMod || 0}" onchange="config.shopItems.extras[${i}].speedMod = parseFloat(this.value) || 0" style="flex:1;min-width:80px;"><select onchange="config.shopItems.extras[${i}].speedModType = this.value" style="width:auto;min-width:55px;max-width:65px;font-size:0.65rem;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:2px 4px;"><option value="flat" ${(w.speedModType||'flat')==='flat'?'selected':''}>FIJO</option><option value="percent" ${w.speedModType==='percent'?'selected':''}>%</option></select></div></div>
+                <div class="field"><label>Precio Hubs</label><input type="number" value="${w.prices.hubs || 0}" onchange="config.shopItems.extras[${i}].prices.hubs = parseInt(this.value) || 0"></div>
+                <div class="field"><label>Precio Ohcu</label><input type="number" value="${w.prices.ohcu || 0}" onchange="config.shopItems.extras[${i}].prices.ohcu = parseInt(this.value) || 0"></div>
+                <div class="field"><label>En Tienda</label><input type="checkbox" ${w.inShop !== false ? 'checked' : ''} onchange="config.shopItems.extras[${i}].inShop = this.checked; renderWings();"></div>
+                <div class="field"><label>No Comerciable</label><input type="checkbox" ${w.soulbound ? 'checked' : ''} onchange="config.shopItems.extras[${i}].soulbound = this.checked"></div>
+            </div>
+            ${requirementsSectionHtml('req_wing_' + i, `config.shopItems.extras[${i}]`)}
+        `;
+        grid.appendChild(card);
+    });
+}

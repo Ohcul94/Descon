@@ -256,7 +256,7 @@ func _on_freeze_event(data):
 func _setup_warp_overlay() -> void:
 	var canvas = CanvasLayer.new()
 	canvas.name = "WarpTransitionLayer"
-	canvas.layer = 120 # Por encima del HUD y de los overlays ambientales
+	canvas.layer = 240 # Por encima del HUD, ventanas y overlays ambientales
 	add_child(canvas)
 	_warp_canvas = canvas
 	
@@ -617,6 +617,7 @@ func _process(delta):
 					AudioManager.stop_zone_music()
 					
 				# B. Limpiar y ocultar menús dinámicos del HUD
+				UIWindowManager.close_all()
 				var hud_node = get_node_or_null("HUD")
 				if hud_node:
 					for menu_name in ["LootUI", "VaultUI", "MarketplaceUI", "DeathModalUI", "PaseBatalla"]:
@@ -878,7 +879,10 @@ func _on_login_success(data):
 func _unhandled_input(event):
 	if not NetworkManager or not NetworkManager.is_logged_in: return
 	
-	if event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE):
+	if event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE):
+		if UIWindowManager.try_handle_escape():
+			get_viewport().set_input_as_handled()
+			return
 		if is_instance_valid(ui_hud) and ui_hud.has_method("toggle_esc_menu"):
 			ui_hud.toggle_esc_menu()
 

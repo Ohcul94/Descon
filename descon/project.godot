@@ -31,6 +31,7 @@ SettingsManager="*res://scripts/autoloads/SettingsManager.gd"
 ModelIconGenerator="*res://scripts/autoloads/ModelIconGenerator.gd"
 SocialCamera="*res://scripts/systems/SocialMediaCamera.gd"
 RecManager="*res://scripts/systems/RecordingManager.gd"
+UIWindowManager="*res://scripts/autoloads/UIWindowManager.gd"
 
 [display]
 

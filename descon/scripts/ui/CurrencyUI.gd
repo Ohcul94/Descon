@@ -436,7 +436,7 @@ class CurrencyTooltipLayer extends CanvasLayer:
 	var click_expire_time_ms: int = 0
 
 	func _init() -> void:
-		layer = 128
+		layer = 230
 
 	func _ready() -> void:
 		panel = PanelContainer.new()

@@ -54,17 +54,14 @@ func _get_camera_system() -> SocialCameraSystem:
 			set_camera_system(smc)
 	return camera_system
 
-func _unhandled_input(event: InputEvent):
-	if visible and event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE:
-			close_panel()
-			get_viewport().set_input_as_handled()
+func _unhandled_input(_event: InputEvent):
+	pass
 
 func open_panel():
 	visible = true
 	_is_expanded = true
 	_update_visibility()
-	move_to_front()
+	UIWindowManager.register_open(self, close_panel, Callable(), window_panel)
 	
 	var cam = _get_camera_system()
 	if cam:
@@ -84,6 +81,7 @@ func open_panel():
 
 func close_panel():
 	visible = false
+	UIWindowManager.register_close(self)
 	var cam = _get_camera_system()
 	if cam:
 		if not cam.is_recording:

@@ -640,6 +640,13 @@ func _apply_button_style(btn: Button):
 	btn.add_theme_color_override("font_hover_color", forged.GOLD_BRIGHT)
 	btn.add_theme_color_override("font_pressed_color", forged.GOLD_BRIGHT)
 
+func _close_ui_list():
+	if is_instance_valid(ui_list_panel):
+		ui_list_panel.visible = false
+		UIWindowManager.register_close(ui_list_panel)
+	if is_instance_valid(ui_list_layer):
+		ui_list_layer.visible = false
+
 func _toggle_ui_list():
 	var main_hud = get_parent()
 	# No interferir con el editor de layout (todas las ventanas se fuerzan visibles ahí)
@@ -650,8 +657,7 @@ func _toggle_ui_list():
 	if not is_instance_valid(ui_list_panel): return
 
 	if ui_list_panel.visible:
-		ui_list_panel.visible = false
-		if is_instance_valid(ui_list_layer): ui_list_layer.visible = false
+		_close_ui_list()
 		return
 
 	_refresh_ui_list_state()
@@ -659,6 +665,7 @@ func _toggle_ui_list():
 	ui_list_panel.visible = true
 	ui_list_panel.move_to_front()
 	_position_ui_list_panel()
+	UIWindowManager.register_open(ui_list_panel, _close_ui_list, Callable(), ui_list_panel)
 
 func _refresh_ui_list_state():
 	var main_hud = get_parent()
@@ -731,8 +738,7 @@ func _input(event):
 	if event is InputEventMouseButton and event.pressed:
 		if ui_list_panel.get_global_rect().has_point(event.position): return
 		if is_instance_valid(ui_list_btn) and ui_list_btn.get_global_rect().has_point(event.position): return
-		ui_list_panel.visible = false
-		if is_instance_valid(ui_list_layer): ui_list_layer.visible = false
+		_close_ui_list()
 
 func _on_login_success_touch(_d = null) -> void:
 	_setup_touch_buttons()

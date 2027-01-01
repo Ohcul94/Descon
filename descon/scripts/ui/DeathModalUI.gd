@@ -28,7 +28,7 @@ var local_player: Node = null
 
 func _ready():
 	name = "DeathModalUI"
-	layer = 110 # Por encima del HUD normal de juego (Layer 100)
+	layer = 210 # Por encima del HUD y de todas las ventanas normales
 
 	overlay = ColorRect.new()
 	overlay.color = Color(0.04, 0.01, 0.05, 0.78)

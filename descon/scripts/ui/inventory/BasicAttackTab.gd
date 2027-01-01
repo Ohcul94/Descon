@@ -53,6 +53,8 @@ func _bind_player_signal() -> void:
 			p_node.basic_attack_changed.connect(_on_player_basic_changed)
 
 func _exit_tree() -> void:
+	if UIWindowManager.is_reparenting:
+		return
 	if NetworkManager:
 		if NetworkManager.has_signal("basic_attack_updated") and NetworkManager.basic_attack_updated.is_connected(_on_remote_basic_updated):
 			NetworkManager.basic_attack_updated.disconnect(_on_remote_basic_updated)

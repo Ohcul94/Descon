@@ -13,10 +13,13 @@ class_name TutorialGuideUI
 #   y propulsores 3D anclados al hueso Hips de K.O.B.I.
 # ==============================================================================
 
+const ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
+const StatColors = preload("res://scripts/ui/StatColors.gd")
+
 const TYPEWRITER_CHARS_PER_SEC: float = 65.0
 const SKIP_FALLBACK_SECONDS: float = 2.0
-const KEY_COLOR_HEX: String = "#fbbf24"
-const ACCENT_COLOR_HEX: String = "#38bdf8"
+const KEY_COLOR_HEX: String = "#f2cf70"
+const ACCENT_COLOR_HEX: String = "#d6b87a"
 
 var _root: Control = null
 var _panel: PanelContainer = null
@@ -35,6 +38,7 @@ var _next_step_btn: Button = null
 var _close_btn: Button = null
 var _step_title_lbl: Label = null
 var _dialogue_lbl: RichTextLabel = null
+var _checklist_card: PanelContainer = null
 var _checklist_scroll: ScrollContainer = null
 var _checklist_box: VBoxContainer = null
 var _skip_btn: Button = null
@@ -252,84 +256,63 @@ func _build_ui() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 
-	# Marco resaltador de HUD (no bloquea clics del usuario)
+	# Marco resaltador de HUD en oro/bronce forjado (no bloquea clics del usuario)
 	_highlight_rect = Panel.new()
 	_highlight_rect.name = "HudHighlight"
 	_highlight_rect.visible = false
 	_highlight_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hl_style := StyleBoxFlat.new()
-	hl_style.bg_color = Color(0.0, 0.85, 1.0, 0.08)
-	hl_style.border_color = Color(0.0, 0.9, 1.0, 0.95)
+	hl_style.bg_color = ForgedUI.GOLD_GLOW
+	hl_style.border_color = ForgedUI.GOLD_BRIGHT
 	hl_style.set_border_width_all(3)
-	hl_style.set_corner_radius_all(8)
+	hl_style.set_corner_radius_all(6)
+	hl_style.shadow_color = Color(0.84, 0.72, 0.48, 0.35)
+	hl_style.shadow_size = 8
 	_highlight_rect.add_theme_stylebox_override("panel", hl_style)
 	_root.add_child(_highlight_rect)
 
-	# Panel compacto estilo Aerospace Tactical Glass
+	# Panel compacto unificado al estilo forjado ("Aether & Gold": hierro pavonado + bronce envejecido)
 	_panel = PanelContainer.new()
 	_panel.name = "DialoguePanel"
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.012, 0.022, 0.038, 0.96)
-	panel_style.border_color = Color(0.0, 0.85, 1.0, 0.82)
-	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(8)
-	panel_style.corner_detail = 12
-	panel_style.anti_aliasing = true
-	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
-	panel_style.shadow_size = 10
-	_panel.add_theme_stylebox_override("panel", panel_style)
+	ForgedUI.apply_forged_chrome(_panel, true, false)
 	_root.add_child(_panel)
 
 	var outer_margin := MarginContainer.new()
-	outer_margin.add_theme_constant_override("margin_left", 10)
-	outer_margin.add_theme_constant_override("margin_right", 10)
-	outer_margin.add_theme_constant_override("margin_top", 8)
-	outer_margin.add_theme_constant_override("margin_bottom", 8)
+	outer_margin.add_theme_constant_override("margin_left", 12)
+	outer_margin.add_theme_constant_override("margin_right", 12)
+	outer_margin.add_theme_constant_override("margin_top", 10)
+	outer_margin.add_theme_constant_override("margin_bottom", 12)
 	_panel.add_child(outer_margin)
 
 	var main_vbox := VBoxContainer.new()
-	main_vbox.add_theme_constant_override("separation", 6)
+	main_vbox.add_theme_constant_override("separation", 8)
 	main_vbox.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	outer_margin.add_child(main_vbox)
 
-	# --- Cabecera táctica arrastrable con nombre, flechas ◀ ▶, paso y botón ✕ ---
+	# --- Cabecera forjada arrastrable con nombre, flechas ◀ ▶, paso y botón ✕ ---
 	var header_bar := PanelContainer.new()
 	header_bar.name = "HeaderBar"
-	header_bar.custom_minimum_size = Vector2(0, 26)
+	header_bar.custom_minimum_size = Vector2(0, 32)
 	header_bar.mouse_filter = Control.MOUSE_FILTER_STOP
-	header_bar.mouse_default_cursor_shape = Control.CURSOR_MOVE
 	header_bar.tooltip_text = "Arrastrá para mover la guía"
-	var sb_header := StyleBoxFlat.new()
-	sb_header.bg_color = Color(0.01, 0.05, 0.09, 0.9)
-	sb_header.border_width_bottom = 1
-	sb_header.border_color = Color(0.2, 0.8, 1.0, 0.45)
-	sb_header.corner_radius_top_left = 5
-	sb_header.corner_radius_top_right = 5
-	header_bar.add_theme_stylebox_override("panel", sb_header)
+	ForgedUI.bind_forged_header_feedback(header_bar)
 	header_bar.gui_input.connect(_on_header_gui_input)
 	main_vbox.add_child(header_bar)
 
-	var header_margin := MarginContainer.new()
-	header_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header_margin.add_theme_constant_override("margin_left", 6)
-	header_margin.add_theme_constant_override("margin_right", 4)
-	header_margin.add_theme_constant_override("margin_top", 2)
-	header_margin.add_theme_constant_override("margin_bottom", 2)
-	header_bar.add_child(header_margin)
-
 	var header_row := HBoxContainer.new()
 	header_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header_row.add_theme_constant_override("separation", 4)
-	header_margin.add_child(header_row)
+	header_row.add_theme_constant_override("separation", 6)
+	header_bar.add_child(header_row)
 
 	_companion_name_lbl = Label.new()
 	_companion_name_lbl.text = "K.O.B.I."
+	_companion_name_lbl.theme_type_variation = &"ForgedTitle"
 	_companion_name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_companion_name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_companion_name_lbl.add_theme_color_override("font_color", Color(0.05, 0.9, 1.0))
+	_companion_name_lbl.add_theme_color_override("font_color", ForgedUI.TEXT_TITLE)
 	_companion_name_lbl.add_theme_font_size_override("font_size", 14)
 	header_row.add_child(_companion_name_lbl)
 
@@ -339,7 +322,7 @@ func _build_ui() -> void:
 	_companion_role_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_companion_role_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_companion_role_lbl.clip_text = true
-	_companion_role_lbl.add_theme_color_override("font_color", Color(0.62, 0.75, 0.88))
+	_companion_role_lbl.add_theme_color_override("font_color", ForgedUI.TEXT_SECONDARY)
 	_companion_role_lbl.add_theme_font_size_override("font_size", 12)
 	header_row.add_child(_companion_role_lbl)
 
@@ -347,17 +330,18 @@ func _build_ui() -> void:
 	_prev_step_btn.name = "PrevStepButton"
 	_prev_step_btn.text = "◀"
 	_prev_step_btn.tooltip_text = "Volver al paso anterior"
-	_prev_step_btn.custom_minimum_size = Vector2(22, 20)
-	_prev_step_btn.add_theme_font_size_override("font_size", 13)
-	_apply_tactical_btn_style(_prev_step_btn, Color(0.2, 0.8, 1.0, 0.6))
+	_prev_step_btn.custom_minimum_size = Vector2(24, 22)
+	_prev_step_btn.add_theme_font_size_override("font_size", 11)
+	_apply_forged_btn_style(_prev_step_btn, "nav")
 	_prev_step_btn.pressed.connect(_on_prev_arrow_pressed)
 	header_row.add_child(_prev_step_btn)
 
 	_step_counter_lbl = Label.new()
 	_step_counter_lbl.text = "1 / 1"
+	_step_counter_lbl.theme_type_variation = &"ForgedValue"
 	_step_counter_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_step_counter_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_step_counter_lbl.add_theme_color_override("font_color", Color(0.95, 0.78, 0.28))
+	_step_counter_lbl.add_theme_color_override("font_color", ForgedUI.GOLD_BRIGHT)
 	_step_counter_lbl.add_theme_font_size_override("font_size", 12)
 	header_row.add_child(_step_counter_lbl)
 
@@ -365,13 +349,13 @@ func _build_ui() -> void:
 	_next_step_btn.name = "NextStepButton"
 	_next_step_btn.text = "▶"
 	_next_step_btn.tooltip_text = "Adelantar al siguiente paso"
-	_next_step_btn.custom_minimum_size = Vector2(22, 20)
-	_next_step_btn.add_theme_font_size_override("font_size", 13)
-	_apply_tactical_btn_style(_next_step_btn, Color(0.2, 0.8, 1.0, 0.6))
+	_next_step_btn.custom_minimum_size = Vector2(24, 22)
+	_next_step_btn.add_theme_font_size_override("font_size", 11)
+	_apply_forged_btn_style(_next_step_btn, "nav")
 	_next_step_btn.pressed.connect(_on_next_arrow_pressed)
 	header_row.add_child(_next_step_btn)
 
-	_close_btn = preload("res://scripts/ui/ForgedUIStyle.gd").make_close_button(_on_close_x_pressed, 24.0, "Cerrar guía (no volver a mostrar)")
+	_close_btn = ForgedUI.make_close_button(_on_close_x_pressed, 24.0, "Cerrar guía (no volver a mostrar)")
 	_close_btn.name = "CloseButton"
 	header_row.add_child(_close_btn)
 
@@ -382,14 +366,24 @@ func _build_ui() -> void:
 	main_vbox.add_child(body_row)
 
 	var avatar_frame := PanelContainer.new()
-	avatar_frame.custom_minimum_size = Vector2(92, 92)
+	avatar_frame.custom_minimum_size = Vector2(94, 94)
 	avatar_frame.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	avatar_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var av_style := StyleBoxFlat.new()
-	av_style.bg_color = Color(0.015, 0.035, 0.08, 0.95)
-	av_style.border_color = Color(0.0, 0.82, 0.95, 0.55)
-	av_style.set_border_width_all(1)
-	av_style.set_corner_radius_all(8)
+	av_style.bg_color = ForgedUI.BG_INSET
+	av_style.border_color = Color(ForgedUI.GOLD_PRIMARY.r, ForgedUI.GOLD_PRIMARY.g, ForgedUI.GOLD_PRIMARY.b, 0.72)
+	av_style.border_width_left = 1
+	av_style.border_width_right = 1
+	av_style.border_width_top = 2
+	av_style.border_width_bottom = 1
+	av_style.set_corner_radius_all(4)
+	av_style.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+	av_style.shadow_size = 6
+	av_style.shadow_offset = Vector2(0, 2)
+	av_style.content_margin_left = 2
+	av_style.content_margin_right = 2
+	av_style.content_margin_top = 2
+	av_style.content_margin_bottom = 2
 	avatar_frame.add_theme_stylebox_override("panel", av_style)
 	body_row.add_child(avatar_frame)
 
@@ -419,8 +413,9 @@ func _build_ui() -> void:
 
 	_step_title_lbl = Label.new()
 	_step_title_lbl.text = ""
+	_step_title_lbl.theme_type_variation = &"ForgedSection"
 	_step_title_lbl.clip_text = true
-	_step_title_lbl.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
+	_step_title_lbl.add_theme_color_override("font_color", ForgedUI.GOLD_BRIGHT)
 	_step_title_lbl.add_theme_font_size_override("font_size", 14)
 	text_col.add_child(_step_title_lbl)
 
@@ -430,32 +425,50 @@ func _build_ui() -> void:
 	_dialogue_lbl.scroll_active = true
 	_dialogue_lbl.scroll_following = false
 	_dialogue_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
-	_dialogue_lbl.custom_minimum_size = Vector2(220, 76)
+	_dialogue_lbl.custom_minimum_size = Vector2(220, 78)
 	_dialogue_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_dialogue_lbl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_dialogue_lbl.add_theme_color_override("default_color", Color(0.88, 0.93, 0.98))
+	_dialogue_lbl.add_theme_color_override("default_color", ForgedUI.TEXT_PRIMARY)
 	_dialogue_lbl.add_theme_font_size_override("normal_font_size", 11)
 	_dialogue_lbl.add_theme_font_size_override("bold_font_size", 11)
 	_dialogue_lbl.gui_input.connect(_on_dialogue_gui_input)
 	text_col.add_child(_dialogue_lbl)
 
-	# --- Checklist de Misiones/Objetivos del Paso (1, 2 o N checks) ---
+	# --- Checklist de Misiones/Objetivos del Paso en tarjeta empotrada forjada ---
+	_checklist_card = PanelContainer.new()
+	_checklist_card.name = "ObjectivesCard"
+	_checklist_card.visible = false
+	var cl_style := ForgedUI.make_card_style(ForgedUI.GOLD_MUTED, ForgedUI.BG_INSET, 2)
+	cl_style.content_margin_left = 8
+	cl_style.content_margin_right = 8
+	cl_style.content_margin_top = 5
+	cl_style.content_margin_bottom = 5
+	_checklist_card.add_theme_stylebox_override("panel", cl_style)
+	main_vbox.add_child(_checklist_card)
+
 	_checklist_scroll = ScrollContainer.new()
-	_checklist_scroll.visible = false
 	_checklist_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_checklist_scroll.custom_minimum_size = Vector2(0, 24)
 	_checklist_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_checklist_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	main_vbox.add_child(_checklist_scroll)
+	_checklist_card.add_child(_checklist_scroll)
 
 	_checklist_box = VBoxContainer.new()
 	_checklist_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_checklist_box.add_theme_constant_override("separation", 3)
 	_checklist_scroll.add_child(_checklist_box)
 
-	# --- Pie compacto: Saltar + Siguiente ---
+	# Separador sutil antes del pie
+	var footer_sep := HSeparator.new()
+	var sep_sb := StyleBoxLine.new()
+	sep_sb.color = Color(ForgedUI.GOLD_MUTED.r, ForgedUI.GOLD_MUTED.g, ForgedUI.GOLD_MUTED.b, 0.45)
+	sep_sb.thickness = 1
+	footer_sep.add_theme_stylebox_override("separator", sep_sb)
+	main_vbox.add_child(footer_sep)
+
+	# --- Pie forjado: Saltar + Siguiente ---
 	var footer_row := HBoxContainer.new()
-	footer_row.add_theme_constant_override("separation", 6)
+	footer_row.add_theme_constant_override("separation", 8)
 	footer_row.alignment = BoxContainer.ALIGNMENT_END
 	main_vbox.add_child(footer_row)
 
@@ -465,44 +478,100 @@ func _build_ui() -> void:
 	footer_row.add_child(spacer_f)
 
 	_skip_btn = Button.new()
-	_skip_btn.text = "⏳ Saltar (2s)"
+	_skip_btn.text = "SALTAR (2s)"
 	_skip_btn.disabled = true
-	_skip_btn.custom_minimum_size = Vector2(88, 24)
+	_skip_btn.custom_minimum_size = Vector2(96, 26)
 	_skip_btn.add_theme_font_size_override("font_size", 12)
-	_apply_tactical_btn_style(_skip_btn, Color(0.55, 0.65, 0.78, 0.7))
+	_apply_forged_btn_style(_skip_btn, "secondary")
 	_skip_btn.pressed.connect(_on_skip_pressed)
 	footer_row.add_child(_skip_btn)
 
 	_next_btn = Button.new()
-	_next_btn.text = "Siguiente ▶"
-	_next_btn.custom_minimum_size = Vector2(124, 24)
+	_next_btn.text = "SIGUIENTE ▶"
+	_next_btn.custom_minimum_size = Vector2(128, 26)
 	_next_btn.add_theme_font_size_override("font_size", 12)
-	_apply_tactical_btn_style(_next_btn, Color(0.0, 0.85, 1.0, 0.85))
+	_apply_forged_btn_style(_next_btn, "primary")
 	_next_btn.pressed.connect(_on_next_pressed)
 	footer_row.add_child(_next_btn)
 
 
-func _apply_tactical_btn_style(btn: Button, border_col: Color) -> void:
+func _apply_forged_btn_style(btn: Button, variant: String = "secondary") -> void:
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
 	var sb_n := StyleBoxFlat.new()
-	sb_n.bg_color = Color(0.03, 0.08, 0.14, 0.92)
-	sb_n.border_color = border_col
-	sb_n.set_border_width_all(1)
-	sb_n.set_corner_radius_all(5)
+	sb_n.border_width_left = 1
+	sb_n.border_width_right = 1
+	sb_n.border_width_top = 1
+	sb_n.border_width_bottom = 2
+	sb_n.set_corner_radius_all(3)
+	sb_n.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+	sb_n.shadow_size = 4
+	sb_n.shadow_offset = Vector2(0, 1)
+
+	match variant:
+		"nav":
+			sb_n.bg_color = Color(0.088, 0.080, 0.070, 0.96)
+			sb_n.border_color = Color(0.52, 0.42, 0.27, 0.88)
+			sb_n.content_margin_left = 4
+			sb_n.content_margin_right = 4
+			sb_n.content_margin_top = 1
+			sb_n.content_margin_bottom = 1
+		"primary":
+			sb_n.bg_color = Color(0.135, 0.110, 0.076, 0.98)
+			sb_n.border_color = Color(0.76, 0.63, 0.40, 0.94)
+			sb_n.content_margin_left = 10
+			sb_n.content_margin_right = 10
+			sb_n.content_margin_top = 3
+			sb_n.content_margin_bottom = 3
+		_:
+			sb_n.bg_color = Color(0.082, 0.075, 0.066, 0.95)
+			sb_n.border_color = Color(0.42, 0.34, 0.22, 0.82)
+			sb_n.content_margin_left = 10
+			sb_n.content_margin_right = 10
+			sb_n.content_margin_top = 3
+			sb_n.content_margin_bottom = 3
+
+	var sb_h := sb_n.duplicate()
+	if variant == "primary":
+		sb_h.bg_color = Color(0.195, 0.160, 0.108, 0.99)
+		sb_h.border_color = Color(0.95, 0.83, 0.56, 0.98)
+	else:
+		sb_h.bg_color = Color(0.145, 0.125, 0.098, 0.98)
+		sb_h.border_color = ForgedUI.GOLD_BRIGHT
+	sb_h.shadow_color = Color(0.75, 0.58, 0.30, 0.25)
+	sb_h.shadow_size = 6
+
+	var sb_p := sb_n.duplicate()
+	sb_p.bg_color = Color(0.055, 0.048, 0.040, 0.99)
+	sb_p.border_color = ForgedUI.GOLD_BRIGHT
+	sb_p.border_width_top = 2
+	sb_p.border_width_bottom = 1
+
+	var sb_d := sb_n.duplicate()
+	sb_d.bg_color = Color(0.048, 0.045, 0.042, 0.72)
+	sb_d.border_color = Color(0.24, 0.21, 0.18, 0.55)
+	sb_d.shadow_size = 0
+
 	btn.add_theme_stylebox_override("normal", sb_n)
-
-	var sb_h := StyleBoxFlat.new()
-	sb_h.bg_color = Color(0.06, 0.16, 0.26, 0.98)
-	sb_h.border_color = Color(0.2, 0.95, 1.0, 0.95)
-	sb_h.set_border_width_all(1)
-	sb_h.set_corner_radius_all(5)
 	btn.add_theme_stylebox_override("hover", sb_h)
-
-	var sb_d := StyleBoxFlat.new()
-	sb_d.bg_color = Color(0.02, 0.04, 0.08, 0.7)
-	sb_d.border_color = Color(0.3, 0.35, 0.45, 0.35)
-	sb_d.set_border_width_all(1)
-	sb_d.set_corner_radius_all(5)
+	btn.add_theme_stylebox_override("pressed", sb_p)
 	btn.add_theme_stylebox_override("disabled", sb_d)
+	btn.add_theme_stylebox_override("focus", sb_h)
+
+	if variant == "primary":
+		btn.add_theme_color_override("font_color", Color(0.97, 0.90, 0.74, 1.0))
+		btn.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.85, 1.0))
+		btn.add_theme_color_override("font_pressed_color", ForgedUI.GOLD_BRIGHT)
+	elif variant == "nav":
+		btn.add_theme_color_override("font_color", ForgedUI.TEXT_TITLE)
+		btn.add_theme_color_override("font_hover_color", Color(0.99, 0.94, 0.82, 1.0))
+		btn.add_theme_color_override("font_pressed_color", ForgedUI.GOLD_BRIGHT)
+	else:
+		btn.add_theme_color_override("font_color", ForgedUI.TEXT_SECONDARY)
+		btn.add_theme_color_override("font_hover_color", ForgedUI.TEXT_TITLE)
+		btn.add_theme_color_override("font_pressed_color", ForgedUI.GOLD_BRIGHT)
+	btn.add_theme_color_override("font_disabled_color", ForgedUI.TEXT_MUTED)
 
 
 func _setup_3d_stage() -> void:
@@ -1061,17 +1130,17 @@ func _build_step_objectives(step: Dictionary) -> void:
 
 	if _active_objectives.is_empty():
 		_completed_steps[_current_index] = true
-		if is_instance_valid(_checklist_scroll):
-			_checklist_scroll.visible = false
+		if is_instance_valid(_checklist_card):
+			_checklist_card.visible = false
 		_all_objectives_done = true
 		var is_last := (_current_index >= _steps.size() - 1)
-		var btn_label: String = str(step.get("actionLabel", "")).strip_edges()
+		var btn_label: String = str(step.get("actionLabel", "")).strip_edges().to_upper()
 		if is_instance_valid(_next_btn):
 			_next_btn.disabled = false
 			if is_last:
-				_next_btn.text = btn_label if btn_label != "" else "Finalizar ✓"
+				_next_btn.text = btn_label if btn_label != "" else "FINALIZAR ✓"
 			else:
-				_next_btn.text = (btn_label + " ▶") if btn_label != "" else "Siguiente ▶"
+				_next_btn.text = (btn_label + " ▶") if btn_label != "" else "SIGUIENTE ▶"
 		return
 
 	var already_completed := bool(_completed_steps.get(_current_index, false)) or (_current_index < _max_unlocked_index)
@@ -1096,7 +1165,8 @@ func _build_step_objectives(step: Dictionary) -> void:
 		var rows_count := _active_objectives.size()
 		var box_h := clampf(float(rows_count) * 19.0 + 4.0, 22.0, 68.0)
 		_checklist_scroll.custom_minimum_size = Vector2(0.0, box_h)
-		_checklist_scroll.visible = true
+		if is_instance_valid(_checklist_card):
+			_checklist_card.visible = true
 
 	_refresh_objectives_progress()
 
@@ -1108,9 +1178,9 @@ func _update_objective_row_visual(obj: Dictionary) -> void:
 	var lbl := row_lbl as RichTextLabel
 	var txt: String = _format_dialogue_bbcode(str(obj.get("label", "")))
 	if bool(obj.get("done", false)):
-		lbl.text = "[color=#5eead4]✅ " + str(obj.get("label", "")).replace("[", "[lb]") + "[/color]"
+		lbl.text = "[color=" + StatColors.hex(StatColors.POSITIVE) + "][b]✓[/b] " + str(obj.get("label", "")).replace("[", "[lb]") + "[/color]"
 	else:
-		lbl.text = "[color=#e2e8f0]☐ " + txt + "[/color]"
+		lbl.text = "[color=#e8e3d9][color=#c9a86a]◆[/color] " + txt + "[/color]"
 
 
 func _refresh_objectives_progress() -> void:
@@ -1130,10 +1200,10 @@ func _refresh_objectives_progress() -> void:
 		if _all_objectives_done:
 			_next_btn.disabled = false
 			var is_last := (_current_index >= _steps.size() - 1)
-			_next_btn.text = "Finalizar ✓" if is_last else "Siguiente ▶"
+			_next_btn.text = "FINALIZAR ✓" if is_last else "SIGUIENTE ▶"
 		else:
 			_next_btn.disabled = true
-			_next_btn.text = "⏳ (%d/%d)" % [done_count, total]
+			_next_btn.text = "PROGRESO (%d/%d)" % [done_count, total]
 	_update_nav_arrows()
 
 
@@ -1232,11 +1302,11 @@ func _update_skip_button() -> void:
 	if _elapsed_total >= _skip_delay:
 		if _skip_btn.disabled:
 			_skip_btn.disabled = false
-			_skip_btn.text = "⏭ Saltar"
+			_skip_btn.text = "SALTAR"
 	else:
 		var remaining := int(ceil(_skip_delay - _elapsed_total))
 		_skip_btn.disabled = true
-		_skip_btn.text = "⏳ Saltar (%ds)" % maxi(1, remaining)
+		_skip_btn.text = "SALTAR (%ds)" % maxi(1, remaining)
 
 
 func _animate_companion(delta: float) -> void:

@@ -134,11 +134,15 @@ func toggle():
 		if NetworkManager:
 			NetworkManager.send_event("getQuestsState", {})
 		update_ui()
-		if get_parent():
-			get_parent().move_child(self, get_parent().get_child_count() - 1)
-			z_index = 105
+		UIWindowManager.register_open(self, func():
+			if is_open: toggle()
+		, Callable(), window_panel)
 	else:
-		z_index = 0
+		UIWindowManager.register_close(self)
+
+	var hud = get_tree().get_first_node_in_group("hud")
+	if is_instance_valid(hud) and hud.has_method("_update_icon_state"):
+		hud._update_icon_state("Quests", is_open)
 
 
 func _reposition_window():
@@ -189,9 +193,3 @@ func _input(event: InputEvent):
 		toggle()
 		get_viewport().set_input_as_handled()
 		return
-
-	if not is_open: return
-
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		toggle()
-		get_viewport().set_input_as_handled()

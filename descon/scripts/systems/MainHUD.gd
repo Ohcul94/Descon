@@ -436,6 +436,42 @@ func _input(event: InputEvent):
 			get_viewport().set_input_as_handled()
 			return
 
+	# Manejo centralizado de ESCAPE (LIFO por orden de apertura de ventanas y modales)
+	var is_esc_press: bool = (
+		(event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE)
+		or event.is_action_pressed("ui_menu")
+		or event.is_action_pressed("ui_cancel")
+	)
+	if is_esc_press:
+		var esc_focus := get_viewport().gui_get_focus_owner()
+		# Si el foco está escribiendo en el Chat, soltar el foco del Chat sin cerrar ventanas detrás
+		if esc_focus is LineEdit or esc_focus is TextEdit:
+			var in_chat := false
+			var p_walk: Node = esc_focus
+			while is_instance_valid(p_walk):
+				if p_walk.is_in_group("chat_ui"):
+					in_chat = true
+					break
+				p_walk = p_walk.get_parent()
+			if in_chat:
+				esc_focus.release_focus()
+				get_viewport().set_input_as_handled()
+				return
+
+		if UIWindowManager.try_handle_escape():
+			get_viewport().set_input_as_handled()
+			return
+
+		if is_instance_valid(_target_entity):
+			clear_target()
+			get_viewport().set_input_as_handled()
+			return
+
+		if event.is_action_pressed("ui_menu") and not (esc_focus is LineEdit or esc_focus is TextEdit):
+			toggle_esc_menu()
+			get_viewport().set_input_as_handled()
+			return
+
 	var ui_nodes = get_tree().get_nodes_in_group("inventory_ui")
 	for ui in ui_nodes:
 		if ui.visible:
@@ -446,13 +482,6 @@ func _input(event: InputEvent):
 	var focus_node = get_viewport().gui_get_focus_owner()
 	if focus_node is LineEdit or focus_node is TextEdit: return
 	if is_instance_valid(_settings_menu) and _settings_menu.visible: return
-
-	# ESC: deseleccionar target ANTES del menú ESC
-	if is_instance_valid(_target_entity):
-		if event.is_action_pressed("ui_menu") or event.is_action_pressed("ui_cancel"):
-			clear_target()
-			get_viewport().set_input_as_handled()
-			return
 
 	if event.is_action_pressed("ui_inventory"):
 		toggle_player_inventory()
@@ -1014,7 +1043,7 @@ var _notifier_container: VBoxContainer = null
 func _setup_notifier():
 	var layer = CanvasLayer.new()
 	layer.name = "HUD_Notifier_Layer"
-	layer.layer = 120 # Capa súper elevada para dibujar arriba de todos los paneles (F1, F2, etc.)
+	layer.layer = 220 # Capa súper elevada para dibujar arriba de todos los paneles y modales
 	add_child(layer)
 	
 	_notifier_container = VBoxContainer.new()
@@ -1140,7 +1169,7 @@ func _format_val(v):
 # --- MENÚ ESC v220.85 ---
 func toggle_esc_menu():
 	if _esc_menu and _esc_menu.visible:
-		_esc_menu.visible = false
+		_close_esc_menu()
 		if is_editing_layout: toggle_hud_editing()
 		return
 	
@@ -1150,6 +1179,8 @@ func toggle_esc_menu():
 	_esc_menu.visible = true
 	_esc_menu.reset_size()
 	_esc_menu.global_position = (get_viewport_rect().size - _esc_menu.size) / 2.0
+	_update_icon_state("EscMenu", true)
+	UIWindowManager.register_open(_esc_menu, _close_esc_menu)
 
 func _get_default_positions() -> Dictionary:
 	var default_layout = {
@@ -1265,8 +1296,7 @@ func _create_esc_menu():
 	hdr_hbox.add_child(title)
 	
 	var x_btn = forged.make_close_button(func():
-		_esc_menu.visible = false
-		_update_icon_state("EscMenu", false)
+		_close_esc_menu()
 	, 22.0, "Cerrar (ESC)")
 	hdr_hbox.add_child(x_btn)
 	
@@ -1327,7 +1357,7 @@ func _create_esc_menu():
 	
 	var config_btn: Button = make_esc_btn.call("CONFIGURACIONES")
 	config_btn.pressed.connect(func():
-		_esc_menu.visible = false
+		_close_esc_menu()
 		_open_settings()
 	)
 	vbox.add_child(config_btn)
@@ -1372,8 +1402,7 @@ func _create_esc_menu():
 	
 	var close_btn: Button = make_esc_btn.call("VOLVER AL JUEGO", forged.TEXT_TITLE)
 	close_btn.pressed.connect(func():
-		_esc_menu.visible = false
-		_update_icon_state("EscMenu", false)
+		_close_esc_menu()
 	)
 	vbox.add_child(close_btn)
 	
@@ -1518,6 +1547,9 @@ func _is_pos_over_priority_ui(p: Vector2, ignore_editable: bool = false) -> bool
 			if p_hud.get_global_rect().has_point(p): return true
 
 	# Ventanas modales y tácticas flotantes (Inventario, Stats, Clan, Talentos, Mapa, Inspeccionar, Misiones, Baúl, Trade, etc.)
+	if UIWindowManager.is_point_over_any_window(p):
+		return true
+
 	var floating_groups = [
 		"inventory_ui", "player_inventory_ui", "stats_ui", "player_stats_ui",
 		"clan_ui", "player_clan_ui", "talents_ui", "player_talents_ui",
@@ -1606,7 +1638,7 @@ func toggle_hud_editing(slot_index: int = -1):
 		if not edit_container:
 			edit_container = CanvasLayer.new()
 			edit_container.name = "EditLayoutUI"
-			edit_container.layer = 110
+			edit_container.layer = 175
 			
 			var grid = ColorRect.new()
 			grid.name = "AlignmentGrid"
@@ -2679,7 +2711,10 @@ func _cancel_trade_selection():
 			p.scale = Vector2.ONE
 
 func _close_esc_menu():
-	if is_instance_valid(_esc_menu): _esc_menu.visible = false
+	if is_instance_valid(_esc_menu):
+		_esc_menu.visible = false
+		UIWindowManager.register_close(_esc_menu)
+	_update_icon_state("EscMenu", false)
 
 func _get_entity_under_mouse():
 	var m_pos = get_viewport().get_canvas_transform().affine_inverse() * get_viewport().get_mouse_position()
@@ -4174,7 +4209,9 @@ func _setup_social_media_camera_ui() -> Control:
 	return ui
 
 func toggle_social_media_camera_ui():
-	var ui = get_node_or_null("SocialMediaCameraUI")
+	var ui = get_tree().get_first_node_in_group("social_camera_ui")
+	if not is_instance_valid(ui):
+		ui = get_node_or_null("SocialMediaCameraUI")
 	if not is_instance_valid(ui):
 		ui = _setup_social_media_camera_ui()
 	
@@ -4201,7 +4238,8 @@ func sync_platform_mode():
 
 func close_all_hud_modals():
 	print("[MainHUD] Conexión perdida. Limpiando todos los modales e interfaces activas...")
-	if is_instance_valid(_esc_menu): _esc_menu.visible = false
+	UIWindowManager.close_all()
+	_close_esc_menu()
 	if is_instance_valid(_settings_menu): _settings_menu.visible = false
 	if is_instance_valid(_bug_report_ui): _bug_report_ui.visible = false
 	if is_instance_valid(_support_mailbox_ui): _support_mailbox_ui.visible = false

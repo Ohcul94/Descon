@@ -3,6 +3,7 @@
 // Cada ítem/habilidad soporta un array `requirements` con condiciones que TODAS deben cumplirse (AND).
 const REQUIREMENTS_TYPES = [
     { value: 'level', label: 'Nivel mínimo' },
+    { value: 'part_colors', label: 'Partes de color equipadas' },
     { value: 'ship', label: 'Nave requerida' },
     { value: 'quest_completed', label: 'Misión completada' },
     { value: 'unlock', label: 'Desbloqueo especial' },
@@ -43,12 +44,13 @@ function reqSetType(secId, idx, type) {
     if (!item || !Array.isArray(item.requirements)) return;
     const req = item.requirements[idx];
     req.type = type;
-    if (type === 'level') { if (req.min === undefined) req.min = 1; delete req.questId; delete req.key; delete req.label; delete req.esferas; delete req.shipId; }
-    else if (type === 'ship') { if (req.shipId === undefined) req.shipId = ''; delete req.min; delete req.questId; delete req.key; delete req.label; delete req.esferas; }
-    else if (type === 'quest_completed') { if (req.questId === undefined) req.questId = ''; delete req.min; delete req.key; delete req.label; delete req.esferas; delete req.shipId; }
-    else if (type === 'unlock') { if (req.key === undefined) req.key = ''; if (req.label === undefined) req.label = ''; delete req.min; delete req.questId; delete req.esferas; delete req.shipId; }
-    else if (type === 'spheres') { if (!Array.isArray(req.esferas) || req.esferas.length === 0) req.esferas = [{ color: 'verde', count: 1 }]; delete req.min; delete req.questId; delete req.key; delete req.label; delete req.shipId; delete req.talentId; delete req.minLevel; }
-    else if (type === 'talent') { if (req.talentId === undefined) req.talentId = ''; if (req.minLevel === undefined) req.minLevel = 1; delete req.min; delete req.questId; delete req.key; delete req.label; delete req.esferas; delete req.shipId; }
+    if (type === 'level') { if (req.min === undefined) req.min = 1; delete req.questId; delete req.key; delete req.label; delete req.esferas; delete req.parts; delete req.shipId; delete req.talentId; delete req.minLevel; }
+    else if (type === 'part_colors') { if (!Array.isArray(req.parts) || req.parts.length === 0) req.parts = [{ color: 'roja', count: 1 }]; delete req.min; delete req.questId; delete req.key; delete req.label; delete req.esferas; delete req.shipId; delete req.talentId; delete req.minLevel; }
+    else if (type === 'ship') { if (req.shipId === undefined) req.shipId = ''; delete req.min; delete req.questId; delete req.key; delete req.label; delete req.esferas; delete req.parts; }
+    else if (type === 'quest_completed') { if (req.questId === undefined) req.questId = ''; delete req.min; delete req.key; delete req.label; delete req.esferas; delete req.parts; delete req.shipId; }
+    else if (type === 'unlock') { if (req.key === undefined) req.key = ''; if (req.label === undefined) req.label = ''; delete req.min; delete req.questId; delete req.esferas; delete req.parts; delete req.shipId; }
+    else if (type === 'spheres') { if (!Array.isArray(req.esferas) || req.esferas.length === 0) req.esferas = [{ color: 'verde', count: 1 }]; delete req.min; delete req.questId; delete req.key; delete req.label; delete req.parts; delete req.shipId; delete req.talentId; delete req.minLevel; }
+    else if (type === 'talent') { if (req.talentId === undefined) req.talentId = ''; if (req.minLevel === undefined) req.minLevel = 1; delete req.min; delete req.questId; delete req.key; delete req.label; delete req.esferas; delete req.parts; delete req.shipId; }
     renderRequirementsSection(secId);
 }
 function reqSetValue(secId, idx, key, value) {
@@ -70,13 +72,67 @@ function reqSetValue(secId, idx, key, value) {
 // Formato generado: { "type": "spheres", "esferas": [ { "color": "verde", "count": 2 }, ... ] }
 // ============================================================
 const SPHERE_COLOR_OPTIONS = [
-    { value: 'verde', label: '🟢 Verde' },
-    { value: 'azul', label: '🔵 Azul' },
-    { value: 'roja', label: '🔴 Roja' },
-    { value: 'amarilla', label: '🟡 Amarilla' }
+    { value: 'roja',     label: '🔴 Roja (Ataque)' },
+    { value: 'azul',     label: '🔵 Azul (Defensa)' },
+    { value: 'verde',    label: '🟢 Verde (Curación)' },
+    { value: 'amarilla', label: '🟡 Amarilla (Utilidad)' }
 ];
 function sphereColorOptions(selected) {
     return SPHERE_COLOR_OPTIONS.map(c => `<option value="${c.value}" ${selected === c.value ? 'selected' : ''}>${c.label}</option>`).join('');
+}
+function reqPartTotal(req) {
+    return (Array.isArray(req.parts) ? req.parts : []).reduce((s, e) => s + (Number(e && e.count) || 0), 0);
+}
+function reqSetPartColor(secId, idx, pi, key, value) {
+    const item = reqGetItem(secId);
+    if (!item || !Array.isArray(item.requirements)) return;
+    const req = item.requirements[idx];
+    if (!Array.isArray(req.parts) || !req.parts[pi]) return;
+    if (key === 'color') req.parts[pi].color = value;
+    else if (key === 'count') req.parts[pi].count = Math.min(4, Math.max(1, parseInt(value) || 1));
+    renderRequirementsSection(secId);
+}
+function reqAddPartColor(secId, idx) {
+    const item = reqGetItem(secId);
+    if (!item || !Array.isArray(item.requirements)) return;
+    const req = item.requirements[idx];
+    if (!Array.isArray(req.parts)) req.parts = [];
+    if (reqPartTotal(req) >= 4) return;
+    req.parts.push({ color: 'roja', count: 1 });
+    renderRequirementsSection(secId);
+}
+function reqRemovePartColor(secId, idx, pi) {
+    const item = reqGetItem(secId);
+    if (!item || !Array.isArray(item.requirements)) return;
+    const req = item.requirements[idx];
+    if (!Array.isArray(req.parts)) return;
+    req.parts.splice(pi, 1);
+    if (req.parts.length === 0) req.parts = [{ color: 'roja', count: 1 }];
+    renderRequirementsSection(secId);
+}
+function requirementsPartColorsFieldHtml(secId, idx, req) {
+    const list = Array.isArray(req.parts) ? req.parts : [];
+    const total = list.reduce((s, e) => s + (Number(e && e.count) || 0), 0);
+    let rowsHtml = '';
+    list.forEach((e, pi) => {
+        rowsHtml += `
+            <div style="display:flex; gap:6px; align-items:center;">
+                <select style="width:160px; background:#1a1a2e; color:#fff; border:1px solid rgba(255,255,255,0.15); border-radius:4px; padding:2px 4px; font-size:0.68rem;" onchange="reqSetPartColor('${secId}', ${idx}, ${pi}, 'color', this.value)">${sphereColorOptions(e && e.color)}</select>
+                <select style="width:110px; background:#1a1a2e; color:#fff; border:1px solid rgba(255,255,255,0.15); border-radius:4px; padding:2px 4px; font-size:0.68rem;" onchange="reqSetPartColor('${secId}', ${idx}, ${pi}, 'count', this.value)">${[1, 2, 3, 4].map(n => `<option value="${n}" ${Number(e && e.count) === n ? 'selected' : ''}>${n} ${n === 1 ? 'parte' : 'partes'}</option>`).join('')}</select>
+                <button style="background:none; border:none; color:#ff4444; cursor:pointer; font-size:11px;" title="Quitar color" onclick="reqRemovePartColor('${secId}', ${idx}, ${pi})">✕</button>
+            </div>`;
+    });
+    const addBtn = total >= 4
+        ? `<button disabled style="background:rgba(0,210,255,0.08); border:1px solid rgba(0,210,255,0.25); color:var(--primary); cursor:not-allowed; border-radius:4px; padding:2px 8px; font-size:0.6rem; opacity:0.4;" title="Máximo 4 partes equipables (Arma, Escudo, Propulsión y Alas)">+ COLOR</button>`
+        : `<button style="background:rgba(0,210,255,0.08); border:1px solid rgba(0,210,255,0.25); color:var(--primary); cursor:pointer; border-radius:4px; padding:2px 8px; font-size:0.6rem;" onclick="reqAddPartColor('${secId}', ${idx})" title="Agregar otro color requerido">+ COLOR</button>`;
+    return `
+        <div style="flex:1; display:flex; flex-direction:column; gap:4px; min-width:260px;">
+            ${rowsHtml || '<span style="font-size:0.65rem; opacity:0.5;">Sin partes requeridas.</span>'}
+            <div style="display:flex; gap:10px; align-items:center;">
+                ${addBtn}
+                <span style="font-size:0.6rem; ${total > 4 ? 'color:#ff5555; font-weight:bold;' : 'opacity:0.6;'}">Total: ${total} / 4 partes de nave</span>
+            </div>
+        </div>`;
 }
 function reqSphereTotal(req) {
     return (Array.isArray(req.esferas) ? req.esferas : []).reduce((s, e) => s + (Number(e && e.count) || 0), 0);
@@ -170,8 +226,9 @@ function requirementsSectionHtml(secId, itemExpr) {
                 <input type="text" value="${reqAttrEscape(req.key || '')}" placeholder="Clave: item:w_laser_1 | skill:X | map:2 | talent:combat:0" title="Clave del desbloqueo. La misión debe otorgarla con el mismo tipo y ID." style="flex:1; min-width:180px; background:#1a1a2e; color:#fff; border:1px solid rgba(255,255,255,0.15); border-radius:4px; padding:2px 4px; font-size:0.65rem;" onchange="reqSetValue('${secId}', ${idx}, 'key', this.value)">
                 <input type="text" value="${reqAttrEscape(req.label || '')}" placeholder="Nombre visible (ej: Cañón de Plasma)" title="Nombre que verá el jugador al intentar usar el objeto" style="flex:1; min-width:120px; background:#1a1a2e; color:#fff; border:1px solid rgba(255,255,255,0.15); border-radius:4px; padding:2px 4px; font-size:0.65rem;" onchange="reqSetValue('${secId}', ${idx}, 'label', this.value)">
             `;
+        } else if (type === 'part_colors') {
+            valueField = requirementsPartColorsFieldHtml(secId, idx, req);
         } else if (type === 'spheres') {
-            // v650.0: Editor dinámico de esferas (mezcla de colores, 1 a 4 esferas total)
             valueField = requirementsSpheresFieldHtml(secId, idx, req);
         } else if (type === 'talent') {
             const tc = (typeof config !== 'undefined' && config.talentsConfig) ? config.talentsConfig : {};

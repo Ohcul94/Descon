@@ -171,24 +171,17 @@ func toggle():
 	if is_open:
 		_reposition_window()
 		update_ui()
-		if get_parent():
-			get_parent().move_child(self, get_parent().get_child_count() - 1)
-			z_index = 105
+		UIWindowManager.register_open(self, func():
+			if is_open: toggle()
+		, Callable(), window_panel)
 	else:
-		z_index = 0
+		UIWindowManager.register_close(self)
+	var hud = get_tree().get_first_node_in_group("hud")
+	if is_instance_valid(hud) and hud.has_method("_update_icon_state"):
+		hud._update_icon_state("Combos", is_open)
 
-func _input(event: InputEvent):
-	if not is_open:
-		return
-	var focus_node = get_viewport().gui_get_focus_owner()
-	if focus_node is LineEdit or focus_node is TextEdit:
-		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		toggle()
-		var hud = get_tree().get_first_node_in_group("main_hud")
-		if is_instance_valid(hud) and hud.has_method("_update_icon_state"):
-			hud._update_icon_state("Combos", false)
-		get_viewport().set_input_as_handled()
+func _input(_event: InputEvent):
+	pass
 
 func _reposition_window():
 	if not is_instance_valid(window_panel): return

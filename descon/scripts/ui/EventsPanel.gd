@@ -103,6 +103,19 @@ func _ready():
 		# Protocolo de exorcismo de títulos (como en Inventory.gd)
 		for child in win.get_children():
 			if child is Label: child.visible = false
+		# Botón X real en cabecera (respeta apilamiento de CanvasLayer)
+		if not win.get_node_or_null("BtnCloseF2"):
+			var btn_close := preload("res://scripts/ui/ForgedUIStyle.gd").make_close_button(func():
+				if is_open:
+					toggle()
+			, 26.0, "Cerrar (F2 / ESC)")
+			btn_close.name = "BtnCloseF2"
+			btn_close.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+			btn_close.offset_left = -36.0
+			btn_close.offset_right = -10.0
+			btn_close.offset_top = 6.0
+			btn_close.offset_bottom = 32.0
+			win.add_child(btn_close)
 	
 	if queue_btn:
 		queue_btn.pressed.connect(_on_queue_pressed)
@@ -130,15 +143,16 @@ func toggle():
 	visible = is_open
 	
 	if is_open:
-		# Traer al frente
-		if get_parent():
-			get_parent().move_child(self, get_parent().get_child_count() - 1)
-		top_level = true
-		z_index = 100
 		_update_ui()
+		UIWindowManager.register_open(self, func():
+			if is_open: toggle()
+		, Callable(), get_node_or_null("Window"))
 	else:
-		top_level = false
-		z_index = 0
+		UIWindowManager.register_close(self)
+
+	var hud = get_tree().get_first_node_in_group("hud")
+	if is_instance_valid(hud) and hud.has_method("_update_icon_state"):
+		hud._update_icon_state("Events", is_open)
 		
 	queue_redraw()
 
@@ -163,28 +177,8 @@ func _draw():
 	# Dibujar contenedor modal táctico AAA (Estética Aerospace Tactical Glass compartida con F1)
 	HUDFrame.draw_tactical_modal(self, r_pos, r_size, "CENTRO DE EVENTOS Y MISIONES", false)
 
-func _input(event):
-	var is_click = false
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		is_click = true
-	elif event is InputEventScreenTouch and event.pressed:
-		is_click = true
-
-	if is_click and visible:
-		var screen_size = get_viewport_rect().size
-		var r_size = Vector2(screen_size.x * 0.85, screen_size.y * 0.85)
-		var r_pos = (screen_size - r_size) / 2
-		# Tap target de 60x40 para facil toque en celulares (no solapa con el texto M)
-		var x_rect = Rect2(r_pos.x + r_size.x - 60, r_pos.y, 60, 40)
-		if x_rect.has_point(event.position): 
-			toggle()
-			get_viewport().set_input_as_handled()
-			return
-
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		if is_open:
-			toggle()
-			get_viewport().set_input_as_handled()
+func _input(_event):
+	pass
 
 func _update_ui():
 	if status_label:
@@ -341,6 +335,8 @@ func _on_arena_finished(_d) -> void:
 	_update_ui()
 
 func _exit_tree() -> void:
+	if UIWindowManager.is_reparenting:
+		return
 	var vp := get_viewport()
 	if is_instance_valid(vp) and vp.size_changed.is_connected(queue_redraw):
 		vp.size_changed.disconnect(queue_redraw)

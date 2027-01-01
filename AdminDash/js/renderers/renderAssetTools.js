@@ -5,7 +5,7 @@ window.triggerAssetUpload = function(idx, type = 'resource') {
     input.type = 'file';
 
     // Tipos que NO deben copiar el archivo — solo resuelven la ruta res://
-    const resolveOnlyTypes = ['resource', 'resource_glb', 'recipe', 'ship_glb', 'ship_icon', 'housing_glb', 'skill_icon', 'skill_sound', 'basic_style_icon', 'basic_finisher_icon', 'basic_style_sound', 'talent_icon', 'weapon_icon', 'shield_icon', 'engine_icon', 'sphere_icon', 'slot_expander_icon', 'ammo_icon', 'ammo_sound', 'enemy_icon', 'enemy_glb', 'mechanic_sound', 'defense_sound', 'movement_sound', 'mechanic_instance_sound'];
+    const resolveOnlyTypes = ['resource', 'resource_glb', 'recipe', 'ship_glb', 'ship_icon', 'housing_glb', 'skill_icon', 'skill_sound', 'basic_style_icon', 'basic_finisher_icon', 'basic_style_sound', 'talent_icon', 'weapon_icon', 'weapon_glb', 'shield_icon', 'shield_glb', 'engine_icon', 'engine_glb', 'wing_icon', 'wing_glb', 'sphere_icon', 'slot_expander_icon', 'ammo_icon', 'ammo_sound', 'enemy_icon', 'enemy_glb', 'mechanic_sound', 'defense_sound', 'movement_sound', 'mechanic_instance_sound'];
     const isResolveOnly = resolveOnlyTypes.includes(type);
 
     if (type.endsWith('_glb')) {
@@ -52,10 +52,21 @@ window.triggerAssetUpload = function(idx, type = 'resource') {
                         config.skillsData[idx].icon = result.path;
                     } else if (type === 'weapon_icon') {
                         config.shopItems.weapons[idx].icon = result.path;
+                    } else if (type === 'weapon_glb') {
+                        config.shopItems.weapons[idx].assetPath = result.path;
                     } else if (type === 'shield_icon') {
                         config.shopItems.shields[idx].icon = result.path;
+                    } else if (type === 'shield_glb') {
+                        config.shopItems.shields[idx].assetPath = result.path;
                     } else if (type === 'engine_icon') {
-                        config.shopItems.engines[idx].icon = result.path; } else if (type === 'sphere_icon') { if (config.shopItems.spheres && config.shopItems.spheres[idx]) config.shopItems.spheres[idx].icon = result.path; } else if (type === 'slot_expander_icon') { if (config.shopItems.slotExpanders && config.shopItems.slotExpanders[idx]) config.shopItems.slotExpanders[idx].icon = result.path;
+                        config.shopItems.engines[idx].icon = result.path;
+                    } else if (type === 'engine_glb') {
+                        config.shopItems.engines[idx].assetPath = result.path;
+                    } else if (type === 'wing_icon') {
+                        if (config.shopItems.extras && config.shopItems.extras[idx]) config.shopItems.extras[idx].icon = result.path;
+                    } else if (type === 'wing_glb') {
+                        if (config.shopItems.extras && config.shopItems.extras[idx]) config.shopItems.extras[idx].assetPath = result.path;
+                    } else if (type === 'sphere_icon') { if (config.shopItems.spheres && config.shopItems.spheres[idx]) config.shopItems.spheres[idx].icon = result.path; } else if (type === 'slot_expander_icon') { if (config.shopItems.slotExpanders && config.shopItems.slotExpanders[idx]) config.shopItems.slotExpanders[idx].icon = result.path;
                     } else if (type === 'ammo_icon') {
                         if (!config.shopItems.ammo_icons) config.shopItems.ammo_icons = {};
                         config.shopItems.ammo_icons[idx] = result.path;
@@ -99,12 +110,15 @@ window.triggerAssetUpload = function(idx, type = 'resource') {
                         renderEnemyDetail();
                     } else if (type === 'housing_glb') {
                         renderHousing();
-                    } else if (type === 'weapon_icon') {
+                    } else if (type === 'weapon_icon' || type === 'weapon_glb') {
                         renderWeapons();
-                    } else if (type === 'shield_icon') {
+                    } else if (type === 'shield_icon' || type === 'shield_glb') {
                         renderShields();
-                    } else if (type === 'engine_icon') {
-                        renderEngines(); } else if (type === 'sphere_icon') { renderSpheres(); } else if (type === 'slot_expander_icon') { if (typeof renderSlotExpanders === 'function') renderSlotExpanders();
+                    } else if (type === 'engine_icon' || type === 'engine_glb') {
+                        renderEngines();
+                    } else if (type === 'wing_icon' || type === 'wing_glb') {
+                        if (typeof renderWings === 'function') renderWings();
+                    } else if (type === 'sphere_icon') { renderSpheres(); } else if (type === 'slot_expander_icon') { if (typeof renderSlotExpanders === 'function') renderSlotExpanders();
                     } else if (type === 'ammo_icon') {
                         renderAmmo();
                     } else if (type === 'ammo_sound') {

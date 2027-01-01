@@ -372,8 +372,16 @@ func _open():
 	# Arrancar auto-refresh cada 30 seg (listings en vivo)
 	if is_instance_valid(_auto_refresh_timer) and _auto_refresh_timer.is_stopped():
 		_auto_refresh_timer.start()
+	UIWindowManager.register_open(self, close_market, _handle_sub_escape, overlay)
+
+func _handle_sub_escape() -> bool:
+	if is_instance_valid(_confirm_modal_layer) or is_instance_valid(modal_overlay) or is_instance_valid(modal_panel):
+		_hide_modal()
+		return true
+	return false
 
 func close_market():
+	UIWindowManager.register_close(self)
 	if not is_open:
 		_hide_modal()
 		if is_instance_valid(overlay): overlay.visible = false
@@ -412,11 +420,12 @@ func _on_auto_refresh_tick():
 
 func _input(event):
 	if not is_open: return
+	if not UIWindowManager.is_top(self): return
 	if event is InputEventKey and event.pressed and not event.is_echo():
 		var focus = get_viewport().gui_get_focus_owner()
 		if focus is LineEdit or focus is TextEdit:
 			return
-		if event.keycode == KEY_ESCAPE or event.is_action_pressed("loot_claim"):
+		if event.is_action_pressed("loot_claim"):
 			close_market()
 			get_viewport().set_input_as_handled()
 

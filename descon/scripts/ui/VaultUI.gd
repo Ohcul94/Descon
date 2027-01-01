@@ -345,21 +345,21 @@ func _ready():
 	lbl_info_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_vbox.add_child(lbl_info_stats)
 
+func _handle_sub_escape() -> bool:
+	if is_instance_valid(info_panel) and info_panel.visible:
+		_hide_info_panel()
+		return true
+	return false
+
 func _input(event):
 	if is_open:
-		# Cerrar con ESC o con la tecla de acción (Y)
+		if not UIWindowManager.is_top(self):
+			return
+		# Cerrar con la tecla de acción (Y) solo si el Baúl está en el tope
 		if event.is_action_pressed("loot_claim") and not event.is_echo():
 			close_vault()
 			get_viewport().set_input_as_handled()
-		elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-			# Si hay tooltip abierto, solo cerrarlo (no el Baúl)
-			if is_instance_valid(info_panel) and info_panel.visible:
-				_hide_info_panel()
-				get_viewport().set_input_as_handled()
-				return
-			close_vault()
-			get_viewport().set_input_as_handled()
-		# Click fuera del modal para cerrar
+		# Click fuera del modal para cerrar (solo si el Baúl está en el tope)
 		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			# Ocultar panel de información en cualquier click de mouse
 			var _tip_rect = Rect2()
@@ -482,9 +482,11 @@ func open_vault():
 	_refresh_vault()
 	_refresh_inventory()
 	_update_unlock_tab_button()
+	UIWindowManager.register_open(self, close_vault, _handle_sub_escape, overlay)
 
 func close_vault():
 	_hide_info_panel()
+	UIWindowManager.register_close(self)
 	if is_open:
 		is_open = false
 		

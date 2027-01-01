@@ -180,13 +180,30 @@ func toggle():
 		_reposition_window()
 		_connect_signals()
 		update_ui()
-		if get_parent():
-			get_parent().move_child(self, get_parent().get_child_count() - 1)
-			z_index = 105
+		UIWindowManager.register_open(self, func():
+			if is_open: toggle()
+		, _handle_sub_escape, window_panel)
 		_deferred_initial_refresh()
 	else:
 		_close_all_modales()
-		z_index = 0
+		UIWindowManager.register_close(self)
+
+	var hud = get_tree().get_first_node_in_group("hud")
+	if is_instance_valid(hud) and hud.has_method("_update_icon_state"):
+		hud._update_icon_state("Talents", is_open)
+
+
+func _handle_sub_escape() -> bool:
+	if active_modales.size() > 0:
+		var m = active_modales.pop_back()
+		if is_instance_valid(m): m.queue_free()
+		return true
+	if is_instance_valid(talents_tab_instance) and "summary_panel" in talents_tab_instance:
+		var sp = talents_tab_instance.summary_panel
+		if is_instance_valid(sp) and sp.visible and talents_tab_instance.has_method("_set_summary_panel_visible"):
+			talents_tab_instance._set_summary_panel_visible(false)
+			return true
+	return false
 
 
 func _deferred_initial_refresh():
@@ -255,14 +272,3 @@ func _input(event: InputEvent):
 		toggle()
 		get_viewport().set_input_as_handled()
 		return
-
-	if not is_open: return
-
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		if active_modales.size() > 0:
-			var m = active_modales.pop_back()
-			if is_instance_valid(m): m.queue_free()
-			get_viewport().set_input_as_handled()
-			return
-		toggle()
-		get_viewport().set_input_as_handled()

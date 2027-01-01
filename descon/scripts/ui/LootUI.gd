@@ -141,15 +141,13 @@ func _ready():
 
 func _input(event):
 	if is_open:
+		if not UIWindowManager.is_top(self):
+			return
 		# Cerrar con la misma tecla de interacción que abre el cofre (Y por defecto)
 		if event.is_action_pressed("loot_claim") and not event.is_echo():
 			close_modal()
 			get_viewport().set_input_as_handled()
-		# Tecla ESC para cerrar
-		elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-			close_modal()
-			get_viewport().set_input_as_handled()
-		# Click fuera del modal para cerrar
+		# Click fuera del modal para cerrar (solo cuando LootUI está en el tope)
 		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			var panel_rect = Rect2(panel_container.global_position, panel_container.size)
 			if not panel_rect.has_point(event.position):
@@ -213,6 +211,7 @@ func open_modal(loot_id: String, items: Array):
 		if is_instance_valid(control_root):
 			control_root.visible = true
 			control_root.scale = Vector2.ONE
+	UIWindowManager.register_open(self, close_modal, Callable(), overlay)
 
 func _create_item_row(item: Dictionary):
 	var row = HBoxContainer.new()
@@ -293,6 +292,7 @@ func _create_item_row(item: Dictionary):
 	)
 
 func close_modal():
+	UIWindowManager.register_close(self)
 	if is_open:
 		is_open = false
 		

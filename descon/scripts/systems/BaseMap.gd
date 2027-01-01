@@ -3049,7 +3049,7 @@ func _compute_content_aabb(root: Node3D) -> AABB:
 func _create_portal_jump_ui():
 	interact_canvas = CanvasLayer.new()
 	interact_canvas.name = "PortalUICanvas"
-	interact_canvas.layer = 100
+	interact_canvas.layer = 5
 	add_child(interact_canvas)
 	
 	interact_hbox = HBoxContainer.new()

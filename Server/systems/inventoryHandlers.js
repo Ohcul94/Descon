@@ -495,11 +495,15 @@ function registerInventoryHandlers(socket, io, state) {
                 else if (id.startsWith('esfera_') || id.startsWith('sphere_') || id.startsWith('exp_slot_') || category === 'spheres' || category === 'slotExpanders' || !!itemConfig.grantSlot) type = "consumible";
                 else if (id.startsWith('sh') || id.startsWith('s')) type = "shield";
                 else if (id.startsWith('en') || id.startsWith('e')) type = "engine";
+                else if (id.startsWith('x_') || category === 'extras') type = "wings";
 
                 const newItem = {
                     id: itemConfig.id,
                     name: itemConfig.name,
                     type: type,
+                    tier: itemConfig.tier || 1,
+                    role: itemConfig.role || "",
+                    assetPath: itemConfig.assetPath || "",
                     base: itemConfig.base || 0,
                     hpMod: itemConfig.hpMod || 0,
                     hpModType: itemConfig.hpModType || 'percent',
@@ -1030,7 +1034,7 @@ function registerInventoryHandlers(socket, io, state) {
         if (lock.locked) {
             sendInventoryData(socket, socket.dbUser);
             return socket.emit('gameNotification', { 
-                msg: `ERROR: Esferas calientes. Espera ${lock.remaining}s para cambiar habilidades.`, 
+                msg: `ERROR: Habilidades bloqueadas en combate. Esperá ${lock.remaining}s para cambiarlas.`, 
                 type: 'error' 
             });
         }
@@ -1094,128 +1098,38 @@ function registerInventoryHandlers(socket, io, state) {
                 }
             }
 
-            // v760.4: Validación de posesión de esfera y traslado/swap automático de slots
-            const requiredColor = sphereColorFromSkillType(skill ? skill.type : '') || 'amarilla';
-            const targetSlot = user.gameData.spheres[sphereId];
-            
-            // 1. ¿El slot destino ya tiene la esfera del color requerido?
-            const targetHasColor = targetSlot && targetSlot.sphere && normalizeSphereColor(targetSlot.sphere.type || targetSlot.sphere.sphereColor || '') === requiredColor;
+            // Garantizar los 4 slots de habilidades (0..3)
+            while (user.gameData.spheres.length < 4) {
+                const idx = user.gameData.spheres.length + 1;
+                user.gameData.spheres.push({ name: `Slot ${idx}`, type: 'any', color: '#ffffff', sphere: null, equipped: null });
+            }
 
-            if (targetHasColor) {
-                targetSlot.equipped = skill;
-            } else {
-                // 2. Buscar si la esfera de ese color está en otro slot (0..3)
-                const sourceSlotIdx = user.gameData.spheres.findIndex((s, idx) => 
-                    idx !== sphereId && s.sphere && normalizeSphereColor(s.sphere.type || s.sphere.sphereColor || '') === requiredColor
-                );
-
-                if (sourceSlotIdx !== -1) {
-                    // Traslado / Intercambio (Swap) entre sourceSlotIdx y sphereId
-                    const sourceSlot = user.gameData.spheres[sourceSlotIdx];
-                    
-                    const movedSphere = sourceSlot.sphere;
-                    const movedType = sourceSlot.type;
-                    const movedColor = sourceSlot.color;
-                    const sourcePrevSkill = sourceSlot.equipped;
-
-                    const prevTargetSphere = targetSlot.sphere;
-                    const prevTargetType = targetSlot.type;
-                    const prevTargetColor = targetSlot.color;
-                    const targetPrevSkill = targetSlot.equipped;
-
-                    // Asignar esfera requerida y habilidad al targetSlot
-                    targetSlot.sphere = movedSphere;
-                    targetSlot.type = movedType;
-                    targetSlot.color = movedColor;
-                    targetSlot.equipped = skill;
-
-                    // El slot de origen recibe lo que tenía el targetSlot
-                    sourceSlot.sphere = prevTargetSphere;
-                    sourceSlot.type = prevTargetType;
-                    sourceSlot.color = prevTargetColor;
-
-                    // Sincronía de habilidad en el slot de origen:
-                    const newSourceColor = normalizeSphereColor(prevTargetType || (prevTargetSphere ? prevTargetSphere.type : ''));
-                    if (targetPrevSkill && targetPrevSkill.type && sphereColorFromSkillType(targetPrevSkill.type) === newSourceColor) {
-                        sourceSlot.equipped = targetPrevSkill;
-                    } else if (sourcePrevSkill && sourcePrevSkill.type && sphereColorFromSkillType(sourcePrevSkill.type) === newSourceColor) {
-                        sourceSlot.equipped = sourcePrevSkill;
-                    } else {
-                        sourceSlot.equipped = null;
-                    }
-
-                    console.log(`[SPHERE-SWAP] Esfera ${requiredColor} trasladada automáticamente del Slot ${sourceSlotIdx + 1} al Slot ${sphereId + 1}`);
-                } else {
-                    // 3. Buscar si tiene la esfera en el inventario
-                    const inv = user.gameData.inventory || [];
-                    const invIdx = inv.findIndex(it => 
-                        String(it.id || '').startsWith('esfera_') && 
-                        normalizeSphereColor(it.type || it.sphereColor || String(it.id || '').replace('esfera_', '')) === requiredColor
-                    );
-
-                    if (invIdx !== -1) {
-                        // Consumir del inventario e instalar en targetSlot
-                        const item = inv[invIdx];
-                        inv.splice(invIdx, 1);
-
-                        // Si el slot destino ya tenía una esfera física, devolverla al inventario
-                        if (targetSlot.sphere && typeof targetSlot.sphere === 'object') {
-                            const oldSphere = targetSlot.sphere;
-                            const oldColor = normalizeSphereColor(oldSphere.type || oldSphere.sphereColor || '') || 'amarilla';
-                            const defOld = sphereItemDef(oldColor);
-                            inv.push({
-                                id: oldSphere.id || (defOld ? defOld.id : 'esfera_' + oldColor),
-                                name: oldSphere.name || (defOld ? defOld.name : 'Esfera ' + oldColor),
-                                type: 'consumible',
-                                base: 0,
-                                instanceId: Date.now() + Math.random().toString(36).substr(2, 5),
-                                rarity: 0,
-                                color: oldSphere.color || (defOld ? defOld.color : '#ffffff'),
-                                icon: oldSphere.icon || (defOld ? defOld.icon : ''),
-                                sphereColor: oldColor,
-                                soulbound: false
-                            });
-                        }
-
-                        const defNew = sphereItemDef(requiredColor);
-                        targetSlot.sphere = {
-                            id: item.id || ('esfera_' + requiredColor),
-                            name: item.name || (defNew ? defNew.name : 'Esfera ' + requiredColor),
-                            type: requiredColor,
-                            color: item.color || (defNew ? defNew.color : '#ffffff'),
-                            icon: item.icon || (defNew ? defNew.icon : ''),
-                            instanceId: item.instanceId || (Date.now() + Math.random().toString(36).substr(2, 5))
-                        };
-                        targetSlot.type = requiredColor;
-                        targetSlot.color = targetSlot.sphere.color;
-                        targetSlot.equipped = skill;
-
-                        user.markModified('gameData.inventory');
-                        console.log(`[SPHERE-AUTOINSTALL] Esfera ${requiredColor} tomada del inventario para el Slot ${sphereId + 1}`);
-                    } else {
-                        // 4. No tiene la esfera en ningún slot ni en inventario
-                        sendInventoryData(socket, user);
-                        return socket.emit('gameNotification', { 
-                            msg: `REQUIERE ESFERA ${requiredColor.toUpperCase()}. No tienes ninguna instalada ni en tu inventario. Fabrícala en CRAFTEO.`, 
-                            type: 'error' 
-                        });
-                    }
+            // Evitar duplicados: si la misma habilidad ya estaba en otro slot, la movemos al slot elegido
+            const reqKeyNorm = String(skill.skill_name || '').toUpperCase().trim();
+            for (let si = 0; si < user.gameData.spheres.length; si++) {
+                if (si === sphereId) continue;
+                const prevEq = user.gameData.spheres[si] && user.gameData.spheres[si].equipped;
+                if (prevEq && String(prevEq.skill_name || prevEq.name || '').toUpperCase().trim() === reqKeyNorm) {
+                    user.gameData.spheres[si].equipped = null;
                 }
             }
+
+            // Equipamiento libre en el slot (los requisitos por partes de color se validan arriba vía cfgS.requirements)
+            user.gameData.spheres[sphereId].equipped = skill;
             user.markModified('gameData.spheres');
             await user.save();
 
             socket.dbUser = user;
             p.spheres = JSON.parse(JSON.stringify(user.gameData.spheres)); // Sincronizar RAM (Safe Copy)
 
-            // v760.5: Auto-desequipar habilidades que no cumplan requisitos
+            // Validar requisitos configurados en AdminDash
             if (validatePlayerSkillRequirements(p, user, state.SERVER_CONFIG, socket)) {
                 await user.save();
                 p.spheres = JSON.parse(JSON.stringify(user.gameData.spheres));
             }
 
             sendInventoryData(socket, user);
-            console.log(`[SPHERE] ${user.username} equipó ${skill.skill_name} en slot ${sphereId}`);
+            console.log(`[SKILL-EQUIP] ${user.username} equipó ${skill.skill_name} en slot ${sphereId + 1}`);
         } catch (e) { console.error("[SPHERE-ERROR]", e); }
     });
 
@@ -1534,6 +1448,7 @@ function registerInventoryHandlers(socket, io, state) {
                 } else if (id.startsWith('las') || id.startsWith('w')) type = "weapon";
                 else if (id.startsWith('sh') || id.startsWith('s')) type = "shield";
                 else if (id.startsWith('en') || id.startsWith('e')) type = "engine";
+                else if (id.startsWith('x_') || resultCategory === 'extras') type = "wings";
                 // v700.0: Esferas fabricadas = ítems consumibles (se pueden vender en el Mercado)
                 if (type === "sphere") type = "consumible";
 
@@ -1541,7 +1456,18 @@ function registerInventoryHandlers(socket, io, state) {
                     id: craftedItemConfig.id,
                     name: craftedItemConfig.name,
                     type: type,
+                    tier: craftedItemConfig.tier || 1,
+                    role: craftedItemConfig.role || "",
+                    assetPath: craftedItemConfig.assetPath || "",
                     base: craftedItemConfig.base || 0,
+                    hpMod: craftedItemConfig.hpMod || 0,
+                    hpModType: craftedItemConfig.hpModType || 'percent',
+                    speedMod: craftedItemConfig.speedMod || 0,
+                    speedModType: craftedItemConfig.speedModType || 'percent',
+                    shieldMod: craftedItemConfig.shieldMod || 0,
+                    shieldModType: craftedItemConfig.shieldModType || 'percent',
+                    dmgMod: craftedItemConfig.dmgMod || 0,
+                    dmgModType: craftedItemConfig.dmgModType || 'percent',
                     instanceId: "",
                     rarity: craftedItemConfig.rarity || 0,
                     color: craftedItemConfig.color || "#ffffff",

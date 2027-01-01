@@ -6,6 +6,18 @@ extends Control
 const ItemInfoHelper = preload("res://scripts/ui/inventory/ItemInfoHelper.gd")
 const CurrencyUI = preload("res://scripts/ui/CurrencyUI.gd")
 const StatColors = preload("res://scripts/ui/StatColors.gd")
+const ForgedUI = preload("res://scripts/ui/ForgedUIStyle.gd")
+
+const AMMO_TAB_LABELS = {
+	"laser": "LÁSER",
+	"missile": "MISIL",
+	"mine": "MINA",
+	"melee": "CUERPO A CUERPO",
+	"heal": "CURACIÓN",
+	"siphon": "SIFÓN",
+	"emp": "PEM",
+	"electron": "ELECTRÓN"
+}
 
 var inv_main = null
 var shop_tab = "weapons"
@@ -32,19 +44,18 @@ func update_ui():
 	h.mouse_filter = Control.MOUSE_FILTER_STOP
 	
 	# --- BARRA DE CATEGORÍAS ---
-	var bar = HBoxContainer.new(); bar.add_theme_constant_override("separation", 15); main_v.add_child(bar)
-	var lbats = {"weapons": "ARMAS", "shields": "ESCUDOS", "engines": "MOTORES", "extras": "MÓDULOS", "ammo": "MUNICIONES"}
+	var bar = HBoxContainer.new(); bar.add_theme_constant_override("separation", 10); main_v.add_child(bar)
+	var lbats = {"weapons": "ARMAS", "shields": "ESCUDOS", "engines": "PROPULSIÓN", "extras": "ALAS", "ammo": "MUNICIONES"}
 	for k in lbats:
-		var b = Button.new(); b.text = lbats[k]; b.flat = true
-		b.modulate = Color.CYAN if shop_tab == k else Color.WHITE
+		var b = Button.new(); b.text = lbats[k]
+		b.add_theme_font_size_override("font_size", 13)
+		_apply_tab_style(b, shop_tab == k)
 		b.pressed.connect(func(): shop_tab = k; update_ui())
 		bar.add_child(b)
 	
-	# v262.530: Subtítulo eliminado por pedido del usuario
-	
-	# Restaurada estética original: Grilla de 3 columnas
+	# Grilla de 3 columnas
 	var scr = ScrollContainer.new(); scr.size_flags_vertical = 3; main_v.add_child(scr)
-	var grid = GridContainer.new(); grid.columns = 3; grid.size_flags_horizontal = 3; grid.add_theme_constant_override("h_separation", 20); grid.add_theme_constant_override("v_separation", 20); scr.add_child(grid)
+	var grid = GridContainer.new(); grid.columns = 3; grid.size_flags_horizontal = 3; grid.add_theme_constant_override("h_separation", 16); grid.add_theme_constant_override("v_separation", 16); scr.add_child(grid)
 	
 	if shop_tab == "ships":
 		for ship in GameConstants.SHIP_MODELS:
@@ -59,54 +70,132 @@ func update_ui():
 			if it.get("inShop") == false: continue # Configurable desde AdminDash: no comerciable en tienda
 			_create_shop_card(it, shop_tab, grid)
 
+func _apply_tab_style(b: Button, active: bool) -> void:
+	b.add_theme_stylebox_override("normal", ForgedUI.make_tab_button_style(active, false))
+	b.add_theme_stylebox_override("hover", ForgedUI.make_tab_button_style(active, true))
+	b.add_theme_stylebox_override("pressed", ForgedUI.make_tab_button_style(true, true))
+	b.add_theme_color_override("font_color", ForgedUI.TEXT_TITLE if active else ForgedUI.TEXT_SECONDARY)
+	b.add_theme_color_override("font_hover_color", ForgedUI.GOLD_BRIGHT)
+
+func _role_color(role_key: String) -> Color:
+	match role_key.to_lower():
+		"ataque": return Color(0.94, 0.32, 0.28, 1.0)
+		"defensa": return Color(0.24, 0.74, 0.98, 1.0)
+		"curacion", "curación": return Color(0.22, 0.86, 0.46, 1.0)
+		"utilidad": return Color(0.96, 0.78, 0.24, 1.0)
+	return ForgedUI.GOLD_MUTED
+
+func _role_display_name(role_key: String) -> String:
+	match role_key.to_lower():
+		"ataque": return "ATAQUE"
+		"defensa": return "DEFENSA"
+		"curacion", "curación": return "CURACIÓN"
+		"utilidad": return "UTILIDAD"
+	return role_key.to_upper()
+
 func _create_shop_card(it, cat, parent):
+	var role_str = str(it.get("role", "")).to_lower().strip_edges()
+	var accent_col = _role_color(role_str) if role_str != "" else ForgedUI.GOLD_MUTED
+
 	var p = PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if cat == "ships":
-		p.custom_minimum_size = Vector2(280, 135) # Más alto para acomodar el botón de detalles
+		p.custom_minimum_size = Vector2(260, 150)
 	elif cat == "ammo":
-		p.custom_minimum_size = Vector2(280, 140) # Más alto para mostrar las stats de munición
+		p.custom_minimum_size = Vector2(260, 185)
 	else:
-		p.custom_minimum_size = Vector2(280, 110)
-		
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0, 0.02, 0.1, 0.4)
-	sb.border_width_top = 1
-	sb.border_color = Color(0, 1, 1, 0.1)
-	p.add_theme_stylebox_override("panel", sb)
-	
-	var v = VBoxContainer.new(); v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); v.offset_left = 10; v.offset_right = -10; p.add_child(v)
-	v.add_theme_constant_override("separation", 4)
-	
-	var n = Label.new(); n.text = it["name"]; n.horizontal_alignment = 1; n.add_theme_font_size_override("font_size", 13); v.add_child(n)
-	
-	# Mostrar ICONO en la tienda si existe (Armas, Escudos, etc) - Se omite para naves
-	var icon_path = str(it.get("icon", ""))
-	var cached_icon = InventoryCache.get_texture(icon_path) if (cat != "ships" and icon_path != "" and icon_path != "null") else null
-	if cached_icon:
-		var tex_container = CenterContainer.new()
-		v.add_child(tex_container)
-		var tex = TextureRect.new()
-		tex.texture = cached_icon
-		tex.custom_minimum_size = Vector2(48, 48)
-		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tex_container.add_child(tex)
-	
-	# Mostrar Stats y modificadores para ítems que no son naves (HP verde, SH celeste, VEL amarillo, ATK rojo)
+		p.custom_minimum_size = Vector2(260, 260)
+
+	var card_style = ForgedUI.make_card_style(accent_col, Color(0.055, 0.050, 0.044, 0.92), 2)
+	card_style.content_margin_left = 12
+	card_style.content_margin_right = 12
+	card_style.content_margin_top = 10
+	card_style.content_margin_bottom = 10
+	p.add_theme_stylebox_override("panel", card_style)
+
+	var v = VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 5)
+	p.add_child(v)
+
+	var n = Label.new()
+	n.text = str(it.get("name", ""))
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.add_theme_font_size_override("font_size", 15)
+	n.add_theme_color_override("font_color", ForgedUI.TEXT_TITLE)
+	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(n)
+
+	# Subtítulo de Grado y Rol en español
+	var tier_num = int(it.get("tier", 0))
+	if tier_num > 0 or role_str != "":
+		var meta_parts: Array = []
+		if tier_num > 0:
+			meta_parts.append("GRADO " + str(tier_num))
+		if role_str != "":
+			meta_parts.append("ROL: " + _role_display_name(role_str))
+		var meta_lbl = Label.new()
+		meta_lbl.text = " · ".join(meta_parts)
+		meta_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		meta_lbl.add_theme_font_size_override("font_size", 12)
+		meta_lbl.add_theme_color_override("font_color", accent_col)
+		v.add_child(meta_lbl)
+
+	# Mostrar modelo 3D (.glb) o icono 2D en la tienda
+	var model_path = ModelIconGenerator.resolve_model_path(it) if cat != "ships" else ""
+	if cat != "ships":
+		var icon_path = str(it.get("icon", ""))
+		var icon_rect = ModelIconGenerator.make_icon_rect(it, icon_path, Vector2(96, 96))
+		if icon_rect:
+			var preview_box = PanelContainer.new()
+			var p_sb = StyleBoxFlat.new()
+			p_sb.bg_color = Color(0.025, 0.023, 0.020, 0.85)
+			p_sb.border_color = Color(accent_col.r, accent_col.g, accent_col.b, 0.45)
+			p_sb.set_border_width_all(1)
+			p_sb.set_corner_radius_all(4)
+			p_sb.set_content_margin_all(4)
+			preview_box.add_theme_stylebox_override("panel", p_sb)
+			preview_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			var tex_container = CenterContainer.new()
+			tex_container.custom_minimum_size = Vector2(96, 96)
+			tex_container.add_child(icon_rect)
+			preview_box.add_child(tex_container)
+			if model_path != "":
+				preview_box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+				preview_box.tooltip_text = "Clic para inspeccionar modelo 3D"
+				preview_box.gui_input.connect(func(ev):
+					if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+						_open_module_3d_modal(it, cat)
+				)
+			v.add_child(preview_box)
+
+	# Mostrar estadísticas y modificadores con colores semánticos
 	var stats = _item_stats(it, cat)
 	for s in stats:
 		var sl = Label.new()
 		sl.text = s[0]
-		sl.horizontal_alignment = 1
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sl.add_theme_font_size_override("font_size", 13)
-		sl.modulate = s[1]
+		sl.add_theme_color_override("font_color", s[1])
 		v.add_child(sl)
 
 	var desc_txt = str(it.get("desc", ""))
 	if cat == "ships" and desc_txt == "" and not it.get("isBase", false):
-		desc_txt = "Diseño visual (Skin) • Hereda stats de Nave Básica"
-	var d = Label.new(); d.text = desc_txt; d.horizontal_alignment = 1; d.modulate.a = 0.55; d.add_theme_font_size_override("font_size", 12); v.add_child(d)
-	
+		desc_txt = "Diseño visual • Hereda estadísticas de la Nave Básica"
+	if desc_txt != "":
+		var d = Label.new()
+		d.text = desc_txt
+		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		d.add_theme_font_size_override("font_size", 12)
+		d.add_theme_color_override("font_color", ForgedUI.TEXT_SECONDARY)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(d)
+
+	var spacer = Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(spacer)
+
 	var is_owned = false
 	if cat == "ships":
 		var target_id = int(it["id"])
@@ -119,35 +208,44 @@ func _create_shop_card(it, cat, parent):
 			var user_ammo = p_node.get("ammo")
 			if user_ammo.has(ammo_sub_tab) and user_ammo[ammo_sub_tab].size() > 0 and user_ammo[ammo_sub_tab][0] > 0:
 				is_owned = true
-				
+
 	if is_owned:
 		var l = Label.new()
-		l.text = "\nADQUIRIDO" if cat == "ammo" else "\nNAVE ADQUIRIDA"
-		l.modulate = StatColors.POSITIVE
-		l.horizontal_alignment = 1
+		l.text = "ADQUIRIDO" if cat == "ammo" else "NAVE ADQUIRIDA"
+		l.add_theme_color_override("font_color", StatColors.POSITIVE)
+		l.add_theme_font_size_override("font_size", 13)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
 	else:
 		var pr = it["prices"]
 		if pr.get("hubs", 0) > 0:
 			var b1 = Button.new()
-			CurrencyUI.setup_currency_button(b1, "hubs", int(pr["hubs"]), 11)
+			b1.custom_minimum_size = Vector2(0, 32)
+			CurrencyUI.setup_currency_button(b1, "hubs", int(pr["hubs"]), 12)
 			v.add_child(b1)
 			b1.pressed.connect(func(): _buy_request(cat, it, "hubs"))
 		if pr.get("ohcu", 0) > 0:
 			var b2 = Button.new()
-			CurrencyUI.setup_currency_button(b2, "ohcu", int(pr["ohcu"]), 11)
+			b2.custom_minimum_size = Vector2(0, 32)
+			CurrencyUI.setup_currency_button(b2, "ohcu", int(pr["ohcu"]), 12)
 			v.add_child(b2)
 			b2.pressed.connect(func(): _buy_request(cat, it, "ohcu"))
-			
-	# Botón de detalles exclusivo para naves
+
+	# Botón de vista previa 3D giratoria para naves o módulos con modelo .glb
 	if cat == "ships":
 		var btn_detalles = Button.new()
 		btn_detalles.text = "VER DETALLES 3D"
-		btn_detalles.add_theme_font_size_override("font_size", 13)
-		btn_detalles.add_theme_color_override("font_color", Color.CYAN)
+		btn_detalles.add_theme_font_size_override("font_size", 12)
 		btn_detalles.pressed.connect(func(): _open_detail_modal(it))
 		v.add_child(btn_detalles)
-	
+	elif model_path != "":
+		var btn_3d = Button.new()
+		btn_3d.text = "VER MODELO 3D"
+		btn_3d.custom_minimum_size = Vector2(0, 26)
+		btn_3d.add_theme_font_size_override("font_size", 11)
+		btn_3d.pressed.connect(func(): _open_module_3d_modal(it, cat))
+		v.add_child(btn_3d)
+
 	parent.add_child(p)
 
 # Devuelve lista de [texto, color] con la stat principal y los modificadores del ítem
@@ -164,6 +262,8 @@ func _item_stats(it, cat) -> Array:
 		"engines":
 			if base_val != 0.0: out.append(["Velocidad: +" + _fmt_num(base_val), StatColors.SPEED])
 			out.append_array(_mod_lines(it, ["shieldMod", "hpMod", "speedMod", "dmgMod"]))
+		"extras":
+			out.append_array(_mod_lines(it, ["dmgMod", "hpMod", "shieldMod", "speedMod"]))
 		"ammo":
 			out.append_array(_ammo_stats_lines(it))
 		"spheres":
@@ -307,12 +407,12 @@ func _mods_bbcode(it, cat) -> String:
 				out += " [color=" + StatColors.hex(StatColors.SPEED) + "]Vel.: " + _fmt_num(it.bulletSpeed) + "[/color]"
 			if it.has("cooldown"):
 				var cd_s = _fmt_num(float(it.cooldown) / 1000.0) + "s"
-				out += " [color=" + StatColors.hex(StatColors.COOLDOWN) + "]CD: " + cd_s + "[/color]"
+				out += " [color=" + StatColors.hex(StatColors.COOLDOWN) + "]Recarga: " + cd_s + "[/color]"
 			if it.has("castTimeMs") and int(it.castTimeMs) > 0:
 				out += " [color=" + StatColors.hex(StatColors.COOLDOWN) + "]Canalizado: " + _fmt_num(float(it.castTimeMs) / 1000.0) + "s[/color]"
 			if it.has("explosionRadius") and int(it.explosionRadius) > 0:
 				out += " [color=" + StatColors.hex(StatColors.CRIT) + "]Radio: " + _fmt_num(it.explosionRadius) + "[/color]"
-			return "STATS:" + out + "\n\n"
+			return "ESTADÍSTICAS:" + out + "\n\n"
 		"spheres":
 			var effs = ItemInfoHelper.sphere_item_effect_texts(it)
 			for eff in effs:
@@ -325,6 +425,7 @@ func _mods_bbcode(it, cat) -> String:
 		"weapons": keys = ["hpMod", "shieldMod", "speedMod", "dmgMod"]
 		"shields": keys = ["hpMod", "shieldMod", "speedMod", "dmgMod"]
 		"engines": keys = ["shieldMod", "hpMod", "speedMod", "dmgMod"]
+		"extras": keys = ["dmgMod", "hpMod", "shieldMod", "speedMod"]
 	for k in keys:
 		var v = float(it.get(k, 0))
 		if v == 0.0: continue
@@ -338,7 +439,7 @@ func _open_detail_modal(it):
 	# Crear CanvasLayer para centrado automático independiente de resolución
 	var canvas_layer = CanvasLayer.new()
 	canvas_layer.name = "DetailCanvasLayer"
-	canvas_layer.layer = 110
+	canvas_layer.layer = UIWindowManager.get_modal_layer()
 	get_tree().root.add_child(canvas_layer)
 	
 	if inv_main:
@@ -346,12 +447,16 @@ func _open_detail_modal(it):
 		inv_main.modal_active = true
 		
 	var close_detail_modal = func():
+		UIWindowManager.unregister_modal(canvas_layer)
 		preview_mesh = null
 		if inv_main:
 			if canvas_layer in inv_main.active_modales:
 				inv_main.active_modales.erase(canvas_layer)
 			inv_main.modal_active = inv_main.active_modales.size() > 0
-		canvas_layer.queue_free()
+		if is_instance_valid(canvas_layer):
+			canvas_layer.queue_free()
+
+	UIWindowManager.register_modal(canvas_layer, close_detail_modal)
 	
 	# Crear overlay oscuro translúcido responsivo
 	var overlay = ColorRect.new()
@@ -558,10 +663,10 @@ func _open_detail_modal(it):
 	add_stat.call("Empuje de Motores (VEL):", inv_main._format_val(eff_sp), StatColors.SPEED)
 	
 	var slots = it.get("slots", base_ship.get("slots", {"w": 1, "s": 1, "e": 1, "x": 1}))
-	var slots_text = "Base: %d W | %d S | %d E | %d X" % [slots.get("w", 1), slots.get("s", 1), slots.get("e", 1), slots.get("x", 1)]
+	var slots_text = "Base: %d Armas | %d Escudos | %d Propulsión | %d Alas" % [slots.get("w", 1), slots.get("s", 1), slots.get("e", 1), slots.get("x", 1)]
 	add_stat.call("Ranuras Base:", slots_text, StatColors.SPECIAL)
 	if not it.get("isBase", false):
-		add_stat.call("Tipo:", "Skin (Hereda de Nave Básica)", Color.CYAN)
+		add_stat.call("Tipo:", "Diseño visual (Hereda de Nave Básica)", ForgedUI.GOLD_BRIGHT)
 	
 	# Verificar propiedad de la nave
 	var is_owned = false
@@ -644,10 +749,231 @@ var AMMO_TYPE_ICONS = {
 	"electron": "res://assets/Municiones/Iconos/electron/Electron.png"
 }
 
+func _open_module_3d_modal(it: Dictionary, cat: String):
+	var model_path = ModelIconGenerator.resolve_model_path(it)
+	if model_path == "" or not ResourceLoader.exists(model_path):
+		return
+
+	var canvas_layer = CanvasLayer.new()
+	canvas_layer.name = "Module3DCanvasLayer"
+	canvas_layer.layer = UIWindowManager.get_modal_layer()
+	get_tree().root.add_child(canvas_layer)
+
+	if inv_main:
+		inv_main.active_modales.append(canvas_layer)
+		inv_main.modal_active = true
+
+	var close_modal = func():
+		UIWindowManager.unregister_modal(canvas_layer)
+		preview_mesh = null
+		if inv_main:
+			if canvas_layer in inv_main.active_modales:
+				inv_main.active_modales.erase(canvas_layer)
+			inv_main.modal_active = inv_main.active_modales.size() > 0
+		if is_instance_valid(canvas_layer):
+			canvas_layer.queue_free()
+
+	UIWindowManager.register_modal(canvas_layer, close_modal)
+
+	var overlay = ColorRect.new()
+	overlay.color = Color(0, 0, 0, 0.78)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			close_modal.call()
+	)
+	canvas_layer.add_child(overlay)
+
+	var center = CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(center)
+
+	var role_str = str(it.get("role", "")).to_lower().strip_edges()
+	var accent_col = _role_color(role_str) if role_str != "" else ForgedUI.GOLD_BRIGHT
+
+	var p = PanelContainer.new()
+	p.custom_minimum_size = Vector2(560, 380)
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	ForgedUI.apply_forged_chrome(p, true, false)
+	center.add_child(p)
+
+	var margin = MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	p.add_child(margin)
+
+	var v_main = VBoxContainer.new()
+	v_main.add_theme_constant_override("separation", 12)
+	margin.add_child(v_main)
+
+	var header = HBoxContainer.new()
+	v_main.add_child(header)
+
+	var l_title = Label.new()
+	l_title.text = str(it.get("name", "MÓDULO")).to_upper()
+	l_title.add_theme_font_size_override("font_size", 16)
+	l_title.add_theme_color_override("font_color", ForgedUI.TEXT_TITLE)
+	header.add_child(l_title)
+
+	var spacer_h = Control.new()
+	spacer_h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(spacer_h)
+
+	var btn_close_x = ForgedUI.make_close_button(close_modal, 30.0, "Cerrar")
+	header.add_child(btn_close_x)
+
+	var content_h = HBoxContainer.new()
+	content_h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content_h.add_theme_constant_override("separation", 18)
+	v_main.add_child(content_h)
+
+	# Viewport 3D giratorio del módulo
+	var vp_container = SubViewportContainer.new()
+	vp_container.stretch = true
+	vp_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vp_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vp_container.custom_minimum_size = Vector2(260, 260)
+	content_h.add_child(vp_container)
+
+	var vp = SubViewport.new()
+	vp.own_world_3d = true
+	vp.transparent_bg = true
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.positional_shadow_atlas_size = 0
+	if "use_hdr_3d" in vp: vp.use_hdr_3d = false
+	vp_container.add_child(vp)
+
+	var node3d = Node3D.new()
+	vp.add_child(node3d)
+
+	var env = WorldEnvironment.new()
+	var world_env = Environment.new()
+	world_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	world_env.ambient_light_color = Color(0.72, 0.76, 0.85)
+	world_env.ambient_light_energy = 1.35
+	env.environment = world_env
+	node3d.add_child(env)
+
+	var key_light = DirectionalLight3D.new()
+	key_light.light_energy = 1.8
+	key_light.rotation_degrees = Vector3(-40, -35, 0)
+	node3d.add_child(key_light)
+
+	var fill_light = DirectionalLight3D.new()
+	fill_light.light_energy = 0.75
+	fill_light.light_color = Color(0.8, 0.88, 1.0)
+	fill_light.rotation_degrees = Vector3(25, 140, 0)
+	node3d.add_child(fill_light)
+
+	var cam = Camera3D.new()
+	cam.fov = 38.0
+	cam.position = Vector3(0.75, 0.85, 2.3)
+	node3d.add_child(cam)
+	cam.look_at(Vector3.ZERO)
+
+	var model_scene = InventoryCache.get_model(model_path)
+	if model_scene:
+		var model = model_scene.instantiate()
+		_clean_internal_lights_in_ui(model)
+		var pivot = Node3D.new()
+		node3d.add_child(pivot)
+		var holder = Node3D.new()
+		pivot.add_child(holder)
+		holder.add_child(model)
+
+		var aabb = AABB()
+		var first = true
+		for mi in model.find_children("*", "MeshInstance3D", true):
+			var local_a = mi.get_aabb()
+			var gt = mi.global_transform
+			var min_v = Vector3(INF, INF, INF)
+			var max_v = Vector3(-INF, -INF, -INF)
+			for i in range(8):
+				var pt = gt * local_a.get_endpoint(i)
+				min_v = Vector3(minf(min_v.x, pt.x), minf(min_v.y, pt.y), minf(min_v.z, pt.z))
+				max_v = Vector3(maxf(max_v.x, pt.x), maxf(max_v.y, pt.y), maxf(max_v.z, pt.z))
+			var ga = AABB(min_v, max_v - min_v)
+			if first:
+				aabb = ga; first = false
+			else:
+				aabb = aabb.merge(ga)
+		if not first:
+			var max_dim = maxf(aabb.size.x, maxf(aabb.size.y, aabb.size.z))
+			if max_dim > 0.0001:
+				var s = 1.65 / max_dim
+				holder.scale = Vector3.ONE * s
+				holder.position = -aabb.get_center() * s
+		preview_mesh = pivot
+
+	# Columna derecha: datos y compra
+	var right_v = VBoxContainer.new()
+	right_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_v.alignment = BoxContainer.ALIGNMENT_CENTER
+	right_v.add_theme_constant_override("separation", 8)
+	content_h.add_child(right_v)
+
+	var tier_num = int(it.get("tier", 0))
+	if tier_num > 0 or role_str != "":
+		var m_parts: Array = []
+		if tier_num > 0: m_parts.append("GRADO " + str(tier_num))
+		if role_str != "": m_parts.append("ROL: " + _role_display_name(role_str))
+		var m_lbl = Label.new()
+		m_lbl.text = " · ".join(m_parts)
+		m_lbl.add_theme_font_size_override("font_size", 13)
+		m_lbl.add_theme_color_override("font_color", accent_col)
+		right_v.add_child(m_lbl)
+
+	for s in _item_stats(it, cat):
+		var sl = Label.new()
+		sl.text = s[0]
+		sl.add_theme_font_size_override("font_size", 14)
+		sl.add_theme_color_override("font_color", s[1])
+		right_v.add_child(sl)
+
+	var desc_txt = str(it.get("desc", ""))
+	if desc_txt != "":
+		var d_lbl = Label.new()
+		d_lbl.text = desc_txt
+		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d_lbl.add_theme_font_size_override("font_size", 13)
+		d_lbl.add_theme_color_override("font_color", ForgedUI.TEXT_SECONDARY)
+		right_v.add_child(d_lbl)
+
+	var div = Control.new()
+	div.custom_minimum_size = Vector2(0, 8)
+	right_v.add_child(div)
+
+	var pr = it.get("prices", {})
+	if pr.get("hubs", 0) > 0:
+		var b1 = Button.new()
+		b1.custom_minimum_size = Vector2(0, 34)
+		CurrencyUI.setup_currency_button(b1, "hubs", int(pr["hubs"]), 12, "ADQUIRIR")
+		b1.pressed.connect(func():
+			close_modal.call()
+			_buy_request(cat, it, "hubs")
+		)
+		right_v.add_child(b1)
+	if pr.get("ohcu", 0) > 0:
+		var b2 = Button.new()
+		b2.custom_minimum_size = Vector2(0, 34)
+		CurrencyUI.setup_currency_button(b2, "ohcu", int(pr["ohcu"]), 12, "ADQUIRIR")
+		b2.pressed.connect(func():
+			close_modal.call()
+			_buy_request(cat, it, "ohcu")
+		)
+		right_v.add_child(b2)
+
 func _render_ammo_shop(parent, grid):
-	var bar = HBoxContainer.new(); bar.add_theme_constant_override("separation", 10); parent.add_child(bar); parent.move_child(bar, 1)
+	var bar = HBoxContainer.new(); bar.add_theme_constant_override("separation", 8); parent.add_child(bar); parent.move_child(bar, 1)
 	for t in ["laser", "missile", "mine", "melee", "heal", "siphon", "emp", "electron"]:
-		var b = Button.new(); b.text = t.to_upper(); b.flat = true; b.modulate = Color.GOLD if ammo_sub_tab == t else Color.WHITE
+		var b = Button.new()
+		b.text = str(AMMO_TAB_LABELS.get(t, t.to_upper()))
+		b.add_theme_font_size_override("font_size", 12)
+		_apply_tab_style(b, ammo_sub_tab == t)
 		b.pressed.connect(func(): ammo_sub_tab = t; update_ui())
 		bar.add_child(b)
 	var ammo_base = GameConstants.SHOP_ITEMS.get("ammo", {})

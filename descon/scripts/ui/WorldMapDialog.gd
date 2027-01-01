@@ -227,10 +227,12 @@ func open(zone_id_to_show: String = ""):
 	_update_header()
 	if is_instance_valid(map_canvas):
 		map_canvas.queue_redraw()
+	UIWindowManager.register_open(self, close, Callable(), main_panel)
 
 func close():
 	visible = false
 	is_dialog_open = false
+	UIWindowManager.register_close(self)
 
 func toggle(zone_id_to_show: String = ""):
 	if is_dialog_open:
@@ -240,7 +242,7 @@ func toggle(zone_id_to_show: String = ""):
 
 func _input(event):
 	if not visible: return
-	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_map"):
+	if event.is_action_pressed("ui_map"):
 		close()
 		get_viewport().set_input_as_handled()
 

@@ -407,21 +407,17 @@ func toggle():
 	visible = is_open
 	
 	if is_open:
-		# Traer al frente
-		if get_parent():
-			get_parent().move_child(self, get_parent().get_child_count() - 1)
-		top_level = true
-		z_index = 100
-		
 		# Re-dibujar para cambiar dinámicamente según la zona actual
 		_setup_ui()
+		UIWindowManager.register_open(self, func():
+			if is_open: toggle()
+		)
 		
 		# Solicitar estado actual al abrir
 		if NetworkManager:
 			NetworkManager.send_event("getHousingState", {})
 	else:
-		top_level = false
-		z_index = 0
+		UIWindowManager.register_close(self)
 		
 	queue_redraw()
 
@@ -431,10 +427,8 @@ func _draw():
 	var screen_size = get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, screen_size), Color(0, 0, 0, 0.6))
 
-func _input(event):
-	if is_open and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		toggle()
-		get_viewport().set_input_as_handled()
+func _input(_event):
+	pass
 
 func _on_action_pressed():
 	if not NetworkManager: return
@@ -495,6 +489,8 @@ func _update_ui():
 			action_btn.modulate = Color.WHITE
 
 func _exit_tree() -> void:
+	if UIWindowManager.is_reparenting:
+		return
 	var vp := get_viewport()
 	if is_instance_valid(vp) and vp.size_changed.is_connected(_setup_ui):
 		vp.size_changed.disconnect(_setup_ui)

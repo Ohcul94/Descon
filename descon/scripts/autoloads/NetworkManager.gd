@@ -649,8 +649,13 @@ func show_pvp_warning(target_zone_id: Variant, pvp_mode: String):
 	# Construir modal independiente premium con la misma estética Sci-Fi del juego
 	var canvas_layer = CanvasLayer.new()
 	canvas_layer.name = "PvpWarningCanvas"
-	canvas_layer.layer = 140
+	canvas_layer.layer = 205
 	get_tree().root.add_child(canvas_layer)
+	if get_tree().root.has_node("UIWindowManager"):
+		get_tree().root.get_node("UIWindowManager").register_modal(canvas_layer, func():
+			if is_instance_valid(canvas_layer):
+				canvas_layer.queue_free()
+		)
 	
 	# 1. Overlay a pantalla completa con atenuación y bloqueo de clics externos
 	var overlay = PanelContainer.new()

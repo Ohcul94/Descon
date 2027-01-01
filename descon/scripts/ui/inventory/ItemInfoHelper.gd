@@ -26,9 +26,10 @@ static func item_slot(item_id: String, type_str: String = "") -> String:
 	var t = type_str.to_lower()
 	if id.begins_with("esfera_") or t == "sphere": return "sphere"
 	if id.begins_with("exp_slot_"): return "expander"
-	if id.begins_with("las") or t == "laser" or t == "weapon": return "w"
-	if id.begins_with("sh") or t == "shield": return "s"
-	if id.begins_with("en") or t == "engine": return "e"
+	if id.begins_with("las") or id.begins_with("w_") or t == "laser" or t == "weapon" or t == "arma": return "w"
+	if id.begins_with("sh") or id.begins_with("s_") or t == "shield" or t == "escudo": return "s"
+	if id.begins_with("en") or id.begins_with("e_") or t == "engine" or t == "motor": return "e"
+	if id.begins_with("x_") or id.begins_with("ext") or t == "wings" or t == "alas": return "x"
 	if id.begins_with("mat_") or t == "resource": return "mat"
 	if id.begins_with("recipe_") or t == "recipe": return "recipe"
 	return "x"
